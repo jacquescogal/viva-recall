@@ -1,0 +1,47 @@
+erDiagram
+    decks ||--o{ cards : contains
+    cards ||--o{ check_sets : "versions of"
+    cards }o--o| check_sets : "active version"
+    cards ||--o{ bank_entries : "regression bank"
+    cards ||--o| fsrs_cards : schedule
+    cards ||--o{ marks : ""
+    cards ||--o{ review_log : ""
+    cards ||--o{ repair_sessions : ""
+    check_sets ||--o{ marks : "marked with"
+    marker_profiles ||--o{ marks : thresholds
+    marks ||--o{ appeals : disputes
+    marks |o--o{ review_log : ""
+
+    cards {
+        text question
+        text answer
+        text status
+        bool manual_marking
+    }
+    check_sets {
+        int version
+        text author
+        text fix_type
+        json checks
+        json markability
+    }
+    marks {
+        text learner_answer
+        json results
+        text verdict
+        bool overridden
+        bool suspect
+    }
+    review_log {
+        int rating
+        text source
+        json state_before
+        json state_after
+        text superseded_by
+    }
+    marker_profiles {
+        text marker
+        text model_version
+        real t_yes
+        real t_no
+    }

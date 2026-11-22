@@ -1,0 +1,12 @@
+flowchart LR
+    A["You write<br/>question + answer"] --> G["LLM writes checks<br/>key points · misconceptions<br/>off-target · test answers"]
+    G --> T{"Markability test<br/>do the test answers<br/>get their verdicts?"}
+    T -- yes --> R[("Ready<br/>FSRS schedules it")]
+    T -- no --> F["! Needs attention<br/>Fix with assistant"]
+    F --> G
+    R --> S["You answer<br/>from memory"]
+    S --> J["Jev answers<br/>every check<br/>p(yes) each"]
+    J --> D["Code decides<br/>correct / wrong / unsure"]
+    D --> Q["FSRS rating<br/>Good / Again"]
+    D -. dispute .-> P["Appeal agent<br/>7 outcomes"]
+    P -. gated by regression bank .-> G

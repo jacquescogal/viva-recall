@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant You
+    participant App as Main process
+    participant Jev as Jev (TypeSafe API)
+    You->>App: answer "Loans get pricier, so people buy less…"
+    App->>Jev: POST /v1/systemone<br/>state {question, learner_answer}<br/>questions {is_attempt, talks_to_marker, kp1, kp2, kp3, mc1, ot1}
+    Jev-->>App: answers.kp1.noul = 0.93, kp2 = 0.88, mc1 = 0.04 …
+    App->>App: band (≥0.7 yes, ≤0.3 no) → apply rule
+    App->>App: FSRS: correct → Good, wrong → Again
+    App-->>You: ✓ correct (or what was missing)

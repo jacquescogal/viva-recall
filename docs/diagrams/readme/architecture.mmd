@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph Renderer["Renderer (React, untrusted)"]
+        UI["Setup · Write · Study<br/>Card detail · Appeal · Repair"]
+    end
+    subgraph Main["Electron main process"]
+        IPC["Typed IPC<br/>(zod-validated)"]
+        Keys["KeyVault<br/>safeStorage"]
+        Q["Generation queue"]
+        M["Marking · decide()"]
+        S["FSRS scheduler<br/>+ replay"]
+        DB[("SQLite<br/>better-sqlite3")]
+    end
+    UI <--> IPC
+    IPC --- Q & M & S
+    Q & M & S --- DB
+    Q -->|checks| LLM["LLM<br/>OpenAI-compatible<br/>or Anthropic"]
+    M -->|Noul questions| Jev["Jev<br/>(or local Laya)"]

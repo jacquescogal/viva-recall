@@ -18,37 +18,19 @@ Asking an LLM "is this answer correct?" on every review is slow, costly, hard to
 
 The judgment ("does this sentence say X?") is what decision models are good at: fast, cheap, and calibrated. The decision ("so is the answer correct?") stays in code, where it can be inspected and unit-tested as a truth table. The LLM is kept for the work that needs it: writing good checks, and reasoning with you when they're wrong.
 
-```mermaid
-flowchart LR
-    A["You write<br/>question + answer"] --> G["LLM writes checks<br/>key points · misconceptions<br/>off-target · test answers"]
-    G --> T{"Markability test<br/>do the test answers<br/>get their verdicts?"}
-    T -- yes --> R[("Ready<br/>FSRS schedules it")]
-    T -- no --> F["! Needs attention<br/>Fix with assistant"]
-    F --> G
-    R --> S["You answer<br/>from memory"]
-    S --> J["Jev answers<br/>every check<br/>p(yes) each"]
-    J --> D["Code decides<br/>correct / wrong / unsure"]
-    D --> Q["FSRS rating<br/>Good / Again"]
-    D -. dispute .-> P["Appeal agent<br/>7 outcomes"]
-    P -. gated by regression bank .-> G
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/readme/overview-dark.svg">
+  <img alt="How Viva Recall works: write a card, an LLM writes checks, Jev marks answers, code decides, FSRS schedules, disputes go to the appeal agent" src="docs/diagrams/readme/overview-light.svg">
+</picture>
 
 ## How an answer is marked
 
 Each card's checks are versioned data. One marker request per answer sends only the question and your answer as state, plus every check:
 
-```mermaid
-sequenceDiagram
-    participant You
-    participant App as Main process
-    participant Jev as Jev (TypeSafe API)
-    You->>App: answer "Loans get pricier, so people buy less…"
-    App->>Jev: POST /v1/systemone<br/>state {question, learner_answer}<br/>questions {is_attempt, talks_to_marker, kp1, kp2, kp3, mc1, ot1}
-    Jev-->>App: answers.kp1.noul = 0.93, kp2 = 0.88, mc1 = 0.04 …
-    App->>App: band (≥0.7 yes, ≤0.3 no) → apply rule
-    App->>App: FSRS: correct → Good, wrong → Again
-    App-->>You: ✓ correct (or what was missing)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/readme/marking-sequence-dark.svg">
+  <img alt="Sequence: your answer goes to the main process, which sends one request to Jev and turns the probabilities into a verdict and an FSRS rating" src="docs/diagrams/readme/marking-sequence-light.svg">
+</picture>
 
 The verdict order, in code (`src/main/domain/decide.ts`):
 
@@ -107,77 +89,17 @@ Any check edit must keep every **regression bank** answer at its settled verdict
 
 SQLite, local. Check sets are immutable versions, the review log is append-only, and every mark records the check version and marker profile it used. An [interactive ERD](docs/diagrams/schema-erd.html) is in `docs/diagrams/`; the core:
 
-```mermaid
-erDiagram
-    decks ||--o{ cards : contains
-    cards ||--o{ check_sets : "versions of"
-    cards }o--o| check_sets : "active version"
-    cards ||--o{ bank_entries : "regression bank"
-    cards ||--o| fsrs_cards : schedule
-    cards ||--o{ marks : ""
-    cards ||--o{ review_log : ""
-    cards ||--o{ repair_sessions : ""
-    check_sets ||--o{ marks : "marked with"
-    marker_profiles ||--o{ marks : thresholds
-    marks ||--o{ appeals : disputes
-    marks |o--o{ review_log : ""
-
-    cards {
-        text question
-        text answer
-        text status
-        bool manual_marking
-    }
-    check_sets {
-        int version
-        text author
-        text fix_type
-        json checks
-        json markability
-    }
-    marks {
-        text learner_answer
-        json results
-        text verdict
-        bool overridden
-        bool suspect
-    }
-    review_log {
-        int rating
-        text source
-        json state_before
-        json state_after
-        text superseded_by
-    }
-    marker_profiles {
-        text marker
-        text model_version
-        real t_yes
-        real t_no
-    }
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/readme/data-model-dark.svg">
+  <img alt="Entity-relationship diagram of the core SQLite tables" src="docs/diagrams/readme/data-model-light.svg">
+</picture>
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Renderer["Renderer (React, untrusted)"]
-        UI["Setup · Write · Study<br/>Card detail · Appeal · Repair"]
-    end
-    subgraph Main["Electron main process"]
-        IPC["Typed IPC<br/>(zod-validated)"]
-        Keys["KeyVault<br/>safeStorage"]
-        Q["Generation queue"]
-        M["Marking · decide()"]
-        S["FSRS scheduler<br/>+ replay"]
-        DB[("SQLite<br/>better-sqlite3")]
-    end
-    UI <--> IPC
-    IPC --- Q & M & S
-    Q & M & S --- DB
-    Q -->|checks| LLM["LLM<br/>OpenAI-compatible<br/>or Anthropic"]
-    M -->|Noul questions| Jev["Jev<br/>(or local Laya)"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/readme/architecture-dark.svg">
+  <img alt="Architecture: React renderer talks over typed IPC to the Electron main process, which owns keys, the queue, marking, FSRS and SQLite" src="docs/diagrams/readme/architecture-light.svg">
+</picture>
 
 - **Keys never reach the renderer.** Every network call happens in the main process, and API keys are encrypted with the OS keychain (`safeStorage`).
 - **Bring your own models.** Any OpenAI-compatible endpoint (OpenAI, Gemini's free tier, OpenRouter, Ollama…) or Anthropic, configured separately for the generator and the appeal agent.
