@@ -1,0 +1,56 @@
+import type { Decision, Grade, MarkRow, ReviewLogRow, StudyItem } from '@shared/types'
+import type { Repo } from '../db/repo'
+import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
+import { MarkerError } from '../marker/marker'
+import type { MarkingService } from './marking'
+
+export type SubmitResult =
+  | { kind: 'manual'; answerKey: string }
+  | { kind: 'marked'; mark: MarkRow; decision: Decision; log: ReviewLogRow | null; answerKey: string }
+  | { kind: 'marker_error'; message: string }
+
+export class StudyService {
+  constructor(
+    private repo: Repo,
+    private marking: MarkingService,
+    private scheduler: Scheduler
+  ) {}
+
+  due(deckIds: string[]): StudyItem[] {
+    return this.repo.dueCards(deckIds, new Date().toISOString())
+  }
+
+  async submit(cardId: string, answer: string): Promise<SubmitResult> {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    if (card.status !== 'ready') throw new Error('card is not ready for study')
+    if (card.manual_marking) return { kind: 'manual', answerKey: card.answer }
+    try {
+      const { mark, decision } = await this.marking.markStudyAnswer(cardId, answer)
+      const grade = ratingForVerdict(decision.verdict)
+      const log = grade ? this.scheduler.apply(cardId, grade, 'auto', mark.id) : null
+      return { kind: 'marked', mark, decision, log, answerKey: card.answer }
+    } catch (e) {
+      if (e instanceof MarkerError) return { kind: 'marker_error', message: e.message }
+      throw e
+    }
+  }
+
+  /** One-tap Easy after a correct verdict: replaces the Good rating. */
+  upgradeEasy(logId: string): ReviewLogRow {
+    return this.scheduler.override(logId, 4, 'auto')
+  }
+
+  manualRate(cardId: string, grade: Grade): ReviewLogRow {
+    return this.scheduler.apply(cardId, grade, 'manual', null)
+  }
+
+  /** Self-rating an unsure mark, or an answer the marker could not mark. */
+  selfRate(cardId: string, markId: string | null, grade: Grade): ReviewLogRow {
+    if (markId) {
+      const existing = this.repo.findReviewLogByMark(markId)
+      if (existing) throw new Error('this mark already has a rating')
+    }
+    return this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId)
+  }
+}

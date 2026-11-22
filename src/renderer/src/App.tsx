@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import { EVENTS } from '@shared/ipc'
+import { call, on } from './api'
+import { ErrorNotice, useAsync } from './components/ui'
+import { AppealScreen } from './screens/Appeal'
+import { AuthorScreen } from './screens/Author'
+import { CalibrationScreen } from './screens/Calibration'
+import { CardDetail } from './screens/CardDetail'
+import { LibraryScreen } from './screens/Library'
+import { SetupScreen } from './screens/Setup'
+import { StudyScreen } from './screens/Study'
+
+export type Route =
+  | { name: 'library' }
+  | { name: 'author' }
+  | { name: 'study' }
+  | { name: 'calibration' }
+  | { name: 'settings' }
+  | { name: 'card'; id: string; tab?: string }
+  | { name: 'appeal'; appealId: string; back: Route }
+
+export type Nav = (r: Route) => void
+
+/** Increments whenever the main process reports a card change. */
+export function useCardsVersion(): number {
+  const [v, setV] = useState(0)
+  useEffect(() => on(EVENTS.cardsChanged, () => setV((x) => x + 1)), [])
+  return v
+}
+
+export function App() {
+  const [route, setRoute] = useState<Route>({ name: 'library' })
+  const config = useAsync(() => call('config:get'), [])
+  const status = useAsync(() => call('marker:status'), [route.name === 'calibration', config.data?.marker.kind])
+  const cardsVersion = useCardsVersion()
+  const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
+  const attention = cards.data?.filter((c) => c.status === 'needs_attention').length ?? 0
+
+  if (config.error) return <ErrorNotice error={config.error} />
+  if (!config.data) return null
+  if (!config.data.setupComplete) {
+    return (
+      <div className="main" style={{ margin: '0 auto' }}>
+        <SetupScreen
+          mode="wizard"
+          config={config.data}
+          onDone={() => {
+            config.reload()
+            setRoute({ name: 'calibration' })
+          }}
+        />
+      </div>
+    )
+  }
+
+  const calibrated = !!status.data?.profile
+  const items: [Route['name'], string, string?][] = [
+    ['library', 'Library', attention ? `${attention} !` : undefined],
+    ['author', 'Write cards'],
+    ['study', 'Study'],
+    ['calibration', 'Calibration', calibrated ? undefined : 'needed'],
+    ['settings', 'Settings']
+  ]
+
+  return (
+    <div className="shell">
+      <nav className="nav">
+        <div className="brand">Console Study</div>
+        {items.map(([name, label, hint]) => (
+          <button key={name} className={route.name === name ? 'active' : ''} onClick={() => setRoute({ name } as Route)}>
+            {label}
+            {hint && <span className={`badge ${name === 'library' ? 'bad' : 'warn'}`}>{hint}</span>}
+          </button>
+        ))}
+        <p className="small muted" style={{ padding: '14px 10px 0' }}>
+          Marker: {config.data.marker.kind === 'jev' ? `Jev ${config.data.marker.jevModel}` : `Laya ${config.data.marker.layaModel} (local)`}
+          {status.data?.error && <span style={{ color: 'var(--bad)' }}> · unreachable</span>}
+        </p>
+      </nav>
+      <main className="main">
+        {route.name === 'library' && <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} />}
+        {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
+        {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
+        {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
+      </main>
+    </div>
+  )
+}

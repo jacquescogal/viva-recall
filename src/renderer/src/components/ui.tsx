@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { Band, CardStatus, CheckResult, Verdict, VerdictSubtype } from '@shared/types'
+
+export function StatusBadge({ status, manual }: { status: CardStatus; manual?: boolean }) {
+  const map: Record<CardStatus, [string, string]> = {
+    queued: ['info', 'queued'],
+    generating: ['info', 'generating…'],
+    ready: ['ok', manual ? 'ready · manual' : 'ready'],
+    needs_attention: ['bad', 'needs attention'],
+    failed: ['bad', 'failed']
+  }
+  const [cls, label] = map[status]
+  return (
+    <span className={`badge ${cls}`}>
+      {status === 'needs_attention' && <span className="bang">!</span>}
+      {label}
+    </span>
+  )
+}
+
+export function VerdictBadge({ verdict, subtype }: { verdict: Verdict; subtype?: VerdictSubtype }) {
+  const cls = verdict === 'correct' ? 'ok' : verdict === 'wrong' ? 'bad' : 'warn'
+  return (
+    <span className={`badge ${cls}`}>
+      {verdict}
+      {subtype && subtype !== 'unsure_checks' && subtype !== 'marker_instruction' ? ` · ${subtype.replace('_', ' ')}` : ''}
+    </span>
+  )
+}
+
+const bandColor = (b: Band) => (b === 'yes' ? 'var(--ok)' : b === 'no' ? 'var(--bad)' : 'var(--warn)')
+
+export function Prob({ r }: { r: CheckResult }) {
+  return (
+    <span className="prob" title={r.band}>
+      <span className="bar">
+        <span style={{ width: `${Math.round(r.p * 100)}%`, background: bandColor(r.band) }} />
+      </span>
+      {r.p.toFixed(2)} <span style={{ color: bandColor(r.band) }}>{r.band}</span>
+    </span>
+  )
+}
+
+export function ErrorNotice({ error }: { error: unknown }) {
+  if (!error) return null
+  return <div className="notice bad">{error instanceof Error ? error.message : String(error)}</div>
+}
+
+export function Panel({ title, children, actions }: { title?: ReactNode; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="panel">
+      {(title || actions) && (
+        <div className="spread" style={{ marginBottom: 8 }}>
+          {title ? <h3 style={{ margin: 0 }}>{title}</h3> : <span />}
+          {actions}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+/** Load async data with reload + error state. */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | undefined; error: unknown; reload: () => void; loading: boolean } {
+  const [data, setData] = useState<T>()
+  const [error, setError] = useState<unknown>()
+  const [loading, setLoading] = useState(true)
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    let live = true
+    setLoading(true)
+    fn()
+      .then((d) => live && (setData(d), setError(undefined)))
+      .catch((e) => live && setError(e))
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, n])
+  const reload = useCallback(() => setN((x) => x + 1), [])
+  return { data, error, reload, loading }
+}
+
+/** Wrap an async action with busy + error state. */
+export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const run = async (...a: A): Promise<R | undefined> => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      return await fn(...a)
+    } catch (e) {
+      setError(e)
+      return undefined
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { run, busy, error, setError }
+}
+
+export const fmtDate = (iso: string) => new Date(iso).toLocaleString()

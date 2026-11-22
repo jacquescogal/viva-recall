@@ -1,0 +1,678 @@
+import { useEffect, useState } from 'react'
+import type { CheckSet } from '@shared/checkSet'
+import type { CheckSetRow, RegressionResult } from '@shared/types'
+import { call, type Returns } from '../api'
+import type { Nav } from '../App'
+import { ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { RepairChat } from './Repair'
+
+const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
+type Tab = (typeof TABS)[number]
+const TAB_LABEL: Record<Tab, string> = {
+  checks: 'Checks',
+  run: 'Run checks',
+  bank: 'Regression bank',
+  edit: 'Edit card',
+  history: 'Mark history',
+  appeals: 'Appeals'
+}
+
+export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; initialTab?: string; nav: Nav; cardsVersion: number }) {
+  const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
+  const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
+  const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
+  const [draft, setDraft] = useState<CheckSet | null>(null)
+  const [repairing, setRepairing] = useState(false)
+  const active = versions.data?.find((v) => v.id === card.data?.active_check_set_id)
+
+  useEffect(() => setDraft(null), [active?.id])
+
+  const toggleManual = useAction(async (on: boolean) => {
+    await call('cards:setManual', id, on)
+    card.reload()
+  })
+  const regenerate = useAction(async () => {
+    await call('cards:regenerate', id)
+    card.reload()
+  })
+  const del = useAction(async () => {
+    await call('cards:delete', id)
+    nav({ name: 'library' })
+  })
+
+  if (card.error) return <ErrorNotice error={card.error} />
+  const c = card.data
+  if (!c) return null
+
+  return (
+    <div>
+      <button className="btn small" onClick={() => nav({ name: 'library' })}>
+        ← Library
+      </button>
+      <h1 style={{ marginTop: 12 }}>{c.question}</h1>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <StatusBadge status={c.status} manual={c.manual_marking} />
+        {active && <span className="badge">checks v{active.version}</span>}
+        <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
+          <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
+          Manual marking (I rate myself)
+        </label>
+        <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
+          Regenerate checks
+        </button>
+        <button className="btn small danger" onClick={() => del.run()}>
+          Delete
+        </button>
+      </div>
+      {(c.status === 'needs_attention' || c.status === 'failed') && !repairing && (
+        <div className="notice bad spread">
+          <span>
+            {c.status === 'needs_attention' && <span className="bang">!</span>} {c.status_reason}
+            <span className="small" style={{ display: 'block', marginTop: 4 }}>
+              This card stays out of study until it&apos;s fixed.
+            </span>
+          </span>
+          <button className="btn primary" onClick={() => setRepairing(true)}>
+            Fix with assistant
+          </button>
+        </div>
+      )}
+      {repairing && (
+        <RepairChat
+          cardId={id}
+          currentChecks={active?.json}
+          onChanged={() => {
+            card.reload()
+            versions.reload()
+          }}
+          onClose={() => setRepairing(false)}
+        />
+      )}
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error} />
+
+      <div className="tabs">
+        {TABS.map((t) => (
+          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+            {TAB_LABEL[t]}
+            {t === 'checks' && draft ? ' •' : ''}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'checks' &&
+        (active ? (
+          <CheckEditor
+            cardId={id}
+            base={active}
+            draft={draft ?? active.json}
+            dirty={!!draft}
+            onDraft={setDraft}
+            onSaved={() => {
+              setDraft(null)
+              versions.reload()
+              card.reload()
+            }}
+          />
+        ) : (
+          <p className="muted">No checks yet.</p>
+        ))}
+      {tab === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
+      {tab === 'bank' && <Bank cardId={id} />}
+      {tab === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
+      {tab === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
+      {tab === 'appeals' && <Appeals cardId={id} nav={nav} />}
+    </div>
+  )
+}
+
+// ---------------- check editor ----------------
+
+type AnyCheck = { id: string; instructions: string; criteria: { true: string; false: string }; why_wrong?: string; grounded?: boolean }
+
+function groupIndex(cs: CheckSet): Record<string, number> {
+  const out: Record<string, number> = {}
+  cs.rule.groups.forEach((g, i) => g.any_of.forEach((id) => (out[id] = i + 1)))
+  return out
+}
+
+function withGroups(cs: CheckSet, idx: Record<string, number>): CheckSet {
+  const nums = [...new Set(cs.key_points.map((k) => idx[k.id] ?? 1))].sort((a, b) => a - b)
+  const groups = nums.map((n) => ({ any_of: cs.key_points.filter((k) => (idx[k.id] ?? 1) === n).map((k) => k.id) }))
+  const min = cs.rule.min_groups && cs.rule.min_groups <= groups.length ? cs.rule.min_groups : undefined
+  return { ...cs, rule: { groups, ...(min ? { min_groups: min } : {}) } }
+}
+
+function nextId(cs: CheckSet, prefix: string) {
+  const ids = new Set([...cs.key_points, ...cs.misconceptions, ...cs.off_target].map((c) => c.id))
+  let i = 1
+  while (ids.has(`${prefix}${i}`)) i++
+  return `${prefix}${i}`
+}
+
+function CheckFields({ c, onChange, onRemove, extra }: { c: AnyCheck; onChange: (c: AnyCheck) => void; onRemove: () => void; extra?: React.ReactNode }) {
+  return (
+    <div className="check">
+      <div className="spread">
+        <span className="mono">{c.id}</span>
+        <div className="row">
+          {extra}
+          <button className="btn small danger" onClick={onRemove}>
+            Remove
+          </button>
+        </div>
+      </div>
+      <label>
+        Question for the marker
+        <input value={c.instructions} onChange={(e) => onChange({ ...c, instructions: e.target.value })} />
+      </label>
+      <div className="grid2" style={{ marginTop: 6 }}>
+        <label>
+          Counts as yes
+          <textarea value={c.criteria.true} onChange={(e) => onChange({ ...c, criteria: { ...c.criteria, true: e.target.value } })} />
+        </label>
+        <label>
+          Counts as no
+          <textarea value={c.criteria.false} onChange={(e) => onChange({ ...c, criteria: { ...c.criteria, false: e.target.value } })} />
+        </label>
+      </div>
+      {c.why_wrong !== undefined && (
+        <label style={{ marginTop: 6 }}>
+          Why it&apos;s wrong (shown to you as feedback)
+          <input value={c.why_wrong} onChange={(e) => onChange({ ...c, why_wrong: e.target.value })} />
+        </label>
+      )}
+    </div>
+  )
+}
+
+export function RegressionTable({ r }: { r: RegressionResult }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Answer</th>
+          <th>Expected</th>
+          <th>Before</th>
+          <th>Now</th>
+        </tr>
+      </thead>
+      <tbody>
+        {r.entries.map((e, i) => (
+          <tr key={i} style={e.agrees ? undefined : { background: 'var(--bad-bg)' }}>
+            <td className="small">
+              {e.entry.answer} <span className="muted">({e.entry.source})</span>
+            </td>
+            <td>{e.entry.expected}</td>
+            <td>{e.previous ?? '—'}</td>
+            <td>
+              <VerdictBadge verdict={e.decision.verdict} subtype={e.decision.subtype} />
+              {!e.agrees && <div className="small" style={{ color: 'var(--bad)' }}>now {e.decision.verdict} (expected {e.entry.expected})</div>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function CheckEditor({
+  cardId,
+  base,
+  draft,
+  dirty,
+  onDraft,
+  onSaved
+}: {
+  cardId: string
+  base: CheckSetRow
+  draft: CheckSet
+  dirty: boolean
+  onDraft: (d: CheckSet | null) => void
+  onSaved: () => void
+}) {
+  const [idx, setIdx] = useState(() => groupIndex(draft))
+  const [blocked, setBlocked] = useState<RegressionResult | null>(null)
+  const [invalid, setInvalid] = useState<string[] | null>(null)
+  useEffect(() => setIdx(groupIndex(draft)), [base.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const update = (next: CheckSet, nextIdx = idx) => {
+    setIdx(nextIdx)
+    onDraft(withGroups(next, nextIdx))
+    setBlocked(null)
+    setInvalid(null)
+  }
+  const save = useAction(async (saveAnyway: boolean) => {
+    const r = await call('checks:save', cardId, withGroups(draft, idx), saveAnyway)
+    if (r.status === 'invalid') setInvalid(r.errors)
+    else if (r.status === 'blocked') setBlocked(r.regression)
+    else {
+      setBlocked(null)
+      onSaved()
+    }
+  })
+
+  const groupCount = Math.max(...Object.values(idx), 1)
+  const set = <K extends 'key_points' | 'misconceptions' | 'off_target'>(k: K, i: number, c: AnyCheck) => {
+    const list = [...draft[k]] as AnyCheck[]
+    list[i] = c
+    update({ ...draft, [k]: list } as CheckSet)
+  }
+  const remove = <K extends 'key_points' | 'misconceptions' | 'off_target'>(k: K, i: number) =>
+    update({ ...draft, [k]: (draft[k] as AnyCheck[]).filter((_, j) => j !== i) } as CheckSet)
+
+  return (
+    <div>
+      <p className="muted small">
+        Version {base.version} by {base.author}
+        {base.fix_type ? ` (${base.fix_type})` : ''}
+        {base.saved_anyway ? ' · saved despite regression failures' : ''}. Each save creates a new version and must keep every regression-bank
+        verdict.
+      </p>
+      <Panel
+        title="Key points (what counts as correct)"
+        actions={
+          <button
+            className="btn small"
+            onClick={() => {
+              const nid = nextId(draft, 'kp')
+              update(
+                { ...draft, key_points: [...draft.key_points, { id: nid, instructions: 'Does `learner_answer` say …?', criteria: { true: '', false: '' }, grounded: true }] },
+                { ...idx, [nid]: groupCount + 1 }
+              )
+            }}
+          >
+            + Key point
+          </button>
+        }
+      >
+        <p className="small muted">
+          Key points with the same group number are alternatives: the group passes if any one of them passes.
+        </p>
+        {draft.key_points.map((k, i) => (
+          <CheckFields
+            key={k.id}
+            c={k}
+            onChange={(c) => set('key_points', i, c)}
+            onRemove={() => remove('key_points', i)}
+            extra={
+              <label style={{ flexDirection: 'row', alignItems: 'center' }}>
+                group
+                <select value={idx[k.id] ?? 1} onChange={(e) => update(draft, { ...idx, [k.id]: Number(e.target.value) })}>
+                  {Array.from({ length: groupCount + 1 }, (_, n) => (
+                    <option key={n + 1} value={n + 1}>
+                      {n + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+          />
+        ))}
+        <label style={{ flexDirection: 'row', alignItems: 'center' }}>
+          Groups needed:
+          <select
+            value={draft.rule.min_groups ?? 0}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              const { min_groups: _, ...rest } = draft.rule
+              update({ ...draft, rule: v ? { ...rest, min_groups: v } : rest })
+            }}
+          >
+            <option value={0}>all</option>
+            {Array.from({ length: Math.max(0, draft.rule.groups.length - 1) }, (_, n) => (
+              <option key={n + 1} value={n + 1}>
+                any {n + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Panel>
+      <Panel
+        title="Misconceptions (what counts as wrong)"
+        actions={
+          <button
+            className="btn small"
+            onClick={() =>
+              update({
+                ...draft,
+                misconceptions: [...draft.misconceptions, { id: nextId(draft, 'mc'), instructions: 'Does `learner_answer` claim …?', criteria: { true: '', false: '' }, why_wrong: '' }]
+              })
+            }
+          >
+            + Misconception
+          </button>
+        }
+      >
+        {draft.misconceptions.length === 0 && <p className="muted small">None.</p>}
+        {draft.misconceptions.map((m, i) => (
+          <CheckFields key={m.id} c={m} onChange={(c) => set('misconceptions', i, c)} onRemove={() => remove('misconceptions', i)} />
+        ))}
+      </Panel>
+      <Panel
+        title="Off-target"
+        actions={
+          draft.off_target.length < 2 && (
+            <button
+              className="btn small"
+              onClick={() =>
+                update({ ...draft, off_target: [...draft.off_target, { id: nextId(draft, 'ot'), instructions: 'Is `learner_answer` mainly about …?', criteria: { true: '', false: '' } }] })
+              }
+            >
+              + Off-target
+            </button>
+          )
+        }
+      >
+        {draft.off_target.length === 0 && <p className="muted small">None.</p>}
+        {draft.off_target.map((o, i) => (
+          <CheckFields key={o.id} c={o} onChange={(c) => set('off_target', i, c)} onRemove={() => remove('off_target', i)} />
+        ))}
+      </Panel>
+      {draft.quality_warnings.length > 0 && (
+        <div className="notice warn">Generator warnings: {draft.quality_warnings.join('; ')}</div>
+      )}
+      {invalid && (
+        <div className="notice bad">
+          Not saved:
+          <ul>
+            {invalid.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {blocked && (
+        <Panel title="Regression gate failed">
+          <p className="small">These settled answers would change verdict. Revise the edit, or save anyway (recorded on the version).</p>
+          <RegressionTable r={blocked} />
+          <button className="btn danger" style={{ marginTop: 10 }} disabled={save.busy} onClick={() => save.run(true)}>
+            Save anyway
+          </button>
+        </Panel>
+      )}
+      <ErrorNotice error={save.error} />
+      <div className="row">
+        <button className="btn primary" disabled={!dirty || save.busy} onClick={() => save.run(false)}>
+          {save.busy ? 'Running regression bank…' : 'Save as new version'}
+        </button>
+        {dirty && (
+          <button className="btn" onClick={() => onDraft(null)}>
+            Discard changes
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---------------- run checks ----------------
+
+function RunChecks({ cardId, draft, activeVersion }: { cardId: string; draft: CheckSet | null; activeVersion?: number }) {
+  const [answer, setAnswer] = useState('')
+  const [useDraft, setUseDraft] = useState(!!draft)
+  const run = useAction(() => call('checks:run', cardId, useDraft && draft ? draft : null, answer))
+  const [res, setRes] = useState<Returns<'checks:run'> | null>(null)
+
+  return (
+    <div>
+      <Panel>
+        <p className="muted small">Marks a sample answer and shows every check. Nothing is saved and your schedule is not touched.</p>
+        <textarea style={{ width: '100%' }} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type a sample answer…" />
+        <div className="row" style={{ marginTop: 8 }}>
+          {draft && (
+            <select value={useDraft ? 'draft' : 'active'} onChange={(e) => setUseDraft(e.target.value === 'draft')}>
+              <option value="draft">Unsaved draft</option>
+              <option value="active">Active version (v{activeVersion})</option>
+            </select>
+          )}
+          <button className="btn primary" disabled={run.busy} onClick={async () => setRes((await run.run()) ?? null)}>
+            {run.busy ? 'Marking…' : 'Run checks'}
+          </button>
+        </div>
+        <ErrorNotice error={run.error} />
+      </Panel>
+      {res && (
+        <Panel title={<>Verdict: <VerdictBadge verdict={res.decision.verdict} subtype={res.decision.subtype} /></>}>
+          {!res.calibrated && <div className="notice warn small">Uncalibrated: using default thresholds 0.7 / 0.3.</div>}
+          {res.decision.reason && <p>{res.decision.reason}</p>}
+          <table>
+            <tbody>
+              {Object.entries(res.results).map(([cid, r]) => (
+                <tr key={cid}>
+                  <td className="mono" style={{ width: 140 }}>
+                    {cid}
+                  </td>
+                  <td>
+                    <Prob r={r} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+// ---------------- bank ----------------
+
+function Bank({ cardId }: { cardId: string }) {
+  const bank = useAsync(() => call('checks:bank', cardId), [cardId])
+  const [answer, setAnswer] = useState('')
+  const [expected, setExpected] = useState<'correct' | 'wrong'>('correct')
+  const add = useAction(async () => {
+    await call('checks:addBank', cardId, answer, expected)
+    setAnswer('')
+    bank.reload()
+  })
+  const del = useAction(async (eid: string) => {
+    await call('checks:deleteBank', eid)
+    bank.reload()
+  })
+  return (
+    <div>
+      <Panel title="Settled answers">
+        <p className="muted small">Every check edit is tested against these. An edit that flips any of them is blocked.</p>
+        <table>
+          <tbody>
+            {bank.data?.map((b) => (
+              <tr key={b.id}>
+                <td>{b.answer}</td>
+                <td>
+                  <span className={`badge ${b.expected_verdict === 'correct' ? 'ok' : 'bad'}`}>{b.expected_verdict}</span>
+                </td>
+                <td className="small muted">{b.source}</td>
+                <td>
+                  {b.source === 'user' && (
+                    <button className="btn small" onClick={() => del.run(b.id)}>
+                      Remove
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      <Panel title="Add an answer">
+        <div className="row">
+          <input className="grow" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="e.g. loans cost more so folks buy less" />
+          <select value={expected} onChange={(e) => setExpected(e.target.value as 'correct' | 'wrong')}>
+            <option value="correct">should be correct</option>
+            <option value="wrong">should be wrong</option>
+          </select>
+          <button className="btn" disabled={!answer.trim() || add.busy} onClick={() => add.run()}>
+            Add
+          </button>
+        </div>
+        <ErrorNotice error={add.error || del.error} />
+      </Panel>
+    </div>
+  )
+}
+
+// ---------------- edit card ----------------
+
+function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'cards:get'>>; hasSchedule: boolean; onSaved: () => void }) {
+  const [q, setQ] = useState(card.question)
+  const [a, setA] = useState(card.answer)
+  const [keep, setKeep] = useState(true)
+  const save = useAction(async () => {
+    await call('cards:editText', card.id, q, a, keep)
+    onSaved()
+  })
+  const changed = q !== card.question || a !== card.answer
+  return (
+    <Panel>
+      <div className="col">
+        <label>
+          Question
+          <textarea value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <label>
+          Answer
+          <textarea value={a} onChange={(e) => setA(e.target.value)} />
+        </label>
+        {hasSchedule && (
+          <div className="row">
+            <label style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <input type="radio" checked={keep} onChange={() => setKeep(true)} /> Keep schedule
+            </label>
+            <label style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <input type="radio" checked={!keep} onChange={() => setKeep(false)} /> Reset schedule
+            </label>
+          </div>
+        )}
+        <p className="small muted">Saving regenerates the checks as a new version.</p>
+        <ErrorNotice error={save.error} />
+        <div>
+          <button className="btn primary" disabled={!changed || save.busy} onClick={() => save.run()}>
+            Save and regenerate
+          </button>
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
+// ---------------- history ----------------
+
+function History({ cardId, versions, nav }: { cardId: string; versions: CheckSetRow[]; nav: Nav }) {
+  const marks = useAsync(() => call('history:marks', cardId), [cardId])
+  const log = useAsync(() => call('history:log', cardId), [cardId])
+  const vnum = (id: string) => versions.find((v) => v.id === id)?.version
+  const ids = [...new Set(marks.data?.flatMap((m) => Object.keys(m.results)) ?? [])]
+  const dispute = useAction(async (markId: string) => {
+    const a = await call('appeals:open', markId)
+    nav({ name: 'appeal', appealId: a.id, back: { name: 'card', id: cardId, tab: 'history' } })
+  })
+
+  return (
+    <div>
+      <Panel title="Marks">
+        <ErrorNotice error={marks.error || dispute.error} />
+        {marks.data?.length === 0 && <p className="muted">No marks yet.</p>}
+        {marks.data && marks.data.length > 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Answer</th>
+                  <th>Verdict</th>
+                  <th>Checks</th>
+                  {ids.map((i) => (
+                    <th key={i} className="mono">
+                      {i}
+                    </th>
+                  ))}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {marks.data.map((m) => (
+                  <tr key={m.id}>
+                    <td className="small">{fmtDate(m.created_at)}</td>
+                    <td className="small">{m.learner_answer}</td>
+                    <td>
+                      <VerdictBadge verdict={m.verdict} subtype={m.subtype} />
+                      {m.overridden && <div className="badge warn">overridden</div>}
+                      {m.suspect && <div className="badge warn">suspect: question changed</div>}
+                    </td>
+                    <td>v{vnum(m.check_set_id)}</td>
+                    {ids.map((i) => (
+                      <td key={i}>{m.results[i] ? <Prob r={m.results[i]} /> : <span className="muted">—</span>}</td>
+                    ))}
+                    <td>
+                      <button className="btn small" onClick={() => dispute.run(m.id)}>
+                        Dispute
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+      <Panel title="Review log">
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Rating</th>
+              <th>Source</th>
+              <th>Due after</th>
+            </tr>
+          </thead>
+          <tbody>
+            {log.data?.map((l) => (
+              <tr key={l.id} style={l.superseded_by ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}>
+                <td className="small">{fmtDate(l.reviewed_at)}</td>
+                <td>{['', 'Again', 'Hard', 'Good', 'Easy'][l.rating]}</td>
+                <td className="small">{l.source}</td>
+                <td className="small">{fmtDate((l.state_after as { due: string }).due)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </div>
+  )
+}
+
+function Appeals({ cardId, nav }: { cardId: string; nav: Nav }) {
+  const appeals = useAsync(() => call('history:appeals', cardId), [cardId])
+  if (!appeals.data?.length) return <p className="muted">No appeals.</p>
+  return (
+    <Panel>
+      <table>
+        <thead>
+          <tr>
+            <th>Opened</th>
+            <th>Outcome</th>
+            <th>Explanation</th>
+            <th>Checks</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {appeals.data.map((a) => (
+            <tr key={a.id}>
+              <td className="small">{fmtDate(a.created_at)}</td>
+              <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">open</span>}</td>
+              <td className="small">{a.proposal?.explanation}</td>
+              <td className="small">{a.new_check_set_id ? 'new version' : '—'}</td>
+              <td>
+                <button className="btn small" onClick={() => nav({ name: 'appeal', appealId: a.id, back: { name: 'card', id: cardId, tab: 'appeals' } })}>
+                  {a.closed_at ? 'Transcript' : 'Continue'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  )
+}

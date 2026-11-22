@@ -1,0 +1,108 @@
+import type { ConnectionTestResult, MarkerProfile } from '@shared/types'
+import { ConfigStore, type Cipher } from './config'
+import { openDatabase } from './db/connection'
+import { Repo } from './db/repo'
+import { Scheduler } from './domain/scheduler'
+import { makeLlmClient, type LlmClient } from './llm/llm'
+import { JevMarker } from './marker/jev'
+import { LayaMarker } from './marker/laya'
+import type { Marker } from './marker/marker'
+import { AppealService } from './services/appeals'
+import { CalibrationService } from './services/calibration'
+import { CardService } from './services/cards'
+import { GenerationQueue } from './services/generation'
+import { MarkingService } from './services/marking'
+import { RepairService } from './services/repair'
+import { StudyService } from './services/study'
+
+/** Wires every main-process service together. */
+export class AppContext {
+  readonly repo: Repo
+  readonly config: ConfigStore
+  readonly scheduler: Scheduler
+  readonly marking: MarkingService
+  readonly queue: GenerationQueue
+  readonly cards: CardService
+  readonly study: StudyService
+  readonly appeals: AppealService
+  readonly calibration: CalibrationService
+  readonly repair: RepairService
+  private markerCache?: { key: string; marker: Marker }
+
+  constructor(opts: { dbFile: string; fixturesFile: string; cipher: Cipher; onCardChanged: (id: string) => void }) {
+    this.repo = new Repo(openDatabase(opts.dbFile))
+    this.config = new ConfigStore(this.repo, opts.cipher)
+    this.scheduler = new Scheduler(this.repo)
+    this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
+    this.queue = new GenerationQueue({
+      repo: this.repo,
+      scheduler: this.scheduler,
+      marking: this.marking,
+      llm: () => this.llm('generator'),
+      concurrency: () => this.config.get().generationConcurrency,
+      onChange: opts.onCardChanged
+    })
+    this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler)
+    this.study = new StudyService(this.repo, this.marking, this.scheduler)
+    this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
+    this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
+    this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking)
+  }
+
+  start(): void {
+    if (this.config.get().setupComplete) this.queue.start()
+  }
+
+  marker(): Marker {
+    const m = this.config.get().marker
+    const key = m.kind === 'jev' ? (this.config.getKey('marker') ?? '') : ''
+    const cacheKey = JSON.stringify([m.kind, m.jevModel, m.layaUrl, m.layaModel, key])
+    if (this.markerCache?.key === cacheKey) return this.markerCache.marker
+    const marker = m.kind === 'jev' ? new JevMarker(key, m.jevModel) : new LayaMarker(m.layaUrl, m.layaModel)
+    this.markerCache = { key: cacheKey, marker }
+    return marker
+  }
+
+  async activeProfile(): Promise<MarkerProfile | undefined> {
+    const marker = this.marker()
+    return this.repo.findMarkerProfile(marker.kind, await marker.modelVersion())
+  }
+
+  llm(agent: 'generator' | 'appeal'): LlmClient {
+    const { cfg, key } = this.config.agent(agent)
+    if (!cfg.model) throw new Error(`No model configured for the ${agent} agent`)
+    return makeLlmClient(cfg, key)
+  }
+
+  async testConnections(): Promise<ConnectionTestResult[]> {
+    const results: ConnectionTestResult[] = []
+    try {
+      const marker = this.marker()
+      const version = await marker.modelVersion()
+      const p = await marker.noul(
+        { question: 'What colour is the sky on a clear day?', learner_answer: 'Blue.' },
+        { t: { instructions: 'Does `learner_answer` name a colour?', criteria: { true: 'A colour is named.', false: 'No colour is named.' } } }
+      )
+      results.push({ target: 'marker', ok: true, message: `${marker.kind} ${version} answered (p=${p.t.toFixed(2)})` })
+    } catch (e) {
+      results.push({ target: 'marker', ok: false, message: (e as Error).message })
+    }
+    const agents: ('generator' | 'appeal')[] = this.config.get().shareAgentConfig ? ['generator'] : ['generator', 'appeal']
+    for (const a of agents) {
+      try {
+        const reply = await this.llm(a).chat([{ role: 'user', content: 'Reply with the single word OK.' }], {
+          // No token limit: OpenAI reasoning models reject max_tokens and can spend a small budget entirely on reasoning.
+          system: 'You are a connection test.'
+        })
+        results.push({ target: a, ok: true, message: `replied: ${reply.trim().slice(0, 40)}` })
+      } catch (e) {
+        results.push({ target: a, ok: false, message: (e as Error).message })
+      }
+    }
+    if (this.config.get().shareAgentConfig) {
+      const g = results.find((r) => r.target === 'generator')!
+      results.push({ ...g, target: 'appeal', message: `${g.message} (shared settings)` })
+    }
+    return results
+  }
+}

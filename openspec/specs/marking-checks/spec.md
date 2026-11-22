@@ -1,0 +1,108 @@
+# marking-checks
+
+## Purpose
+
+The versioned check-set format (key points with any-of groups, misconceptions, off-target checks, rule, test answers, warnings), the regression bank and Run checks.
+
+## Requirements
+
+### Requirement: Check set schema
+Each card's checks SHALL be stored as a versioned check set containing:
+- `key_points`: 1–6 checks that together define a correct answer
+- `misconceptions`: 0–4 checks, each with a `why_wrong` feedback sentence
+- `off_target`: 0–2 checks
+- a `rule`
+- `test_answers`: 3–5 entries
+
+Each check SHALL have:
+- an `id`
+- `instructions`: one yes/no question about `learner_answer`
+- `criteria.true` and `criteria.false`: concrete situations
+
+#### Scenario: Valid check set
+- **WHEN** a generated check set is validated
+- **THEN** it is accepted only if every field above is present and well-formed
+
+### Requirement: Rule with any-of groups
+The rule SHALL be a list of groups. Each group SHALL list one or more key-point IDs, and a group passes when ANY of its checks pass. The rule SHALL also have a `min_groups` count (default: all groups). An answer meets the rule when at least `min_groups` groups pass. Every key point SHALL belong to exactly one group.
+
+#### Scenario: Alternative check satisfies a group
+- **WHEN** the rule is `[{any_of:[kp1]}, {any_of:[kp2a, kp2b]}]` and the answer passes kp1 and kp2b
+- **THEN** the rule is met
+
+#### Scenario: Any 2 of 3
+- **WHEN** the rule has three single-check groups with `min_groups: 2` and the answer passes two of them
+- **THEN** the rule is met
+
+### Requirement: Accuracy warnings
+The generator SHALL report a likely factual error in the user's answer as an `accuracy_warnings` entry that states the error and the likely correct fact. It SHALL NOT change the checks to match its own view; the user's answer stays the authority until the user changes it.
+
+#### Scenario: Wrong answer key
+- **WHEN** the card asks "Is Pluto a planet?" with the answer "Yes"
+- **THEN** the checks still treat "Pluto is a planet" as correct, and `accuracy_warnings` notes that Pluto has been classified as a dwarf planet since 2006
+
+### Requirement: Generator grounds checks in the user's answer
+The check generator SHALL write checks from the card's question and the user's answer. Every key point SHALL be stated in, or follow directly from, the user's answer. Checks SHALL follow these writing rules:
+- one judgment per check
+- no negations
+- no counting
+- no references to other checks or to "the answer key"
+- `true` criteria SHALL say that any wording is fine and give an example paraphrase
+- `false` criteria SHALL describe a specific near-miss
+
+#### Scenario: Key point outside the user's answer
+- **WHEN** validation finds a key point the generator flagged as not grounded in the user's answer
+- **THEN** the check set is rejected and regenerated
+
+### Requirement: Generator output validation and repair
+The system SHALL validate generator output against the schema and check that every ID in the rule refers to an existing key point. On failure it SHALL retry once, sending the validation errors back to the generator.
+
+#### Scenario: Rule references a missing ID
+- **WHEN** the rule references `kp4` but there is no such key point
+- **THEN** validation fails and the generator is asked to repair its output once
+
+### Requirement: Seeded test answers
+Each check set SHALL include 3–5 test answers, each with its expected verdict. They SHALL include at least one correct answer worded differently from the key points and one answer containing a misconception. They SHALL include an incomplete answer only when a correct answer needs two or more rule groups; a single-fact card has nothing to leave out. Seeded test answers SHALL become the first entries in the card's regression bank.
+
+#### Scenario: Single-fact card
+- **WHEN** a generated check set has one rule group and no incomplete test answer
+- **THEN** it passes validation
+
+#### Scenario: Seeding the bank
+- **WHEN** a check set is generated and validated
+- **THEN** its test answers are stored as regression-bank entries with source `seeded`
+
+### Requirement: Check versioning
+Every change to a card's checks or rule SHALL create a new, immutable check-set version. The version records its parent version, author (`generator`, `user`, or `appeal_agent`), and `fix_type` if there is one. The card SHALL point to its active version.
+
+#### Scenario: User edits a check
+- **WHEN** the user saves an edited `criteria.true` on kp2
+- **THEN** a new version is created with author `user`, the previous version is kept, and the card points to the new version
+
+### Requirement: Regression bank gate
+Before a new check-set version becomes active, the system SHALL mark every regression-bank entry for that card with the new version. It SHALL show each entry whose verdict changed. If any entry now disagrees with its expected verdict, the system SHALL block activation unless the user explicitly chooses "Save anyway". Saving anyway SHALL be recorded on the version.
+
+#### Scenario: Edit lets a misconception through
+- **WHEN** an edit causes the seeded misconception answer to be marked `correct`
+- **THEN** the diff shows "misconception-1: now correct (expected wrong)" and the version is not activated unless the user chooses Save anyway
+
+#### Scenario: Clean edit
+- **WHEN** every regression-bank entry keeps its expected verdict under the new version
+- **THEN** the new version becomes active
+
+### Requirement: Viewing and editing checks
+The system SHALL show a card's checks, rule, and regression bank, and SHALL let the user:
+- edit, add, or remove checks
+- move key points between any-of groups
+- add a regression-bank entry with an expected verdict
+
+#### Scenario: Add a bank entry
+- **WHEN** the user adds the answer "loans cost more so folks buy less" with expected verdict `correct`
+- **THEN** the entry is stored with source `user` and is included in future regression runs
+
+### Requirement: Run checks tool
+The system SHALL provide a Run checks action that marks any sample answer against a chosen check-set version (active or draft). It SHALL show each check's probability, band, the rule outcome, and the final verdict. Run checks SHALL NOT change any FSRS state or mark history.
+
+#### Scenario: Preview a draft
+- **WHEN** the user runs checks on a sample answer against an unsaved draft
+- **THEN** per-check probabilities and the resulting verdict are shown and nothing is saved

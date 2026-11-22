@@ -1,0 +1,509 @@
+import { randomUUID } from 'node:crypto'
+import type { CheckSet } from '@shared/checkSet'
+import type {
+  AppealProposal,
+  AppealRow,
+  Author,
+  BankEntry,
+  BankSource,
+  CalibrationReport,
+  Card,
+  CardStatus,
+  ChatMessage,
+  CheckResult,
+  CheckSetRow,
+  Deck,
+  FixType,
+  Grade,
+  MarkerKind,
+  MarkerProfile,
+  MarkRow,
+  RatingSource,
+  RegressionResult,
+  RepairAction,
+  RepairOption,
+  RepairSession,
+  ReviewLogRow,
+  Verdict,
+  VerdictSubtype
+} from '@shared/types'
+import type { DB } from './connection'
+
+const now = () => new Date().toISOString()
+const id = () => randomUUID()
+const bool = (v: unknown) => v === 1 || v === true
+
+/** Repository over the SQLite schema. All JSON columns are (de)serialized here. */
+export class Repo {
+  constructor(readonly db: DB) {}
+
+  tx<T>(fn: () => T): T {
+    return this.db.transaction(fn)()
+  }
+
+  // ---------- decks ----------
+  createDeck(name: string): Deck {
+    const d: Deck = { id: id(), name, created_at: now() }
+    this.db.prepare('INSERT INTO decks (id, name, created_at) VALUES (@id, @name, @created_at)').run(d)
+    return d
+  }
+  listDecks(): Deck[] {
+    return this.db.prepare('SELECT * FROM decks ORDER BY name').all() as Deck[]
+  }
+  renameDeck(deckId: string, name: string): void {
+    this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(name, deckId)
+  }
+
+  // ---------- cards ----------
+  private card(r: any): Card {
+    return { ...r, manual_marking: bool(r.manual_marking) }
+  }
+  createCard(deckId: string, question: string, answer: string): Card {
+    const t = now()
+    const c = { id: id(), deck_id: deckId, question, answer, status: 'queued', created_at: t, updated_at: t }
+    this.db
+      .prepare(
+        `INSERT INTO cards (id, deck_id, question, answer, status, created_at, updated_at)
+         VALUES (@id, @deck_id, @question, @answer, @status, @created_at, @updated_at)`
+      )
+      .run(c)
+    return this.getCard(c.id)!
+  }
+  getCard(cardId: string): Card | undefined {
+    const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
+    return r ? this.card(r) : undefined
+  }
+  listCards(deckId?: string): Card[] {
+    const rows = deckId
+      ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
+      : this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+    return rows.map((r) => this.card(r))
+  }
+  listCardsSince(since: string): Card[] {
+    return this.db
+      .prepare('SELECT * FROM cards WHERE created_at >= ? OR updated_at >= ? ORDER BY created_at')
+      .all(since, since)
+      .map((r) => this.card(r))
+  }
+  setCardStatus(cardId: string, status: CardStatus, reason: string | null = null): void {
+    this.db
+      .prepare('UPDATE cards SET status = ?, status_reason = ?, updated_at = ? WHERE id = ?')
+      .run(status, reason, now(), cardId)
+  }
+  updateCardText(cardId: string, question: string, answer: string): void {
+    this.db
+      .prepare('UPDATE cards SET question = ?, answer = ?, updated_at = ? WHERE id = ?')
+      .run(question, answer, now(), cardId)
+  }
+  setManualMarking(cardId: string, manual: boolean): void {
+    this.db.prepare('UPDATE cards SET manual_marking = ?, updated_at = ? WHERE id = ?').run(manual ? 1 : 0, now(), cardId)
+  }
+  setActiveCheckSet(cardId: string, checkSetId: string): void {
+    this.db.prepare('UPDATE cards SET active_check_set_id = ?, updated_at = ? WHERE id = ?').run(checkSetId, now(), cardId)
+  }
+  deleteCard(cardId: string): void {
+    this.tx(() => {
+      // marks/appeals/check_sets reference each other; delete children explicitly in dependency order.
+      this.db.prepare('UPDATE cards SET active_check_set_id = NULL WHERE id = ?').run(cardId)
+      this.db.prepare('DELETE FROM review_log WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM repair_sessions WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM appeals WHERE mark_id IN (SELECT id FROM marks WHERE card_id = ?)').run(cardId)
+      this.db.prepare('DELETE FROM marks WHERE card_id = ?').run(cardId)
+      this.db.prepare('UPDATE check_sets SET parent_id = NULL WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM check_sets WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM cards WHERE id = ?').run(cardId)
+    })
+  }
+
+  // ---------- check sets (immutable) ----------
+  private checkSet(r: any): CheckSetRow {
+    return {
+      ...r,
+      json: JSON.parse(r.json),
+      markability_passed: r.markability_passed === null ? null : bool(r.markability_passed),
+      markability: r.markability_json ? JSON.parse(r.markability_json) : null,
+      saved_anyway: bool(r.saved_anyway)
+    }
+  }
+  insertCheckSet(input: {
+    card_id: string
+    parent_id: string | null
+    author: Author
+    fix_type?: CheckSetRow['fix_type']
+    prompt_version?: string | null
+    json: CheckSet
+    saved_anyway?: boolean
+  }): CheckSetRow {
+    const version =
+      ((this.db.prepare('SELECT MAX(version) v FROM check_sets WHERE card_id = ?').get(input.card_id) as any)?.v ?? 0) + 1
+    const row = {
+      id: id(),
+      card_id: input.card_id,
+      parent_id: input.parent_id,
+      version,
+      author: input.author,
+      fix_type: input.fix_type ?? null,
+      prompt_version: input.prompt_version ?? null,
+      json: JSON.stringify(input.json),
+      saved_anyway: input.saved_anyway ? 1 : 0,
+      created_at: now()
+    }
+    this.db
+      .prepare(
+        `INSERT INTO check_sets (id, card_id, parent_id, version, author, fix_type, prompt_version, json, saved_anyway, created_at)
+         VALUES (@id, @card_id, @parent_id, @version, @author, @fix_type, @prompt_version, @json, @saved_anyway, @created_at)`
+      )
+      .run(row)
+    return this.getCheckSet(row.id)!
+  }
+  /** The only mutable field: the markability verdict computed after insert. */
+  setMarkability(checkSetId: string, passed: boolean, run?: RegressionResult): void {
+    this.db
+      .prepare('UPDATE check_sets SET markability_passed = ?, markability_json = COALESCE(?, markability_json) WHERE id = ?')
+      .run(passed ? 1 : 0, run ? JSON.stringify(run) : null, checkSetId)
+  }
+  getCheckSet(checkSetId: string): CheckSetRow | undefined {
+    const r = this.db.prepare('SELECT * FROM check_sets WHERE id = ?').get(checkSetId)
+    return r ? this.checkSet(r) : undefined
+  }
+  listCheckSets(cardId: string): CheckSetRow[] {
+    return this.db
+      .prepare('SELECT * FROM check_sets WHERE card_id = ? ORDER BY version DESC')
+      .all(cardId)
+      .map((r) => this.checkSet(r))
+  }
+  activeCheckSet(cardId: string): CheckSetRow | undefined {
+    const c = this.getCard(cardId)
+    return c?.active_check_set_id ? this.getCheckSet(c.active_check_set_id) : undefined
+  }
+
+  // ---------- regression bank ----------
+  addBankEntry(cardId: string, answer: string, expected: 'correct' | 'wrong', source: BankSource): BankEntry {
+    const e: BankEntry = { id: id(), card_id: cardId, answer, expected_verdict: expected, source, created_at: now() }
+    this.db
+      .prepare(
+        `INSERT INTO bank_entries (id, card_id, answer, expected_verdict, source, created_at)
+         VALUES (@id, @card_id, @answer, @expected_verdict, @source, @created_at)`
+      )
+      .run(e)
+    return e
+  }
+  listBank(cardId: string): BankEntry[] {
+    return this.db.prepare('SELECT * FROM bank_entries WHERE card_id = ? ORDER BY created_at').all(cardId) as BankEntry[]
+  }
+  listAllUserBank(): BankEntry[] {
+    return this.db.prepare("SELECT * FROM bank_entries WHERE source IN ('user','appeal')").all() as BankEntry[]
+  }
+  deleteBankEntry(entryId: string): void {
+    this.db.prepare('DELETE FROM bank_entries WHERE id = ?').run(entryId)
+  }
+  replaceSeededBank(cardId: string, entries: { answer: string; expected: 'correct' | 'wrong' }[]): void {
+    this.tx(() => {
+      this.db.prepare("DELETE FROM bank_entries WHERE card_id = ? AND source = 'seeded'").run(cardId)
+      for (const e of entries) this.addBankEntry(cardId, e.answer, e.expected, 'seeded')
+    })
+  }
+
+  // ---------- marker profiles ----------
+  private profile(r: any): MarkerProfile {
+    return { ...r, report: JSON.parse(r.report_json) }
+  }
+  saveMarkerProfile(marker: MarkerKind, modelVersion: string, report: CalibrationReport): MarkerProfile {
+    const row = {
+      id: id(),
+      marker,
+      model_version: modelVersion,
+      t_yes: report.t_yes,
+      t_no: report.t_no,
+      calibrated_at: now(),
+      report_json: JSON.stringify(report)
+    }
+    this.db
+      .prepare(
+        `INSERT INTO marker_profiles (id, marker, model_version, t_yes, t_no, calibrated_at, report_json)
+         VALUES (@id, @marker, @model_version, @t_yes, @t_no, @calibrated_at, @report_json)`
+      )
+      .run(row)
+    return this.profile(row)
+  }
+  /** Latest calibrated profile for (marker, model version), if any. */
+  findMarkerProfile(marker: MarkerKind, modelVersion: string): MarkerProfile | undefined {
+    const r = this.db
+      .prepare('SELECT * FROM marker_profiles WHERE marker = ? AND model_version = ? ORDER BY calibrated_at DESC LIMIT 1')
+      .get(marker, modelVersion)
+    return r ? this.profile(r) : undefined
+  }
+  listMarkerProfiles(): MarkerProfile[] {
+    return this.db.prepare('SELECT * FROM marker_profiles ORDER BY calibrated_at DESC').all().map((r) => this.profile(r))
+  }
+
+  // ---------- marks ----------
+  private mark(r: any): MarkRow {
+    return { ...r, results: JSON.parse(r.results_json), overridden: bool(r.overridden), suspect: bool(r.suspect) }
+  }
+  insertMark(m: {
+    card_id: string
+    check_set_id: string
+    marker_profile_id: string
+    learner_answer: string
+    results: Record<string, CheckResult>
+    verdict: Verdict
+    subtype: VerdictSubtype
+    reason: string
+  }): MarkRow {
+    const row = { id: id(), ...m, results_json: JSON.stringify(m.results), created_at: now() }
+    this.db
+      .prepare(
+        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at)
+         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at)`
+      )
+      .run(row)
+    return this.getMark(row.id)!
+  }
+  getMark(markId: string): MarkRow | undefined {
+    const r = this.db.prepare('SELECT * FROM marks WHERE id = ?').get(markId)
+    return r ? this.mark(r) : undefined
+  }
+  listMarks(cardId: string): MarkRow[] {
+    return this.db
+      .prepare('SELECT * FROM marks WHERE card_id = ? ORDER BY created_at DESC')
+      .all(cardId)
+      .map((r) => this.mark(r))
+  }
+  setMarkOverridden(markId: string): void {
+    this.db.prepare('UPDATE marks SET overridden = 1 WHERE id = ?').run(markId)
+  }
+  flagMarksSuspect(cardId: string, before: string): void {
+    this.db.prepare('UPDATE marks SET suspect = 1 WHERE card_id = ? AND created_at <= ?').run(cardId, before)
+  }
+
+  // ---------- FSRS state + review log ----------
+  getFsrsState(cardId: string): { state: unknown; due_at: string } | undefined {
+    const r = this.db.prepare('SELECT state_json, due_at FROM fsrs_cards WHERE card_id = ?').get(cardId) as any
+    return r ? { state: JSON.parse(r.state_json), due_at: r.due_at } : undefined
+  }
+  setFsrsState(cardId: string, state: unknown, dueAt: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO fsrs_cards (card_id, state_json, due_at) VALUES (?, ?, ?)
+         ON CONFLICT(card_id) DO UPDATE SET state_json = excluded.state_json, due_at = excluded.due_at`
+      )
+      .run(cardId, JSON.stringify(state), dueAt)
+  }
+  deleteFsrsState(cardId: string): void {
+    this.db.prepare('DELETE FROM fsrs_cards WHERE card_id = ?').run(cardId)
+  }
+  private log(r: any): ReviewLogRow {
+    return { ...r, state_before: JSON.parse(r.state_before_json), state_after: JSON.parse(r.state_after_json) }
+  }
+  appendReviewLog(e: {
+    card_id: string
+    mark_id: string | null
+    rating: Grade
+    source: RatingSource
+    state_before: unknown
+    state_after: unknown
+    reviewed_at: string
+  }): ReviewLogRow {
+    const row = {
+      id: id(),
+      ...e,
+      state_before_json: JSON.stringify(e.state_before),
+      state_after_json: JSON.stringify(e.state_after)
+    }
+    this.db
+      .prepare(
+        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at)
+         VALUES (@id, @card_id, @mark_id, @rating, @source, @state_before_json, @state_after_json, @reviewed_at)`
+      )
+      .run(row)
+    return this.getReviewLog(row.id)!
+  }
+  getReviewLog(logId: string): ReviewLogRow | undefined {
+    const r = this.db.prepare('SELECT * FROM review_log WHERE id = ?').get(logId)
+    return r ? this.log(r) : undefined
+  }
+  findReviewLogByMark(markId: string): ReviewLogRow | undefined {
+    const r = this.db.prepare('SELECT * FROM review_log WHERE mark_id = ? AND superseded_by IS NULL').get(markId)
+    return r ? this.log(r) : undefined
+  }
+  listReviewLog(cardId: string, includeSuperseded = false): ReviewLogRow[] {
+    const sql = includeSuperseded
+      ? 'SELECT * FROM review_log WHERE card_id = ? ORDER BY reviewed_at, rowid'
+      : 'SELECT * FROM review_log WHERE card_id = ? AND superseded_by IS NULL ORDER BY reviewed_at, rowid'
+    return this.db.prepare(sql).all(cardId).map((r) => this.log(r))
+  }
+  supersede(logId: string, replacementId: string): void {
+    this.db.prepare('UPDATE review_log SET superseded_by = ? WHERE id = ?').run(replacementId, logId)
+  }
+  updateLogStates(logId: string, before: unknown, after: unknown): void {
+    this.db
+      .prepare('UPDATE review_log SET state_before_json = ?, state_after_json = ? WHERE id = ?')
+      .run(JSON.stringify(before), JSON.stringify(after), logId)
+  }
+  dueCards(deckIds: string[], at: string): { card: Card; due_at: string }[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    const rows = this.db
+      .prepare(
+        `SELECT c.*, f.due_at AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE c.status = 'ready' AND f.due_at <= ? AND c.deck_id IN (${placeholders})
+         ORDER BY f.due_at`
+      )
+      .all(at, ...deckIds) as any[]
+    return rows.map(({ f_due, ...r }) => ({ card: this.card(r), due_at: f_due }))
+  }
+  dueCounts(at: string): Record<string, number> {
+    const rows = this.db
+      .prepare(
+        `SELECT c.deck_id, COUNT(*) n FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE c.status = 'ready' AND f.due_at <= ? GROUP BY c.deck_id`
+      )
+      .all(at) as { deck_id: string; n: number }[]
+    return Object.fromEntries(rows.map((r) => [r.deck_id, r.n]))
+  }
+
+  // ---------- appeals ----------
+  private appeal(r: any): AppealRow {
+    return {
+      ...r,
+      transcript: JSON.parse(r.transcript_json),
+      proposal: r.proposal_json ? JSON.parse(r.proposal_json) : null
+    }
+  }
+  createAppeal(markId: string, oldCheckSetId: string): AppealRow {
+    const row = {
+      id: id(),
+      mark_id: markId,
+      transcript_json: '[]',
+      old_check_set_id: oldCheckSetId,
+      created_at: now()
+    }
+    this.db
+      .prepare(
+        `INSERT INTO appeals (id, mark_id, transcript_json, old_check_set_id, created_at)
+         VALUES (@id, @mark_id, @transcript_json, @old_check_set_id, @created_at)`
+      )
+      .run(row)
+    return this.getAppeal(row.id)!
+  }
+  getAppeal(appealId: string): AppealRow | undefined {
+    const r = this.db.prepare('SELECT * FROM appeals WHERE id = ?').get(appealId)
+    return r ? this.appeal(r) : undefined
+  }
+  saveAppealTranscript(appealId: string, transcript: ChatMessage[], proposal: AppealProposal | null): void {
+    this.db
+      .prepare('UPDATE appeals SET transcript_json = ?, proposal_json = ? WHERE id = ?')
+      .run(JSON.stringify(transcript), proposal ? JSON.stringify(proposal) : null, appealId)
+  }
+  closeAppeal(appealId: string, fixType: FixType, finalVerdict: 'correct' | 'wrong', newCheckSetId: string | null): void {
+    this.db
+      .prepare('UPDATE appeals SET fix_type = ?, final_verdict = ?, new_check_set_id = ?, closed_at = ? WHERE id = ?')
+      .run(fixType, finalVerdict, newCheckSetId, now(), appealId)
+  }
+  listAppealsForCard(cardId: string): AppealRow[] {
+    return this.db
+      .prepare(
+        `SELECT a.* FROM appeals a JOIN marks m ON m.id = a.mark_id WHERE m.card_id = ? ORDER BY a.created_at DESC`
+      )
+      .all(cardId)
+      .map((r) => this.appeal(r))
+  }
+
+  // ---------- repair sessions ----------
+  private repair(r: any): RepairSession {
+    return {
+      ...r,
+      transcript: JSON.parse(r.transcript_json),
+      options: r.options_json ? JSON.parse(r.options_json) : null
+    }
+  }
+  createRepairSession(cardId: string, checkSetId: string | null): RepairSession {
+    const row = { id: id(), card_id: cardId, check_set_id: checkSetId, transcript_json: '[]', created_at: now() }
+    this.db
+      .prepare(
+        `INSERT INTO repair_sessions (id, card_id, check_set_id, transcript_json, created_at)
+         VALUES (@id, @card_id, @check_set_id, @transcript_json, @created_at)`
+      )
+      .run(row)
+    return this.getRepairSession(row.id)!
+  }
+  getRepairSession(sessionId: string): RepairSession | undefined {
+    const r = this.db.prepare('SELECT * FROM repair_sessions WHERE id = ?').get(sessionId)
+    return r ? this.repair(r) : undefined
+  }
+  /** The open session for a card, if any. */
+  openRepairSession(cardId: string): RepairSession | undefined {
+    const r = this.db
+      .prepare('SELECT * FROM repair_sessions WHERE card_id = ? AND closed_at IS NULL ORDER BY created_at DESC LIMIT 1')
+      .get(cardId)
+    return r ? this.repair(r) : undefined
+  }
+  saveRepairSession(sessionId: string, transcript: ChatMessage[], options: RepairOption[] | null): void {
+    this.db
+      .prepare('UPDATE repair_sessions SET transcript_json = ?, options_json = ? WHERE id = ?')
+      .run(JSON.stringify(transcript), options ? JSON.stringify(options) : null, sessionId)
+  }
+  closeRepairSession(sessionId: string, action: RepairAction): void {
+    this.db.prepare('UPDATE repair_sessions SET applied_action = ?, closed_at = ? WHERE id = ?').run(action, now(), sessionId)
+  }
+
+  // ---------- generation jobs ----------
+  enqueueJob(cardId: string): string {
+    const t = now()
+    const jobId = id()
+    this.db
+      .prepare(
+        `INSERT INTO generation_jobs (id, card_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)`
+      )
+      .run(jobId, cardId, t, t)
+    return jobId
+  }
+  nextQueuedJobs(limit: number): { id: string; card_id: string; attempt: number }[] {
+    return this.db
+      .prepare("SELECT id, card_id, attempt FROM generation_jobs WHERE status = 'queued' ORDER BY created_at LIMIT ?")
+      .all(limit) as any[]
+  }
+  setJobStatus(jobId: string, status: 'queued' | 'generating' | 'done' | 'failed', error: string | null = null): void {
+    this.db
+      .prepare(
+        `UPDATE generation_jobs SET status = ?, error = ?, attempt = attempt + (CASE WHEN ? = 'generating' THEN 1 ELSE 0 END),
+         updated_at = ? WHERE id = ?`
+      )
+      .run(status, error, status, now(), jobId)
+  }
+  /** On boot: anything that was mid-generation goes back to the queue. */
+  resetInterruptedJobs(): void {
+    this.tx(() => {
+      this.db.prepare("UPDATE generation_jobs SET status = 'queued' WHERE status = 'generating'").run()
+      this.db.prepare("UPDATE cards SET status = 'queued' WHERE status = 'generating'").run()
+    })
+  }
+
+  // ---------- settings + secrets ----------
+  getSetting<T>(key: string): T | undefined {
+    const r = this.db.prepare('SELECT value_json FROM settings WHERE key = ?').get(key) as any
+    return r ? (JSON.parse(r.value_json) as T) : undefined
+  }
+  setSetting(key: string, value: unknown): void {
+    this.db
+      .prepare(
+        'INSERT INTO settings (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json'
+      )
+      .run(key, JSON.stringify(value))
+  }
+  getSecret(name: string): Buffer | undefined {
+    const r = this.db.prepare('SELECT ciphertext FROM secrets WHERE name = ?').get(name) as any
+    return r?.ciphertext
+  }
+  setSecret(name: string, ciphertext: Buffer): void {
+    this.db
+      .prepare(
+        'INSERT INTO secrets (name, ciphertext) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET ciphertext = excluded.ciphertext'
+      )
+      .run(name, ciphertext)
+  }
+  deleteSecret(name: string): void {
+    this.db.prepare('DELETE FROM secrets WHERE name = ?').run(name)
+  }
+}

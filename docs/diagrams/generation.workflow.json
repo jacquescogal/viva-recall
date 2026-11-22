@@ -1,0 +1,232 @@
+{
+ "schema_version": 2,
+ "diagram_type": "workflow",
+ "meta": {
+  "title": "Card generation pipeline",
+  "locale": "en",
+  "quality_profile": "showcase",
+  "output": "docs/diagrams/generation-workflow.html"
+ },
+ "lanes": [
+  {
+   "id": "ui",
+   "label": "User (renderer)"
+  },
+  {
+   "id": "main",
+   "label": "Main process"
+  },
+  {
+   "id": "db",
+   "label": "SQLite"
+  },
+  {
+   "id": "llm",
+   "label": "Check generator LLM"
+  },
+  {
+   "id": "marker",
+   "label": "Marker (Jev / Laya)"
+  }
+ ],
+ "mainPath": [
+  "write",
+  "queue",
+  "gen",
+  "validate",
+  "test",
+  "ready"
+ ],
+ "nodes": [
+  {
+   "id": "write",
+   "lane": "ui",
+   "col": 0,
+   "type": "frontend",
+   "label": "Write Q + A",
+   "sublabel": "submit, keep writing"
+  },
+  {
+   "id": "queue",
+   "lane": "main",
+   "col": 1,
+   "type": "messagebus",
+   "label": "Generation queue",
+   "sublabel": "concurrency 2 + backoff"
+  },
+  {
+   "id": "jobs",
+   "lane": "db",
+   "col": 1,
+   "type": "database",
+   "label": "generation_jobs",
+   "sublabel": "resumes on restart"
+  },
+  {
+   "id": "gen",
+   "lane": "llm",
+   "col": 2,
+   "type": "cloud",
+   "label": "Generate checks",
+   "sublabel": "user's model + key"
+  },
+  {
+   "id": "validate",
+   "lane": "main",
+   "col": 3,
+   "type": "backend",
+   "label": "Validate",
+   "sublabel": "zod + rule IDs",
+   "tag": "1 repair retry"
+  },
+  {
+   "id": "failed",
+   "lane": "ui",
+   "col": 3,
+   "type": "security",
+   "label": "failed",
+   "sublabel": "error + Retry"
+  },
+  {
+   "id": "save",
+   "lane": "db",
+   "col": 3,
+   "type": "database",
+   "label": "check_sets v1",
+   "sublabel": "+ seeded bank_entries"
+  },
+  {
+   "id": "test",
+   "lane": "marker",
+   "col": 4,
+   "type": "backend",
+   "label": "Markability test",
+   "sublabel": "mark each test answer"
+  },
+  {
+   "id": "attention",
+   "lane": "ui",
+   "col": 4,
+   "type": "security",
+   "label": "needs_attention !",
+   "sublabel": "blocked from study"
+  },
+  {
+   "id": "ready",
+   "lane": "main",
+   "col": 5,
+   "type": "backend",
+   "label": "ready",
+   "sublabel": "enters FSRS queue"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_submit",
+   "from": "write",
+   "to": "queue",
+   "label": "submit",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e_job",
+   "from": "queue",
+   "to": "jobs",
+   "label": "persist",
+   "variant": "dashed",
+   "role": "branch"
+  },
+  {
+   "id": "e_gen",
+   "from": "queue",
+   "to": "gen",
+   "label": "prompt",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e_json",
+   "from": "gen",
+   "to": "validate",
+   "label": "JSON"
+  },
+  {
+   "id": "e_fail",
+   "from": "validate",
+   "to": "failed",
+   "label": "invalid twice",
+   "variant": "security",
+   "role": "error"
+  },
+  {
+   "id": "e_save",
+   "from": "validate",
+   "to": "save",
+   "label": "insert",
+   "variant": "dashed",
+   "role": "branch"
+  },
+  {
+   "id": "e_test",
+   "from": "validate",
+   "to": "test",
+   "label": "test answers",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e_pass",
+   "from": "test",
+   "to": "ready",
+   "label": "all expected",
+   "variant": "emphasis"
+  },
+  {
+   "id": "e_flag",
+   "from": "test",
+   "to": "attention",
+   "label": "misfire",
+   "variant": "security",
+   "role": "error"
+  },
+  {
+   "id": "e_manual",
+   "from": "attention",
+   "to": "ready",
+   "label": "manual toggle",
+   "role": "branch"
+  },
+  {
+   "id": "e_regen",
+   "from": "attention",
+   "to": "queue",
+   "label": "edit + regenerate",
+   "variant": "dashed",
+   "role": "return"
+  },
+  {
+   "id": "e_retry",
+   "from": "failed",
+   "to": "queue",
+   "label": "Retry",
+   "variant": "dashed",
+   "role": "return"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "Markability test",
+   "items": [
+    "Each seeded test answer (paraphrase, misconception, incomplete) is marked with the active marker profile.",
+    "Any answer not getting its expected verdict flags the card with the failing check named."
+   ]
+  },
+  {
+   "dot": "rose",
+   "title": "Blocked until resolved",
+   "items": [
+    "needs_attention, queued, generating and failed cards never enter a study session.",
+    "Manual marking makes the card ready and skips the marker at review time."
+   ]
+  }
+ ]
+}

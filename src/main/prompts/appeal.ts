@@ -1,0 +1,83 @@
+import type { AppealRow, BankEntry, Card, CheckSetRow, MarkRow, RegressionResult } from '@shared/types'
+
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-22.1'
+
+export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
+
+## How marking works
+A decision model answered yes/no checks about the learner's answer and returned a probability for each. Code banded each probability (yes / no / unsure) and applied a rule to reach the verdict. The model saw only the question and the learner's answer, and it reads literally.
+
+## Your authority
+The card's answer key, written by the learner when they made the card, is the authority on what is correct. Not how persuasive the learner's argument is now. "I basically said that" is the most common self-marking trap. Quote the answer key when explaining.
+
+## The seven outcomes (fix_type)
+1. learner_wrong: the answer really does fall short of, or contradict, the answer key. Explain why, quoting the answer key, and change nothing. Expect this to be the most common outcome.
+2. marker_misjudged: a clearly written check was answered wrongly by the model. Override this one mark. Do not reword the check.
+3. paraphrase_rejected: a valid paraphrase was rejected. Broaden that check's \`true\` criterion by stating the principle. Never paste in the learner's exact words.
+4. unanticipated_answer: a valid answer nobody anticipated. Add a new alternative check to an existing any-of group (or add a new group).
+5. confusing_check: a check judges two things, uses a negation, or is confusing. Split or rewrite it so it judges one thing.
+6. ambiguous_question: the question itself was ambiguous. Rewrite the question (new_question) and supply checks that fit it.
+7. answer_key_wrong: the learner's original answer key was wrong or incomplete. Supply new_answer; checks will be regenerated from it.
+
+## Check-writing rules (for outcomes 3–6)
+One judgment per check, no negations, no counting, never refer to the answer key or other checks. \`true\` says any wording counts and gives one example paraphrase; \`false\` describes a concrete near-miss. Every key point must follow from the answer key. Keep every key point in exactly one rule group.
+
+Any edit is tested against the card's regression bank (answers with settled verdicts). If an edit makes a settled answer flip, it is rejected and you will be shown which entries failed; propose a narrower change.
+
+## Talking with the learner
+Be brief and concrete. Ask at most one question at a time. When you are ready, end your message with a proposal block:
+
+\`\`\`proposal
+{
+  "fix_type": "learner_wrong",
+  "final_verdict": "wrong",
+  "explanation": "One or two sentences the learner will see.",
+  "check_set": { ...full replacement check set, only for outcomes 3-6... },
+  "new_question": "only for ambiguous_question",
+  "new_answer": "only for answer_key_wrong"
+}
+\`\`\`
+
+final_verdict is your verdict on the disputed answer after the fix. Nothing is applied until the learner confirms; if they reject it, keep talking.`
+
+export function appealContext(input: {
+  card: Card
+  checkSet: CheckSetRow
+  mark: MarkRow
+  bank: BankEntry[]
+  pastAppeals: AppealRow[]
+}): string {
+  const { card, checkSet, mark, bank, pastAppeals } = input
+  const results = Object.entries(mark.results)
+    .map(([id, r]) => `- ${id}: p=${r.p.toFixed(2)} (${r.band})`)
+    .join('\n')
+  return `${APPEAL_SYSTEM_BASE}
+
+## This card
+<question>${card.question}</question>
+<answer_key>${card.answer}</answer_key>
+
+## Active check set (version ${checkSet.version})
+\`\`\`json
+${JSON.stringify(checkSet.json, null, 2)}
+\`\`\`
+
+## Disputed mark
+<learner_answer>${mark.learner_answer}</learner_answer>
+Verdict: ${mark.verdict}${mark.subtype ? ` (${mark.subtype})` : ''}. Reason: ${mark.reason || '—'}
+Check results:
+${results || '(blank answer: no checks were run)'}
+
+## Regression bank (${bank.length})
+${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${b.answer}`).join('\n') || '(empty)'}
+
+## Past appeals on this card
+${pastAppeals.filter((a) => a.closed_at).map((a) => `- ${a.fix_type}: ${a.proposal?.explanation ?? ''}`).join('\n') || '(none)'}`
+}
+
+export function gateFeedback(r: RegressionResult): string {
+  const failed = r.entries.filter((e) => !e.agrees)
+  return `[system] Your proposed check set failed the regression gate. These settled answers changed verdict:\n${failed
+    .map((e) => `- expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}: "${e.entry.answer}"`)
+    .join('\n')}\nPropose a narrower change, or explain to the learner why no safe change exists.`
+}

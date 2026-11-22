@@ -1,0 +1,272 @@
+import type { CheckSet } from './checkSet'
+
+export type CardStatus = 'queued' | 'generating' | 'ready' | 'needs_attention' | 'failed'
+export type Verdict = 'correct' | 'wrong' | 'unsure'
+export type VerdictSubtype =
+  | 'blank'
+  | 'marker_instruction'
+  | 'no_attempt'
+  | 'misconception'
+  | 'unsure_checks'
+  | 'incomplete'
+  | 'off_target'
+  | 'none'
+  | null
+export type Band = 'yes' | 'no' | 'unsure'
+export type Author = 'generator' | 'user' | 'appeal_agent'
+export type BankSource = 'seeded' | 'user' | 'appeal'
+export type RatingSource = 'auto' | 'manual' | 'self_rated_unsure' | 'appeal_override'
+/** FSRS grades: 1 Again, 2 Hard, 3 Good, 4 Easy. */
+export type Grade = 1 | 2 | 3 | 4
+
+export const FIX_TYPES = [
+  'learner_wrong',
+  'marker_misjudged',
+  'paraphrase_rejected',
+  'unanticipated_answer',
+  'confusing_check',
+  'ambiguous_question',
+  'answer_key_wrong'
+] as const
+export type FixType = (typeof FIX_TYPES)[number]
+/** Outcomes that change the check set and must pass the regression gate. */
+export const CHECK_EDITING_FIX_TYPES: FixType[] = [
+  'paraphrase_rejected',
+  'unanticipated_answer',
+  'confusing_check',
+  'ambiguous_question'
+]
+
+export interface Thresholds {
+  yes: number
+  no: number
+}
+
+export interface CheckResult {
+  p: number
+  band: Band
+}
+
+export interface Decision {
+  verdict: Verdict
+  subtype: VerdictSubtype
+  reason: string
+  bands: Record<string, Band>
+  /** For incomplete answers: the instructions of each rule group that did not pass. */
+  missing: string[][]
+}
+
+export interface Deck {
+  id: string
+  name: string
+  created_at: string
+}
+
+export interface Card {
+  id: string
+  deck_id: string
+  question: string
+  answer: string
+  status: CardStatus
+  status_reason: string | null
+  manual_marking: boolean
+  active_check_set_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CheckSetRow {
+  id: string
+  card_id: string
+  parent_id: string | null
+  version: number
+  author: Author
+  /** Appeal outcome, or `repair:<action>` for edits applied from the repair assistant. */
+  fix_type: FixType | `repair:${RepairAction}` | null
+  prompt_version: string | null
+  json: CheckSet
+  markability_passed: boolean | null
+  /** Last markability run: each test answer's expected/actual verdict and check results. */
+  markability: RegressionResult | null
+  saved_anyway: boolean
+  created_at: string
+}
+
+export const REPAIR_ACTIONS = ['correct_answer', 'rewrite_question', 'edit_checks', 'keep_answer', 'regenerate', 'manual_marking'] as const
+export type RepairAction = (typeof REPAIR_ACTIONS)[number]
+
+export interface RepairOption {
+  label: string
+  explanation: string
+  action: RepairAction
+  new_answer?: string
+  new_question?: string
+  check_set?: CheckSet
+}
+
+export interface RepairSession {
+  id: string
+  card_id: string
+  check_set_id: string | null
+  transcript: ChatMessage[]
+  options: RepairOption[] | null
+  applied_action: RepairAction | null
+  created_at: string
+  closed_at: string | null
+}
+
+export interface BankEntry {
+  id: string
+  card_id: string
+  answer: string
+  expected_verdict: 'correct' | 'wrong'
+  source: BankSource
+  created_at: string
+}
+
+export interface MarkerProfile {
+  id: string
+  marker: MarkerKind
+  model_version: string
+  t_yes: number
+  t_no: number
+  calibrated_at: string
+  report: CalibrationReport
+}
+
+export interface MarkRow {
+  id: string
+  card_id: string
+  check_set_id: string
+  marker_profile_id: string
+  learner_answer: string
+  results: Record<string, CheckResult>
+  verdict: Verdict
+  subtype: VerdictSubtype
+  reason: string
+  overridden: boolean
+  suspect: boolean
+  created_at: string
+}
+
+export interface ReviewLogRow {
+  id: string
+  card_id: string
+  mark_id: string | null
+  rating: Grade
+  source: RatingSource
+  state_before: unknown
+  state_after: unknown
+  reviewed_at: string
+  superseded_by: string | null
+}
+
+export interface AppealProposal {
+  fix_type: FixType
+  final_verdict: 'correct' | 'wrong'
+  explanation: string
+  /** Full replacement check set, for outcomes that edit checks. */
+  check_set?: CheckSet
+  /** New question text, for ambiguous_question. */
+  new_question?: string
+  /** New answer text, for answer_key_wrong. */
+  new_answer?: string
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AppealRow {
+  id: string
+  mark_id: string
+  transcript: ChatMessage[]
+  proposal: AppealProposal | null
+  fix_type: FixType | null
+  final_verdict: 'correct' | 'wrong' | null
+  old_check_set_id: string | null
+  new_check_set_id: string | null
+  created_at: string
+  closed_at: string | null
+}
+
+// ---------- configuration ----------
+
+export type MarkerKind = 'jev' | 'laya'
+export type ProviderKind = 'openai_compat' | 'anthropic'
+export type AgentName = 'generator' | 'appeal'
+
+export interface AgentConfig {
+  provider: ProviderKind
+  baseUrl: string
+  model: string
+  /** Masked when sent to the renderer; never the real key. */
+  apiKeyMasked?: string
+}
+
+export interface MarkerConfig {
+  kind: MarkerKind
+  /** Jev pinned model version, e.g. jev-1.14.0 */
+  jevModel: string
+  /** Laya base URL, e.g. http://localhost:8000 */
+  layaUrl: string
+  /** Laya checkpoint pinned on every request: english | multilingual | typed-decisions */
+  layaModel: string
+  apiKeyMasked?: string
+}
+
+export interface AppConfig {
+  marker: MarkerConfig
+  agents: Record<AgentName, AgentConfig>
+  shareAgentConfig: boolean
+  generationConcurrency: number
+  setupComplete: boolean
+}
+
+// ---------- regression / calibration ----------
+
+export interface BankRunEntry {
+  entry: { id?: string; answer: string; expected: 'correct' | 'wrong'; source?: BankSource | 'fixture' }
+  decision: Decision
+  results: Record<string, CheckResult>
+  /** Verdict under the currently active version, when comparing. */
+  previous?: Verdict
+  agrees: boolean
+}
+
+export interface RegressionResult {
+  passed: boolean
+  entries: BankRunEntry[]
+}
+
+export interface CalibrationReport {
+  /** check = health check at fixed thresholds (Jev); search = thresholds fitted to fixtures (Laya). */
+  mode: 'check' | 'search'
+  t_yes: number
+  t_no: number
+  agreement: number
+  unsure_rate: number
+  total: number
+  disagreements: { fixture: string; answer: string; expected: string; got: string }[]
+  /** Fixtures with a check between 0.3 and 0.7, where run-to-run noise can flip the verdict. */
+  borderline: { fixture: string; answer: string; checks: { id: string; p: number }[] }[]
+  /** Agreement per expected verdict, e.g. how many correct answers were marked correct. */
+  by_verdict: Partial<Record<'correct' | 'wrong' | 'unsure', { agreement: number; total: number }>>
+  /** Mean of the per-verdict agreements; what threshold search maximizes. */
+  balanced_agreement: number
+  user_agreement?: number
+  user_total?: number
+  low_agreement: boolean
+}
+
+export interface ConnectionTestResult {
+  target: 'marker' | AgentName
+  ok: boolean
+  message: string
+}
+
+export interface StudyItem {
+  card: Card
+  due_at: string
+}

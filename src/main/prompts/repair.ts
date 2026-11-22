@@ -1,0 +1,79 @@
+import type { BankEntry, Card, CheckSetRow } from '@shared/types'
+
+export const REPAIR_PROMPT_VERSION = 'repair-2026-11-22.1'
+
+/** Hidden first user turn: chat APIs need a user message before the assistant speaks. */
+export const REPAIR_KICKOFF = '[system] Diagnose this card and offer fixes.'
+
+const SYSTEM = `You help a learner fix a flashcard that cannot be studied yet. The app flagged it, and your job is to explain why in plain words and offer one-click fixes.
+
+## How the app marks answers
+For each card, the learner wrote a question and an answer. A generator turned the answer into yes/no checks: key points (what a correct answer must say), misconceptions (claims that make an answer wrong) and off-target checks. A decision model answers each check with a probability; code bands it (yes / no / unsure) and applies a rule. Before a card can be studied, the generator's own test answers are marked; each must get its expected verdict (the "markability test"). Cards are also flagged when the generator warns the question is hard to mark, or that the learner's answer looks factually wrong.
+
+## How to talk
+- Plain language. Never say only "mc1" or "kp2": say what that check asks, e.g. "the check for 'Pluto is not a planet'".
+- Short: a few sentences on what is wrong and why it matters for studying, then the options.
+- You may say the learner's answer looks factually wrong, and why. But it is their card: changing the answer is only ever an option they choose.
+- If the question is weak for recall (yes/no, vague, several questions in one), say so briefly and offer a rewrite.
+
+## Options
+End every message that proposes fixes with an options block of 1–4 options, best first:
+
+\`\`\`options
+{"options": [
+  {"label": "Use the corrected answer", "explanation": "One sentence on what this changes.", "action": "correct_answer", "new_answer": "..."},
+  {"label": "...", "explanation": "...", "action": "rewrite_question", "new_question": "...", "new_answer": "optional"},
+  {"label": "...", "explanation": "...", "action": "edit_checks", "check_set": { ...full replacement check set... }},
+  {"label": "Keep my answer", "explanation": "...", "action": "keep_answer"},
+  {"label": "...", "explanation": "...", "action": "regenerate"},
+  {"label": "Mark this card myself", "explanation": "...", "action": "manual_marking"}
+]}
+\`\`\`
+
+Actions:
+- correct_answer: replace the card's answer (checks are regenerated from it).
+- rewrite_question: replace the question, optionally the answer too (checks are regenerated).
+- edit_checks: a full replacement check set, including test_answers. Use it to fix a confusing check or to replace a bad or contrived test answer. The learner's own settled answers must keep their verdicts.
+- keep_answer: the learner confirms their answer as written; clears accuracy warnings and retests. Offer it whenever you suggest correcting their answer.
+- regenerate: generate the checks again unchanged (good after a transient failure).
+- manual_marking: the learner rates their own answers for this card; always a valid fallback.
+
+Check-set rules for edit_checks: same JSON shape as the current check set. One judgment per check, no negations, no counting, never refer to the answer key or other checks. \`true\` says any wording counts and gives one example paraphrase; \`false\` describes a concrete near-miss. Every key point follows from the card's answer. Each key point is in exactly one rule group. test_answers: 3–5, at least one correct paraphrase and one misconception; an incomplete one only when the rule has two or more groups.`
+
+export function repairContext(input: {
+  card: Card
+  checkSet: CheckSetRow | undefined
+  ownBank: BankEntry[]
+}): string {
+  const { card, checkSet, ownBank } = input
+  const run = checkSet?.markability
+  const runText = run
+    ? run.entries
+        .map((e) => {
+          const checks = Object.entries(e.results)
+            .map(([id, r]) => `${id}=${r.p.toFixed(2)}(${r.band})`)
+            .join(' ')
+          return `- "${e.entry.answer}": expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}${e.agrees ? '' : '  ← FAILED'}\n  ${checks}`
+        })
+        .join('\n')
+    : '(no markability run recorded)'
+  return `${SYSTEM}
+
+## This card
+Status: ${card.status}${card.status_reason ? `\nWhy it is flagged: ${card.status_reason}` : ''}
+<question>${card.question}</question>
+<answer>${card.answer}</answer>
+
+## Current check set${checkSet ? ` (version ${checkSet.version})` : ''}
+${checkSet ? '```json\n' + JSON.stringify(checkSet.json, null, 2) + '\n```' : '(none: generation has not succeeded)'}
+
+## Last markability test
+${runText}
+
+## Learner's own settled answers (must keep their verdicts)
+${ownBank.map((b) => `- [${b.expected_verdict}] ${b.answer}`).join('\n') || '(none)'}`
+}
+
+export function optionsFeedback(errors: string[]): string {
+  return `[system] Some options were invalid and were not shown:\n- ${errors.join('\n- ')}\nReply with the full options block again, corrected.`
+}

@@ -1,0 +1,153 @@
+/** Numbered migrations. Append only; never edit a shipped migration. */
+export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
+  {
+    id: 1,
+    name: 'init',
+    sql: `
+CREATE TABLE decks (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE cards (
+  id TEXT PRIMARY KEY,
+  deck_id TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued','generating','ready','needs_attention','failed')),
+  status_reason TEXT,
+  manual_marking INTEGER NOT NULL DEFAULT 0,
+  active_check_set_id TEXT REFERENCES check_sets(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX cards_deck ON cards(deck_id);
+
+CREATE TABLE check_sets (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  parent_id TEXT REFERENCES check_sets(id),
+  version INTEGER NOT NULL,
+  author TEXT NOT NULL CHECK (author IN ('generator','user','appeal_agent')),
+  fix_type TEXT,
+  prompt_version TEXT,
+  json TEXT NOT NULL,
+  markability_passed INTEGER,
+  saved_anyway INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE (card_id, version)
+);
+
+CREATE TABLE bank_entries (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  answer TEXT NOT NULL,
+  expected_verdict TEXT NOT NULL CHECK (expected_verdict IN ('correct','wrong')),
+  source TEXT NOT NULL CHECK (source IN ('seeded','user','appeal')),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX bank_card ON bank_entries(card_id);
+
+CREATE TABLE marker_profiles (
+  id TEXT PRIMARY KEY,
+  marker TEXT NOT NULL,
+  model_version TEXT NOT NULL,
+  t_yes REAL NOT NULL,
+  t_no REAL NOT NULL,
+  calibrated_at TEXT NOT NULL,
+  report_json TEXT NOT NULL
+);
+CREATE INDEX marker_profiles_key ON marker_profiles(marker, model_version);
+
+CREATE TABLE marks (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  check_set_id TEXT NOT NULL REFERENCES check_sets(id),
+  marker_profile_id TEXT NOT NULL REFERENCES marker_profiles(id),
+  learner_answer TEXT NOT NULL,
+  results_json TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('correct','wrong','unsure')),
+  subtype TEXT,
+  reason TEXT NOT NULL,
+  overridden INTEGER NOT NULL DEFAULT 0,
+  suspect INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX marks_card ON marks(card_id, created_at);
+
+CREATE TABLE fsrs_cards (
+  card_id TEXT PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  state_json TEXT NOT NULL,
+  due_at TEXT NOT NULL
+);
+CREATE INDEX fsrs_due ON fsrs_cards(due_at);
+
+CREATE TABLE review_log (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  mark_id TEXT REFERENCES marks(id),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 4),
+  source TEXT NOT NULL CHECK (source IN ('auto','manual','self_rated_unsure','appeal_override')),
+  state_before_json TEXT NOT NULL,
+  state_after_json TEXT NOT NULL,
+  reviewed_at TEXT NOT NULL,
+  superseded_by TEXT REFERENCES review_log(id)
+);
+CREATE INDEX review_log_card ON review_log(card_id, reviewed_at);
+
+CREATE TABLE appeals (
+  id TEXT PRIMARY KEY,
+  mark_id TEXT NOT NULL REFERENCES marks(id),
+  transcript_json TEXT NOT NULL,
+  proposal_json TEXT,
+  fix_type TEXT,
+  final_verdict TEXT,
+  old_check_set_id TEXT REFERENCES check_sets(id),
+  new_check_set_id TEXT REFERENCES check_sets(id),
+  created_at TEXT NOT NULL,
+  closed_at TEXT
+);
+
+CREATE TABLE generation_jobs (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  attempt INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('queued','generating','done','failed')),
+  error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX generation_jobs_status ON generation_jobs(status, created_at);
+
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL
+);
+
+CREATE TABLE secrets (
+  name TEXT PRIMARY KEY,
+  ciphertext BLOB NOT NULL
+);
+`
+  },
+  {
+    id: 2,
+    name: 'repair_sessions',
+    sql: `
+ALTER TABLE check_sets ADD COLUMN markability_json TEXT;
+
+CREATE TABLE repair_sessions (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  check_set_id TEXT REFERENCES check_sets(id),
+  transcript_json TEXT NOT NULL,
+  options_json TEXT,
+  applied_action TEXT,
+  created_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
+`
+  }
+]

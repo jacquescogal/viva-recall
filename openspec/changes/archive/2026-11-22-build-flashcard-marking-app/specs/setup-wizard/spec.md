@@ -1,0 +1,62 @@
+## ADDED Requirements
+
+### Requirement: First-run setup wizard
+The system SHALL show a setup wizard on first launch, and SHALL block access to authoring and study until the user has configured a marker, a check-generator agent, and an appeal agent.
+
+#### Scenario: First launch
+- **WHEN** the app starts and there is no saved configuration
+- **THEN** the setup wizard opens and the main study and authoring screens are unavailable
+
+#### Scenario: Setup completed
+- **WHEN** the user finishes every wizard step and every connection test passes
+- **THEN** the configuration is saved and the app opens the card library
+
+### Requirement: Marker selection
+The system SHALL let the user choose Jev (recommended) or Laya (experimental) as the marker. For Jev, the wizard SHALL collect a TypeSafe API key and a pinned model version (default `jev-1.14.0`). For Laya, the wizard SHALL collect the base URL of a Laya server the user runs themselves (`laya-serve` or `laya-mlx-serve`, default `http://localhost:8000`) and the checkpoint to pin on every request (default `english`), and SHALL NOT install or launch Laya.
+
+#### Scenario: Jev selected
+- **WHEN** the user chooses Jev and enters an API key
+- **THEN** the wizard stores the key securely and records the pinned model version
+
+#### Scenario: Laya selected but unreachable
+- **WHEN** the user chooses Laya and the base URL does not respond
+- **THEN** the wizard shows an error explaining how to start the Laya server, and does not let the user continue
+
+### Requirement: Per-agent LLM configuration
+The system SHALL let the user set a provider type, base URL, model name, and API key separately for the check-generator agent and the appeal agent, with a "use the same settings for all agents" shortcut. Supported provider types SHALL be OpenAI-compatible chat completions (which covers OpenAI, Gemini's OpenAI-compatible endpoint, OpenRouter, and local servers) and Anthropic Messages.
+
+#### Scenario: Gemini free tier via OpenAI-compatible endpoint
+- **WHEN** the user enters Gemini's OpenAI-compatible base URL, a Gemini model name, and their key for the generator
+- **THEN** the generator agent uses that endpoint for all generation calls
+
+#### Scenario: Shared configuration
+- **WHEN** the user turns on "use the same settings for all agents"
+- **THEN** both agents use one provider, model, and key, and editing that one entry updates both
+
+### Requirement: Connection testing
+The system SHALL test each configured agent and the marker with a minimal request before saving, and SHALL show a pass or fail result per agent with the provider's error message on failure.
+
+#### Scenario: Invalid key
+- **WHEN** a connection test returns an authentication error
+- **THEN** that agent is marked as failed with the provider's message, and the other agents' results are still shown
+
+### Requirement: Secure key storage
+The system SHALL encrypt API keys with Electron `safeStorage` and keep them only in the main process. Keys SHALL NOT be sent to the renderer, written to logs, or stored in plaintext in SQLite.
+
+#### Scenario: Renderer requests configuration
+- **WHEN** the renderer loads settings for display
+- **THEN** it receives each key only as a masked value (for example `sk-…a91f`), never the full key
+
+### Requirement: Data-sharing disclosure
+The wizard SHALL tell the user that card questions, answers, and study answers are sent to the providers they configure, and SHALL say that Laya keeps marking on the user's own machine.
+
+#### Scenario: Disclosure shown
+- **WHEN** the user reaches the final wizard step
+- **THEN** the disclosure lists each configured provider and the kind of data sent to it
+
+### Requirement: Settings can be edited later
+The system SHALL let the user change marker, agent, and key settings after setup. Changing the marker or the marker model version SHALL start recalibration (see marker-calibration).
+
+#### Scenario: Switch from Jev to Laya
+- **WHEN** the user changes the marker from Jev to Laya in settings
+- **THEN** the app requires calibration for the new marker profile before more answers can be auto-marked

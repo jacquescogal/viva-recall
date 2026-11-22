@@ -1,0 +1,117 @@
+import { validateCheckSet, type CheckSet } from '@shared/checkSet'
+import type { Card, CheckSetRow, RegressionResult } from '@shared/types'
+import type { Repo } from '../db/repo'
+import type { Scheduler } from '../domain/scheduler'
+import type { GenerationQueue } from './generation'
+import type { MarkingService } from './marking'
+
+export type SaveChecksResult =
+  | { status: 'invalid'; errors: string[] }
+  | { status: 'blocked'; regression: RegressionResult }
+  | { status: 'saved'; checkSet: CheckSetRow; regression: RegressionResult }
+
+export class CardService {
+  constructor(
+    private repo: Repo,
+    private queue: GenerationQueue,
+    private marking: MarkingService,
+    private scheduler: Scheduler
+  ) {}
+
+  create(deckId: string, question: string, answer: string): Card {
+    if (!question.trim() || !answer.trim()) throw new Error('question and answer are required')
+    const card = this.repo.createCard(deckId, question.trim(), answer.trim())
+    this.queue.enqueue(card.id)
+    return this.repo.getCard(card.id)!
+  }
+
+  regenerate(cardId: string): void {
+    this.queue.enqueue(cardId)
+  }
+
+  /** Editing question/answer always regenerates checks; the schedule is kept unless reset. */
+  editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
+    this.repo.updateCardText(cardId, question.trim(), answer.trim())
+    if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
+    this.queue.enqueue(cardId)
+  }
+
+  async setManual(cardId: string, manual: boolean): Promise<void> {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    this.repo.setManualMarking(cardId, manual)
+    if (manual) {
+      if (card.status === 'needs_attention' || card.status === 'ready') {
+        this.repo.setCardStatus(cardId, 'ready')
+        this.scheduler.ensureScheduled(cardId)
+      }
+      return
+    }
+    const active = this.repo.activeCheckSet(cardId)
+    if (!active) return this.queue.enqueue(cardId)
+    if (active.markability_passed === true && !active.json.quality_warnings.length && !active.json.accuracy_warnings.length) {
+      this.repo.setCardStatus(cardId, 'ready')
+      return
+    }
+    await this.queue.assess(cardId, active.id)
+  }
+
+  /**
+   * Regression gate for user (or appeal) edits: every bank entry is marked under the draft.
+   * Activation is blocked on any disagreement unless saveAnyway, which is recorded on the version.
+   */
+  async saveChecks(
+    cardId: string,
+    draft: unknown,
+    opts: { saveAnyway?: boolean; author?: 'user' | 'appeal_agent'; fixType?: CheckSetRow['fix_type']; extraBank?: { answer: string; expected_verdict: 'correct' | 'wrong' }[] } = {}
+  ): Promise<SaveChecksResult> {
+    const v = validateCheckSet(draft)
+    if (!v.ok) return { status: 'invalid', errors: v.errors }
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    const active = this.repo.activeCheckSet(cardId)
+    const bank = [
+      ...this.repo.listBank(cardId),
+      ...(opts.extraBank ?? []).map((b, i) => ({ id: `new${i}`, answer: b.answer, expected_verdict: b.expected_verdict, source: 'appeal' as const }))
+    ]
+    const regression = await this.marking.regression(card.question, v.value, bank, active?.json)
+    if (!regression.passed && !opts.saveAnyway) return { status: 'blocked', regression }
+    const row = this.activate(cardId, v.value, active?.id ?? null, {
+      author: opts.author ?? 'user',
+      fixType: opts.fixType ?? null,
+      savedAnyway: !regression.passed
+    })
+    // Seeded entries are part of the bank, so the gate result is also the markability result.
+    const seededPassed = regression.entries.filter((e) => e.entry.source === 'seeded').every((e) => e.agrees)
+    this.repo.setMarkability(row.id, seededPassed, {
+      passed: seededPassed,
+      entries: regression.entries.filter((e) => e.entry.source === 'seeded')
+    })
+    const fresh = this.repo.getCard(cardId)!
+    if (fresh.status === 'needs_attention' && seededPassed && !v.value.quality_warnings.length && !v.value.accuracy_warnings.length) {
+      this.repo.setCardStatus(cardId, 'ready')
+      this.scheduler.ensureScheduled(cardId)
+    }
+    return { status: 'saved', checkSet: this.repo.getCheckSet(row.id)!, regression }
+  }
+
+  activate(
+    cardId: string,
+    cs: CheckSet,
+    parentId: string | null,
+    o: { author: 'user' | 'appeal_agent' | 'generator'; fixType: CheckSetRow['fix_type']; savedAnyway: boolean }
+  ): CheckSetRow {
+    return this.repo.tx(() => {
+      const row = this.repo.insertCheckSet({
+        card_id: cardId,
+        parent_id: parentId,
+        author: o.author,
+        fix_type: o.fixType,
+        json: cs,
+        saved_anyway: o.savedAnyway
+      })
+      this.repo.setActiveCheckSet(cardId, row.id)
+      return row
+    })
+  }
+}

@@ -1,0 +1,101 @@
+import type { AgentConfig, AgentName, AppConfig, MarkerConfig } from '@shared/types'
+import type { Repo } from './db/repo'
+
+/** Encrypts/decrypts secrets. In the app this is Electron safeStorage; tests use a fake. */
+export interface Cipher {
+  isAvailable(): boolean
+  encrypt(plain: string): Buffer
+  decrypt(cipher: Buffer): string
+}
+
+export const SECRET_NAMES = {
+  marker: 'marker_api_key',
+  generator: 'agent_generator_api_key',
+  appeal: 'agent_appeal_api_key'
+} as const
+export type SecretTarget = keyof typeof SECRET_NAMES
+
+export const DEFAULT_CONFIG: AppConfig = {
+  marker: { kind: 'jev', jevModel: 'jev-1.14.0', layaUrl: 'http://localhost:8000', layaModel: 'english' },
+  agents: {
+    generator: { provider: 'openai_compat', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/', model: '' },
+    appeal: { provider: 'openai_compat', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/', model: '' }
+  },
+  shareAgentConfig: true,
+  generationConcurrency: 2,
+  setupComplete: false
+}
+
+export function maskKey(key: string | undefined): string | undefined {
+  if (!key) return undefined
+  if (key.length <= 8) return '••••'
+  return `${key.slice(0, 3)}…${key.slice(-4)}`
+}
+
+/** Holds configuration and keys. Keys never leave this class except to the clients that need them. */
+export class ConfigStore {
+  constructor(
+    private repo: Repo,
+    private cipher: Cipher
+  ) {}
+
+  get(): AppConfig {
+    const stored = this.repo.getSetting<AppConfig>('config')
+    return {
+      ...DEFAULT_CONFIG,
+      ...stored,
+      marker: { ...DEFAULT_CONFIG.marker, ...stored?.marker },
+      agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents }
+    }
+  }
+
+  /** Renderer view: keys replaced by masked values. */
+  getMasked(): AppConfig {
+    const c = this.get()
+    const agentKey = (a: AgentName) => maskKey(this.getKey(this.secretFor(a)))
+    return {
+      ...c,
+      marker: { ...c.marker, apiKeyMasked: maskKey(this.getKey('marker')) },
+      agents: {
+        generator: { ...c.agents.generator, apiKeyMasked: agentKey('generator') },
+        appeal: { ...c.agents.appeal, apiKeyMasked: agentKey('appeal') }
+      }
+    }
+  }
+
+  save(next: AppConfig): void {
+    const strip = <T extends { apiKeyMasked?: string }>(o: T) => {
+      const { apiKeyMasked: _, ...rest } = o
+      return rest
+    }
+    const agents = next.shareAgentConfig
+      ? { generator: strip(next.agents.generator), appeal: strip(next.agents.generator) }
+      : { generator: strip(next.agents.generator), appeal: strip(next.agents.appeal) }
+    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents })
+  }
+
+  /** When agents share config, the appeal agent uses the generator's key. */
+  secretFor(agent: AgentName): SecretTarget {
+    return agent === 'appeal' && this.get().shareAgentConfig ? 'generator' : agent
+  }
+
+  setKey(target: SecretTarget, key: string): void {
+    if (!key) {
+      this.repo.deleteSecret(SECRET_NAMES[target])
+      return
+    }
+    if (!this.cipher.isAvailable()) throw new Error('OS key storage is not available; cannot store API keys securely')
+    this.repo.setSecret(SECRET_NAMES[target], this.cipher.encrypt(key))
+  }
+
+  getKey(target: SecretTarget): string | undefined {
+    const buf = this.repo.getSecret(SECRET_NAMES[target])
+    return buf ? this.cipher.decrypt(buf) : undefined
+  }
+
+  agent(agent: AgentName): { cfg: AgentConfig; key: string } {
+    const c = this.get()
+    const cfg = c.shareAgentConfig ? c.agents.generator : c.agents[agent]
+    return { cfg, key: this.getKey(this.secretFor(agent)) ?? '' }
+  }
+}

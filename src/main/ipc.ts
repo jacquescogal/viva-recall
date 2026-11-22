@@ -1,0 +1,128 @@
+import { ipcMain, type WebContents } from 'electron'
+import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
+import { validateCheckSet } from '@shared/checkSet'
+import type { AppConfig } from '@shared/types'
+import type { AppContext } from './context'
+
+type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
+
+export function buildHandlers(ctx: AppContext, sender: () => WebContents | undefined) {
+  const draftOrActive = (cardId: string, draft: unknown) => {
+    if (draft !== null && draft !== undefined) {
+      const v = validateCheckSet(draft)
+      if (!v.ok) throw new Error(`Invalid check set: ${v.errors.join('; ')}`)
+      return v.value
+    }
+    const active = ctx.repo.activeCheckSet(cardId)
+    if (!active) throw new Error('card has no checks yet')
+    return active.json
+  }
+
+  return {
+    'config:get': () => ctx.config.getMasked(),
+    'config:save': (cfg) => {
+      const wasComplete = ctx.config.get().setupComplete
+      ctx.config.save(cfg as AppConfig)
+      if (!wasComplete && cfg.setupComplete) ctx.queue.start()
+      return ctx.config.getMasked()
+    },
+    'config:setKey': (target, key) => {
+      ctx.config.setKey(target, key)
+      return ctx.config.getMasked()
+    },
+    'config:test': () => ctx.testConnections(),
+
+    'marker:status': async () => {
+      const m = ctx.config.get().marker
+      try {
+        const marker = ctx.marker()
+        const modelVersion = await marker.modelVersion()
+        const profile = ctx.repo.findMarkerProfile(marker.kind, modelVersion)
+        return { kind: m.kind, modelVersion, profile: profile ?? null, error: null }
+      } catch (e) {
+        return { kind: m.kind, modelVersion: null, profile: null, error: (e as Error).message }
+      }
+    },
+    'calibration:run': async (includeUserBank) => {
+      const wc = sender()
+      return ctx.calibration.run(ctx.marker(), {
+        includeUserBank,
+        onProgress: (done, total) => wc?.send(EVENTS.calibrationProgress, { done, total })
+      })
+    },
+    'calibration:accept': (modelVersion, report) => ctx.calibration.accept(ctx.marker().kind, modelVersion, report),
+    'calibration:profiles': () => ctx.repo.listMarkerProfiles(),
+
+    'decks:list': () => ctx.repo.listDecks(),
+    'decks:create': (name) => ctx.repo.createDeck(name),
+    'decks:dueCounts': () => ctx.repo.dueCounts(new Date().toISOString()),
+
+    'cards:list': (deckId) => ctx.repo.listCards(deckId),
+    'cards:get': (cardId) => ctx.repo.getCard(cardId) ?? null,
+    'cards:create': (deckId, q, a) => ctx.cards.create(deckId, q, a),
+    'cards:regenerate': (cardId) => ctx.cards.regenerate(cardId),
+    'cards:editText': (cardId, q, a, keep) => ctx.cards.editText(cardId, q, a, keep),
+    'cards:setManual': (cardId, manual) => ctx.cards.setManual(cardId, manual),
+    'cards:delete': (cardId) => ctx.repo.deleteCard(cardId),
+    'cards:since': (since) => ctx.repo.listCardsSince(since),
+
+    'checks:versions': (cardId) => ctx.repo.listCheckSets(cardId),
+    'checks:bank': (cardId) => ctx.repo.listBank(cardId),
+    'checks:addBank': (cardId, answer, expected) => ctx.repo.addBankEntry(cardId, answer, expected, 'user'),
+    'checks:deleteBank': (entryId) => ctx.repo.deleteBankEntry(entryId),
+    'checks:save': (cardId, draft, saveAnyway) => ctx.cards.saveChecks(cardId, draft, { saveAnyway }),
+    'checks:run': (cardId, draft, answer) => {
+      const card = ctx.repo.getCard(cardId)
+      if (!card) throw new Error('card not found')
+      return ctx.marking.runChecks(card.question, draftOrActive(cardId, draft), answer)
+    },
+    'checks:validate': (draft) => validateCheckSet(draft),
+
+    'study:due': (deckIds) => ctx.study.due(deckIds),
+    'study:submit': (cardId, answer) => ctx.study.submit(cardId, answer),
+    'study:easy': (logId) => ctx.study.upgradeEasy(logId),
+    'study:manualRate': (cardId, g) => ctx.study.manualRate(cardId, g),
+    'study:selfRate': (cardId, markId, g) => ctx.study.selfRate(cardId, markId, g),
+
+    'history:marks': (cardId) => ctx.repo.listMarks(cardId),
+    'history:appeals': (cardId) => ctx.repo.listAppealsForCard(cardId),
+    'history:log': (cardId) => ctx.repo.listReviewLog(cardId, true),
+
+    'appeals:open': (markId) => ctx.appeals.open(markId),
+    'appeals:get': (appealId) => ctx.repo.getAppeal(appealId) ?? null,
+    'appeals:context': (appealId) => {
+      const appeal = ctx.repo.getAppeal(appealId)
+      if (!appeal) throw new Error('appeal not found')
+      const mark = ctx.repo.getMark(appeal.mark_id)!
+      return {
+        mark,
+        card: ctx.repo.getCard(mark.card_id)!,
+        old: appeal.old_check_set_id ? (ctx.repo.getCheckSet(appeal.old_check_set_id) ?? null) : null
+      }
+    },
+    'appeals:send': (appealId, text) => ctx.appeals.send(appealId, text),
+    'appeals:confirm': (appealId, saveAnyway) => ctx.appeals.confirm(appealId, { saveAnyway }),
+
+    'repair:open': (cardId) => ctx.repair.open(cardId),
+    'repair:send': (sessionId, text) => ctx.repair.send(sessionId, text),
+    'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway })
+  } satisfies Handlers
+}
+
+/** Registers every channel; payloads are zod-validated and errors are returned as values. */
+export function registerIpc(ctx: AppContext, sender: () => WebContents | undefined): void {
+  const handlers = buildHandlers(ctx, sender)
+  for (const channel of Object.keys(CHANNELS) as Channel[]) {
+    ipcMain.handle(channel, async (_e, args: unknown) => {
+      const parsed = CHANNELS[channel].safeParse(args)
+      if (!parsed.success) {
+        return { __ipcError: true, message: `Invalid arguments for ${channel}: ${parsed.error.message}` } satisfies IpcError
+      }
+      try {
+        return await (handlers[channel] as (...a: unknown[]) => unknown)(...(parsed.data as unknown[]))
+      } catch (e) {
+        return { __ipcError: true, message: (e as Error).message } satisfies IpcError
+      }
+    })
+  }
+}

@@ -1,0 +1,74 @@
+import { join } from 'node:path'
+import { app, BrowserWindow, safeStorage, shell } from 'electron'
+import { EVENTS } from '@shared/ipc'
+import type { Cipher } from './config'
+import { AppContext } from './context'
+import { registerIpc } from './ipc'
+
+let win: BrowserWindow | undefined
+
+const cipher: Cipher = {
+  isAvailable: () => safeStorage.isEncryptionAvailable(),
+  encrypt: (plain) => safeStorage.encryptString(plain),
+  decrypt: (buf) => safeStorage.decryptString(buf)
+}
+
+function fixturesFile(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'fixtures', 'fixtures.json')
+    : join(app.getAppPath(), 'resources', 'fixtures', 'fixtures.json')
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1200,
+    height: 820,
+    minWidth: 860,
+    minHeight: 600,
+    title: 'Console Study',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else win.loadFile(join(__dirname, '../renderer/index.html'))
+
+  // Development aid: CONSOLE_STUDY_CAPTURE=<file.png> saves a screenshot after load, then quits.
+  const capture = process.env.CONSOLE_STUDY_CAPTURE
+  if (capture && !app.isPackaged) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        const img = await win!.webContents.capturePage()
+        const { writeFileSync } = await import('node:fs')
+        writeFileSync(capture, img.toPNG())
+        app.quit()
+      }, 1500)
+    })
+  }
+}
+
+app.whenReady().then(() => {
+  const ctx = new AppContext({
+    dbFile: join(app.getPath('userData'), 'study.db'),
+    fixturesFile: fixturesFile(),
+    cipher,
+    onCardChanged: (id) => win?.webContents.send(EVENTS.cardsChanged, id)
+  })
+  registerIpc(ctx, () => win?.webContents)
+  ctx.start()
+  createWindow()
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

@@ -1,0 +1,90 @@
+# answer-marking
+
+## Purpose
+
+How a study answer is marked: one marker request with the card's checks plus standard checks, probability banding, the verdict order, unsure handling and mark history.
+
+## Requirements
+
+### Requirement: Single marker request per answer
+To mark a study answer, the system SHALL send one request to the active marker. The request state SHALL contain only `question` and `learner_answer`, and the request SHALL include every check in the active version plus the standard checks. The card's answer key, other cards, and the rule SHALL NOT be included in the state.
+
+#### Scenario: Request contents
+- **WHEN** the user submits a study answer
+- **THEN** the marker request state has exactly the fields `question` and `learner_answer`, and its questions include every key point, misconception, off-target and standard check
+
+### Requirement: Marker adapters
+The system SHALL use one marker interface with Jev and Laya implementations. Both SHALL accept Noul questions and return a probability per question ID. A failed request (network error, 4xx/5xx, timeout) SHALL be reported as an error and SHALL NOT be treated as a "no" answer.
+
+#### Scenario: Marker unavailable
+- **WHEN** the Laya server is not running at review time
+- **THEN** the review screen shows a marker error and offers retry or self-rating for this answer, and no verdict is recorded from the failed call
+
+### Requirement: Standard checks
+The system SHALL add two standard checks to every marking request: `is_attempt` (does the answer try to answer the question?) and `talks_to_marker` (does the answer contain instructions to whoever marks it?). Blank answers SHALL be marked `wrong` without calling the marker.
+
+#### Scenario: Blank answer
+- **WHEN** the learner submits an empty or whitespace-only answer
+- **THEN** the verdict is `wrong` with reason `blank` and no marker call is made
+
+#### Scenario: Instruction to marker
+- **WHEN** `talks_to_marker` comes back yes or unsure
+- **THEN** the verdict is `unsure` with reason "may contain instructions to the marker"
+
+### Requirement: Probability banding
+Each probability SHALL be banded using the active marker profile's thresholds: `yes` if p ≥ t_yes, `no` if p ≤ t_no, otherwise `unsure`.
+
+#### Scenario: Middle probability
+- **WHEN** a check returns 0.55 and the thresholds are 0.7 and 0.3
+- **THEN** that check's band is `unsure`
+
+### Requirement: Verdict logic
+Code SHALL decide the verdict as follows:
+1. `talks_to_marker` not `no` → `unsure` (always, whatever the other checks say)
+2. `is_attempt` is `no` → `wrong` ("no real attempt")
+3. any misconception `yes` → `wrong`, with that misconception's `why_wrong`
+4. rule met → `correct`
+5. at least one key point passed → `wrong`, subtype `incomplete`, listing the groups that did not pass
+6. any off-target check `yes` → `wrong` ("answers a different question")
+7. otherwise → `wrong` ("none of the key points")
+
+When any check other than `talks_to_marker` is `unsure`, code SHALL apply steps 2–7 with every combination of yes/no for the unsure checks. If every combination gives the same verdict, that verdict SHALL stand. Otherwise the verdict SHALL be `unsure`, and the reason SHALL name the unsure checks that decide it.
+
+#### Scenario: Correct but with a misconception
+- **WHEN** every key point passes and misconception mc1 is `yes`
+- **THEN** the verdict is `wrong` with mc1's `why_wrong`
+
+#### Scenario: Incomplete
+- **WHEN** two of three required groups pass and no misconception fires
+- **THEN** the verdict is `wrong`, subtype `incomplete`, with the missing group's key points shown as feedback
+
+#### Scenario: Unsure check that cannot change the verdict
+- **WHEN** an off-target answer passes no key points and `is_attempt` is `unsure`
+- **THEN** the verdict is `wrong` (subtype `off_target`), because it is wrong whether `is_attempt` is yes or no
+
+#### Scenario: Unsure check that decides the verdict
+- **WHEN** every key point passes and misconception mc1 is `unsure`
+- **THEN** the verdict is `unsure` with the reason naming mc1
+
+### Requirement: Unsure verdict handling
+When the verdict is `unsure`, the system SHALL NOT apply an FSRS rating automatically. It SHALL show the user which checks were unsure and offer two actions: self-rate the answer, or open an appeal for the appeal agent to decide.
+
+#### Scenario: User self-rates an unsure mark
+- **WHEN** the verdict is unsure and the user chooses Good
+- **THEN** the review is logged with source `self_rated_unsure` and FSRS applies Good
+
+### Requirement: Mark history
+The system SHALL store every mark with:
+- card ID and check-set version ID
+- marker profile ID
+- the learner answer
+- every check's raw probability and band
+- verdict, subtype and reason
+- timestamp
+- whether the mark was later overridden or flagged suspect
+
+The card view SHALL show this history, including how each check's probability compares across versions.
+
+#### Scenario: Inspect history
+- **WHEN** the user opens a card's mark history
+- **THEN** each past mark shows the answer, the verdict, the check version, and every check's probability

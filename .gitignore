@@ -1,0 +1,19 @@
+node_modules/
+out/
+dist/
+.archify/
+*.finalize*.json
+
+# local app data and secrets (the app itself stores them in ~/Library/Application Support)
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+
+# Archify delivery receipts (contain local absolute paths)
+*.delivery.json
+*.browser-check.json
+
+# local Claude Code settings
+.claude/settings.local.json

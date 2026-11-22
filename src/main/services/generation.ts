@@ -1,0 +1,152 @@
+import { validateCheckSet, type CheckSet } from '@shared/checkSet'
+import type { ChatMessage } from '@shared/types'
+import type { Repo } from '../db/repo'
+import type { Scheduler } from '../domain/scheduler'
+import { extractJsonObject, type LlmClient } from '../llm/llm'
+import { GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage, repairMessage } from '../prompts/generator'
+import type { MarkingService } from './marking'
+
+export class GenerationError extends Error {}
+
+/** Generate + validate, with one repair retry that feeds validation errors back. */
+export async function generateCheckSet(llm: LlmClient, question: string, answer: string): Promise<CheckSet> {
+  const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer) }]
+  let lastErrors: string[] = []
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const raw = await llm.chat(messages, { system: GENERATOR_SYSTEM, json: true })
+    let parsed: unknown
+    try {
+      parsed = extractJsonObject(raw)
+    } catch {
+      lastErrors = ['output was not a JSON object']
+      messages.push({ role: 'assistant', content: raw }, { role: 'user', content: repairMessage(lastErrors) })
+      continue
+    }
+    const v = validateCheckSet(parsed, { generated: true })
+    if (v.ok) return v.value
+    lastErrors = v.errors
+    messages.push({ role: 'assistant', content: raw }, { role: 'user', content: repairMessage(v.errors) })
+  }
+  throw new GenerationError(`Generator output was invalid twice: ${lastErrors.join('; ')}`)
+}
+
+export interface QueueDeps {
+  repo: Repo
+  scheduler: Scheduler
+  marking: MarkingService
+  llm: () => LlmClient
+  concurrency: () => number
+  onChange: (cardId: string) => void
+}
+
+/** Background generation queue in the main process. Jobs persist in generation_jobs. */
+export class GenerationQueue {
+  private inFlight = new Set<string>()
+  private stopped = false
+
+  constructor(private d: QueueDeps) {}
+
+  start(): void {
+    this.d.repo.resetInterruptedJobs()
+    this.pump()
+  }
+
+  stop(): void {
+    this.stopped = true
+  }
+
+  enqueue(cardId: string): void {
+    this.d.repo.setCardStatus(cardId, 'queued')
+    this.d.repo.enqueueJob(cardId)
+    this.d.onChange(cardId)
+    this.pump()
+  }
+
+  pump(): void {
+    if (this.stopped) return
+    const free = this.d.concurrency() - this.inFlight.size
+    if (free <= 0) return
+    const jobs = this.d.repo
+      .nextQueuedJobs(free + this.inFlight.size)
+      .filter((j) => !this.inFlight.has(j.id))
+      .slice(0, free)
+    for (const job of jobs) {
+      this.inFlight.add(job.id)
+      this.run(job.id, job.card_id)
+        .catch(() => {})
+        .finally(() => {
+          this.inFlight.delete(job.id)
+          this.pump()
+        })
+    }
+  }
+
+  private async run(jobId: string, cardId: string): Promise<void> {
+    const { repo } = this.d
+    const card = repo.getCard(cardId)
+    if (!card) return repo.setJobStatus(jobId, 'failed', 'card deleted')
+    repo.setJobStatus(jobId, 'generating')
+    repo.setCardStatus(cardId, 'generating')
+    this.d.onChange(cardId)
+    try {
+      const cs = await generateCheckSet(this.d.llm(), card.question, card.answer)
+      const previous = repo.activeCheckSet(cardId)
+      const row = repo.tx(() => {
+        const r = repo.insertCheckSet({
+          card_id: cardId,
+          parent_id: previous?.id ?? null,
+          author: 'generator',
+          prompt_version: GENERATOR_PROMPT_VERSION,
+          json: cs
+        })
+        repo.setActiveCheckSet(cardId, r.id)
+        repo.replaceSeededBank(
+          cardId,
+          cs.test_answers.map((t) => ({ answer: t.answer, expected: t.expected }))
+        )
+        return r
+      })
+      await this.assess(cardId, row.id)
+      repo.setJobStatus(jobId, 'done')
+    } catch (e) {
+      const msg = (e as Error).message
+      repo.setJobStatus(jobId, 'failed', msg)
+      repo.setCardStatus(cardId, 'failed', msg)
+    } finally {
+      this.d.onChange(cardId)
+    }
+  }
+
+  /** Markability test + quality warnings → ready / needs_attention. Also used when manual marking is turned off. */
+  async assess(cardId: string, checkSetId: string): Promise<void> {
+    const { repo } = this.d
+    const card = repo.getCard(cardId)!
+    const row = repo.getCheckSet(checkSetId)!
+    let result
+    try {
+      result = await this.d.marking.markability(card.question, row.json)
+    } catch (e) {
+      throw new Error(`Markability test could not run: ${(e as Error).message}`)
+    }
+    repo.setMarkability(checkSetId, result.passed, result.run)
+    const warnings = row.json.quality_warnings
+    const accuracy = row.json.accuracy_warnings
+    if (card.manual_marking) {
+      this.ready(cardId)
+    } else if (accuracy.length) {
+      repo.setCardStatus(cardId, 'needs_attention', `Your answer may be wrong: ${accuracy.join(' ')}`)
+    } else if (!result.passed) {
+      repo.setCardStatus(cardId, 'needs_attention', result.reason)
+    } else if (warnings.length) {
+      repo.setCardStatus(cardId, 'needs_attention', `Question may be hard to mark: ${warnings.join('; ')}`)
+    } else {
+      this.ready(cardId)
+    }
+    this.d.onChange(cardId)
+  }
+
+  private ready(cardId: string) {
+    this.d.repo.setCardStatus(cardId, 'ready')
+    this.d.scheduler.ensureScheduled(cardId)
+  }
+}

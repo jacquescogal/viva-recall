@@ -1,0 +1,97 @@
+import { z } from 'zod'
+
+const id = z.string().min(1)
+const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
+const verdict = z.enum(['correct', 'wrong'])
+
+const agentConfig = z.object({
+  provider: z.enum(['openai_compat', 'anthropic']),
+  baseUrl: z.string(),
+  model: z.string(),
+  apiKeyMasked: z.string().optional()
+})
+
+export const AppConfigSchema = z.object({
+  marker: z.object({
+    kind: z.enum(['jev', 'laya']),
+    jevModel: z.string().min(1),
+    layaUrl: z.string().min(1),
+    layaModel: z.string().min(1).default('english'),
+    apiKeyMasked: z.string().optional()
+  }),
+  agents: z.object({ generator: agentConfig, appeal: agentConfig }),
+  shareAgentConfig: z.boolean(),
+  generationConcurrency: z.number().int().min(1).max(8),
+  setupComplete: z.boolean()
+})
+
+/**
+ * Every IPC channel and the zod schema for its argument tuple.
+ * The main process validates each payload before calling a handler.
+ */
+export const CHANNELS = {
+  'config:get': z.tuple([]),
+  'config:save': z.tuple([AppConfigSchema]),
+  'config:setKey': z.tuple([z.enum(['marker', 'generator', 'appeal']), z.string()]),
+  'config:test': z.tuple([]),
+
+  'marker:status': z.tuple([]),
+  'calibration:run': z.tuple([z.boolean()]),
+  'calibration:accept': z.tuple([z.string(), z.any()]),
+  'calibration:profiles': z.tuple([]),
+
+  'decks:list': z.tuple([]),
+  'decks:create': z.tuple([z.string().min(1)]),
+  'decks:dueCounts': z.tuple([]),
+
+  'cards:list': z.tuple([id.optional()]),
+  'cards:get': z.tuple([id]),
+  'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
+  'cards:regenerate': z.tuple([id]),
+  'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
+  'cards:setManual': z.tuple([id, z.boolean()]),
+  'cards:delete': z.tuple([id]),
+  'cards:since': z.tuple([z.string()]),
+
+  'checks:versions': z.tuple([id]),
+  'checks:bank': z.tuple([id]),
+  'checks:addBank': z.tuple([id, z.string().min(1), verdict]),
+  'checks:deleteBank': z.tuple([id]),
+  'checks:save': z.tuple([id, z.unknown(), z.boolean()]),
+  'checks:run': z.tuple([id, z.unknown(), z.string()]),
+  'checks:validate': z.tuple([z.unknown()]),
+
+  'study:due': z.tuple([z.array(id)]),
+  'study:submit': z.tuple([id, z.string()]),
+  'study:easy': z.tuple([id]),
+  'study:manualRate': z.tuple([id, grade]),
+  'study:selfRate': z.tuple([id, id.nullable(), grade]),
+
+  'history:marks': z.tuple([id]),
+  'history:appeals': z.tuple([id]),
+  'history:log': z.tuple([id]),
+
+  'appeals:open': z.tuple([id]),
+  'appeals:get': z.tuple([id]),
+  'appeals:context': z.tuple([id]),
+  'appeals:send': z.tuple([id, z.string().min(1)]),
+  'appeals:confirm': z.tuple([id, z.boolean()]),
+
+  'repair:open': z.tuple([id]),
+  'repair:send': z.tuple([id, z.string().min(1)]),
+  'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()])
+} as const
+
+export type Channel = keyof typeof CHANNELS
+export type Args<C extends Channel> = z.infer<(typeof CHANNELS)[C]>
+
+export const EVENTS = {
+  cardsChanged: 'event:cards-changed',
+  calibrationProgress: 'event:calibration-progress'
+} as const
+
+/** Serialized error shape returned to the renderer. */
+export interface IpcError {
+  __ipcError: true
+  message: string
+}

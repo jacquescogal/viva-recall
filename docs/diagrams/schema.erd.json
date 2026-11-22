@@ -1,0 +1,701 @@
+{
+ "schema_version": 1,
+ "diagram_type": "erd",
+ "meta": {
+  "title": "console-study SQLite schema",
+  "locale": "en",
+  "output": "docs/diagrams/schema-erd.html",
+  "quality_profile": "standard",
+  "views": [
+   {
+    "id": "authoring",
+    "label": "Authoring and generation",
+    "focus": [
+     "decks",
+     "cards",
+     "generation_jobs",
+     "check_sets",
+     "bank_entries"
+    ],
+    "note": "A card owns immutable check-set versions and a regression bank; jobs drive background generation."
+   },
+   {
+    "id": "marking",
+    "label": "Marking",
+    "focus": [
+     "marks",
+     "cards",
+     "check_sets",
+     "marker_profiles"
+    ],
+    "note": "Each mark pins the check-set version and the calibrated marker profile it used."
+   },
+   {
+    "id": "appeals",
+    "label": "Appeals",
+    "focus": [
+     "appeals",
+     "marks",
+     "check_sets",
+     "bank_entries"
+    ],
+    "note": "An appeal disputes one mark and may move the card from an old to a new check-set version."
+   },
+   {
+    "id": "scheduling",
+    "label": "FSRS scheduling",
+    "focus": [
+     "fsrs_cards",
+     "review_log",
+     "cards",
+     "marks"
+    ],
+    "note": "review_log is append-only; overrides supersede an entry and fsrs_cards is rebuilt by replay."
+   }
+  ]
+ },
+ "layout": {
+  "mode": "grid",
+  "gapX": 72,
+  "gapY": 38
+ },
+ "entities": [
+  {
+   "id": "decks",
+   "label": "decks",
+   "tag": "cards",
+   "row": 0,
+   "col": 0,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "name",
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "cards",
+   "label": "cards",
+   "tag": "cards",
+   "row": 1,
+   "col": 0,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "deck_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "decks.id"
+    },
+    {
+     "name": "question",
+     "type": "TEXT"
+    },
+    {
+     "name": "answer",
+     "type": "TEXT"
+    },
+    {
+     "name": "status",
+     "type": "TEXT"
+    },
+    {
+     "name": "status_reason",
+     "type": "TEXT"
+    },
+    {
+     "name": "manual_marking",
+     "type": "INTEGER"
+    },
+    {
+     "name": "active_check_set_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "check_sets.id"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    },
+    {
+     "name": "updated_at",
+     "type": "TEXT"
+    }
+   ],
+   "width": 250
+  },
+  {
+   "id": "generation_jobs",
+   "label": "generation_jobs",
+   "tag": "cards",
+   "row": 2,
+   "col": 0,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "cards.id"
+    },
+    {
+     "name": "attempt",
+     "type": "INTEGER"
+    },
+    {
+     "name": "status",
+     "type": "TEXT"
+    },
+    {
+     "name": "error",
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    },
+    {
+     "name": "updated_at",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "check_sets",
+   "label": "check_sets",
+   "tag": "checks",
+   "row": 0,
+   "col": 1,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "cards.id"
+    },
+    {
+     "name": "parent_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "check_sets.id"
+    },
+    {
+     "name": "version",
+     "type": "INTEGER"
+    },
+    {
+     "name": "author",
+     "type": "TEXT"
+    },
+    {
+     "name": "fix_type",
+     "type": "TEXT"
+    },
+    {
+     "name": "prompt_version",
+     "type": "TEXT"
+    },
+    {
+     "name": "json",
+     "type": "TEXT"
+    },
+    {
+     "name": "markability_passed",
+     "type": "INTEGER"
+    },
+    {
+     "name": "saved_anyway",
+     "type": "INTEGER"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    }
+   ],
+   "width": 240
+  },
+  {
+   "id": "bank_entries",
+   "label": "bank_entries",
+   "tag": "checks",
+   "row": 1,
+   "col": 1,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "cards.id"
+    },
+    {
+     "name": "answer",
+     "type": "TEXT"
+    },
+    {
+     "name": "expected_verdict",
+     "type": "TEXT"
+    },
+    {
+     "name": "source",
+     "type": "TEXT"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "marker_profiles",
+   "label": "marker_profiles",
+   "tag": "marking",
+   "row": 0,
+   "col": 2,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "marker",
+     "type": "TEXT"
+    },
+    {
+     "name": "model_version",
+     "type": "TEXT"
+    },
+    {
+     "name": "t_yes",
+     "type": "REAL"
+    },
+    {
+     "name": "t_no",
+     "type": "REAL"
+    },
+    {
+     "name": "calibrated_at",
+     "type": "TEXT"
+    },
+    {
+     "name": "report_json",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "marks",
+   "label": "marks",
+   "tag": "marking",
+   "row": 1,
+   "col": 2,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "cards.id"
+    },
+    {
+     "name": "check_set_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "check_sets.id"
+    },
+    {
+     "name": "marker_profile_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "marker_profiles.id"
+    },
+    {
+     "name": "learner_answer",
+     "type": "TEXT"
+    },
+    {
+     "name": "results_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "verdict",
+     "type": "TEXT"
+    },
+    {
+     "name": "subtype",
+     "type": "TEXT"
+    },
+    {
+     "name": "reason",
+     "type": "TEXT"
+    },
+    {
+     "name": "overridden",
+     "type": "INTEGER"
+    },
+    {
+     "name": "suspect",
+     "type": "INTEGER"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    }
+   ],
+   "width": 250
+  },
+  {
+   "id": "appeals",
+   "label": "appeals",
+   "tag": "marking",
+   "row": 2,
+   "col": 2,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "mark_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "marks.id"
+    },
+    {
+     "name": "transcript_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "proposal_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "fix_type",
+     "type": "TEXT"
+    },
+    {
+     "name": "final_verdict",
+     "type": "TEXT"
+    },
+    {
+     "name": "old_check_set_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "check_sets.id"
+    },
+    {
+     "name": "new_check_set_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "check_sets.id"
+    },
+    {
+     "name": "created_at",
+     "type": "TEXT"
+    },
+    {
+     "name": "closed_at",
+     "type": "TEXT"
+    }
+   ],
+   "width": 250
+  },
+  {
+   "id": "fsrs_cards",
+   "label": "fsrs_cards",
+   "tag": "scheduling",
+   "row": 0,
+   "col": 3,
+   "attributes": [
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": [
+      "pk",
+      "fk"
+     ],
+     "references": "cards.id"
+    },
+    {
+     "name": "state_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "due_at",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "review_log",
+   "label": "review_log",
+   "tag": "scheduling",
+   "row": 1,
+   "col": 3,
+   "attributes": [
+    {
+     "name": "id",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "card_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "cards.id"
+    },
+    {
+     "name": "mark_id",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "marks.id"
+    },
+    {
+     "name": "rating",
+     "type": "INTEGER"
+    },
+    {
+     "name": "source",
+     "type": "TEXT"
+    },
+    {
+     "name": "state_before_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "state_after_json",
+     "type": "TEXT"
+    },
+    {
+     "name": "reviewed_at",
+     "type": "TEXT"
+    },
+    {
+     "name": "superseded_by",
+     "type": "TEXT",
+     "key": "fk",
+     "references": "review_log.id"
+    }
+   ],
+   "width": 240
+  },
+  {
+   "id": "settings",
+   "label": "settings",
+   "tag": "config",
+   "row": 0,
+   "col": 4,
+   "attributes": [
+    {
+     "name": "key",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "value_json",
+     "type": "TEXT"
+    }
+   ]
+  },
+  {
+   "id": "secrets",
+   "label": "secrets",
+   "tag": "config",
+   "row": 1,
+   "col": 4,
+   "attributes": [
+    {
+     "name": "name",
+     "type": "TEXT",
+     "key": "pk"
+    },
+    {
+     "name": "ciphertext",
+     "type": "BLOB"
+    }
+   ]
+  }
+ ],
+ "relationships": [
+  {
+   "id": "cards_deck",
+   "from": "cards",
+   "to": "decks",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "in deck"
+  },
+  {
+   "id": "jobs_card",
+   "from": "generation_jobs",
+   "to": "cards",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "fromOptional": true
+  },
+  {
+   "id": "checksets_card",
+   "from": "check_sets",
+   "to": "cards",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "versions of"
+  },
+  {
+   "id": "card_active",
+   "from": "cards",
+   "to": "check_sets",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "active version",
+   "toOptional": true,
+   "identifying": false,
+   "variant": "dashed"
+  },
+  {
+   "id": "bank_card",
+   "from": "bank_entries",
+   "to": "cards",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "regression bank"
+  },
+  {
+   "id": "marks_card",
+   "from": "marks",
+   "to": "cards",
+   "fromCardinality": "many",
+   "toCardinality": "one"
+  },
+  {
+   "id": "marks_checkset",
+   "from": "marks",
+   "to": "check_sets",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "marked with"
+  },
+  {
+   "id": "marks_profile",
+   "from": "marks",
+   "to": "marker_profiles",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "thresholds"
+  },
+  {
+   "id": "appeals_mark",
+   "from": "appeals",
+   "to": "marks",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "label": "disputes",
+   "fromOptional": true
+  },
+  {
+   "id": "appeals_old",
+   "from": "appeals",
+   "to": "check_sets",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "toOptional": true,
+   "identifying": false,
+   "variant": "dashed"
+  },
+  {
+   "id": "appeals_new",
+   "from": "appeals",
+   "to": "check_sets",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "toOptional": true,
+   "identifying": false,
+   "variant": "dashed"
+  },
+  {
+   "id": "fsrs_card",
+   "from": "fsrs_cards",
+   "to": "cards",
+   "fromCardinality": "one",
+   "toCardinality": "one",
+   "label": "schedule",
+   "fromOptional": true,
+   "fromSide": "top",
+   "toSide": "top"
+  },
+  {
+   "id": "log_card",
+   "from": "review_log",
+   "to": "cards",
+   "fromCardinality": "many",
+   "toCardinality": "one"
+  },
+  {
+   "id": "log_mark",
+   "from": "review_log",
+   "to": "marks",
+   "fromCardinality": "many",
+   "toCardinality": "one",
+   "toOptional": true,
+   "identifying": false,
+   "variant": "dashed"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "Immutable history",
+   "items": [
+    "check_sets rows are never updated; an edit inserts a new version whose parent_id points at the previous check_sets row.",
+    "review_log rows are never deleted; superseded_by points at the review_log row that replaced an overridden entry."
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "JSON columns",
+   "items": [
+    "check_sets.json holds key points, misconceptions, off-target checks, any-of rule groups and test answers.",
+    "marks.results_json holds each check's raw probability and band."
+   ]
+  },
+  {
+   "dot": "rose",
+   "title": "Secrets",
+   "items": [
+    "secrets.ciphertext is encrypted with Electron safeStorage and read only in the main process."
+   ]
+  }
+ ]
+}

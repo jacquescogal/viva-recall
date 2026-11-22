@@ -1,0 +1,75 @@
+## ADDED Requirements
+
+### Requirement: Dispute any mark
+The system SHALL let the user dispute any auto-marked review, and any `unsure` mark, from the review screen or from mark history. Disputing SHALL open an appeal chat with the appeal agent.
+
+#### Scenario: Dispute from review screen
+- **WHEN** the user taps Dispute on a `wrong` verdict
+- **THEN** an appeal chat opens for that mark
+
+### Requirement: Appeal agent context
+The appeal agent SHALL receive the card's question and answer key, the active check set, the learner's answer, every check's probability and band, the verdict and its reason, the card's regression bank, and the card's past appeal outcomes. The agent SHALL treat the card's answer key as the authority on what is correct, not how persuasive the user's argument is.
+
+#### Scenario: Persuasive but wrong argument
+- **WHEN** the user argues their answer is right but it contradicts the card's answer key
+- **THEN** the agent explains, quoting the answer key, why the mark stands
+
+### Requirement: Seven appeal outcomes
+Every appeal SHALL end with exactly one of these outcomes, recorded as its `fix_type`:
+1. `learner_wrong`: the mark stands and nothing changes
+2. `marker_misjudged`: the marker got a clearly written check wrong; this mark is overridden and nothing else changes
+3. `paraphrase_rejected`: a check's `true` criterion is broadened by stating the principle, not by pasting in the learner's wording
+4. `unanticipated_answer`: a new alternative check is added to an existing any-of group, or a new group is added
+5. `confusing_check`: a check is split or rewritten so it judges one thing
+6. `ambiguous_question`: the question is rewritten and earlier marks on the card are flagged suspect
+7. `answer_key_wrong`: the user updates the card's answer, and the checks are regenerated
+
+#### Scenario: Most common outcome
+- **WHEN** the agent concludes the learner was wrong
+- **THEN** the appeal closes as `learner_wrong`, the mark and FSRS state are unchanged, and the explanation is saved with the appeal
+
+#### Scenario: Unsure resolved by appeal
+- **WHEN** an appeal on an `unsure` mark closes with any outcome
+- **THEN** the agent's final verdict (correct or wrong) is turned into an FSRS rating and applied
+
+### Requirement: Structured outcome proposal and user confirmation
+The appeal agent SHALL end the chat with a structured outcome proposal: the `fix_type`, the verdict for this mark, and any proposed check-set changes. Nothing SHALL be applied until the user confirms it. The user SHALL be able to reject the proposal and keep chatting.
+
+#### Scenario: User rejects a proposed edit
+- **WHEN** the agent proposes `paraphrase_rejected` with a criterion change and the user rejects it
+- **THEN** no change is applied and the chat continues
+
+### Requirement: Check edits pass the regression bank
+Any appeal outcome that changes checks (`paraphrase_rejected`, `unanticipated_answer`, `confusing_check`, `ambiguous_question`) SHALL first run the regression-bank gate (see marking-checks), and the result SHALL be shown to the agent and the user. If the gate fails, the agent SHALL revise its proposal or explain why, and SHALL NOT activate the version unless the user chooses Save anyway.
+
+#### Scenario: Proposed loosening breaks the bank
+- **WHEN** a proposed criterion change makes the seeded misconception answer pass
+- **THEN** the agent sees the failing entry and proposes a narrower change
+
+### Requirement: Disputed answer joins the regression bank
+When an appeal closes, the disputed learner answer SHALL be added to the card's regression bank with the final verdict and source `appeal`.
+
+#### Scenario: Bank grows
+- **WHEN** an appeal closes as `paraphrase_rejected` with final verdict `correct`
+- **THEN** the learner's answer is in the regression bank with expected verdict `correct`
+
+### Requirement: Override applies to FSRS
+When an appeal changes the verdict of a mark that already has an FSRS rating, the system SHALL apply the schedule replay described in review-scheduling.
+
+#### Scenario: Marker misjudged
+- **WHEN** an appeal closes as `marker_misjudged` with final verdict `correct` on a review rated Again
+- **THEN** the original log entry is superseded by one rated Good and the card's schedule is replayed
+
+### Requirement: Suspect marks
+When an appeal closes as `ambiguous_question`, the system SHALL flag every earlier mark on that card as suspect and show the flag in mark history. FSRS state SHALL NOT change automatically.
+
+#### Scenario: Question rewritten
+- **WHEN** a question is rewritten through an appeal
+- **THEN** every earlier mark on the card shows a "suspect: question changed" flag
+
+### Requirement: Appeal record
+Each appeal SHALL be stored with its mark ID, the chat transcript, the outcome proposal, the confirmed `fix_type`, the old and new check-set versions (if they changed), and timestamps.
+
+#### Scenario: Review past appeals
+- **WHEN** the user opens a card's appeal history
+- **THEN** each appeal shows its outcome, transcript, and any check-version change

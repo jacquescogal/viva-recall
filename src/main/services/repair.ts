@@ -1,0 +1,157 @@
+import { z } from 'zod'
+import { validateCheckSet } from '@shared/checkSet'
+import { REPAIR_ACTIONS, type Card, type RegressionResult, type RepairOption, type RepairSession } from '@shared/types'
+import type { Repo } from '../db/repo'
+import { extractJsonObject, type LlmClient } from '../llm/llm'
+import { optionsFeedback, REPAIR_KICKOFF, repairContext } from '../prompts/repair'
+import type { CardService } from './cards'
+import type { GenerationQueue } from './generation'
+import type { MarkingService } from './marking'
+
+export const MAX_OPTION_RETRIES = 2
+
+const OptionSchema = z.object({
+  label: z.string().min(1).max(80),
+  explanation: z.string().min(1),
+  action: z.enum(REPAIR_ACTIONS),
+  new_answer: z.string().min(1).optional(),
+  new_question: z.string().min(1).optional(),
+  check_set: z.unknown().optional()
+})
+
+/** Parses the ```options block. Invalid options are dropped and reported. */
+export function parseOptions(text: string, hasCheckSet: boolean): { options: RepairOption[] | null; errors: string[] } {
+  if (!text.includes('```options')) return { options: null, errors: [] }
+  let raw: any
+  try {
+    raw = extractJsonObject(text)
+  } catch {
+    return { options: null, errors: ['options block is not valid JSON'] }
+  }
+  const list: unknown[] = Array.isArray(raw) ? raw : Array.isArray(raw?.options) ? raw.options : []
+  const options: RepairOption[] = []
+  const errors: string[] = []
+  list.slice(0, 4).forEach((o, i) => {
+    const p = OptionSchema.safeParse(o)
+    if (!p.success) return errors.push(`option ${i + 1}: ${p.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`)
+    const opt = p.data as RepairOption & { check_set?: unknown }
+    if (opt.action === 'correct_answer' && !opt.new_answer) return errors.push(`option ${i + 1}: correct_answer needs new_answer`)
+    if (opt.action === 'rewrite_question' && !opt.new_question) return errors.push(`option ${i + 1}: rewrite_question needs new_question`)
+    if ((opt.action === 'edit_checks' || opt.action === 'keep_answer') && !hasCheckSet) {
+      return errors.push(`option ${i + 1}: ${opt.action} needs an existing check set; this card has none`)
+    }
+    if (opt.action === 'edit_checks') {
+      const v = validateCheckSet(opt.check_set, { generated: true })
+      if (!v.ok) return errors.push(`option ${i + 1} check_set: ${v.errors.join('; ')}`)
+      opt.check_set = v.value
+    } else {
+      delete opt.check_set
+    }
+    options.push(opt)
+  })
+  if (!list.length) errors.push('options block has no options')
+  return { options: options.length ? options : null, errors }
+}
+
+export type ApplyResult =
+  | { status: 'applied'; session: RepairSession; card: Card }
+  | { status: 'blocked'; regression: RegressionResult }
+
+export class RepairService {
+  constructor(
+    private repo: Repo,
+    private llm: () => LlmClient,
+    private cards: CardService,
+    private queue: GenerationQueue,
+    private marking: MarkingService
+  ) {}
+
+  /** Returns the card's open session, or starts one with the assistant's diagnosis. */
+  async open(cardId: string): Promise<RepairSession> {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    const existing = this.repo.openRepairSession(cardId)
+    if (existing && existing.check_set_id === (card.active_check_set_id ?? null) && existing.transcript.length) return existing
+    const s = this.repo.createRepairSession(cardId, card.active_check_set_id)
+    return this.turn(s, REPAIR_KICKOFF)
+  }
+
+  async send(sessionId: string, text: string): Promise<RepairSession> {
+    const s = this.repo.getRepairSession(sessionId)
+    if (!s || s.closed_at) throw new Error('repair session is not open')
+    return this.turn(s, text)
+  }
+
+  private async turn(s: RepairSession, text: string): Promise<RepairSession> {
+    const card = this.repo.getCard(s.card_id)!
+    const checkSet = this.repo.activeCheckSet(card.id)
+    const system = repairContext({
+      card,
+      checkSet,
+      ownBank: this.repo.listBank(card.id).filter((b) => b.source !== 'seeded')
+    })
+    const transcript = [...s.transcript, { role: 'user' as const, content: text }]
+    let options: RepairOption[] | null = null
+    for (let attempt = 0; attempt <= MAX_OPTION_RETRIES; attempt++) {
+      const reply = await this.llm().chat(transcript, { system })
+      transcript.push({ role: 'assistant', content: reply })
+      const parsed = parseOptions(reply, !!checkSet)
+      options = parsed.options
+      if (!parsed.errors.length || attempt === MAX_OPTION_RETRIES) break
+      transcript.push({ role: 'user', content: optionsFeedback(parsed.errors) })
+    }
+    this.repo.saveRepairSession(s.id, transcript, options)
+    return this.repo.getRepairSession(s.id)!
+  }
+
+  async apply(sessionId: string, index: number, opts: { applyAnyway?: boolean } = {}): Promise<ApplyResult> {
+    const s = this.repo.getRepairSession(sessionId)
+    if (!s || s.closed_at) throw new Error('repair session is not open')
+    const option = s.options?.[index]
+    if (!option) throw new Error('no such option')
+    const card = this.repo.getCard(s.card_id)!
+    const active = this.repo.activeCheckSet(card.id)
+
+    switch (option.action) {
+      case 'correct_answer':
+        this.cards.editText(card.id, card.question, option.new_answer!, true)
+        break
+      case 'rewrite_question':
+        this.cards.editText(card.id, option.new_question!, option.new_answer ?? card.answer, true)
+        break
+      case 'regenerate':
+        this.cards.regenerate(card.id)
+        break
+      case 'manual_marking':
+        await this.cards.setManual(card.id, true)
+        break
+      case 'keep_answer': {
+        if (!active) throw new Error('card has no check set')
+        const row = this.cards.activate(card.id, { ...active.json, accuracy_warnings: [] }, active.id, {
+          author: 'user',
+          fixType: 'repair:keep_answer',
+          savedAnyway: false
+        })
+        await this.queue.assess(card.id, row.id)
+        break
+      }
+      case 'edit_checks': {
+        const cs = option.check_set!
+        const own = this.repo.listBank(card.id).filter((b) => b.source !== 'seeded')
+        const gate = own.length ? await this.marking.regression(card.question, cs, own, active?.json) : { passed: true, entries: [] }
+        if (!gate.passed && !opts.applyAnyway) return { status: 'blocked', regression: gate }
+        const row = this.cards.activate(card.id, cs, active?.id ?? null, {
+          author: 'user',
+          fixType: 'repair:edit_checks',
+          savedAnyway: !gate.passed
+        })
+        this.repo.replaceSeededBank(card.id, cs.test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
+        await this.queue.assess(card.id, row.id)
+        break
+      }
+    }
+    this.repo.closeRepairSession(sessionId, option.action)
+    return { status: 'applied', session: this.repo.getRepairSession(sessionId)!, card: this.repo.getCard(card.id)! }
+  }
+
+}

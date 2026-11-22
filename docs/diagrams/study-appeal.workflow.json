@@ -1,0 +1,224 @@
+{
+ "schema_version": 2,
+ "diagram_type": "workflow",
+ "meta": {
+  "title": "Study marking, FSRS and appeals",
+  "locale": "en",
+  "quality_profile": "showcase",
+  "output": "docs/diagrams/study-appeal-workflow.html"
+ },
+ "lanes": [
+  {
+   "id": "ui",
+   "label": "User (renderer)"
+  },
+  {
+   "id": "main",
+   "label": "Main process"
+  },
+  {
+   "id": "db",
+   "label": "SQLite"
+  },
+  {
+   "id": "marker",
+   "label": "Marker (Jev / Laya)"
+  },
+  {
+   "id": "appeal",
+   "label": "Appeal agent LLM",
+   "variant": "exception"
+  }
+ ],
+ "mainPath": [
+  "answer",
+  "request",
+  "mark",
+  "decide",
+  "verdict",
+  "fsrs"
+ ],
+ "nodes": [
+  {
+   "id": "answer",
+   "lane": "ui",
+   "col": 0,
+   "type": "frontend",
+   "label": "Type answer",
+   "sublabel": "from memory"
+  },
+  {
+   "id": "request",
+   "lane": "main",
+   "col": 1,
+   "type": "backend",
+   "label": "Build request",
+   "sublabel": "question + learner_answer"
+  },
+  {
+   "id": "mark",
+   "lane": "marker",
+   "col": 2,
+   "type": "cloud",
+   "label": "Answer checks",
+   "sublabel": "p(yes) per check"
+  },
+  {
+   "id": "decide",
+   "lane": "main",
+   "col": 3,
+   "type": "backend",
+   "label": "decide()",
+   "sublabel": "band + rule order"
+  },
+  {
+   "id": "marks",
+   "lane": "db",
+   "col": 3,
+   "type": "database",
+   "label": "marks",
+   "sublabel": "probabilities + versions"
+  },
+  {
+   "id": "verdict",
+   "lane": "ui",
+   "col": 4,
+   "type": "frontend",
+   "label": "Verdict + feedback",
+   "sublabel": "correct / wrong / unsure"
+  },
+  {
+   "id": "fsrs",
+   "lane": "main",
+   "col": 5,
+   "type": "backend",
+   "label": "Apply FSRS",
+   "sublabel": "correct=Good wrong=Again"
+  },
+  {
+   "id": "log",
+   "lane": "db",
+   "col": 5,
+   "type": "database",
+   "label": "review_log",
+   "sublabel": "append-only"
+  },
+  {
+   "id": "appeal",
+   "lane": "appeal",
+   "col": 4,
+   "type": "security",
+   "label": "Appeal chat",
+   "sublabel": "7 outcomes",
+   "tag": "propose_outcome"
+  },
+  {
+   "id": "gate",
+   "lane": "appeal",
+   "col": 5,
+   "type": "security",
+   "label": "Regression gate",
+   "sublabel": "bank must still pass"
+  }
+ ],
+ "edges": [
+  {
+   "id": "s_submit",
+   "from": "answer",
+   "to": "request",
+   "label": "submit",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s_call",
+   "from": "request",
+   "to": "mark",
+   "label": "checks + standard",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s_probs",
+   "from": "mark",
+   "to": "decide",
+   "label": "probabilities"
+  },
+  {
+   "id": "s_store",
+   "from": "decide",
+   "to": "marks",
+   "label": "insert",
+   "variant": "dashed",
+   "role": "branch"
+  },
+  {
+   "id": "s_verdict",
+   "from": "decide",
+   "to": "verdict",
+   "label": "verdict",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s_rate",
+   "from": "verdict",
+   "to": "fsrs",
+   "label": "rating",
+   "variant": "emphasis"
+  },
+  {
+   "id": "s_log",
+   "from": "fsrs",
+   "to": "log",
+   "label": "append",
+   "variant": "dashed",
+   "role": "branch"
+  },
+  {
+   "id": "s_dispute",
+   "from": "verdict",
+   "to": "appeal",
+   "label": "dispute",
+   "variant": "security",
+   "role": "error"
+  },
+  {
+   "id": "s_edit",
+   "from": "appeal",
+   "to": "gate",
+   "label": "check edits",
+   "variant": "security"
+  },
+  {
+   "id": "s_override",
+   "from": "gate",
+   "to": "fsrs",
+   "label": "override + replay",
+   "variant": "security",
+   "role": "return"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "Verdict order",
+   "items": [
+    "talks_to_marker -> unsure; no attempt -> wrong; misconception -> wrong.",
+    "Any unsure check -> unsure; rule met -> correct; else wrong (incomplete / off-target)."
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "Unsure marks",
+   "items": [
+    "No FSRS rating is applied until the user self-rates or an appeal resolves it."
+   ]
+  },
+  {
+   "dot": "rose",
+   "title": "Appeals",
+   "items": [
+    "learner_wrong changes nothing and is expected to be the most common outcome.",
+    "Overrides supersede the review_log entry and replay the card's schedule."
+   ]
+  }
+ ]
+}
