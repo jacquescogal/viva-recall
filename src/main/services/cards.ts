@@ -15,7 +15,9 @@ export class CardService {
     private repo: Repo,
     private queue: GenerationQueue,
     private marking: MarkingService,
-    private scheduler: Scheduler
+    private scheduler: Scheduler,
+    /** Tells the renderer a card changed outside the generation queue. */
+    private onChange: (cardId: string) => void = () => {}
   ) {}
 
   create(deckId: string, question: string, answer: string): Card {
@@ -37,6 +39,14 @@ export class CardService {
   }
 
   async setManual(cardId: string, manual: boolean): Promise<void> {
+    try {
+      await this.applyManual(cardId, manual)
+    } finally {
+      this.onChange(cardId)
+    }
+  }
+
+  private async applyManual(cardId: string, manual: boolean): Promise<void> {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     this.repo.setManualMarking(cardId, manual)

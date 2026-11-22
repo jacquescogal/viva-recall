@@ -42,7 +42,7 @@ export class AppContext {
       concurrency: () => this.config.get().generationConcurrency,
       onChange: opts.onCardChanged
     })
-    this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler)
+    this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler, opts.onCardChanged)
     this.study = new StudyService(this.repo, this.marking, this.scheduler)
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)

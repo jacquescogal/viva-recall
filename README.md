@@ -4,7 +4,7 @@
 
 Viva Recall is a desktop app for open-ended recall. You write a question and the answer you expect. An LLM turns your answer into small yes/no checks. When you study, a **decision model** ([Jev](https://docs.typesafe.ai) by TypeSafe) answers each check with a calibrated probability, and plain code turns those probabilities into a verdict. [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) schedules the next review. If you disagree with a mark, an appeal agent talks it through with you and can fix the checks, but only if your previously settled answers still pass.
 
-![Library: cards with status, due counts and a card held out of study](docs/screenshots/library.png)
+![Demo: searching the Library, filtering across decks, fixing a flagged card with the assistant, managing decks, creating a deck while writing, and studying across decks](docs/demo/viva-recall-demo.gif)
 
 ## Why a decision model, not an LLM grader
 

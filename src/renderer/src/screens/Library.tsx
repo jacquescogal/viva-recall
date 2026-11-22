@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Card, Deck } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
@@ -65,6 +65,11 @@ export function LibraryScreen({
   const attention = inDecks.filter(flagged).length
   const shown = filterCards(all, filters)
   const filtering = filters.deckIds.length > 0 || !!filters.q.trim() || filters.attentionOnly
+
+  // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
+  useEffect(() => {
+    if (cards.data && filters.attentionOnly && attention === 0) setFilters({ ...filters, attentionOnly: false })
+  }, [cards.data, attention]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>

@@ -108,7 +108,8 @@ tr.clickable:hover { background: var(--info-bg); }
 .prob .bar { width: 70px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .prob .bar span { display: block; height: 100%; }
 
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+.tabs button { white-space: nowrap; }
 .tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--muted); font: inherit; border-bottom: 2px solid transparent; }
 .tabs button.active { color: var(--ink); border-bottom-color: var(--accent); }
 
