@@ -25,7 +25,7 @@ function createWindow(): void {
     height: 820,
     minWidth: 860,
     minHeight: 600,
-    title: 'Console Study',
+    title: 'Viva Recall',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -40,8 +40,8 @@ function createWindow(): void {
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
 
-  // Development aid: CONSOLE_STUDY_CAPTURE=<file.png> saves a screenshot after load, then quits.
-  const capture = process.env.CONSOLE_STUDY_CAPTURE
+  // Development aid: VIVA_RECALL_CAPTURE=<file.png> saves a screenshot after load, then quits.
+  const capture = process.env.VIVA_RECALL_CAPTURE
   if (capture && !app.isPackaged) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {

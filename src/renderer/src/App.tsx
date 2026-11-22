@@ -65,7 +65,7 @@ export function App() {
   return (
     <div className="shell">
       <nav className="nav">
-        <div className="brand">Console Study</div>
+        <div className="brand">Viva Recall</div>
         {items.map(([name, label, hint]) => (
           <button key={name} className={route.name === name ? 'active' : ''} onClick={() => setRoute({ name } as Route)}>
             {label}

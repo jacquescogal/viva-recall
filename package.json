@@ -2,7 +2,7 @@
   "name": "console-study",
   "version": "0.1.0",
   "private": true,
-  "description": "Open-ended flashcards marked by Jev or Laya, scheduled with FSRS",
+  "description": "Viva Recall: open-ended flashcards marked by a decision model (Jev), scheduled with FSRS",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -14,8 +14,8 @@
     "dist:mac": "electron-vite build && electron-builder --mac --dir"
   },
   "build": {
-    "appId": "com.consolestudy.app",
-    "productName": "Console Study",
+    "appId": "com.vivarecall.app",
+    "productName": "Viva Recall",
     "files": [
       "out/**/*",
       "resources/**/*"

@@ -147,7 +147,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
             warn and many reviews will need manual marking or appeals. Use Jev for reliable auto-marking.
           </div>
           <div className="notice info small">
-            Console Study does not install Laya. Run it yourself, for example on Apple Silicon:
+            Viva Recall does not install Laya. Run it yourself, for example on Apple Silicon:
             <pre className="mono">{'pip install "laya-mlx[serve]"\nLAYA_HOST=127.0.0.1 laya-mlx-serve'}</pre>
             or anywhere with Python: <span className="mono">pip install &quot;laya[serve]&quot; &amp;&amp; laya-serve</span>
           </div>
@@ -256,7 +256,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   const steps = ['Marker', 'Agents', 'Test', 'Finish']
   return (
     <div>
-      <h1>Set up Console Study</h1>
+      <h1>Set up Viva Recall</h1>
       <div className="steps">
         {steps.map((s, i) => (
           <span key={s} className={i === step ? 'on' : ''}>
