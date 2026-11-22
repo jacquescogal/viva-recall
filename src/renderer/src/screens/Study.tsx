@@ -3,6 +3,7 @@ import type { Grade, StudyItem } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { AppealScreen } from './Appeal'
 
 const GRADES: [Grade, string][] = [
@@ -27,8 +28,7 @@ function RateButtons({ onRate, busy }: { onRate: (g: Grade) => void; busy: boole
 type Result = Returns<'study:submit'>
 
 export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean }) {
-  const decks = useAsync(() => call('decks:list'), [])
-  const counts = useAsync(() => call('decks:dueCounts'), [])
+  const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
   const [queue, setQueue] = useState<StudyItem[] | null>(null)
   const [i, setI] = useState(0)
@@ -38,7 +38,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   const [appealId, setAppealId] = useState<string | null>(null)
 
   const start = useAction(async () => {
-    const q = await call('study:due', selected.length ? selected : (decks.data ?? []).map((d) => d.id))
+    const q = await call('study:due', selected.length ? selected : (decks ?? []).map((d) => d.id))
     setQueue(q)
     setI(0)
     reset()
@@ -94,17 +94,13 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
           </div>
         )}
         <Panel title="Decks">
-          {decks.data?.map((d) => (
-            <label key={d.id} style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)', fontSize: 14 }}>
-              <input
-                type="checkbox"
-                checked={selected.includes(d.id)}
-                onChange={(e) => setSelected(e.target.checked ? [...selected, d.id] : selected.filter((x) => x !== d.id))}
-              />
-              {d.name} <span className="muted">({counts.data?.[d.id] ?? 0} due)</span>
-            </label>
-          ))}
-          <p className="small muted">Leave all unticked to study every deck.</p>
+          <div className="row">
+            <DeckPicker mode="multi" value={selected} onChange={setSelected} showDue />
+            <span className="muted small">
+              {(selected.length ? selected : (decks ?? []).map((d) => d.id)).reduce((n, id) => n + (stats[id]?.due ?? 0), 0)} due
+            </span>
+          </div>
+          <p className="small muted">Leave it on “All decks” to study every deck.</p>
           <ErrorNotice error={start.error} />
           <button className="btn primary" onClick={() => start.run()}>
             Start session

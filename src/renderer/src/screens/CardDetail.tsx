@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import type { CheckSetRow, RegressionResult } from '@shared/types'
+import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
-import { ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
@@ -23,6 +23,7 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
   const [repairing, setRepairing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const active = versions.data?.find((v) => v.id === card.data?.active_check_set_id)
 
   useEffect(() => setDraft(null), [active?.id])
@@ -45,7 +46,8 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
   if (!c) return null
 
   return (
-    <div>
+    <div className={repairing ? 'with-pane' : undefined}>
+    <div className="pane-main">
       <button className="btn small" onClick={() => nav({ name: 'library' })}>
         ← Library
       </button>
@@ -60,11 +62,20 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
         <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
           Regenerate checks
         </button>
-        <button className="btn small danger" onClick={() => del.run()}>
+        <button className="btn small danger" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
           Delete
         </button>
       </div>
-      {(c.status === 'needs_attention' || c.status === 'failed') && !repairing && (
+      {confirmDelete && (
+        <ConfirmPanel
+          message="Delete this card? Its checks, marks, appeals and review history are deleted too. This can't be undone."
+          confirmLabel="Delete card"
+          busy={del.busy}
+          onConfirm={() => del.run()}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
+      {(c.status === 'needs_attention' || c.status === 'failed') && (
         <div className="notice bad spread">
           <span>
             {c.status === 'needs_attention' && <span className="bang">!</span>} {c.status_reason}
@@ -72,21 +83,10 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
               This card stays out of study until it&apos;s fixed.
             </span>
           </span>
-          <button className="btn primary" onClick={() => setRepairing(true)}>
-            Fix with assistant
+          <button className="btn primary" onClick={() => setRepairing(true)} disabled={repairing}>
+            {repairing ? 'Assistant open' : 'Fix with assistant'}
           </button>
         </div>
-      )}
-      {repairing && (
-        <RepairChat
-          cardId={id}
-          currentChecks={active?.json}
-          onChanged={() => {
-            card.reload()
-            versions.reload()
-          }}
-          onClose={() => setRepairing(false)}
-        />
       )}
       <ErrorNotice error={toggleManual.error || regenerate.error || del.error} />
 
@@ -122,7 +122,29 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
       {tab === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
       {tab === 'appeals' && <Appeals cardId={id} nav={nav} />}
     </div>
+      {repairing && (
+        <aside className="repair-pane">
+          <RepairChat
+            cardId={id}
+            currentChecks={active?.json}
+            onApplied={(label, status) => nav({ name: 'library', flash: appliedMessage(label, status) })}
+            onClose={() => setRepairing(false)}
+          />
+        </aside>
+      )}
+    </div>
   )
+}
+
+/** Library flash after a repair is applied, saying what happens next for the card's new status. */
+export function appliedMessage(label: string, status: CardStatus): string {
+  const next =
+    status === 'queued' || status === 'generating'
+      ? 'new checks are being generated, and the card will be retested'
+      : status === 'ready'
+        ? 'the card is ready to study'
+        : 'the card still needs attention'
+  return `Applied: ${label} · ${next}`
 }
 
 // ---------------- check editor ----------------

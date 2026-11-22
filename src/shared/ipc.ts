@@ -42,7 +42,12 @@ export const CHANNELS = {
 
   'decks:list': z.tuple([]),
   'decks:create': z.tuple([z.string().min(1)]),
-  'decks:dueCounts': z.tuple([]),
+  'decks:rename': z.tuple([id, z.string().min(1)]),
+  'decks:delete': z.tuple([
+    id,
+    z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id }), z.object({ mode: z.literal('delete_cards') })]).optional()
+  ]),
+  'decks:stats': z.tuple([]),
 
   'cards:list': z.tuple([id.optional()]),
   'cards:get': z.tuple([id]),

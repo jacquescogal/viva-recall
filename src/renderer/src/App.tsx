@@ -6,12 +6,12 @@ import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
 import { CalibrationScreen } from './screens/Calibration'
 import { CardDetail } from './screens/CardDetail'
-import { LibraryScreen } from './screens/Library'
+import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './screens/Library'
 import { SetupScreen } from './screens/Setup'
 import { StudyScreen } from './screens/Study'
 
 export type Route =
-  | { name: 'library' }
+  | { name: 'library'; flash?: string }
   | { name: 'author' }
   | { name: 'study' }
   | { name: 'calibration' }
@@ -30,6 +30,8 @@ export function useCardsVersion(): number {
 
 export function App() {
   const [route, setRoute] = useState<Route>({ name: 'library' })
+  // Kept here so the Library's filters survive navigating away and back (reset on restart).
+  const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
   const config = useAsync(() => call('config:get'), [])
   const status = useAsync(() => call('marker:status'), [route.name === 'calibration', config.data?.marker.kind])
   const cardsVersion = useCardsVersion()
@@ -78,7 +80,9 @@ export function App() {
         </p>
       </nav>
       <main className="main">
-        {route.name === 'library' && <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'library' && (
+          <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} filters={libraryFilters} setFilters={setLibraryFilters} flash={route.flash} />
+        )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
         {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}

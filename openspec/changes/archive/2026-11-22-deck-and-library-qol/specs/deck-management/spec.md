@@ -1,0 +1,69 @@
+## ADDED Requirements
+
+### Requirement: Unique deck names
+Deck names SHALL be unique after trimming whitespace and comparing case-insensitively. The database SHALL enforce this with a unique index. Creating or renaming a deck to a name that is already taken SHALL fail with a readable message naming the existing deck. Blank names SHALL be rejected.
+
+#### Scenario: Duplicate differing only in case
+- **WHEN** a deck "Biology" exists and the user creates a deck named " biology "
+- **THEN** creation fails with "A deck named “Biology” already exists" and no deck is added
+
+#### Scenario: Existing duplicates at upgrade
+- **WHEN** the app upgrades a database that has two decks named "My deck"
+- **THEN** the older keeps its name, the newer is renamed "My deck (2)", and the unique index is created
+
+### Requirement: Rename a deck
+The user SHALL be able to rename a deck. The unique-name rule SHALL ignore the deck being renamed, so a deck can change only the case of its own name.
+
+#### Scenario: Change capitalisation
+- **WHEN** the user renames "bio" to "Bio"
+- **THEN** the rename succeeds
+
+#### Scenario: Rename onto another deck's name
+- **WHEN** the user renames "Chem" to "biology" while "Biology" exists
+- **THEN** the rename fails with a readable message and "Chem" keeps its name
+
+### Requirement: Delete a deck
+Deleting an empty deck SHALL remove it immediately. Deleting a deck that has cards SHALL require the user to choose one of:
+- **Move cards**, the default: move every card to another existing deck the user picks, then delete the deck. Cards keep their check versions, marks, appeals, regression bank, review log and FSRS state.
+- **Delete cards**: delete the deck and every card in it, with all their history. This SHALL require the user to type the deck's name to confirm.
+
+Either path SHALL run in a single transaction.
+
+#### Scenario: Move then delete
+- **WHEN** the user deletes "Chemistry" (14 cards) choosing to move cards to "Biology"
+- **THEN** "Biology" contains the 14 cards with their schedules unchanged and "Chemistry" no longer exists
+
+#### Scenario: Delete with cards requires typed name
+- **WHEN** the user chooses "Delete cards" and the typed text does not match the deck name
+- **THEN** the delete button stays disabled
+
+#### Scenario: Deleting the only deck with cards
+- **WHEN** the deck with cards is the only deck
+- **THEN** "Move cards" is unavailable and only "Delete cards" is offered
+
+### Requirement: Manage decks panel
+The Library SHALL offer a "Manage decks" panel listing every deck with its card count and due count, and Rename and Delete actions for each.
+
+#### Scenario: Open panel
+- **WHEN** the user clicks "Manage decks" in the Library
+- **THEN** each deck is listed with its card and due counts and Rename and Delete actions
+
+### Requirement: Searchable deck picker
+Every place the user chooses decks SHALL use one deck picker component. The picker SHALL:
+- open a dropdown with a search box that filters decks by name, case-insensitively
+- support single-select and multi-select modes; multi-select shows chosen decks as removable chips
+- show each deck's due count where the caller asks for it
+- when creation is enabled and the trimmed search text matches no deck name case-insensitively, offer "Create deck “…”", which creates the deck and selects it
+- be operable with the keyboard (arrow keys to move, Enter to choose, Escape to close)
+
+#### Scenario: Create from search
+- **WHEN** creation is enabled and the user types "Organic chem" with no such deck
+- **THEN** "Create deck “Organic chem”" appears; choosing it creates and selects the deck
+
+#### Scenario: Exact match hides create
+- **WHEN** the user types "biology" and "Biology" exists
+- **THEN** no create option is shown and "Biology" is listed
+
+#### Scenario: Selected deck deleted
+- **WHEN** a deck selected in a picker is deleted
+- **THEN** it is removed from the selection

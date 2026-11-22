@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Card, CardStatus } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
+import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { CardTable } from './Library'
 
@@ -14,8 +15,8 @@ const GROUPS: { title: string; statuses: CardStatus[] }[] = [
 
 export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: number }) {
   const [since] = useState(() => new Date().toISOString())
-  const decks = useAsync(() => call('decks:list'), [])
-  const [deckId, setDeckId] = useState('')
+  const { decks } = useDecks()
+  const [deckId, setDeckId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [ended, setEnded] = useState(false)
@@ -23,20 +24,15 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
   useEffect(() => {
-    if (!deckId && decks.data?.length) setDeckId(decks.data[0].id)
-  }, [decks.data, deckId])
+    if (!deckId && decks?.length) setDeckId(decks[0].id)
+  }, [decks, deckId])
 
   const submit = useAction(async () => {
-    await call('cards:create', deckId, question, answer)
+    await call('cards:create', deckId!, question, answer)
     setQuestion('')
     setAnswer('')
     qRef.current?.focus()
     session.reload()
-  })
-  const newDeck = useAction(async () => {
-    const d = await call('decks:create', 'My deck')
-    decks.reload()
-    setDeckId(d.id)
   })
   const retry = useAction(async (c: Card) => {
     await call('cards:regenerate', c.id)
@@ -51,14 +47,6 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
       <h1>Write cards</h1>
       {!ended && (
         <Panel>
-          {decks.data && decks.data.length === 0 ? (
-            <div className="row">
-              <span className="muted">Create a deck first.</span>
-              <button className="btn" onClick={() => newDeck.run()}>
-                Create &quot;My deck&quot;
-              </button>
-            </div>
-          ) : (
             <form
               className="col"
               onSubmit={(e) => {
@@ -66,16 +54,11 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
                 if (question.trim() && answer.trim() && deckId) submit.run()
               }}
             >
-              <label>
-                Deck
-                <select value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-                  {decks.data?.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="field">
+                <span className="field-label">Deck</span>
+                <DeckPicker mode="single" value={deckId} onChange={setDeckId} create />
+                {decks?.length === 0 && <span className="small muted">Type a name in the deck box to create your first deck.</span>}
+              </div>
               <label>
                 Question
                 <textarea ref={qRef} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask one thing, in words that make sense weeks from now." />
@@ -97,7 +80,6 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
                 <span className="muted small">Checks are generated in the background; keep writing.</span>
               </div>
             </form>
-          )}
         </Panel>
       )}
 

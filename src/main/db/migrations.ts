@@ -1,5 +1,23 @@
+import type Database from 'better-sqlite3'
+
+export type Migration = { id: number; name: string; sql?: string; run?: (db: Database.Database) => void }
+
+/** Trims deck names and renames case-insensitive duplicates (oldest keeps its name) so a unique index can be added. */
+function dedupeDeckNames(db: Database.Database): void {
+  const decks = db.prepare('SELECT id, name FROM decks ORDER BY created_at, id').all() as { id: string; name: string }[]
+  const taken = new Set<string>()
+  const update = db.prepare('UPDATE decks SET name = ? WHERE id = ?')
+  for (const d of decks) {
+    const base = d.name.trim() || 'Untitled deck'
+    let name = base
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`
+    taken.add(name.toLowerCase())
+    if (name !== d.name) update.run(name, d.id)
+  }
+}
+
 /** Numbered migrations. Append only; never edit a shipped migration. */
-export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
+export const MIGRATIONS: Migration[] = [
   {
     id: 1,
     name: 'init',
@@ -149,5 +167,13 @@ CREATE TABLE repair_sessions (
 );
 CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
 `
+  },
+  {
+    id: 3,
+    name: 'unique_deck_names',
+    run: (db) => {
+      dedupeDeckNames(db)
+      db.exec('CREATE UNIQUE INDEX decks_name_unique ON decks(lower(trim(name)))')
+    }
   }
 ]

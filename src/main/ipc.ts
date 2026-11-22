@@ -18,6 +18,12 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     return active.json
   }
 
+  /** Deck changes affect every deck list and the Library; reuse the cards-changed broadcast. */
+  const decksChanged = <T>(result: T): T => {
+    sender()?.send(EVENTS.cardsChanged, null)
+    return result
+  }
+
   return {
     'config:get': () => ctx.config.getMasked(),
     'config:save': (cfg) => {
@@ -54,8 +60,10 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'calibration:profiles': () => ctx.repo.listMarkerProfiles(),
 
     'decks:list': () => ctx.repo.listDecks(),
-    'decks:create': (name) => ctx.repo.createDeck(name),
-    'decks:dueCounts': () => ctx.repo.dueCounts(new Date().toISOString()),
+    'decks:create': (name) => decksChanged(ctx.repo.createDeck(name)),
+    'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),
+    'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
+    'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
     'cards:list': (deckId) => ctx.repo.listCards(deckId),
     'cards:get': (cardId) => ctx.repo.getCard(cardId) ?? null,

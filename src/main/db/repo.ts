@@ -33,6 +33,14 @@ const now = () => new Date().toISOString()
 const id = () => randomUUID()
 const bool = (v: unknown) => v === 1 || v === true
 
+export type DeckDeleteMode = { mode: 'move'; to: string } | { mode: 'delete_cards' }
+
+export class DeckNameTaken extends Error {
+  constructor(readonly existing: string) {
+    super(`A deck named “${existing}” already exists`)
+  }
+}
+
 /** Repository over the SQLite schema. All JSON columns are (de)serialized here. */
 export class Repo {
   constructor(readonly db: DB) {}
@@ -42,16 +50,72 @@ export class Repo {
   }
 
   // ---------- decks ----------
+  private deckName(name: string, exceptId?: string): string {
+    const n = name.trim()
+    if (!n) throw new Error('Deck name can’t be blank')
+    const clash = this.db
+      .prepare('SELECT name FROM decks WHERE lower(trim(name)) = lower(?) AND id IS NOT ?')
+      .get(n, exceptId ?? null) as { name: string } | undefined
+    if (clash) throw new DeckNameTaken(clash.name)
+    return n
+  }
+  private uniqueWrite(name: string, fn: () => void): void {
+    try {
+      fn()
+    } catch (e) {
+      if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') throw new DeckNameTaken(name)
+      throw e
+    }
+  }
   createDeck(name: string): Deck {
-    const d: Deck = { id: id(), name, created_at: now() }
-    this.db.prepare('INSERT INTO decks (id, name, created_at) VALUES (@id, @name, @created_at)').run(d)
+    const d: Deck = { id: id(), name: this.deckName(name), created_at: now() }
+    this.uniqueWrite(d.name, () => this.db.prepare('INSERT INTO decks (id, name, created_at) VALUES (@id, @name, @created_at)').run(d))
     return d
   }
   listDecks(): Deck[] {
-    return this.db.prepare('SELECT * FROM decks ORDER BY name').all() as Deck[]
+    return this.db.prepare('SELECT * FROM decks ORDER BY name COLLATE NOCASE').all() as Deck[]
   }
-  renameDeck(deckId: string, name: string): void {
-    this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(name, deckId)
+  getDeck(deckId: string): Deck | undefined {
+    return this.db.prepare('SELECT * FROM decks WHERE id = ?').get(deckId) as Deck | undefined
+  }
+  renameDeck(deckId: string, name: string): Deck {
+    if (!this.getDeck(deckId)) throw new Error('No such deck')
+    const n = this.deckName(name, deckId)
+    this.uniqueWrite(n, () => this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(n, deckId))
+    return this.getDeck(deckId)!
+  }
+  /**
+   * Deletes a deck. A deck with cards needs an explicit mode: move its cards to another deck
+   * (history and schedules untouched), or delete every card with its full history.
+   */
+  deleteDeck(deckId: string, opts?: DeckDeleteMode): void {
+    this.tx(() => {
+      if (!this.getDeck(deckId)) throw new Error('No such deck')
+      const cardIds = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
+      if (cardIds.length) {
+        if (opts?.mode === 'move') {
+          if (opts.to === deckId || !this.getDeck(opts.to)) throw new Error('Choose another existing deck to move the cards to')
+          this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE deck_id = ?').run(opts.to, now(), deckId)
+        } else if (opts?.mode === 'delete_cards') {
+          for (const c of cardIds) this.deleteCard(c)
+        } else {
+          throw new Error('This deck has cards: move them to another deck or delete them with the deck')
+        }
+      }
+      this.db.prepare('DELETE FROM decks WHERE id = ?').run(deckId)
+    })
+  }
+  deckStats(at: string): Record<string, { cards: number; due: number }> {
+    const rows = this.db
+      .prepare(
+        `SELECT d.id,
+           (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id) AS cards,
+           (SELECT COUNT(*) FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+             WHERE c.deck_id = d.id AND c.status = 'ready' AND f.due_at <= ?) AS due
+         FROM decks d`
+      )
+      .all(at) as { id: string; cards: number; due: number }[]
+    return Object.fromEntries(rows.map((r) => [r.id, { cards: r.cards, due: r.due }]))
   }
 
   // ---------- cards ----------
@@ -353,15 +417,7 @@ export class Repo {
       .all(at, ...deckIds) as any[]
     return rows.map(({ f_due, ...r }) => ({ card: this.card(r), due_at: f_due }))
   }
-  dueCounts(at: string): Record<string, number> {
-    const rows = this.db
-      .prepare(
-        `SELECT c.deck_id, COUNT(*) n FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-         WHERE c.status = 'ready' AND f.due_at <= ? GROUP BY c.deck_id`
-      )
-      .all(at) as { deck_id: string; n: number }[]
-    return Object.fromEntries(rows.map((r) => [r.deck_id, r.n]))
-  }
+
 
   // ---------- appeals ----------
   private appeal(r: any): AppealRow {

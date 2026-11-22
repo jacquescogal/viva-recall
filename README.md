@@ -60,7 +60,7 @@ A bundled set of 60 labelled answers (correct paraphrases, misconceptions, incom
 
 ## Fixing cards and disputing marks
 
-**Fix with assistant.** A generated card must pass its own markability test before it can be studied. If it doesn't, or the generator suspects *your answer* is factually wrong (e.g. "Is Pluto a planet? → Yes"), the card gets a `!` and stays out of study. The assistant explains the problem in plain words and offers one-click fixes:
+**Fix with assistant.** A generated card must pass its own markability test before it can be studied. If it doesn't, or the generator suspects *your answer* is factually wrong (e.g. "Is Pluto a planet? → Yes"), the card gets a `!` and stays out of study. The assistant opens beside the card, explains the problem in plain words and offers one-click fixes:
 
 - correct the answer
 - rewrite the question
@@ -69,7 +69,7 @@ A bundled set of 60 labelled answers (correct paraphrases, misconceptions, incom
 - regenerate
 - mark it myself
 
-Nothing changes until you click.
+Nothing changes until you click. Once a fix is applied you're taken back to the Library, where the card's status updates as its checks regenerate.
 
 **Appeals.** Dispute any mark and the appeal agent treats your card's answer as the authority, not how persuasive you are. Every appeal ends in exactly one outcome:
 
@@ -84,6 +84,12 @@ Nothing changes until you click.
 | `answer_key_wrong` | Your answer is updated and the checks regenerated |
 
 Any check edit must keep every **regression bank** answer at its settled verdict. That covers the generator's test answers and every previously disputed answer, so the checks can't quietly drift looser. When an appeal overturns a mark, the review log entry is superseded and the card's FSRS schedule is **replayed** from the start as if you'd been marked right at the time.
+
+## Decks and the Library
+
+- **One deck picker everywhere.** Search decks by name, pick several at once (Library and Study), or type a new name to create a deck on the spot.
+- **Deck names are unique,** ignoring case. Decks can be renamed, and deleting one asks whether to move its cards to another deck (keeping their history and schedules) or delete them with it.
+- **Search the Library** by keywords across questions and answers, filter to cards that need attention, and keep your filters while you move between screens.
 
 ## Data model
 
@@ -103,7 +109,7 @@ SQLite, local. Check sets are immutable versions, the review log is append-only,
 
 - **Keys never reach the renderer.** Every network call happens in the main process, and API keys are encrypted with the OS keychain (`safeStorage`).
 - **Bring your own models.** Any OpenAI-compatible endpoint (OpenAI, Gemini's free tier, OpenRouter, Ollama…) or Anthropic, configured separately for the generator and the appeal agent.
-- **Spec-driven.** Requirements live in [`openspec/specs/`](openspec/specs) (8 capabilities, 57 requirements with testable scenarios). The design decisions, including the ones changed by testing, are in the [archived change](openspec/changes/archive/2026-11-22-build-flashcard-marking-app/design.md).
+- **Spec-driven.** Requirements live in [`openspec/specs/`](openspec/specs) (10 capabilities, 68 requirements with testable scenarios). The design decisions, including the ones changed by testing, are in the [archived changes](openspec/changes/archive/): the [initial build](openspec/changes/archive/2026-11-22-build-flashcard-marking-app/design.md) and [deck and library improvements](openspec/changes/archive/2026-11-22-deck-and-library-qol/design.md).
 
 ![Setup wizard](docs/screenshots/setup-wizard.png)
 
@@ -119,7 +125,7 @@ npm run dev        # the setup wizard walks you through keys, a connection test 
 Other commands:
 
 ```bash
-npm test           # 86 unit tests, run under Electron's Node
+npm test           # 102 unit tests, run under Electron's Node
 npm run typecheck
 npm run dist:mac   # unpacked macOS build in dist/
 

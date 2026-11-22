@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import type { RegressionResult, RepairOption, RepairSession } from '@shared/types'
+import type { CardStatus, RegressionResult, RepairOption, RepairSession } from '@shared/types'
 import { call } from '../api'
-import { ErrorNotice, Panel, StatusBadge, useAction } from '../components/ui'
+import { ErrorNotice, useAction } from '../components/ui'
 import { CheckDiff } from './Appeal'
 import { RegressionTable } from './CardDetail'
 
@@ -16,11 +16,21 @@ const ACTION_HINT: Record<RepairOption['action'], string> = {
 }
 
 /** "Fix with assistant": a chat that explains why a card is flagged and offers one-click fixes. */
-export function RepairChat({ cardId, currentChecks, onChanged, onClose }: { cardId: string; currentChecks?: CheckSet; onChanged: () => void; onClose: () => void }) {
+export function RepairChat({
+  cardId,
+  currentChecks,
+  onApplied,
+  onClose
+}: {
+  cardId: string
+  currentChecks?: CheckSet
+  /** Called after an option is applied successfully, with its label and the card's new status. */
+  onApplied: (label: string, status: CardStatus) => void
+  onClose: () => void
+}) {
   const [session, setSession] = useState<RepairSession | null>(null)
   const [text, setText] = useState('')
   const [blocked, setBlocked] = useState<{ index: number; regression: RegressionResult } | null>(null)
-  const [done, setDone] = useState<string | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)
 
   const open = useAction(async () => setSession(await call('repair:open', cardId)))
@@ -41,16 +51,20 @@ export function RepairChat({ cardId, currentChecks, onChanged, onClose }: { card
     const r = await call('repair:apply', session!.id, index, anyway)
     if (r.status === 'blocked') return setBlocked({ index, regression: r.regression })
     setBlocked(null)
-    setSession(r.session)
-    setDone(r.card.status)
-    onChanged()
+    onApplied(session!.options?.[index]?.label ?? r.session.applied_action ?? 'fix', r.card.status)
   })
 
   const messages = (session?.transcript ?? []).filter((m) => !m.content.startsWith('[system]'))
   const busy = open.busy || send.busy
 
   return (
-    <Panel title="Fix with assistant" actions={<button className="btn small" onClick={onClose}>Close</button>}>
+    <div className="repair">
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>Fix with assistant</h3>
+        <button className="btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
       <div className="chat" ref={chatRef}>
         {messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>
@@ -62,7 +76,7 @@ export function RepairChat({ cardId, currentChecks, onChanged, onClose }: { card
       <ErrorNotice error={open.error || send.error || apply.error} />
 
       {session && !session.closed_at && session.options && (
-        <div className="col" style={{ marginTop: 12 }}>
+        <div className="col repair-options">
           {session.options.map((o, i) => (
             <div key={i} className="check">
               <div className="spread">
@@ -103,18 +117,6 @@ export function RepairChat({ cardId, currentChecks, onChanged, onClose }: { card
         </div>
       )}
 
-      {session?.closed_at && (
-        <div className="notice ok" style={{ marginTop: 12 }}>
-          Applied: {session.options?.find((o) => o.action === session.applied_action)?.label ?? session.applied_action}.{' '}
-          {done && (
-            <>
-              Card is now <StatusBadge status={done as never} />
-              {(done === 'queued' || done === 'generating') && ' (new checks are being generated; the card is retested automatically)'}
-            </>
-          )}
-        </div>
-      )}
-
       {session && !session.closed_at && (
         <form
           className="row"
@@ -130,6 +132,6 @@ export function RepairChat({ cardId, currentChecks, onChanged, onClose }: { card
           </button>
         </form>
       )}
-    </Panel>
+    </div>
   )
 }

@@ -21,7 +21,8 @@ export function migrate(db: DB): void {
     // cards references check_sets before it exists; defer FK checks inside the migration.
     db.pragma('foreign_keys = OFF')
     const run = db.transaction(() => {
-      db.exec(m.sql)
+      if (m.sql) db.exec(m.sql)
+      m.run?.(db)
       db.prepare('INSERT INTO schema_migrations (id, name, applied_at) VALUES (?, ?, ?)').run(
         m.id,
         m.name,

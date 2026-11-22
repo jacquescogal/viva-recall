@@ -1,0 +1,44 @@
+## MODIFIED Requirements
+
+### Requirement: Fix with assistant
+Every card in `needs_attention` or `failed` SHALL offer a "Fix with assistant" action. It SHALL open a repair chat for that card, which uses the appeal agent's configured model and key.
+
+The chat SHALL open as a pane docked to the right of the card detail screen. The card header, tab bar and tab content SHALL stay in place, so the checks remain visible while chatting. When the window is too narrow for both columns, the pane SHALL open as an overlay drawer from the right instead. The chat's message list SHALL scroll within the pane, and the input SHALL stay pinned to its bottom.
+
+#### Scenario: Open from a flagged card
+- **WHEN** the user clicks "Fix with assistant" on a needs-attention card
+- **THEN** a repair chat opens and the assistant's first message arrives without the user typing anything
+
+#### Scenario: Tab bar stays put
+- **WHEN** the repair pane opens on a wide window
+- **THEN** it appears to the right of the card, and the tab bar and checks keep their position
+
+#### Scenario: Narrow window
+- **WHEN** the repair pane opens and the window is too narrow for two columns
+- **THEN** it opens as an overlay drawer from the right that can be closed
+
+### Requirement: Applying an option
+Nothing SHALL change until the user clicks an option. Applying SHALL work as follows:
+- `correct_answer` and `rewrite_question` update the card (keeping the schedule) and regenerate its checks.
+- `regenerate` regenerates the checks.
+- `manual_marking` turns manual marking on.
+- `keep_answer` saves a new check-set version with the accuracy warnings cleared, then reruns the markability test.
+- `edit_checks` first marks the user's own (non-seeded) bank entries under the new check set. It is blocked if any verdict flips, unless the user chooses "Apply anyway". It then saves a new version, replaces the seeded test answers with the option's test answers, and reruns the markability test.
+
+When an apply succeeds, the app SHALL navigate to the Library and show a flash message naming the applied option and, if checks are being regenerated, that the card will be retested. When an `edit_checks` apply is blocked, the user SHALL stay in the chat, which shows the verdicts that would flip and "Apply anyway".
+
+#### Scenario: Replace a bad test answer
+- **WHEN** the user applies an `edit_checks` option whose test answers drop a contrived incomplete answer
+- **THEN** a new check-set version is saved, the seeded bank holds the new test answers, the markability test reruns, and the card becomes `ready` if it passes
+
+#### Scenario: Option invalid
+- **WHEN** an `edit_checks` option's check set fails validation
+- **THEN** the option is not shown as clickable, and the assistant is asked to correct it (at most twice)
+
+#### Scenario: Apply sends the user to the Library
+- **WHEN** the user applies `correct_answer`
+- **THEN** the app shows the Library with "Applied: <option label> · new checks are being generated", and the card's row updates live as it moves through queued, generating and ready (or needs attention)
+
+#### Scenario: Blocked apply stays in the chat
+- **WHEN** an `edit_checks` apply would flip the verdict of a disputed answer
+- **THEN** the user stays in the repair pane, which lists the flipped answer and offers "Apply anyway"

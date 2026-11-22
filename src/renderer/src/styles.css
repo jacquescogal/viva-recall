@@ -123,3 +123,60 @@ tr.clickable:hover { background: var(--info-bg); }
 .steps span.on { background: var(--accent); color: var(--accent-ink); }
 .question { font-size: 17px; font-weight: 500; margin: 4px 0 12px; }
 pre { white-space: pre-wrap; margin: 0; }
+
+/* Deck picker (combobox) */
+.picker { position: relative; min-width: 220px; }
+.picker-button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; text-align: left;
+  font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer;
+}
+.picker-button:hover, .picker-button.open { border-color: var(--accent); }
+.picker-button .caret { color: var(--muted); font-size: 11px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--info-bg); color: var(--ink); border-radius: 999px; padding: 1px 4px 1px 9px; font-size: 12px; }
+.chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--muted); cursor: pointer; }
+.chip-x:hover { background: var(--line); color: var(--ink); }
+.picker-pop {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: 360px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  padding: 6px; display: flex; flex-direction: column; gap: 4px;
+}
+.picker-pop > input { width: 100%; }
+.picker-list { max-height: 260px; overflow-y: auto; }
+.picker-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.picker-row.hi { background: var(--info-bg); }
+.picker-row.on { font-weight: 500; }
+.picker-row.create { color: var(--accent); }
+.picker-row.muted { cursor: default; }
+.picker-foot { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+
+/* Inline confirmation */
+.confirm { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--bad); background: var(--bad-bg); border-radius: var(--radius); padding: 12px; margin: 8px 0; }
+.confirm label { color: var(--ink); }
+button.btn.danger-solid { background: var(--bad); border-color: var(--bad); color: var(--panel); }
+
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field-label { font-size: 12px; color: var(--muted); }
+
+/* Repair pane: docked right of the card, a drawer on narrow windows */
+.main:has(.with-pane) { max-width: none; }
+.with-pane { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.pane-main { min-width: 0; }
+.repair-pane {
+  position: sticky; top: 12px; height: calc(100vh - 48px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+}
+.repair { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.repair .chat { flex: 1; min-height: 120px; max-height: none; }
+.repair .repair-options { max-height: 45%; overflow-y: auto; flex-shrink: 0; }
+.repair form { flex-shrink: 0; }
+.repair .msg { max-width: 92%; }
+@media (max-width: 1180px) {
+  .with-pane { display: block; }
+  .repair-pane {
+    position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; height: auto; width: min(420px, 92vw);
+    border-radius: 0; border-width: 0 0 0 1px; box-shadow: -12px 0 32px rgb(0 0 0 / 0.18);
+  }
+}

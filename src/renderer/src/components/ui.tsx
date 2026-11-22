@@ -102,3 +102,47 @@ export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>) {
 }
 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleString()
+
+/** Inline confirmation: a message, optional typed confirmation, and Cancel / Confirm. */
+export function ConfirmPanel({
+  message,
+  confirmLabel = 'Delete',
+  typeToConfirm,
+  busy,
+  disabled,
+  children,
+  onConfirm,
+  onCancel
+}: {
+  message: ReactNode
+  confirmLabel?: string
+  typeToConfirm?: string
+  busy?: boolean
+  disabled?: boolean
+  children?: ReactNode
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const [typed, setTyped] = useState('')
+  const typedOk = !typeToConfirm || typed.trim() === typeToConfirm.trim()
+  return (
+    <div className="confirm">
+      <div>{message}</div>
+      {children}
+      {typeToConfirm && (
+        <label>
+          Type “{typeToConfirm}” to confirm
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+        </label>
+      )}
+      <div className="row">
+        <button type="button" className="btn small" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="btn small danger-solid" onClick={onConfirm} disabled={busy || disabled || !typedOk}>
+          {busy ? 'Working…' : confirmLabel}
+        </button>
+      </div>
+    </div>
+  )
+}
