@@ -1,3 +1,4 @@
+import { monthDays } from '@shared/dates'
 import type { Grade, RatingSource, ReviewLogRow } from '@shared/types'
 import { describe, expect, it } from 'vitest'
 import {
@@ -7,7 +8,6 @@ import {
   localDate,
   localDayEndIso,
   maturity,
-  monthDays,
   perCardTime,
   retention
 } from './stats'

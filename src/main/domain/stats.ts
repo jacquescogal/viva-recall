@@ -1,3 +1,4 @@
+import { addDays } from '@shared/dates'
 import type { ForecastDay, MaturityStats, PerCardTime, RetentionStats, ReviewLogRow } from '@shared/types'
 
 /** Study statistics as pure functions over rows. `tz` is `Date.getTimezoneOffset()` (minutes; UTC+8 is -480). */
@@ -27,10 +28,6 @@ export function localDayStart(date: string, tz: number): number {
 /** Last millisecond of a local date, as an ISO string (for `due_at <= cutoff`). */
 export function localDayEndIso(date: string, tz: number): string {
   return new Date(localDayStart(date, tz) + DAY - 1).toISOString()
-}
-
-export function addDays(date: string, n: number): string {
-  return new Date(Date.parse(`${date}T00:00:00.000Z`) + n * DAY).toISOString().slice(0, 10)
 }
 
 /** The last `n` local dates, oldest first, ending today. */
@@ -124,11 +121,4 @@ export function bucketByLocalDate(rows: { due_at: string; deck_id: string }[], n
     out.set(date, day)
   }
   return out
-}
-
-/** Every date in a YYYY-MM month. */
-export function monthDays(month: string): string[] {
-  const [y, m] = month.split('-').map(Number)
-  const n = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  return Array.from({ length: n }, (_, k) => `${month}-${String(k + 1).padStart(2, '0')}`)
 }

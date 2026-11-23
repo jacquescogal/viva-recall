@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
-import { addDays, addMonths, estimateText, fmtDay, fmtMonth, monthOf, pct, rollingRetention, shade, visibleWeeks } from '../studyStats'
+import { addDays, addMonths, monthOf } from '@shared/dates'
+import { estimateText, fmtDay, fmtMonth, pct, rollingRetention, shade, visibleWeeks } from '../studyStats'
 import { ErrorNotice, Panel, useAsync } from './ui'
 
 const tz = () => new Date().getTimezoneOffset()
