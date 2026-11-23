@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { MIGRATIONS } from './migrations'
+import { MIGRATIONS, type Migration } from './migrations'
 
 export type DB = Database.Database
 
@@ -11,12 +11,12 @@ export function openDatabase(file: string): DB {
   return db
 }
 
-export function migrate(db: DB): void {
+export function migrate(db: DB, migrations: Migration[] = MIGRATIONS): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)')
   const applied = new Set(
     (db.prepare('SELECT id FROM schema_migrations').all() as { id: number }[]).map((r) => r.id)
   )
-  for (const m of [...MIGRATIONS].sort((a, b) => a.id - b.id)) {
+  for (const m of [...migrations].sort((a, b) => a.id - b.id)) {
     if (applied.has(m.id)) continue
     // cards references check_sets before it exists; defer FK checks inside the migration.
     db.pragma('foreign_keys = OFF')

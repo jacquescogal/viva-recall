@@ -175,5 +175,14 @@ CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
       dedupeDeckNames(db)
       db.exec('CREATE UNIQUE INDEX decks_name_unique ON decks(lower(trim(name)))')
     }
+  },
+  {
+    id: 4,
+    name: 'answer_timing',
+    // NULL means "not timed" (history from before timing existed), never zero.
+    sql: `
+ALTER TABLE marks ADD COLUMN answer_ms INTEGER;
+ALTER TABLE review_log ADD COLUMN answer_ms INTEGER;
+`
   }
 ]

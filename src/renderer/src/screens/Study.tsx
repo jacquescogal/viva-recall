@@ -43,6 +43,9 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   const [appealId, setAppealId] = useState<string | null>(null)
   const [guardUntil, setGuardUntil] = useState(0)
   const answerRef = useRef<HTMLTextAreaElement>(null)
+  // Answer timing: when the current question was shown, and the thinking time sent at submit.
+  const shownAt = useRef(0)
+  const thinkMs = useRef(0)
 
   const start = useAction(async () => {
     const q = await call('study:due', selected.length ? selected : (decks ?? []).map((d) => d.id))
@@ -62,7 +65,8 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   }
 
   const submit = useAction(async () => {
-    const r = await call('study:submit', item!.card.id, answer)
+    thinkMs.current = Math.max(0, Math.round(performance.now() - shownAt.current))
+    const r = await call('study:submit', item!.card.id, answer, thinkMs.current)
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated(r.kind === 'marked' && !!r.log)
@@ -81,11 +85,11 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     !item || !result || rated || rate.busy
       ? undefined
       : result.kind === 'manual'
-        ? (g) => rate.run(() => call('study:manualRate', item.card.id, g))
+        ? (g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current))
         : result.kind === 'marker_error'
-          ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g))
+          ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current))
           : result.decision.verdict === 'unsure'
-            ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g))
+            ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current))
             : undefined
   const rowRef = useActionRow({
     active: !!item && !!result && !appealId,
@@ -93,6 +97,11 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     onRate: rateKey,
     focusKey: `${i}:${result?.kind}:${rated}:${submit.busy}`
   })
+
+  // The clock starts when a card's question is shown.
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [queue, i])
 
   // A fresh answer box for every card.
   useEffect(() => {
@@ -208,7 +217,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current))} />
                 <KeyHelp />
               </>
             ) : (
@@ -229,7 +238,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
                 <button className="btn" disabled={submit.busy} onClick={() => submit.run()}>
                   Retry
                 </button>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current))} />
                 <KeyHelp />
               </>
             ) : (
@@ -284,7 +293,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
             {result.decision.verdict === 'unsure' && !rated && (
               <>
                 <span className="small muted">Rate yourself:</span>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current))} />
                 <span className="small muted">or</span>
                 <button className="btn" onClick={() => dispute.run(result.mark.id)}>
                   Ask the appeal agent

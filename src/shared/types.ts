@@ -147,6 +147,8 @@ export interface MarkRow {
   overridden: boolean
   suspect: boolean
   created_at: string
+  /** Question shown → result shown, in ms; null when not timed. */
+  answer_ms: number | null
 }
 
 export interface ReviewLogRow {
@@ -159,6 +161,8 @@ export interface ReviewLogRow {
   state_after: unknown
   reviewed_at: string
   superseded_by: string | null
+  /** Answer duration in ms, copied from the answer it rates; null when not timed. */
+  answer_ms: number | null
 }
 
 export interface AppealProposal {

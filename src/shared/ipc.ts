@@ -3,6 +3,8 @@ import { z } from 'zod'
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
 const verdict = z.enum(['correct', 'wrong'])
+/** A duration in whole milliseconds. */
+const ms = z.number().int().nonnegative()
 
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
@@ -67,10 +69,11 @@ export const CHANNELS = {
   'checks:validate': z.tuple([z.unknown()]),
 
   'study:due': z.tuple([z.array(id)]),
-  'study:submit': z.tuple([id, z.string()]),
+  // thinkMs: question shown → submit, measured in the renderer.
+  'study:submit': z.tuple([id, z.string(), ms]),
   'study:easy': z.tuple([id]),
-  'study:manualRate': z.tuple([id, grade]),
-  'study:selfRate': z.tuple([id, id.nullable(), grade]),
+  'study:manualRate': z.tuple([id, grade, ms]),
+  'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
 
   'history:marks': z.tuple([id]),
   'history:appeals': z.tuple([id]),

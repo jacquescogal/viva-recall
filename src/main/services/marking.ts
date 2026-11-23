@@ -50,11 +50,16 @@ export class MarkingService {
   constructor(
     private repo: Repo,
     private markerFactory: () => Marker,
-    private profileFactory: () => Promise<MarkerProfile | undefined>
+    private profileFactory: () => Promise<MarkerProfile | undefined>,
+    private clock: () => number = () => performance.now()
   ) {}
 
-  /** Mark a study answer against the card's active check set and record it. Requires calibration. */
-  async markStudyAnswer(cardId: string, answer: string): Promise<{ mark: MarkRow; decision: Decision }> {
+  /**
+   * Mark a study answer against the card's active check set and record it. Requires calibration.
+   * With `thinkMs` (question shown → submit), the mark stores that plus the time marking took.
+   */
+  async markStudyAnswer(cardId: string, answer: string, thinkMs: number | null = null): Promise<{ mark: MarkRow; decision: Decision }> {
+    const started = this.clock()
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     const cs = this.repo.activeCheckSet(cardId)
@@ -70,7 +75,8 @@ export class MarkingService {
       results,
       verdict: decision.verdict,
       subtype: decision.subtype,
-      reason: decision.reason
+      reason: decision.reason,
+      answer_ms: thinkMs === null ? null : Math.round(thinkMs + Math.max(0, this.clock() - started))
     })
     return { mark, decision }
   }

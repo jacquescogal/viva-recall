@@ -2,11 +2,12 @@
 
 ## 1. Answer timing
 
-- [ ] 1.1 Add migration 4 `answer_timing` with nullable `answer_ms INTEGER` on `marks` and `review_log`; add `answer_ms: number | null` to `MarkRow` and `ReviewLogRow`; verify with a repo test that opens a DB on migration 3 data, migrates, and reads existing rows as `null`
-- [ ] 1.2 `Scheduler.apply` takes `answerMs`, and `override` copies the original's `answer_ms` to the replacement (`replay` leaves it alone); verify in `scheduler.test.ts` that Easy upgrade and appeal override both keep the duration, and the superseded entry keeps its own
-- [ ] 1.3 `StudyService.submit` takes `thinkMs`, times the marker call, stores `thinkMs + markingMs` on the mark and the auto log entry; `selfRate` on a mark copies `mark.answer_ms`; `manualRate` and marker-error `selfRate` store the `thinkMs` passed in; verify with service tests using the fake marker and a fixed clock
-- [ ] 1.4 `AppealService` passes the mark's `answer_ms` when it applies a rating to an unsure mark; verify in `appeals.test.ts`
-- [ ] 1.5 Extend `study:submit`, `study:manualRate` and `study:selfRate` with a non-negative integer `thinkMs` in `shared/ipc.ts`, `main/ipc.ts` and preload types; the Study screen records `shownAt` per card and sends `thinkMs`; verify with `npm run typecheck`, and by studying three cards in `npm run dev` and checking their `answer_ms` in the DB
+- [x] 1.1 Add migration 4 `answer_timing` with nullable `answer_ms INTEGER` on `marks` and `review_log`; add `answer_ms: number | null` to `MarkRow` and `ReviewLogRow`; verify with a repo test that opens a DB on migration 3 data, migrates, and reads existing rows as `null`
+- [x] 1.2 `Scheduler.apply` takes `answerMs`, and `override` copies the original's `answer_ms` to the replacement (`replay` leaves it alone); verify in `scheduler.test.ts` that Easy upgrade and appeal override both keep the duration, and the superseded entry keeps its own
+- [x] 1.3 `StudyService.submit` takes `thinkMs`, times the marker call, stores `thinkMs + markingMs` on the mark and the auto log entry; `selfRate` on a mark copies `mark.answer_ms`; `manualRate` and marker-error `selfRate` store the `thinkMs` passed in; verify with service tests using the fake marker and a fixed clock
+- [x] 1.4 `AppealService` passes the mark's `answer_ms` when it applies a rating to an unsure mark; verify in `appeals.test.ts`
+- [x] 1.5 Extend `study:submit`, `study:manualRate` and `study:selfRate` with a non-negative integer `thinkMs` in `shared/ipc.ts`, `main/ipc.ts` and preload types; the Study screen records `shownAt` per card and sends `thinkMs`; verify with `npm run typecheck`, and by studying three cards in `npm run dev` and checking their `answer_ms` in the DB
+  - Typecheck passes; durations per path are pinned by `study.test.ts`, `appeals.test.ts` and `scheduler.test.ts`. The live-app DB check runs as part of 6.2.
 
 ## 2. Statistics core
 

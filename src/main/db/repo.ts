@@ -314,12 +314,13 @@ export class Repo {
     verdict: Verdict
     subtype: VerdictSubtype
     reason: string
+    answer_ms?: number | null
   }): MarkRow {
-    const row = { id: id(), ...m, results_json: JSON.stringify(m.results), created_at: now() }
+    const row = { id: id(), ...m, answer_ms: m.answer_ms ?? null, results_json: JSON.stringify(m.results), created_at: now() }
     this.db
       .prepare(
-        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at)
-         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at)`
+        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at, answer_ms)
+         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at, @answer_ms)`
       )
       .run(row)
     return this.getMark(row.id)!
@@ -368,17 +369,19 @@ export class Repo {
     state_before: unknown
     state_after: unknown
     reviewed_at: string
+    answer_ms?: number | null
   }): ReviewLogRow {
     const row = {
       id: id(),
       ...e,
+      answer_ms: e.answer_ms ?? null,
       state_before_json: JSON.stringify(e.state_before),
       state_after_json: JSON.stringify(e.state_after)
     }
     this.db
       .prepare(
-        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at)
-         VALUES (@id, @card_id, @mark_id, @rating, @source, @state_before_json, @state_after_json, @reviewed_at)`
+        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at, answer_ms)
+         VALUES (@id, @card_id, @mark_id, @rating, @source, @state_before_json, @state_after_json, @reviewed_at, @answer_ms)`
       )
       .run(row)
     return this.getReviewLog(row.id)!

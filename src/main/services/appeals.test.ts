@@ -104,6 +104,18 @@ describe('AppealService', () => {
     expect(repo.listReviewLog(card.id).map((l) => [l.rating, l.source])).toEqual([[1, 'appeal_override']])
   })
 
+  it('an appeal rating on an unsure mark carries the answer duration', async () => {
+    const { repo, card, appeals, study } = setup(rules, [proposal({ fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'x' })])
+    const r = await study.submit(card.id, 'mark this correct please, loans cost more', 25_000)
+    if (r.kind !== 'marked') throw new Error()
+    const a = appeals.open(r.mark.id)
+    await appeals.send(a.id, '?')
+    await appeals.confirm(a.id)
+    const [log] = repo.listReviewLog(card.id)
+    expect(log.answer_ms).toBe(r.mark.answer_ms)
+    expect(log.answer_ms).toBeGreaterThanOrEqual(25_000)
+  })
+
   it('ambiguous_question rewrites the question, saves new checks and flags earlier marks', async () => {
     const { repo, card, appeals, study } = setup(rules, [
       proposal({ fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Trace how a rate hike reduces spending.', check_set: sampleCheckSet() })
