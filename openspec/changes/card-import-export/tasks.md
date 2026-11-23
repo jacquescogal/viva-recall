@@ -2,7 +2,7 @@
 
 ## 1. Setup
 
-- [ ] 1.1 Add `papaparse` and `@types/papaparse`, run `npm run licenses` to regenerate `THIRD_PARTY_NOTICES.md`, and verify `npm run licenses:check` and `npm run typecheck` pass
+- [x] 1.1 Add `papaparse` and `@types/papaparse`, run `npm run licenses` to regenerate `THIRD_PARTY_NOTICES.md`, and verify `npm run licenses:check` and `npm run typecheck` pass
 
 ## 2. Parsing and cleaning (pure)
 
