@@ -91,6 +91,9 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
     'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),
     'study:selfRate': (cardId, markId, g, thinkMs) => ctx.study.selfRate(cardId, markId, g, thinkMs),
+    'study:stats': (deckIds, tz) => ctx.studyStats.stats(deckIds, tz),
+    'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
+    'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
 
     'history:marks': (cardId) => ctx.repo.listMarks(cardId),
     'history:appeals': (cardId) => ctx.repo.listAppealsForCard(cardId),

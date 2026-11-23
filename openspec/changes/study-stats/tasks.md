@@ -11,9 +11,9 @@
 
 ## 2. Statistics core
 
-- [ ] 2.1 Add `Repo.countedReviews(deckIds, sinceIso)` (`superseded_by IS NULL OR superseded_by = id`, ready-card deck filter); verify with a repo test covering replaced (excluded), replacement (included) and reset-retired (included) entries
-- [ ] 2.2 Add `src/main/domain/stats.ts` with `estimateMs`, `retention`, `maturity` and `bucketByLocalDate`, as in design §3; verify with `stats.test.ts` covering every scenario in the `study-stats` spec's Time estimate, Retention, Mature cards and Forecast calendar requirements, including the UTC+8 boundary case and the under-10 / under-20 thresholds
-- [ ] 2.3 Add `StudyStatsService` and IPC `study:stats(deckIds, tzOffset)` and `study:forecast(deckIds, month, tzOffset)` with running `aheadCounts`; verify with a service test over a seeded DB (two decks, mixed due dates) that checks deck filtering and the ahead totals
+- [x] 2.1 Add `Repo.countedReviews(deckIds, sinceIso)` (`superseded_by IS NULL OR superseded_by = id`, deck filter); verify with a repo test covering replaced (excluded), replacement (included) and reset-retired (included) entries
+- [x] 2.2 Add `src/main/domain/stats.ts` with `estimateMs`, `retention`, `maturity` and `bucketByLocalDate`, as in design §3; verify with `stats.test.ts` covering every scenario in the `study-stats` spec's Time estimate, Retention, Mature cards and Forecast calendar requirements, including the UTC+8 boundary case and the under-10 / under-20 thresholds
+- [x] 2.3 Add `StudyStatsService` and IPC `study:stats(deckIds, tzOffset)`, `study:forecast(deckIds, month, tzOffset)` with running `aheadCounts`, and `study:dueNext(deckIds, tzOffset)` for the summary; verify with a service test over a seeded DB (two decks, mixed due dates) that checks deck filtering and the ahead totals
 
 ## 3. Study ahead
 
