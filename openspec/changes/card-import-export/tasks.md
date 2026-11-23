@@ -30,7 +30,7 @@
 
 ## 3. Import plan (pure)
 
-- [ ] 3.1 Implement `src/main/import/plan.ts` `buildPlan(parsed, options, existing)`:
+- [x] 3.1 Implement `src/main/import/plan.ts` `buildPlan(parsed, options, existing)`:
   - mapping guess (Anki headers, then the header-name match, then columns 1 and 2) and user overrides
   - deck resolution by `lower(trim)`, keeping `::` paths whole, with `needsFallback`
   - skip reasons (invalid with line numbers, cloze, duplicate in deck, duplicate in file)

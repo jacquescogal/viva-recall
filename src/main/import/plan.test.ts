@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import { parseDelimited } from './delimited'
+import { buildPlan, type ExistingCards } from './plan'
+
+const empty: ExistingCards = { decks: [], questions: [] }
+const plan = (text: string, opts = {}, existing = empty) => buildPlan(parseDelimited(text), opts, existing)
+
+describe('buildPlan: mapping', () => {
+  it('recognises Deck,Front,Back headers', () => {
+    const p = plan('Deck,Front,Back\nBio,What is ATP?,Energy currency of the cell\n')
+    expect(p.hasHeader).toBe(true)
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0 })
+    expect(p.columns.map((c) => c.name)).toEqual(['Deck', 'Front', 'Back'])
+    expect(p.sample[0]).toMatchObject({ question: 'What is ATP?', deckName: 'Bio', line: 2 })
+  })
+
+  it('defaults to columns 1 and 2 without a header, needing a fallback deck', () => {
+    const p = plan('What is ATP?,Energy currency\n')
+    expect(p.hasHeader).toBe(false)
+    expect(p.mapping).toEqual({ question: 0, answer: 1, deck: null })
+    expect(p.needsFallback).toBe(true)
+  })
+
+  it('applies a user mapping and header choice', () => {
+    const p = plan('id,What is ATP?,Energy currency\n', { mapping: { question: 1, answer: 2, deck: null }, hasHeader: false })
+    expect(p.sample[0]).toMatchObject({ question: 'What is ATP?', answer: 'Energy currency' })
+  })
+
+  it('maps Anki note fields around metadata columns', () => {
+    const p = plan('#separator:tab\n#html:true\n#notetype column:1\n#deck column:2\nBasic\tBiology::Cells\tWhat is ATP?\t<b>Energy</b> currency\n')
+    expect(p.anki).toBe(true)
+    expect(p.mapping).toEqual({ question: 2, answer: 3, deck: 1 })
+    expect(p.columns[0].metadata).toBe(true)
+    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology::Cells' })
+    expect(p.newDecks).toEqual(['Biology::Cells'])
+  })
+})
+
+describe('buildPlan: decks', () => {
+  const bio: ExistingCards = { decks: [{ id: 'd1', name: 'Biology' }], questions: [] }
+
+  it('matches an existing deck by the unique-name rule', () => {
+    const p = plan('deck,question,answer\n biology ,What is ATP?,Energy currency\n', {}, bio)
+    expect(p.newDecks).toEqual([])
+    expect(p.cards[0]).toMatchObject({ deckId: 'd1', deckName: 'Biology' })
+  })
+
+  it('keeps Anki sub-deck paths whole and lists each new deck once', () => {
+    const p = plan('deck,question,answer\nBiology::Cells,Q1,A one\nbiology::cells,Q2,A two\n', {}, bio)
+    expect(p.newDecks).toEqual(['Biology::Cells'])
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology::Cells', 'Biology::Cells'])
+  })
+
+  it('sends rows without a deck to the fallback deck', () => {
+    const p = plan('deck,question,answer\n,Q1,A one\nChem,Q2,A two\n', { fallbackDeckId: 'd1' }, bio)
+    expect(p.needsFallback).toBe(false)
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology', 'Chem'])
+  })
+})
+
+describe('buildPlan: skipping', () => {
+  it('skips invalid rows with their line numbers, and cloze notes', () => {
+    const p = plan('question,answer\nQ1,A1\n,No question\n"<img src=""x.png"">",Image only\nThe {{c1::nucleus}} holds DNA,\n', {})
+    expect(p.toImport).toBe(1)
+    expect(p.skipped).toEqual({ invalid: 2, cloze: 1, duplicate: 0 })
+    expect(p.invalidLines).toEqual([3, 4])
+  })
+
+  it('skips cloze notes by notetype', () => {
+    const p = plan('#separator:tab\n#notetype column:1\nCloze\tSome text\tExtra\nBasic\tQ\tA\n')
+    expect(p.skipped.cloze).toBe(1)
+    expect(p.toImport).toBe(1)
+  })
+
+  it('re-importing the same file gives nothing to import', () => {
+    const file = 'question,answer\n' + Array.from({ length: 50 }, (_, i) => `Question ${i},Answer ${i}`).join('\n')
+    const existing: ExistingCards = {
+      decks: [{ id: 'd1', name: 'Biology' }],
+      questions: Array.from({ length: 50 }, (_, i) => ({ deck_id: 'd1', question: `question  ${i}` }))
+    }
+    const p = plan(file, { fallbackDeckId: 'd1' }, existing)
+    expect(p.toImport).toBe(0)
+    expect(p.skipped.duplicate).toBe(50)
+  })
+
+  it('allows the same question in a different deck, but not twice in one file', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Biology' },
+        { id: 'd2', name: 'Chemistry' }
+      ],
+      questions: [{ deck_id: 'd1', question: 'What is ATP?' }]
+    }
+    const p = plan('deck,question,answer\nChemistry,What is ATP?,A molecule\nChemistry,what is  ATP?,Again\n', {}, existing)
+    expect(p.toImport).toBe(1)
+    expect(p.skipped.duplicate).toBe(1)
+  })
+
+  it('reports the 312-row Anki file as 283 to import, 23 cloze and 6 duplicates', () => {
+    const lines = ['#separator:tab', '#notetype column:1']
+    for (let i = 0; i < 283; i++) lines.push(`Basic\tQuestion ${i}\tAnswer number ${i}`)
+    for (let i = 0; i < 6; i++) lines.push(`Basic\tQuestion ${i}\tAnswer number ${i}`)
+    for (let i = 0; i < 23; i++) lines.push(`Cloze\tThe {{c1::thing}} ${i}\t`)
+    const p = plan(lines.join('\n'), { fallbackDeckId: 'd1' }, { decks: [{ id: 'd1', name: 'Bio' }], questions: [] })
+    expect(p.toImport).toBe(283)
+    expect(p.skipped).toEqual({ invalid: 0, cloze: 23, duplicate: 6 })
+  })
+
+  it('counts short answers and media removed among cards to import', () => {
+    const p = plan('question,answer\nPowerhouse of the cell?,Mitochondria\nWhat is DNA?,Genetic material\nName it <img src="a.png">,The nucleus of the cell\n')
+    expect(p.shortAnswers).toBe(2)
+    expect(p.mediaRemoved).toBe(1)
+  })
+
+  it('refuses more than 5,000 data rows', () => {
+    const file = 'question,answer\n' + Array.from({ length: 5001 }, (_, i) => `Q${i},A${i}`).join('\n')
+    expect(() => plan(file)).toThrow('This file has more than 5,000 rows. Split it and import each part.')
+    const ok = 'question,answer\n' + Array.from({ length: 5000 }, (_, i) => `Q${i},A${i}`).join('\n')
+    expect(plan(ok).toImport).toBe(5000)
+  })
+})

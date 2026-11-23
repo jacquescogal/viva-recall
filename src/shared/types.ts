@@ -318,3 +318,64 @@ export interface Forecast {
   aheadCounts: Record<string, number>
   perCard: PerCardTime
 }
+
+// ---------- import / export ----------
+
+/** 0-based column indexes into each row's fields. */
+export interface ImportMapping {
+  question: number
+  answer: number
+  deck: number | null
+}
+
+export interface ImportOptions {
+  /** Omitted: guessed from Anki headers or header names. */
+  mapping?: ImportMapping
+  /** Omitted: guessed. */
+  hasHeader?: boolean
+  /** Deck for rows with no deck value. */
+  fallbackDeckId?: string | null
+}
+
+export type ImportMode = 'manual' | 'generate'
+
+export interface ImportColumn {
+  index: number
+  /** Header row value or Anki `#columns` name, if any. */
+  name: string | null
+  /** First data value, to help the user tell columns apart. */
+  example: string
+  /** Notetype, tags or GUID column of an Anki export. */
+  metadata: boolean
+}
+
+export interface ImportCard {
+  line: number
+  question: string
+  answer: string
+  deckName: string
+}
+
+export interface ImportPlan {
+  columns: ImportColumn[]
+  mapping: ImportMapping
+  hasHeader: boolean
+  /** The file had Anki header lines. */
+  anki: boolean
+  toImport: number
+  skipped: { invalid: number; cloze: number; duplicate: number }
+  /** Line numbers of invalid rows (first 20). */
+  invalidLines: number[]
+  newDecks: string[]
+  mediaRemoved: number
+  /** Cards to import whose answer is two words or fewer. */
+  shortAnswers: number
+  sample: ImportCard[]
+  /** Some rows have no deck value and no fallback deck is chosen. */
+  needsFallback: boolean
+}
+
+export interface ImportResult {
+  imported: number
+  deckIds: string[]
+}
