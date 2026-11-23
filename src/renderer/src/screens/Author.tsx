@@ -3,6 +3,7 @@ import type { Card, CardStatus } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { CardTable } from './Library'
 
@@ -21,6 +22,8 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   const [answer, setAnswer] = useState('')
   const [ended, setEnded] = useState(false)
   const qRef = useRef<HTMLTextAreaElement>(null)
+  const aRef = useRef<HTMLTextAreaElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
   useEffect(() => {
@@ -42,16 +45,49 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   const cards = session.data ?? []
   const pending = cards.filter((c) => c.status === 'queued' || c.status === 'generating').length
 
+  // Back on the form (first load or after the session review): start in the Question.
+  useEffect(() => {
+    if (!ended) qRef.current?.focus()
+  }, [ended])
+
+  // Esc ends the session once a card exists; on the review, Esc (or Enter with nothing focused) goes back.
+  useKey(!ended && cards.length > 0, (e) => {
+    if (keyAction(e) === 'escape') setEnded(true)
+  })
+  useKey(ended, (e) => {
+    const a = keyAction(e)
+    if (a === 'escape' || (a === 'enter' && nothingFocused())) {
+      e.preventDefault()
+      setEnded(false)
+    }
+  })
+
+  const onQuestionKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (question.trim()) aRef.current?.focus()
+  }
+  const onAnswerKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (!answer.trim()) return
+    if (!question.trim()) qRef.current?.focus()
+    else formRef.current?.requestSubmit()
+  }
+
   return (
     <div>
       <h1>Write cards</h1>
       {!ended && (
         <Panel>
             <form
+              ref={formRef}
               className="col"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (question.trim() && answer.trim() && deckId) submit.run()
+                if (question.trim() && answer.trim() && deckId && !submit.busy) submit.run()
               }}
             >
               <div className="field">
@@ -61,23 +97,23 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
               </div>
               <label>
                 Question
-                <textarea ref={qRef} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask one thing, in words that make sense weeks from now." />
+                <textarea ref={qRef} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onQuestionKey} placeholder="Ask one thing, in words that make sense weeks from now." />
               </label>
               <label>
                 Answer (the authority for marking)
-                <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Write the complete answer you expect, in 2–4 points." />
+                <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} placeholder="Write the complete answer you expect, in 2–4 points." />
               </label>
               <ErrorNotice error={submit.error} />
               <div className="row">
                 <button className="btn primary" type="submit" disabled={submit.busy || !question.trim() || !answer.trim() || !deckId}>
-                  Submit and write the next
+                  Submit and write the next<Kbd>↵</Kbd>
                 </button>
                 {cards.length > 0 && (
                   <button className="btn" type="button" onClick={() => setEnded(true)}>
-                    End session
+                    End session<Kbd>Esc</Kbd>
                   </button>
                 )}
-                <span className="muted small">Checks are generated in the background; keep writing.</span>
+                <span className="muted small">Checks are generated in the background; keep writing. Shift+↵ for a new line.</span>
               </div>
             </form>
         </Panel>
@@ -89,8 +125,8 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
             Session review: {cards.length} card{cards.length === 1 ? '' : 's'}
             {pending > 0 ? ` · waiting for ${pending} to finish generating…` : ' · all generated'}
           </span>
-          <button className="btn small" onClick={() => setEnded(false)}>
-            Keep writing
+          <button className="btn small" autoFocus onClick={() => setEnded(false)}>
+            Keep writing<Kbd>↵</Kbd>
           </button>
         </div>
       )}

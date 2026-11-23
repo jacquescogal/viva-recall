@@ -105,6 +105,10 @@ export function DeckPicker(props: Single | Multi) {
   const activate = (i: number) => (i < shown.length ? choose(shown[i].id) : canCreate && createDeck())
 
   const onKey = (e: React.KeyboardEvent) => {
+    // Keys that confirm an IME composition belong to the search box, not the list.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    // The picker owns Enter / Esc while open: keep them from reaching screen shortcuts.
+    if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation()
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setHi((h) => Math.min(rows - 1, h + 1))

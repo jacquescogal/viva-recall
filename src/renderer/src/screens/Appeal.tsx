@@ -4,6 +4,7 @@ import type { AppealRow, RegressionResult } from '@shared/types'
 import { call } from '../api'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RegressionTable } from './CardDetail'
+import { CONFIRM_HINT, Kbd, keyAction, useKey } from '../components/keyboard'
 
 type Flat = Record<string, { kind: string; text: string }>
 function flatten(cs: CheckSet): Flat {
@@ -63,6 +64,7 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
   const [proposalErrors, setProposalErrors] = useState<string[]>([])
   const [text, setText] = useState('')
   const chatRef = useRef<HTMLDivElement>(null)
+  const replyRef = useRef<HTMLInputElement>(null)
 
   const loaded = useAsync(() => call('appeals:get', appealId), [appealId])
   useEffect(() => {
@@ -89,6 +91,30 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
     else setAppeal(r.appeal)
   })
 
+  // Type straight away: the reply box has focus on open and after each reply.
+  const ready = !!appeal
+  useEffect(() => {
+    if (ready && !send.busy) replyRef.current?.focus()
+  }, [ready, send.busy])
+
+  const canConfirm = !!appeal?.proposal && !appeal.closed_at && !confirm.busy && !(gate && !gate.passed)
+  // Capture phase so ⌘/Ctrl+Enter in the reply box confirms instead of sending the reply.
+  useKey(
+    true,
+    (e) => {
+      const a = keyAction(e)
+      if (a === 'escape') {
+        e.preventDefault()
+        onClose()
+      } else if (a === 'confirm') {
+        e.preventDefault()
+        e.stopPropagation()
+        if (canConfirm) confirm.run(false)
+      }
+    },
+    { capture: true }
+  )
+
   if (loaded.error) return <ErrorNotice error={loaded.error} />
   if (!appeal) return null
   const closed = !!appeal.closed_at
@@ -101,6 +127,7 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
         <h1 style={{ margin: 0 }}>Dispute a mark</h1>
         <button className="btn" onClick={onClose}>
           {closed ? 'Done' : 'Close (keep open)'}
+          <Kbd>Esc</Kbd>
         </button>
       </div>
       {context.data?.card && m && (
@@ -159,9 +186,9 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
               if (text.trim()) send.run()
             }}
           >
-            <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder={p ? 'Reject the proposal and keep talking…' : 'Your reply…'} />
+            <input ref={replyRef} className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder={p ? 'Reject the proposal and keep talking…' : 'Your reply…'} />
             <button className="btn" type="submit" disabled={send.busy || !text.trim()}>
-              Send
+              Send<Kbd>↵</Kbd>
             </button>
           </form>
         )}
@@ -207,7 +234,7 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
           {!closed && (
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn primary" disabled={confirm.busy || (!!gate && !gate.passed)} onClick={() => confirm.run(false)}>
-                Confirm
+                Confirm<Kbd>{CONFIRM_HINT}</Kbd>
               </button>
               {((gate && !gate.passed) || blocked) && (
                 <button className="btn danger" disabled={confirm.busy} onClick={() => confirm.run(true)}>

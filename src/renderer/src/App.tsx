@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { call, on } from './api'
+import { useBlockHeldEnter } from './components/keyboard'
 import { ErrorNotice, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
@@ -30,6 +31,7 @@ export function useCardsVersion(): number {
 
 export function App() {
   const [route, setRoute] = useState<Route>({ name: 'library' })
+  useBlockHeldEnter()
   // Kept here so the Library's filters survive navigating away and back (reset on restart).
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
   const config = useAsync(() => call('config:get'), [])
