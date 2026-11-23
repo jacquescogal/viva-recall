@@ -49,7 +49,7 @@
 ## 4. Writing imported cards
 
 - [x] 4.1 Extend `Repo.createCard` with an optional `{ status, manualMarking }`, and add `GenerationQueue.enqueueMany(ids)`, which writes all jobs in one transaction, emits a single `cardsChanged(null)` and pumps once. Verify with a test that 100 enqueued ids create 100 queued jobs and fire `onChange` once.
-- [ ] 4.2 Add `CardService.previewImport(text, options)` and `CardService.import(text, options, mode)`:
+- [x] 4.2 Add `CardService.previewImport(text, options)` and `CardService.import(text, options, mode)`:
   - re-plan inside `repo.tx`
   - create decks with `repo.createDeck`
   - manual mode: insert cards `ready` with manual marking on, and `ensureScheduled` them

@@ -1,7 +1,9 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import type { Card, CheckSetRow, RegressionResult } from '@shared/types'
+import type { Card, CheckSetRow, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
+import { parseDelimited, type ParsedFile } from '../import/delimited'
+import { buildPlan, deckKey, type FullPlan } from '../import/plan'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
@@ -25,6 +27,45 @@ export class CardService {
     const card = this.repo.createCard(deckId, question.trim(), answer.trim())
     this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
+  }
+
+  /** The preview of an import: everything but the full card list. */
+  previewImport(text: string, options: ImportOptions): ImportPlan {
+    const { cards: _cards, ...plan } = this.planImport(parseDelimited(text), options)
+    return plan
+  }
+
+  /**
+   * Imports in one transaction, re-planning against current data so cards or decks added since the
+   * preview are respected. Generation is queued only after the commit.
+   */
+  import(text: string, options: ImportOptions, mode: ImportMode): ImportResult {
+    const parsed = parseDelimited(text)
+    const created: string[] = []
+    const deckIds = new Set<string>()
+    this.repo.tx(() => {
+      const plan = this.planImport(parsed, options)
+      if (plan.needsFallback) throw new Error('Choose a deck for rows without one')
+      const newDecks = new Map<string, string>()
+      for (const c of plan.cards) {
+        let deckId = c.deckId ?? newDecks.get(deckKey(c.deckName))
+        if (!deckId) {
+          deckId = this.repo.createDeck(c.deckName).id
+          newDecks.set(deckKey(c.deckName), deckId)
+        }
+        const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
+        if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
+        created.push(card.id)
+        deckIds.add(deckId)
+      }
+    })
+    if (mode === 'generate') this.queue.enqueueMany(created)
+    else if (created.length) this.onChange(null)
+    return { imported: created.length, deckIds: [...deckIds] }
+  }
+
+  private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {
+    return buildPlan(parsed, options, { decks: this.repo.listDecks(), questions: this.repo.listQuestions() })
   }
 
   regenerate(cardId: string): void {

@@ -157,6 +157,10 @@ export class Repo {
       : this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
     return rows.map((r) => this.card(r))
   }
+  /** Every card's deck and question, for spotting duplicates on import. */
+  listQuestions(): { deck_id: string; question: string }[] {
+    return this.db.prepare('SELECT deck_id, question FROM cards').all() as { deck_id: string; question: string }[]
+  }
   listCardsSince(since: string): Card[] {
     return this.db
       .prepare('SELECT * FROM cards WHERE created_at >= ? OR updated_at >= ? ORDER BY created_at')
