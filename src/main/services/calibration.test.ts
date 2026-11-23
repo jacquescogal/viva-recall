@@ -1,9 +1,11 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validateCheckSet } from '@shared/checkSet'
-import { memoryRepo } from '../testing/helpers'
+import { KeywordMarker } from '../testing/fakeMarker'
+import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import type { Marker, MarkerChecks, MarkerState } from '../marker/marker'
 import { CalibrationService, loadFixtures, searchThresholds, type Sample } from './calibration'
+import { MarkingService } from './marking'
 
 const FIXTURES = resolve(__dirname, '../../../resources/fixtures/fixtures.json')
 
@@ -85,25 +87,22 @@ describe('searchThresholds', () => {
 /** Jev-kind marker that puts every key point at a fixed probability. */
 class FixedJev implements Marker {
   readonly kind = 'jev' as const
+  calls = 0
   constructor(private p: number) {}
   async modelVersion() {
     return 'jev-test'
   }
   async noul(_s: MarkerState, checks: MarkerChecks) {
+    this.calls++
     return Object.fromEntries(Object.keys(checks).map((id) => [id, id === 'talks_to_marker' ? 0.05 : this.p]))
   }
 }
 
 describe('CalibrationService', () => {
-  it('Jev gets a health check at fixed 0.7/0.3, never fitted thresholds', async () => {
-    const svc = new CalibrationService(memoryRepo(), FIXTURES)
-    // A marker answering 0.55 everywhere would tempt a search into a narrow band; a health check must not.
-    const { report } = await svc.run(new FixedJev(0.55))
-    expect(report.mode).toBe('check')
-    expect([report.t_yes, report.t_no]).toEqual([0.7, 0.3])
-    expect(report.borderline.length).toBeGreaterThan(0)
-    expect(report.borderline[0].checks.every((c) => c.p > 0.3 && c.p < 0.7)).toBe(true)
-    expect(report.low_agreement).toBe(true)
+  it('never runs fixtures through Jev', async () => {
+    const jev = new FixedJev(0.9)
+    await expect(new CalibrationService(memoryRepo(), FIXTURES).run(jev)).rejects.toThrow(/no calibration/)
+    expect(jev.calls).toBe(0)
   })
 
   it('Laya gets a threshold search', async () => {
@@ -118,5 +117,60 @@ describe('CalibrationService', () => {
     expect(modelVersion).toBe('oracle')
     expect(report.total).toBe(60)
     expect(progress).toBe(60)
+  })
+})
+
+describe('CalibrationService.profileFor', () => {
+  const svc = () => {
+    const repo = memoryRepo()
+    return { repo, svc: new CalibrationService(repo, FIXTURES) }
+  }
+
+  it('creates one static Jev profile per model version at 0.7 / 0.3', () => {
+    const { repo, svc: c } = svc()
+    const p = c.profileFor('jev', 'jev-1.14.0')!
+    expect([p.t_yes, p.t_no]).toEqual([0.7, 0.3])
+    expect(p.report.mode).toBe('static')
+    expect(c.profileFor('jev', 'jev-1.14.0')!.id).toBe(p.id)
+    expect(repo.listMarkerProfiles()).toHaveLength(1)
+  })
+
+  it('reuses a Jev profile saved by an older health check', () => {
+    const { repo, svc: c } = svc()
+    const old = repo.saveMarkerProfile('jev', 'jev-1.14.0', {
+      mode: 'check', borderline: [], t_yes: 0.7, t_no: 0.3, agreement: 1, balanced_agreement: 1, by_verdict: {}, unsure_rate: 0, total: 60, disagreements: [], low_agreement: false
+    })
+    expect(c.profileFor('jev', 'jev-1.14.0')!.id).toBe(old.id)
+    expect(repo.listMarkerProfiles()).toHaveLength(1)
+  })
+
+  it('a new Jev model version gets its own profile and keeps the old one', () => {
+    const { repo, svc: c } = svc()
+    const a = c.profileFor('jev', 'jev-1.14.0')!
+    const b = c.profileFor('jev', 'jev-1.15.0')!
+    expect(b.id).not.toBe(a.id)
+    expect(b.model_version).toBe('jev-1.15.0')
+    expect(repo.listMarkerProfiles()).toHaveLength(2)
+  })
+
+  it('Laya still needs calibration', () => {
+    const { repo, svc: c } = svc()
+    expect(c.profileFor('laya', 'english@abc')).toBeUndefined()
+    expect(repo.listMarkerProfiles()).toHaveLength(0)
+  })
+
+  it('Jev marks a study answer with no calibration run, recording the static profile', async () => {
+    const { repo, svc: c } = svc()
+    const marking = new MarkingService(
+      repo,
+      () => new KeywordMarker({ kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }),
+      async () => c.profileFor('jev', 'jev-1.14.0')
+    )
+    const card = repo.createCard(repo.createDeck('d').id, 'Why do rate hikes slow inflation?', 'Borrowing costs more so people buy less.')
+    const cs = repo.insertCheckSet({ card_id: card.id, parent_id: null, author: 'generator', json: sampleCheckSet() })
+    repo.setActiveCheckSet(card.id, cs.id)
+    const { mark } = await marking.markStudyAnswer(card.id, 'loans cost more so people buy less')
+    expect(mark.verdict).toBe('correct')
+    expect(mark.marker_profile_id).toBe(c.profileFor('jev', 'jev-1.14.0')!.id)
   })
 })

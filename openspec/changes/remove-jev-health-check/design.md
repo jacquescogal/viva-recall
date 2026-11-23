@@ -22,7 +22,7 @@
 ## Decisions
 
 **1. Static Jev profiles are real rows, created on first need (find or create).**
-`activeProfile()` returns the latest existing Jev row for the `(jev, modelVersion)` key if there is one, whatever its `mode`. Otherwise it inserts one with `t_yes/t_no` from `DEFAULT_THRESHOLDS` and returns it. Laya keeps its current find-only path.
+`CalibrationService.profileFor(kind, modelVersion)` (which `activeProfile()` delegates to, so it can be unit-tested against a repo) returns the latest existing Jev row for the `(jev, modelVersion)` key if there is one, whatever its `mode`. Otherwise it inserts one with `t_yes/t_no` from `DEFAULT_THRESHOLDS` and returns it. Laya keeps its current find-only path.
 - *Alternatives considered:* a virtual profile with no row, which breaks the foreign key on `marks`; making `marks.marker_profile_id` nullable and storing marker and model on each mark, which needs a migration and touches every mark reader for no gain while Laya still needs profiles.
 - *Why reuse old `check` rows:* their thresholds are already 0.7 / 0.3, and reusing them keeps one model's marks under a single profile.
 

@@ -84,7 +84,7 @@ export function searchThresholds(samples: Sample[]): CalibrationReport {
       if (better) best = { t, balanced }
     }
   }
-  return reportAt(samples, best!.t, 'search')
+  return reportAt(samples, best!.t)
 }
 
 /** The probability window that counts as borderline in reports: the TypeSafe default band. */
@@ -94,7 +94,7 @@ const BORDER = DEFAULT_THRESHOLDS
  * Report at fixed thresholds. Also lists borderline fixtures: answers where a check the
  * verdict depends on landed between 0.3 and 0.7, i.e. where run-to-run noise can flip it.
  */
-export function reportAt(samples: Sample[], t: { yes: number; no: number }, mode: 'check' | 'search'): CalibrationReport {
+export function reportAt(samples: Sample[], t: { yes: number; no: number }): CalibrationReport {
   const fixtures = samples.filter((s) => !s.user)
   const sc = scoreAt(fixtures, t)
   const verdict = (s: Sample) => (s.probs ? decide(s.cs, s.probs, t).verdict : 'wrong')
@@ -118,7 +118,7 @@ export function reportAt(samples: Sample[], t: { yes: number; no: number }, mode
     Object.entries(sc.per).map(([k, v]) => [k, { agreement: v!.ok / v!.n, total: v!.n }])
   ) as CalibrationReport['by_verdict']
   return {
-    mode,
+    mode: 'search',
     t_yes: t.yes,
     t_no: t.no,
     agreement: sc.agreement,
@@ -130,6 +130,23 @@ export function reportAt(samples: Sample[], t: { yes: number; no: number }, mode
     borderline,
     ...(users.length ? { user_agreement: userAgree / users.length, user_total: users.length } : {}),
     low_agreement: Object.values(by_verdict).some((v) => v!.agreement < MIN_AGREEMENT)
+  }
+}
+
+/** The report stored on a static Jev profile: fixed thresholds, nothing measured. */
+export function staticReport(t: { yes: number; no: number }): CalibrationReport {
+  return {
+    mode: 'static',
+    t_yes: t.yes,
+    t_no: t.no,
+    agreement: 0,
+    balanced_agreement: 0,
+    by_verdict: {},
+    unsure_rate: 0,
+    total: 0,
+    disagreements: [],
+    borderline: [],
+    low_agreement: false
   }
 }
 
@@ -155,11 +172,24 @@ export class CalibrationService {
     private fixturesFile: string
   ) {}
 
-  /** Runs every case through the marker once, then searches thresholds locally. */
+  /**
+   * The profile to mark with. Jev's probabilities are already calibrated, so its profile is
+   * static: TypeSafe's recommended thresholds, created on first use for each model version (an
+   * existing row for that version, e.g. from an older health check, is reused). Laya profiles
+   * only come from calibration.
+   */
+  profileFor(marker: Marker['kind'], modelVersion: string): MarkerProfile | undefined {
+    const found = this.repo.findMarkerProfile(marker, modelVersion)
+    if (found || marker !== 'jev') return found
+    return this.repo.saveMarkerProfile(marker, modelVersion, staticReport(DEFAULT_THRESHOLDS))
+  }
+
+  /** Runs every case through Laya once, then searches thresholds locally. Jev is never calibrated. */
   async run(
     marker: Marker,
     opts: { includeUserBank?: boolean; onProgress?: (done: number, total: number) => void } = {}
   ): Promise<{ report: CalibrationReport; modelVersion: string }> {
+    if (marker.kind === 'jev') throw new Error('Jev uses fixed thresholds (0.7 / 0.3) and needs no calibration.')
     const modelVersion = await marker.modelVersion()
     const cases: Omit<Sample, 'probs'>[] = []
     for (const f of loadFixtures(this.fixturesFile)) {
@@ -189,10 +219,7 @@ export class CalibrationService {
       },
       (n) => opts.onProgress?.(n, cases.length)
     )
-    // Jev's probabilities are already calibrated: check it at TypeSafe's recommended thresholds
-    // instead of fitting thresholds to 60 clear-cut fixtures (which fits run-to-run noise).
-    const report = marker.kind === 'jev' ? reportAt(samples, DEFAULT_THRESHOLDS, 'check') : searchThresholds(samples)
-    return { report, modelVersion }
+    return { report: searchThresholds(samples), modelVersion }
   }
 
   accept(marker: Marker['kind'], modelVersion: string, report: CalibrationReport): MarkerProfile {

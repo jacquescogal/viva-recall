@@ -68,7 +68,7 @@ export class AppContext {
 
   async activeProfile(): Promise<MarkerProfile | undefined> {
     const marker = this.marker()
-    return this.repo.findMarkerProfile(marker.kind, await marker.modelVersion())
+    return this.calibration.profileFor(marker.kind, await marker.modelVersion())
   }
 
   llm(agent: 'generator' | 'appeal'): LlmClient {

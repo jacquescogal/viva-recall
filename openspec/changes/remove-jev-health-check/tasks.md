@@ -2,13 +2,13 @@
 
 ## 1. Static Jev profiles (main process)
 
-- [ ] 1.1 Add `'static'` to `CalibrationReport.mode` in `src/shared/types.ts` (keep `'check'` for old rows) and a `staticReport(t)` helper that builds the minimal report from design decision 2; verify `npm run typecheck` passes
-- [ ] 1.2 Make `Context.activeProfile()` find or create for Jev: reuse the latest `(jev, modelVersion)` row of any mode, otherwise save a static profile at `DEFAULT_THRESHOLDS`; Laya stays find-only. Add unit tests: first call creates exactly one row with 0.7 / 0.3; a second call creates none; an existing `check` row is reused; changing the Jev model creates a new row and keeps the old one; Laya with no profile still returns undefined
-- [ ] 1.3 Route `marker:status` in `src/main/ipc.ts` through `ctx.activeProfile()`; verify with a test that a fresh Jev config reports a non-null profile and that `markStudy` succeeds without any calibration run (recorded mark has that profile's ID)
+- [x] 1.1 Add `'static'` to `CalibrationReport.mode` in `src/shared/types.ts` (keep `'check'` for old rows) and a `staticReport(t)` helper that builds the minimal report from design decision 2; verify `npm run typecheck` passes
+- [x] 1.2 Make `Context.activeProfile()` find or create for Jev: reuse the latest `(jev, modelVersion)` row of any mode, otherwise save a static profile at `DEFAULT_THRESHOLDS`; Laya stays find-only. Add unit tests: first call creates exactly one row with 0.7 / 0.3; a second call creates none; an existing `check` row is reused; changing the Jev model creates a new row and keeps the old one; Laya with no profile still returns undefined
+- [x] 1.3 Route `marker:status` in `src/main/ipc.ts` through `ctx.activeProfile()`; verify with a test that a fresh Jev config reports a non-null profile and that `markStudy` succeeds without any calibration run (recorded mark has that profile's ID)
 
 ## 2. Laya-only calibration service
 
-- [ ] 2.1 Remove the Jev branch from `CalibrationService.run()` (throw a clear error for a Jev marker, before any `noul` call) and drop `reportAt`'s `mode` parameter; update `calibration.test.ts`: replace the Jev `mode === 'check'` test with one asserting `run()` rejects Jev and makes zero marker calls, and keep the Laya search tests green (`npm test`)
+- [x] 2.1 Remove the Jev branch from `CalibrationService.run()` (throw a clear error for a Jev marker, before any `noul` call) and drop `reportAt`'s `mode` parameter; update `calibration.test.ts`: replace the Jev `mode === 'check'` test with one asserting `run()` rejects Jev and makes zero marker calls, and keep the Laya search tests green (`npm test`)
 
 ## 3. Renderer
 

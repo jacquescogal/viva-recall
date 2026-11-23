@@ -44,7 +44,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       try {
         const marker = ctx.marker()
         const modelVersion = await marker.modelVersion()
-        const profile = ctx.repo.findMarkerProfile(marker.kind, modelVersion)
+        const profile = ctx.calibration.profileFor(marker.kind, modelVersion)
         return { kind: m.kind, modelVersion, profile: profile ?? null, error: null }
       } catch (e) {
         return { kind: m.kind, modelVersion: null, profile: null, error: (e as Error).message }
