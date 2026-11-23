@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
-import type { Nav } from '../App'
+import type { Nav, Route } from '../App'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RepairChat } from './Repair'
 
@@ -17,7 +17,20 @@ const TAB_LABEL: Record<Tab, string> = {
   appeals: 'Appeals'
 }
 
-export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; initialTab?: string; nav: Nav; cardsVersion: number }) {
+export function CardDetail({
+  id,
+  initialTab,
+  back,
+  nav,
+  cardsVersion
+}: {
+  id: string
+  initialTab?: string
+  /** Where the back button goes; the Library when not given. */
+  back?: Route
+  nav: Nav
+  cardsVersion: number
+}) {
   const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
   const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
@@ -48,8 +61,8 @@ export function CardDetail({ id, initialTab, nav, cardsVersion }: { id: string; 
   return (
     <div className={repairing ? 'with-pane' : undefined}>
     <div className="pane-main">
-      <button className="btn small" onClick={() => nav({ name: 'library' })}>
-        ← Library
+      <button className="btn small" onClick={() => nav(back ?? { name: 'library' })}>
+        ← {back?.name === 'study' ? 'Session summary' : 'Library'}
       </button>
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>

@@ -4,7 +4,10 @@ import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { ForecastCalendar, ProgressPanel } from '../components/StudyStats'
+import { estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
+import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { RESULT_GUARD_MS } from '../keys'
 
@@ -32,10 +35,29 @@ const KeyHelp = () => <span className="small muted key-help">Press 1–4 to rate
 
 type Result = Returns<'study:submit'>
 
-export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean }) {
+const tz = () => new Date().getTimezoneOffset()
+
+export function StudyScreen({
+  nav,
+  calibrated,
+  session,
+  setSession
+}: {
+  nav: Nav
+  calibrated: boolean
+  /** The last finished session, kept above this screen so it survives opening a missed card. */
+  session: SessionRecord | null
+  setSession: (s: SessionRecord | null) => void
+}) {
   const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
+  const deckIds = selected.length ? selected : (decks ?? []).map((d) => d.id)
+  const lobbyStats = useAsync(
+    () => (decks ? call('study:stats', deckIds, tz()) : Promise.resolve(undefined)),
+    [deckIds.join(','), stats]
+  )
   const [queue, setQueue] = useState<StudyItem[] | null>(null)
+  const [aheadTo, setAheadTo] = useState<string | null>(null)
   const [i, setI] = useState(0)
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<Result | null>(null)
@@ -47,8 +69,17 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   const shownAt = useRef(0)
   const thinkMs = useRef(0)
 
-  const start = useAction(async () => {
-    const q = await call('study:due', selected.length ? selected : (decks ?? []).map((d) => d.id))
+  // Session record: one entry per finished card, plus what happened to the current one.
+  const entries = useRef<SessionEntry[]>([])
+  const startedAt = useRef(0)
+  const cur = useRef<{ grade: Grade | null; disputed: boolean; changed: boolean }>({ grade: null, disputed: false, changed: false })
+
+  const start = useAction(async (ahead: string | null = null) => {
+    const q = await call('study:due', deckIds, ahead ?? undefined, tz())
+    setSession(null)
+    entries.current = []
+    startedAt.current = Date.now()
+    setAheadTo(ahead)
     setQueue(q)
     setI(0)
     reset()
@@ -57,11 +88,29 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     setAnswer('')
     setResult(null)
     setRated(false)
+    cur.current = { grade: null, disputed: false, changed: false }
   }
   const item = queue?.[i]
   const next = () => {
+    if (item && queue) {
+      entries.current.push({
+        cardId: item.card.id,
+        question: item.card.question,
+        auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
+        grade: cur.current.grade,
+        disputed: cur.current.disputed,
+        changedByAppeal: cur.current.changed
+      })
+      if (i + 1 >= queue.length) {
+        setSession({ entries: entries.current, startedAt: startedAt.current, endedAt: Date.now(), aheadTo, deckIds })
+      }
+    }
     reset()
     setI(i + 1)
+  }
+  const backToLobby = () => {
+    setSession(null)
+    setQueue(null)
   }
 
   const submit = useAction(async () => {
@@ -70,15 +119,26 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated(r.kind === 'marked' && !!r.log)
+    if (r.kind === 'marked' && r.log) cur.current.grade = r.log.rating
   })
-  const rate = useAction(async (fn: () => Promise<unknown>) => {
-    await fn()
+  const rate = useAction(async (fn: () => Promise<{ rating: Grade }>) => {
+    const log = await fn()
+    cur.current.grade = log.rating
     setRated(true)
   })
   const dispute = useAction(async (markId: string) => {
     const a = await call('appeals:open', markId)
+    cur.current.disputed = true
     setAppealId(a.id)
   })
+  /** After an appeal closes, the card's live log entry for the mark holds the final rating. */
+  const afterAppeal = async (cardId: string, markId: string) => {
+    const before = cur.current.grade
+    const log = await call('history:log', cardId)
+    const live = log.find((e) => e.mark_id === markId && e.superseded_by === null)
+    cur.current.grade = live?.rating ?? before
+    if (before !== null && live && (before >= 2) !== (live.rating >= 2)) cur.current.changed = true
+  }
 
   // Ratings from the number keys, wherever rating buttons are shown.
   const rateKey: ((g: Grade) => void) | undefined =
@@ -108,12 +168,14 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     if (item && !result && !appealId) answerRef.current?.focus()
   }, [i, item, result, appealId])
 
+  const showSummary = !!session && (!queue || !item)
+
   // Enter starts a session from the deck screen, and leaves the finished screen.
   useKey(!queue || (!!queue && !item), (e) => {
     if (keyAction(e) !== 'enter' || !nothingFocused()) return
     e.preventDefault()
-    if (!queue) start.run()
-    else setQueue(null)
+    if (showSummary || queue) backToLobby()
+    else start.run()
   })
 
   const onAnswerKey = (e: React.KeyboardEvent) => {
@@ -131,12 +193,16 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
           setAppealId(null)
           // An appeal on an unsure mark applies the rating itself.
           setRated(true)
+          if (item && result?.kind === 'marked') void afterAppeal(item.card.id, result.mark.id)
         }}
       />
     )
   }
 
+  if (showSummary) return <SessionSummaryView session={session!} nav={nav} onBack={backToLobby} />
+
   if (!queue) {
+    const st = lobbyStats.data
     return (
       <div>
         <h1>Study</h1>
@@ -151,9 +217,20 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
         <Panel title="Decks">
           <div className="row">
             <DeckPicker mode="multi" value={selected} onChange={setSelected} showDue />
-            <span className="muted small">
-              {(selected.length ? selected : (decks ?? []).map((d) => d.id)).reduce((n, id) => n + (stats[id]?.due ?? 0), 0)} due
-            </span>
+            {st && (
+              <span className="muted small">
+                {st.due} due
+                {st.due > 0 && (
+                  <>
+                    {' · '}
+                    {estimateText(st.due, st.perCard)}
+                    {st.perCard.estimated && (
+                      <span title="Based on 45 seconds per card until 20 answers have been timed"> (estimate)</span>
+                    )}
+                  </>
+                )}
+              </span>
+            )}
           </div>
           <p className="small muted">Leave it on “All decks” to study every deck.</p>
           <ErrorNotice error={start.error} />
@@ -161,6 +238,9 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
             Start session<Kbd>↵</Kbd>
           </button>
         </Panel>
+        <ErrorNotice error={lobbyStats.error} />
+        {st && <ProgressPanel stats={st} />}
+        {decks && <ForecastCalendar deckIds={deckIds} decks={decks} version={stats} onStudyAhead={(d) => start.run(d)} />}
       </div>
     )
   }
@@ -170,8 +250,8 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
       <div>
         <h1>Study</h1>
         <Panel>
-          <p>{queue.length ? `Session complete: ${queue.length} card${queue.length === 1 ? '' : 's'} reviewed.` : 'Nothing is due.'}</p>
-          <button className="btn" autoFocus onClick={() => setQueue(null)}>
+          <p>{aheadTo ? `Nothing is due by the end of ${fmtDay(aheadTo)}.` : 'Nothing is due.'}</p>
+          <button className="btn" autoFocus onClick={backToLobby}>
             Back<Kbd>↵</Kbd>
           </button>
         </Panel>
@@ -182,7 +262,10 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   return (
     <div>
       <div className="spread">
-        <h1 style={{ margin: 0 }}>Study</h1>
+        <h1 style={{ margin: 0 }}>
+          Study
+          {aheadTo && <span className="badge info" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Studying ahead to {fmtDay(aheadTo)}</span>}
+        </h1>
         <span className="muted">
           {i + 1} / {queue.length}
         </span>
