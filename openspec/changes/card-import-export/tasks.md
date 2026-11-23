@@ -88,12 +88,12 @@
 
 ## 8. Integration check
 
-- [ ] 8.1 Run `npm test` and `npm run typecheck`. Then, in `npm run dev`:
+- [x] 8.1 Run `npm test` and `npm run typecheck`. Then, in `npm run dev`:
   - import an Anki export with cloze notes and HTML as manual, and study one card
   - re-import the same file and see 0 cards to import
   - export the filtered Library
   - import the export into a fresh profile, and see the same decks and cards
-- [ ] 8.2 Run `openspec validate card-import-export --strict` and verify it passes
+- [x] 8.2 Run `openspec validate card-import-export --strict` and verify it passes
 
 ## Workflow follow-up
 
