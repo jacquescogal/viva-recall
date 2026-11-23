@@ -24,23 +24,26 @@
 ### 1. Real DOM focus plus a roving tab index for the result row
 The result row uses real `button` focus: arrows call `.focus()` on the neighboring button, and Enter falls through to the browser's native button activation (or is handled explicitly to apply the guard). We considered a "selected index" in state painted with CSS, but real focus gives screen readers, Tab and `:focus-visible` for free and leaves nothing to keep in sync.
 
-Implementation: a `useActionRow()` hook returns a `ref` for the row container and an `onKeyDown`. It finds enabled `button`s inside the container in DOM order, so it adapts automatically to whichever actions a verdict shows. No registration step.
+Implementation: a `useActionRow()` hook returns a `ref` for the row container and attaches a window keydown listener while the result is shown, so arrows and 1–4 work wherever focus sits on the page (outside text fields). It finds enabled `button`s inside the container in DOM order, so it adapts automatically to whichever actions a verdict shows. No registration step.
 
 ### 2. Default focus is declared per button, not computed
-Next gets `data-default` (or `autoFocus` once the guard has passed). When `rated` becomes true, Next renders and takes focus. For unsure, manual and marker-error results no button is marked default; instead focus goes to the row container itself (`tabIndex={-1}`), so Enter hits no button (spec: No default rating) while arrows still work from there. Right from the container focuses the first action and Left the last.
+Next gets `data-default`. When `rated` becomes true, Next renders and takes focus. For unsure, manual and marker-error results no button is marked default; instead focus goes to the row container itself (`tabIndex={-1}`), so Enter hits no button (spec: No default rating) while arrows still work from there. Right from the container focuses the first action and Left the last.
 
 ### 3. Pure key classifier in `src/renderer/src/keys.ts`
 ```
-classifyKey(e, { field, guardUntil, now }) →
-  'submit' | 'advance' | 'newline' | 'escape' | 'confirm' | { rate: 1|2|3|4 } | 'left' | 'right' | null
+classifyKey(e, { mac, guardUntil, now }) →
+  'enter' | 'newline' | 'escape' | 'confirm' | { rate: 1|2|3|4 } | 'left' | 'right' | null
 ```
-It encodes the shared rules in one place: returns `null` for `e.isComposing` or `keyCode === 229` (IME), `e.repeat`, and Enter or digits while `now < guardUntil`; returns `newline` for Shift+Enter, and `confirm` for Meta+Enter on macOS or Ctrl+Enter elsewhere. Screens map the result to their own actions. This is the unit-tested surface (`keys.test.ts`), runnable under the existing node-environment Vitest config because it takes a plain object, not a DOM event.
+It encodes the shared rules in one place: returns `null` for `e.isComposing` or `keyCode === 229` (IME), `e.repeat`, and Enter or digits while `now < guardUntil`; returns `newline` for Shift+Enter, and `confirm` for Meta+Enter on macOS or Ctrl+Enter elsewhere. Screens map the result to their own actions (`enter` means "advance" in Question and "submit" in Answer). A sibling `moveIndex` computes arrow movement along a row. This is the unit-tested surface (`keys.test.ts`), runnable under the existing node-environment Vitest config because it takes a plain object, not a DOM event.
 
 ### 4. Guard window as a timestamp, not a timer
-When a result is set, store `resultAt = performance.now()` and pass `guardUntil = resultAt + 300`. No `setTimeout` and no "armed" state to reset. The 300 ms value is a single exported constant (`RESULT_GUARD_MS`) so it can be tuned by feel.
+When a result is set, store `guardUntil = performance.now() + 300` and pass it to the result key handlers. No `setTimeout` and no "armed" state to reset. The 300 ms value is a single exported constant (`RESULT_GUARD_MS`) so it can be tuned by feel.
 
 ### 5. Screen-level listeners are scoped to the screen, and respect `defaultPrevented`
-Esc (Author, Appeal) and Enter (Study start/finish, session review) are handled by a `useKey` hook on `window` that is active only while that screen and state are mounted. The hook ignores events with `e.defaultPrevented`. `DeckPicker` already calls `preventDefault()` on its Esc / Enter, so an open picker absorbs them; we also add `stopPropagation()` there for clarity. Study's start-screen Enter is ignored while focus is inside the picker.
+Esc (Author, Appeal) and Enter (Study start/finish, session review) are handled by a `useKey` hook on `window` that is active only while that screen and state are mounted. The hook ignores events with `e.defaultPrevented`. `DeckPicker` already calls `preventDefault()` on its Esc / Enter, so an open picker absorbs them; we also add `stopPropagation()` there for clarity, and it ignores Enter during IME composition. On the Study start and finish screens the relevant button is autofocused so Enter activates it natively; the window handler only acts when nothing in particular has focus, so Enter on any other control (including the picker) does what that control does.
+
+### 5a. Held Enter
+An app-level capture listener (`useBlockHeldEnter`) drops auto-repeated plain Enter before buttons can activate natively. It skips text fields so held Enter still types newlines elsewhere in the app; the Write cards and Study answer boxes, where Enter acts, ignore held Enter themselves.
 
 ### 6. Textarea Enter handling stays on the element
 Author's Question/Answer and Study's answer textarea get their own `onKeyDown` (not a window listener), so focus decides which handler runs. Author keeps its `<form onSubmit>` path and Enter in the Answer calls `requestSubmit()`, so both paths share the same validation.

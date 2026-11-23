@@ -60,11 +60,15 @@ On the Write cards screen, Esc SHALL end the writing session and show the sessio
 - **THEN** the picker closes and the writing session does not end
 
 ### Requirement: Keyboard study start and finish
-On the study deck screen, Enter SHALL start the session when focus is not inside the deck picker. On the session-complete or nothing-due screen, Enter SHALL go back to the deck screen.
+On the study deck screen, Start session SHALL have focus when the screen opens, and Enter SHALL start the session while Start or nothing in particular has focus. On the session-complete or nothing-due screen, Back SHALL have focus and Enter SHALL go back to the deck screen. Enter on any other focused control SHALL activate that control instead.
 
 #### Scenario: Start with Enter
 - **WHEN** the study deck screen is shown, the deck picker is closed, and the user presses Enter
 - **THEN** the study session starts with the selected decks
+
+#### Scenario: Another control has focus
+- **WHEN** a different control, such as a sidebar button or the deck picker, has focus and the user presses Enter
+- **THEN** that control is activated and the session does not start
 
 #### Scenario: Finish with Enter
 - **WHEN** the session-complete screen is shown and the user presses Enter
