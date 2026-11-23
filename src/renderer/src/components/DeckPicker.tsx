@@ -105,6 +105,8 @@ export function DeckPicker(props: Single | Multi) {
   const activate = (i: number) => (i < shown.length ? choose(shown[i].id) : canCreate && createDeck())
 
   const onKey = (e: React.KeyboardEvent) => {
+    // The picker owns Enter / Esc while open: keep them from reaching screen shortcuts.
+    if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation()
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setHi((h) => Math.min(rows - 1, h + 1))
