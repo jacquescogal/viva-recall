@@ -136,7 +136,7 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
           <div className="grid2">
             <div>
               <div className="muted small">Your card&apos;s answer</div>
-              <p>{context.data.card.answer}</p>
+              <p className="answer-text">{context.data.card.answer}</p>
             </div>
             <div>
               <div className="muted small">Your answer this time</div>

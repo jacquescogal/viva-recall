@@ -300,7 +300,7 @@ export function StudyScreen({
 
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">
-          <p>{result.answerKey}</p>
+          <p className="answer-text">{result.answerKey}</p>
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
@@ -318,7 +318,7 @@ export function StudyScreen({
         <Panel title="The marker could not mark this answer">
           <div className="notice bad">{result.message}</div>
           <p className="small muted">No verdict was recorded. Retry, or rate yourself against your card:</p>
-          <p>{item.card.answer}</p>
+          <p className="answer-text">{item.card.answer}</p>
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
@@ -373,7 +373,7 @@ export function StudyScreen({
           )}
           <details style={{ margin: '8px 0' }}>
             <summary className="small muted">Your card&apos;s answer</summary>
-            <p>{result.answerKey}</p>
+            <p className="answer-text">{result.answerKey}</p>
           </details>
           <ErrorNotice error={rate.error || dispute.error} />
           <div className="row action-row" ref={rowRef} tabIndex={-1}>

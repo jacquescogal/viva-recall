@@ -131,6 +131,7 @@ tr.clickable:hover { background: var(--info-bg); }
 .steps span.on { background: var(--accent); color: var(--accent-ink); }
 .question { font-size: 17px; font-weight: 500; margin: 4px 0 12px; }
 pre { white-space: pre-wrap; margin: 0; }
+.answer-text { white-space: pre-wrap; }
 
 /* Deck picker (combobox) */
 .picker { position: relative; min-width: 220px; }
