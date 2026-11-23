@@ -2,7 +2,6 @@
 
 ## Branches
 
-- Always branch from the latest `origin/main`.
 - Name: `<type>/<short-kebab-description>`, 2–5 words, lowercase, no ticket numbers.
   - e.g. `feat/question-navigation`, `fix/live-tests-behind-proxy`, `docs/readme-diagrams`
 - `<type>` is one of the commit types below.
