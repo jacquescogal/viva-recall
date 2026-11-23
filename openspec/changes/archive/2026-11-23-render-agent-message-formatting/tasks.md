@@ -8,17 +8,17 @@
 
 ## 2. Appeal chat
 
-- [ ] 2.1 In `Appeal.tsx`, wrap assistant message content (after the proposal-block strip) and `p.explanation` in `<Formatted>`; leave user messages and the `[system]` placeholder plain; verify in the running app that an assistant reply with `**"As a dwarf planet."**` shows bold without asterisks and a user message with `**x**` keeps its asterisks
+- [x] 2.1 In `Appeal.tsx`, wrap assistant message content (after the proposal-block strip) and `p.explanation` in `<Formatted>`; leave user messages and the `[system]` placeholder plain; verify in the running app that an assistant reply with `**"As a dwarf planet."**` shows bold without asterisks and a user message with `**x**` keeps its asterisks
 - [x] 2.2 In `src/main/prompts/appeal.ts`, add the plain-prose instruction under "Talking with the learner" and bump `APPEAL_PROMPT_VERSION`; add an assertion in `src/main/services/appeals.test.ts` (or a new prompt test) that the built prompt contains the instruction; verify `npm test` passes
 
 ## 3. Repair chat
 
-- [ ] 3.1 In `Repair.tsx`, wrap assistant message content (after the options-block strip) and each `o.explanation` in `<Formatted>`; leave option labels and user messages plain; verify in the running app that bold/italic in a repair reply and option explanation render without markers
+- [x] 3.1 In `Repair.tsx`, wrap assistant message content (after the options-block strip) and each `o.explanation` in `<Formatted>`; leave option labels and user messages plain; verify in the running app that bold/italic in a repair reply and option explanation render without markers
 - [x] 3.2 In `src/main/prompts/repair.ts`, add the plain-prose instruction under "How to talk" and bump `REPAIR_PROMPT_VERSION`; add an assertion in `src/main/services/repair.test.ts` that the built prompt contains it; verify `npm test` passes
 
 ## 4. Integration check
 
-- [ ] 4.1 Reopen an existing appeal with a saved transcript containing `**…**` and confirm it renders formatted with no migration; run `npm test` and `npm run typecheck`, and `openspec validate render-agent-message-formatting --strict`
+- [x] 4.1 Reopen an existing appeal with a saved transcript containing `**…**` and confirm it renders formatted with no migration; run `npm test` and `npm run typecheck`, and `openspec validate render-agent-message-formatting --strict`
 
 ## Workflow follow-up
 
