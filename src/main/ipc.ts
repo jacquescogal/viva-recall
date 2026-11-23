@@ -86,7 +86,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     },
     'checks:validate': (draft) => validateCheckSet(draft),
 
-    'study:due': (deckIds) => ctx.study.due(deckIds),
+    'study:due': (deckIds, aheadTo, tz) => ctx.study.due(deckIds, aheadTo, tz),
     'study:submit': (cardId, answer, thinkMs) => ctx.study.submit(cardId, answer, thinkMs),
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
     'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),

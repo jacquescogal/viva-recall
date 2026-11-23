@@ -1,6 +1,7 @@
 import type { Decision, Grade, MarkRow, ReviewLogRow, StudyItem } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
+import { localDate, localDayEndIso } from '../domain/stats'
 import { MarkerError } from '../marker/marker'
 import type { MarkingService } from './marking'
 
@@ -13,11 +14,19 @@ export class StudyService {
   constructor(
     private repo: Repo,
     private marking: MarkingService,
-    private scheduler: Scheduler
+    private scheduler: Scheduler,
+    private now: () => Date = () => new Date()
   ) {}
 
-  due(deckIds: string[]): StudyItem[] {
-    return this.repo.dueCards(deckIds, new Date().toISOString())
+  /**
+   * Ready cards due now, ordered by due date. With `aheadTo` (a local YYYY-MM-DD, today or later), a
+   * study-ahead queue: everything due by the end of that day, overdue cards first.
+   */
+  due(deckIds: string[], aheadTo?: string, tz = 0): StudyItem[] {
+    const now = this.now()
+    if (!aheadTo) return this.repo.dueCards(deckIds, now.toISOString())
+    if (aheadTo < localDate(now, tz)) throw new Error('Study ahead needs today or a later date')
+    return this.repo.dueCards(deckIds, localDayEndIso(aheadTo, tz))
   }
 
   /** `thinkMs` is question shown → submit, measured by the renderer. */

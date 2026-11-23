@@ -70,7 +70,8 @@ export const CHANNELS = {
   'checks:run': z.tuple([id, z.unknown(), z.string()]),
   'checks:validate': z.tuple([z.unknown()]),
 
-  'study:due': z.tuple([z.array(id)]),
+  // With a local date: study ahead to the end of that day.
+  'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
   // thinkMs: question shown → submit, measured in the renderer.
   'study:submit': z.tuple([id, z.string(), ms]),
   'study:easy': z.tuple([id]),

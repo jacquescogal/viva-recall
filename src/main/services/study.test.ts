@@ -64,3 +64,66 @@ describe('StudyService answer timing', () => {
     expect(r.log!.answer_ms).toBeNull()
   })
 })
+
+describe('StudyService study ahead', () => {
+  const UTC8 = -480
+  const now = new Date('2026-11-23T04:00:00Z') // Mon 23 Nov, 12:00 at UTC+8
+
+  function seed() {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    const bio = repo.createDeck('Biology')
+    const chem = repo.createDeck('Chemistry')
+    const add = (deckId: string, dueIso: string, q: string) => {
+      const c = repo.createCard(deckId, q, 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, dueIso)
+    }
+    add(bio.id, '2026-11-20T00:00:00Z', 'overdue')
+    add(chem.id, '2026-11-23T01:00:00Z', 'due now')
+    add(bio.id, '2026-11-24T02:00:00Z', 'tomorrow')
+    add(chem.id, '2026-11-25T20:00:00Z', 'wed (local)')
+    add(bio.id, '2026-11-26T17:00:00Z', 'thu (local)')
+    return { study, bio, chem }
+  }
+
+  it('queues everything due by the end of the chosen local day, overdue first', () => {
+    const { study, bio, chem } = seed()
+    expect(study.due([bio.id, chem.id]).map((i) => i.card.question)).toEqual(['overdue', 'due now'])
+    expect(study.due([bio.id, chem.id], '2026-11-26', UTC8).map((i) => i.card.question)).toEqual([
+      'overdue',
+      'due now',
+      'tomorrow',
+      'wed (local)'
+    ])
+  })
+
+  it('respects the deck selection', () => {
+    const { study, bio } = seed()
+    expect(study.due([bio.id], '2026-11-26', UTC8).map((i) => i.card.question)).toEqual(['overdue', 'tomorrow'])
+  })
+
+  it('refuses a date before today', () => {
+    const { study, bio } = seed()
+    expect(() => study.due([bio.id], '2026-11-22', UTC8)).toThrow(/today or a later date/)
+  })
+
+  it('an early review is scheduled from the actual review time', async () => {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const deck = repo.createDeck('d')
+    const c = repo.createCard(deck.id, 'q', 'a')
+    repo.setCardStatus(c.id, 'ready')
+    const t0 = new Date('2026-11-01T00:00:00Z')
+    scheduler.ensureScheduled(c.id, t0)
+    for (const d of [0, 1, 4]) scheduler.apply(c.id, 3, 'manual', null, new Date(t0.getTime() + d * 86_400_000))
+    const due = new Date(repo.getFsrsState(c.id)!.due_at)
+    const early = new Date(due.getTime() - 3 * 86_400_000)
+    const log = scheduler.apply(c.id, 3, 'manual', null, early)
+    expect((log.state_after as { last_review: string }).last_review).toBe(early.toISOString())
+    expect(new Date(repo.getFsrsState(c.id)!.due_at).getTime()).toBeGreaterThan(early.getTime())
+  })
+})
