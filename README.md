@@ -126,7 +126,7 @@ SQLite, local. Check sets are immutable versions, the review log is append-only,
 
 - **Keys never reach the renderer.** Every network call happens in the main process, and API keys are encrypted with the OS keychain (`safeStorage`).
 - **Bring your own models.** Any OpenAI-compatible endpoint (OpenAI, Gemini's free tier, OpenRouter, Ollama…) or Anthropic, configured separately for the generator and the appeal agent.
-- **Spec-driven.** Requirements live in [`openspec/specs/`](openspec/specs) (13 capabilities, 108 requirements with testable scenarios). The design decisions, including the ones changed by testing, are in the [archived changes](openspec/changes/archive/): the [initial build](openspec/changes/archive/2026-11-22-build-flashcard-marking-app/design.md) and [deck and library improvements](openspec/changes/archive/2026-11-22-deck-and-library-qol/design.md).
+- **Spec-driven.** Requirements live in [`openspec/specs/`](openspec/specs) (13 capabilities, 113 requirements with testable scenarios). The design decisions, including the ones changed by testing, are in the [archived changes](openspec/changes/archive/): the [initial build](openspec/changes/archive/2026-11-22-build-flashcard-marking-app/design.md) and [deck and library improvements](openspec/changes/archive/2026-11-22-deck-and-library-qol/design.md).
 
 ![Setup wizard](docs/screenshots/setup-wizard.png)
 
