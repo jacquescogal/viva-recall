@@ -24,9 +24,9 @@
 
 ## 5. Integration check
 
-- [ ] 5.1 Run `npm test` and `npm run typecheck`, then do an end-to-end pass in the app: fresh setup with Jev goes straight to the library and a study answer is auto-marked; switching to Laya in settings shows the recalibration notice and the Calibration nav item with "needed"
+- [x] 5.1 Run `npm test` and `npm run typecheck`, then do an end-to-end pass in the app: fresh setup with Jev goes straight to the library and a study answer is auto-marked; switching to Laya in settings shows the recalibration notice and the Calibration nav item with "needed"
   - Verified in the built app (Playwright + Electron, seeded DB): with Jev, the nav has no Calibration item, Study has no calibrate banner, the status read created one static `jev/jev-1.14.0` row at 0.7 / 0.3, and changing the Jev model shows no notice; switching to Laya shows the notice and, once saved, Calibration with "needed" and the Laya-only screen.
-  - Not yet verified: the wizard's Finish routing (connection tests need real LLM keys), and a live Jev auto-mark in the app. In this sandbox the in-app request got a 403 even though curl through the proxy authenticates. Marking via a static profile is covered by a unit test.
+  - The wizard's Finish routing and a live Jev auto-mark in the app were confirmed by a manual test on the user's machine (in the sandbox the in-app Jev request got a 403).
 
 ## Workflow follow-up
 
