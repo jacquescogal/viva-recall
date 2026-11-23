@@ -18,7 +18,7 @@ The Library SHALL show one table of cards with each card's question, deck, and s
 - **THEN** the table says there are no cards yet and offers Write cards and Import
 
 ### Requirement: Flash message
-The Library SHALL show a dismissible one-line message when another screen sends the user there with one, such as after a repair is applied, and after an import completes.
+The Library SHALL show a dismissible one-line message when another screen sends the user there with one, such as after a repair is applied, and after an import or export completes.
 
 #### Scenario: Arrive after repair
 - **WHEN** the user is sent to the Library after applying "Correct the answer"
@@ -27,6 +27,10 @@ The Library SHALL show a dismissible one-line message when another screen sends 
 #### Scenario: After an import
 - **WHEN** the user imports 283 cards choosing "Import & generate checks"
 - **THEN** the import panel closes and the Library shows "Imported 283 cards · checks are being generated" until dismissed or the user navigates away
+
+#### Scenario: After an export
+- **WHEN** the user exports 12 cards and saves the file
+- **THEN** the Library shows "Exported 12 cards"; if the user cancels the save dialog, no message is shown
 
 ## ADDED Requirements
 
