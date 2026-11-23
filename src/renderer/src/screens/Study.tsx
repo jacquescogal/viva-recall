@@ -5,7 +5,7 @@ import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { AppealScreen } from './Appeal'
-import { Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
+import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { RESULT_GUARD_MS } from '../keys'
 
 const GRADES: [Grade, string][] = [
@@ -108,6 +108,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   })
 
   const onAnswerKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
     if (answer.trim() && !submit.busy && !result) submit.run()

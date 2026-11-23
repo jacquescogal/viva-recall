@@ -3,7 +3,7 @@ import type { Card, CardStatus } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
+import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { CardTable } from './Library'
 
@@ -63,11 +63,13 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   })
 
   const onQuestionKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
     if (question.trim()) aRef.current?.focus()
   }
   const onAnswerKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
     if (!answer.trim()) return

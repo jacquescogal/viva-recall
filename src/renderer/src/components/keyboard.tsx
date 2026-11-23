@@ -36,14 +36,19 @@ export function useKey(active: boolean, handler: (e: KeyboardEvent) => void, opt
   }, [active, opts.capture])
 }
 
+/** An auto-repeated plain Enter from a held key. */
+export const isHeldEnter = (e: KeyboardEvent | React.KeyboardEvent) => e.key === 'Enter' && e.repeat && !e.shiftKey
+
 /**
  * A held Enter never activates anything: drop auto-repeated plain Enter presses
  * before any other handler or the browser's native button activation sees them.
+ * Text fields are left alone so held Enter still types newlines elsewhere in the app;
+ * fields where Enter acts handle held Enter themselves (see `isHeldEnter`).
  */
 export function useBlockHeldEnter() {
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && e.repeat && !e.shiftKey) {
+      if (isHeldEnter(e) && !isTextField(e.target as Element | null)) {
         e.preventDefault()
         e.stopPropagation()
       }
