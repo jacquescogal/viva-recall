@@ -160,4 +160,4 @@ docs/            interactive diagrams and screenshots
 
 Viva Recall is an independent project. It uses TypeSafe's public Jev API and is not affiliated with TypeSafe.
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE). Third-party licences for everything that ships in the app are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); after changing dependencies, run `npm run licenses` (or `npm run licenses:check` to verify).
