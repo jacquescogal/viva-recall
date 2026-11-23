@@ -31,7 +31,7 @@ export class AppContext {
   readonly repair: RepairService
   private markerCache?: { key: string; marker: Marker }
 
-  constructor(opts: { dbFile: string; fixturesFile: string; cipher: Cipher; onCardChanged: (id: string) => void }) {
+  constructor(opts: { dbFile: string; fixturesFile: string; cipher: Cipher; onCardChanged: (id: string | null) => void }) {
     this.repo = new Repo(openDatabase(opts.dbFile))
     this.config = new ConfigStore(this.repo, opts.cipher)
     this.scheduler = new Scheduler(this.repo)

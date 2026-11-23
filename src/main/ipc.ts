@@ -1,4 +1,5 @@
-import { ipcMain, type WebContents } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
 import type { AppConfig } from '@shared/types'
@@ -73,6 +74,20 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'cards:setManual': (cardId, manual) => ctx.cards.setManual(cardId, manual),
     'cards:delete': (cardId) => ctx.repo.deleteCard(cardId),
     'cards:since': (since) => ctx.repo.listCardsSince(since),
+    'cards:importPreview': (text, options) => ctx.cards.previewImport(text, options),
+    'cards:import': (text, options, mode) => ctx.cards.import(text, options, mode),
+    'cards:export': async (cardIds) => {
+      const { csv, count } = ctx.cards.exportCsv(cardIds)
+      const d = new Date()
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const opts = { defaultPath: `viva-recall-cards-${today}.csv`, filters: [{ name: 'CSV', extensions: ['csv'] }] }
+      const wc = sender()
+      const win = wc ? BrowserWindow.fromWebContents(wc) : null
+      const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+      if (res.canceled || !res.filePath) return { saved: false, count }
+      await writeFile(res.filePath, csv, 'utf8')
+      return { saved: true, count }
+    },
 
     'checks:versions': (cardId) => ctx.repo.listCheckSets(cardId),
     'checks:bank': (cardId) => ctx.repo.listBank(cardId),

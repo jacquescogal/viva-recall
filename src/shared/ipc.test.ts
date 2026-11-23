@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest'
+import { CHANNELS } from './ipc'
+
+describe('import and export channel validation', () => {
+  it('rejects import text over 5 MB', () => {
+    expect(CHANNELS['cards:importPreview'].safeParse(['x'.repeat(5 * 1024 * 1024 + 1), {}]).success).toBe(false)
+    expect(CHANNELS['cards:importPreview'].safeParse(['q,a\n', {}]).success).toBe(true)
+  })
+
+  it('checks the mapping, mode and id list', () => {
+    const ok = ['q,a', { mapping: { question: 0, answer: 1, deck: null }, hasHeader: true, fallbackDeckId: 'd1' }, 'manual']
+    expect(CHANNELS['cards:import'].safeParse(ok).success).toBe(true)
+    expect(CHANNELS['cards:import'].safeParse(['q,a', { mapping: { question: -1, answer: 1, deck: null } }, 'manual']).success).toBe(false)
+    expect(CHANNELS['cards:import'].safeParse(['q,a', {}, 'later']).success).toBe(false)
+    expect(CHANNELS['cards:export'].safeParse([Array(50_001).fill('id')]).success).toBe(false)
+  })
+})

@@ -1,7 +1,10 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import type { Card, CheckSetRow, RegressionResult } from '@shared/types'
+import type { Card, CheckSetRow, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
+import { toCsv } from '../import/csv'
+import { parseDelimited, type ParsedFile } from '../import/delimited'
+import { buildPlan, deckKey, type FullPlan } from '../import/plan'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
@@ -17,7 +20,7 @@ export class CardService {
     private marking: MarkingService,
     private scheduler: Scheduler,
     /** Tells the renderer a card changed outside the generation queue. */
-    private onChange: (cardId: string) => void = () => {}
+    private onChange: (cardId: string | null) => void = () => {}
   ) {}
 
   create(deckId: string, question: string, answer: string): Card {
@@ -25,6 +28,55 @@ export class CardService {
     const card = this.repo.createCard(deckId, question.trim(), answer.trim())
     this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
+  }
+
+  /** The preview of an import: everything but the full card list. */
+  previewImport(text: string, options: ImportOptions): ImportPlan {
+    const { cards: _cards, ...plan } = this.planImport(parseDelimited(text), options)
+    return plan
+  }
+
+  /**
+   * Imports in one transaction, re-planning against current data so cards or decks added since the
+   * preview are respected. Generation is queued only after the commit.
+   */
+  import(text: string, options: ImportOptions, mode: ImportMode): ImportResult {
+    const parsed = parseDelimited(text)
+    const created: string[] = []
+    const deckIds = new Set<string>()
+    this.repo.tx(() => {
+      const plan = this.planImport(parsed, options)
+      if (plan.needsFallback) throw new Error('Choose a deck for rows without one')
+      const newDecks = new Map<string, string>()
+      for (const c of plan.cards) {
+        let deckId = c.deckId ?? newDecks.get(deckKey(c.deckName))
+        if (!deckId) {
+          deckId = this.repo.createDeck(c.deckName).id
+          newDecks.set(deckKey(c.deckName), deckId)
+        }
+        const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
+        if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
+        created.push(card.id)
+        deckIds.add(deckId)
+      }
+    })
+    if (mode === 'generate') this.queue.enqueueMany(created)
+    else if (created.length) this.onChange(null)
+    return { imported: created.length, deckIds: [...deckIds] }
+  }
+
+  /** CSV of the given cards, in the given order; ids of deleted cards are ignored. */
+  exportCsv(cardIds: string[]): { csv: string; count: number } {
+    const deckNames = new Map(this.repo.listDecks().map((d) => [d.id, d.name]))
+    const cards = cardIds.flatMap((id) => {
+      const c = this.repo.getCard(id)
+      return c ? [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer }] : []
+    })
+    return { csv: toCsv(cards), count: cards.length }
+  }
+
+  private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {
+    return buildPlan(parsed, options, { decks: this.repo.listDecks(), questions: this.repo.listQuestions() })
   }
 
   regenerate(cardId: string): void {

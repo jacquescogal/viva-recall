@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Card, Deck } from '@shared/types'
+import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ConfirmPanel, ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
 import { EMPTY_FILTERS, filterCards, flagged, type LibraryFilters } from '../libraryFilter'
+import { ImportPanel } from './ImportPanel'
 
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
 
@@ -56,7 +57,8 @@ export function LibraryScreen({
 }) {
   const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
   const { decks } = useDecks()
-  const [managing, setManaging] = useState(false)
+  const [panel, setPanel] = useState<'none' | 'import' | 'manage'>('none')
+  const toggle = (p: 'import' | 'manage') => setPanel(panel === p ? 'none' : p)
   const deckNames = new Map((decks ?? []).map((d) => [d.id, d.name]))
   const set = (patch: Partial<LibraryFilters>) => setFilters({ ...filters, ...patch })
 
@@ -71,14 +73,35 @@ export function LibraryScreen({
     if (cards.data && filters.attentionOnly && attention === 0) setFilters({ ...filters, attentionOnly: false })
   }, [cards.data, attention]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const exportCards = useAction(async () => {
+    const res = await call('cards:export', shown.map((c) => c.id))
+    if (res.saved) nav({ name: 'library', flash: `Exported ${res.count} card${res.count === 1 ? '' : 's'}` })
+  })
+
+  const onImported = (res: ImportResult, mode: ImportMode) => {
+    setPanel('none')
+    setFilters({ deckIds: res.deckIds, q: '', attentionOnly: false })
+    const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
+    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'} · ${what}` })
+  }
+
   return (
     <div>
       <div className="spread">
         <h1>Library</h1>
-        <button className="btn small" onClick={() => setManaging(!managing)}>
-          {managing ? 'Done managing' : 'Manage decks'}
-        </button>
+        <div className="row">
+          <button className="btn small" onClick={() => toggle('import')}>
+            {panel === 'import' ? 'Close import' : 'Import'}
+          </button>
+          <button className="btn small" disabled={!shown.length || exportCards.busy} onClick={() => exportCards.run()}>
+            Export {shown.length} card{shown.length === 1 ? '' : 's'}…
+          </button>
+          <button className="btn small" onClick={() => toggle('manage')}>
+            {panel === 'manage' ? 'Done managing' : 'Manage decks'}
+          </button>
+        </div>
       </div>
+      <ErrorNotice error={exportCards.error} />
 
       {flash && (
         <div className="notice ok spread">
@@ -89,7 +112,8 @@ export function LibraryScreen({
         </div>
       )}
 
-      {managing && <ManageDecks />}
+      {panel === 'manage' && <ManageDecks />}
+      {panel === 'import' && <ImportPanel cardsVersion={cardsVersion} onClose={() => setPanel('none')} onImported={onImported} />}
 
       <div className="toolbar">
         <DeckPicker mode="multi" value={filters.deckIds} onChange={(deckIds) => set({ deckIds })} create showDue />
@@ -121,7 +145,17 @@ export function LibraryScreen({
       <Panel title={filtering ? `Cards · ${shown.length} of ${all.length}` : `Cards · ${all.length}`}>
         <ErrorNotice error={cards.error} />
         {cards.data &&
-          (shown.length || !filtering ? (
+          (!all.length ? (
+            <div className="row">
+              <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
+              <button className="btn small" onClick={() => nav({ name: 'author' })}>
+                Write cards
+              </button>
+              <button className="btn small" onClick={() => setPanel('import')}>
+                Import
+              </button>
+            </div>
+          ) : shown.length || !filtering ? (
             <CardTable cards={shown} nav={nav} deckNames={deckNames} />
           ) : (
             <div className="row">

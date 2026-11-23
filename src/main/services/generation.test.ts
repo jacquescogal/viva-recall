@@ -24,7 +24,7 @@ function setup(llmOutputs: string[], markerRules = rules) {
   const marker = new KeywordMarker(markerRules)
   const marking = new MarkingService(repo, () => marker, async () => undefined)
   const scheduler = new Scheduler(repo)
-  const changes: string[] = []
+  const changes: (string | null)[] = []
   const q = new GenerationQueue({
     repo,
     scheduler,
@@ -59,6 +59,16 @@ describe('generateCheckSet', () => {
 })
 
 describe('GenerationQueue', () => {
+  it('enqueueMany queues every card with one notification', () => {
+    const { repo, card, q, changes } = setup([])
+    q.stop() // keep jobs queued so they can be counted
+    const ids = [card.id, ...Array.from({ length: 99 }, (_, i) => repo.createCard(card.deck_id, `Q${i}`, `A${i}`).id)]
+    q.enqueueMany(ids)
+    const jobs = repo.db.prepare("SELECT COUNT(*) AS n FROM generation_jobs WHERE status = 'queued'").get() as { n: number }
+    expect(jobs.n).toBe(100)
+    expect(changes).toEqual([null])
+  })
+
   it('generates, seeds the bank, passes markability → ready and scheduled', async () => {
     const { repo, card, q } = setup([JSON.stringify(sampleCheckSet())])
     q.enqueue(card.id)
