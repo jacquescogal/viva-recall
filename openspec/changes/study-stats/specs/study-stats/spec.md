@@ -25,7 +25,7 @@ Progress statistics SHALL count each review once, using its current rating. An e
 - **THEN** those five reviews still count towards retention
 
 ### Requirement: Time estimate
-The deck view SHALL show an estimated time for the due cards: the count times the median answer duration of the last 50 timed reviews. With fewer than 20 timed reviews, it SHALL use 45 seconds per card and label the figure as an estimate. Times SHALL be shown in whole minutes, with "under a minute" below one.
+The deck view SHALL show an estimated time for the due cards: the count times the median answer duration of the last 50 timed reviews. Timed reviews SHALL be drawn from all decks. With fewer than 20, it SHALL use 45 seconds per card and label the figure as an estimate. Times SHALL be shown in whole minutes, with "under a minute" below one.
 
 #### Scenario: Enough history
 - **WHEN** 12 cards are due and the median of the last 50 timed reviews is 45 seconds
@@ -81,7 +81,7 @@ The deck view SHALL show a month calendar marking how many `ready` cards fall du
 - **THEN** every day shows no count, and the calendar says nothing is due that month
 
 ### Requirement: Calendar day detail
-Selecting a day SHALL show its due count, its time estimate, and a count for each deck. For a future day with cards due on or before it, the detail SHALL offer to study ahead to that day, showing how many cards that session would queue and its estimate. For today it SHALL point to the normal Start session.
+Selecting a day SHALL show its due count, its time estimate, and a count for each deck. For a future day with cards due on or before it, the detail SHALL offer to study ahead to that day, showing how many cards that session would queue and its estimate. For today, when cards are due, it SHALL point to the normal Start session.
 
 #### Scenario: Pick a future day
 - **WHEN** the user selects Wednesday, with 7 cards due that day (4 Biology, 3 Chemistry) and 16 due before it

@@ -41,14 +41,14 @@ Migration 4 adds `answer_ms INTEGER NULL` to both tables using `ALTER TABLE … 
 
 ### 2. One "counted reviews" query
 
-`Repo.countedReviews(deckIds, sinceIso)` returns entries `WHERE superseded_by IS NULL OR superseded_by = id`, joined to cards for deck filtering. Retention, timing and the session summary's ground truth all use it. A unit test pins the three cases: replaced (excluded), replacement (included), and reset-retired (included).
+`Repo.countedReviews(deckIds, sinceIso)` returns entries `WHERE superseded_by IS NULL OR superseded_by = id`, joined to cards for deck filtering. Retention and maturity use it. `Repo.recentAnswerDurations` applies the same filter for timing, so a replacement and the entry it replaced never both count. A unit test pins the three cases: replaced (excluded), replacement (included), and reset-retired (included).
 
 ### 3. Statistics are pure functions over rows
 
 `src/main/domain/stats.ts` holds pure functions that take rows and a time zone offset:
 - `retention(entries, now, tzOffset)` reads `state_before.state === Review` (ts-fsrs `State.Review`), treats rating ≥ 2 as recalled, and returns the share, the auto share (`source === 'auto'`) and a 30-day daily series. Below 10 entries, the share is `null`.
 - `maturity(currentStates, liveEntries, now, tzOffset)` counts the current number of cards with `stability ≥ 21`. For the trend, it walks each card's **live** entries (not reset-retired ones) in time order, using `state_after.stability` as of each local day's end. A reset card's old stability no longer describes it, so it drops out of the trend. Cards with no reviews since their last reset are never mature, and today's point equals the headline count.
-- `estimateMs(count, recentDurations)` uses the median of the last 50 non-null durations if there are at least 20, otherwise 45 s, and returns `{ ms, estimated }`.
+- `perCardTime(recentDurations)` uses the median of the last 50 non-null durations if there are at least 20, otherwise 45 s, and returns `{ ms, estimated }`. The durations come from all decks, not just the selected ones: per-deck medians would hit the 20-answer minimum far less often. The renderer multiplies by a card count for each estimate.
 - `bucketByLocalDate(dueRows, now, tzOffset)` buckets cards by local date. Everything at or before today's end goes into today.
 
 `StudyStatsService` runs the queries and calls these. That keeps the logic testable with the existing vitest setup and no DB fixtures.
@@ -63,21 +63,21 @@ The renderer sends `new Date().getTimezoneOffset()` with `study:stats` and `stud
 
 - `study:due(deckIds, aheadTo?: 'YYYY-MM-DD', tzOffset?)`. With `aheadTo`, the cutoff is the end of that local day. `Repo.dueCards` already takes an `at`, so only the cutoff changes. Ordering by `due_at` puts overdue cards first.
 - `study:submit(cardId, answer, thinkMs)`, `study:manualRate(cardId, grade, thinkMs)`, `study:selfRate(cardId, markId, grade, thinkMs)`. `thinkMs` is a non-negative integer and is ignored when a mark carries a duration.
-- `study:stats(deckIds, tzOffset)` returns `{ due, estimate, retention, maturity }`.
+- `study:stats(deckIds, tzOffset)` returns `{ due, perCard, retention, maturity }`.
 - `study:dueNext(deckIds, tzOffset)` returns `{ tomorrow, week }` for the session summary.
-- `study:forecast(deckIds, month: 'YYYY-MM', tzOffset)` returns `{ days: { date, count, byDeck }[], aheadCounts: Record<date, number>, msPerCard, estimated }`, where `aheadCounts` is the running total of each day plus everything before it. The renderer uses `msPerCard` to compute each day's estimate itself.
+- `study:forecast(deckIds, month: 'YYYY-MM', tzOffset)` returns `{ days: { date, count, byDeck }[], aheadCounts: Record<date, number>, perCard: { ms, estimated } }`, where `aheadCounts` is the running total of each day plus everything before it. The renderer uses `perCard` to compute each day's estimate itself.
 
 ### 6. Session summary is built in the renderer from session results
 
-`StudyScreen` already holds each result. It appends a `SessionEntry { cardId, question, result, finalGrade, disputed, changedByAppeal, ms }` as each card completes. When an appeal closes, it re-reads the card's log through the existing `history:log` channel, finds the live entry for that mark, and takes its grade as final, so an overturn shows up. "Due next" comes from one `study:dueNext` call when the summary opens.
+`StudyScreen` already holds each result. It appends a `SessionEntry { cardId, question, auto, grade, disputed, changedByAppeal }` as each card completes; `auto` is the marker's verdict and subtype (null for manual cards and marker errors), and `grade` is null if the card was left unrated. When an appeal closes, it re-reads the card's log through the existing `history:log` channel and applies `appealOutcome`, a pure function: the live entry for that mark gives the final grade, and the outcome changed only if a rating existed before and the card moved between recalled and missed. The appeal screen stays up until this settles, so Next can't record the pre-appeal grade. "Due next" comes from one `study:dueNext` call when the summary opens.
 
-To survive opening a missed card, the summary lives in a small renderer store (a React context at `App` level). The `card` route gains an optional `back: Route`. Returning to `study` with a stored summary shows the summary again. Starting a new session clears it.
+To survive opening a missed card, the summary lives in `App` state, passed to the Study screen as props. The `card` route gains an optional `back: Route`. Returning to `study` with a stored summary shows the summary again. Starting a new session clears it. Ratings don't broadcast card changes, so returning to the lobby bumps a version that refetches the lobby's figures and the calendar.
 
 *Alternative:* add a `session_id` to `review_log`. Rejected for now. The renderer already knows the session, and persisted session history is a non-goal.
 
 ### 7. Calendar is a grid of buttons, drawn with CSS
 
-The month grid is a 7-column CSS grid of `<button>` days, Monday first, capped at 640px wide. Weeks entirely before today are hidden, so late in the month the grid isn't mostly dead days. Earlier days of the current week show as inert, dimmed cells. Shading uses 4 steps of an existing accent token, scaled to the busiest day in view, so it works in light and dark. Arrow keys move focus within the grid, wrapping across weeks, and change month at the edges. Sparklines for the retention and maturity trends are inline SVG `<polyline>`s. Retention is plotted as a 7-day rolling share (gaps under 3 reviews), because single days with one or two reviews jump between 0% and 100%. Each sits beside a text figure, so no tooltips are needed. No dependencies.
+The month grid is a 7-column CSS grid of `<button>` days, Monday first, capped at 640px wide. Weeks entirely before today are hidden, so late in the month the grid isn't mostly dead days. Earlier days of the current week show as inert, dimmed cells. Shading uses 4 steps of an existing accent token, scaled to the busiest day in view, so it works in light and dark. Arrow keys move focus within the grid, wrapping across weeks, and change month at the edges. Sparklines for the retention and maturity trends are inline SVG `<polyline>`s. Retention is plotted as a 7-day rolling share (gaps under 3 reviews), because single days with one or two reviews jump between 0% and 100%. Each sits beside a text figure, so no tooltips are needed. No dependencies. Date arithmetic shared by both processes (`addDays`, `addMonths`, `monthOf`, `monthDays`) lives in `src/shared/dates.ts`.
 
 ### 8. Study ahead reuses the session flow
 
