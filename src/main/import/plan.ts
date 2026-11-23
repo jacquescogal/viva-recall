@@ -60,14 +60,13 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   } else if (hasHeader && namedHeader) mapping = namedHeader
   else mapping = { question: 0, answer: 1, deck: null }
 
+  const html = anki?.html ?? false
   const columns: ImportColumn[] = [...Array(width).keys()].map((index) => ({
     index,
     name: (hasHeader ? rows[0]?.fields[index]?.trim() : anki?.columns?.[index]) || null,
-    example: (data[0]?.fields[index] ?? '').slice(0, 80),
+    example: cleanField(data[0]?.fields[index] ?? '', html).text.slice(0, 80),
     metadata: metaCols.has(index)
   }))
-
-  const html = anki?.html ?? false
   const decksByKey = new Map(existing.decks.map((d) => [deckKey(d.name), d]))
   const fallback = existing.decks.find((d) => d.id === options.fallbackDeckId) ?? null
   const seen = new Set(existing.questions.map((q) => `id:${q.deck_id}\u0000${questionKey(q.question)}`))

@@ -31,6 +31,7 @@ describe('buildPlan: mapping', () => {
     expect(p.anki).toBe(true)
     expect(p.mapping).toEqual({ question: 2, answer: 3, deck: 1 })
     expect(p.columns[0].metadata).toBe(true)
+    expect(p.columns[3].example).toBe('Energy currency')
     expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology::Cells' })
     expect(p.newDecks).toEqual(['Biology::Cells'])
   })
