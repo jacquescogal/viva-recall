@@ -131,6 +131,8 @@ npm run dist:mac   # unpacked macOS build in dist/
 
 # opt-in live checks against real services
 TYPESAFE_API_KEY=… npm test -- jev.live
+# behind a proxy that injects the key (e.g. a cloud sandbox), pass a placeholder:
+TYPESAFE_API_KEY=proxy-injected npm test -- jev.live
 LAYA_LIVE_URL=http://127.0.0.1:8000 npm test -- laya.live
 ```
 
