@@ -77,7 +77,7 @@ To survive opening a missed card, the summary lives in a small renderer store (a
 
 ### 7. Calendar is a grid of buttons, drawn with CSS
 
-The month grid is a 7-column CSS grid of `<button>` days. Shading uses 4 steps of an existing accent token, scaled to the busiest day in view, so it works in light and dark. Arrow keys move focus within the grid, wrapping across weeks, and change month at the edges. Sparklines for the retention and maturity trends are inline SVG `<polyline>`s, labelled with text, with no tooltips needed. No dependencies.
+The month grid is a 7-column CSS grid of `<button>` days, Monday first, capped at 640px wide. Weeks entirely before today are hidden, so late in the month the grid isn't mostly dead days. Earlier days of the current week show as inert, dimmed cells. Shading uses 4 steps of an existing accent token, scaled to the busiest day in view, so it works in light and dark. Arrow keys move focus within the grid, wrapping across weeks, and change month at the edges. Sparklines for the retention and maturity trends are inline SVG `<polyline>`s. Retention is plotted as a 7-day rolling share (gaps under 3 reviews), because single days with one or two reviews jump between 0% and 100%. Each sits beside a text figure, so no tooltips are needed. No dependencies.
 
 ### 8. Study ahead reuses the session flow
 

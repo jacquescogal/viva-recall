@@ -40,7 +40,7 @@ The deck view SHALL show an estimated time for the due cards: the count times th
 - **THEN** no time estimate is shown
 
 ### Requirement: Retention
-The deck view SHALL show retention over the last 30 days: the share of counted reviews of cards in FSRS review state that were rated Hard, Good or Easy. It SHALL show what share of those reviews were auto-marked, and a daily trend for the 30 days. With fewer than 10 such reviews, it SHALL say there is not enough data yet.
+The deck view SHALL show retention over the last 30 days: the share of counted reviews of cards in FSRS review state that were rated Hard, Good or Easy. It SHALL show what share of those reviews were auto-marked, and a trend across the 30 days of 7-day rolling retention. With fewer than 10 such reviews, it SHALL say there is not enough data yet.
 
 #### Scenario: Mixed sources
 - **WHEN** the last 30 days hold 40 reviews of review-state cards, 30 recalled, 32 auto-marked and 8 self- or manually rated
@@ -62,7 +62,7 @@ The deck view SHALL show how many `ready` cards are mature, meaning their FSRS s
 - **THEN** the mature count rises by one, and the trend shows the rise on that day
 
 ### Requirement: Forecast calendar
-The deck view SHALL show a month calendar marking how many `ready` cards fall due on each local date. Today SHALL include every overdue card. The calendar SHALL open on the current month, move forward and back by month, and not go earlier than the current month. Days SHALL be shaded by count relative to the busiest day shown.
+The deck view SHALL show a month calendar marking how many `ready` cards fall due on each local date. Today SHALL include every overdue card. The calendar SHALL open on the current month, move forward and back by month, not go earlier than the current month, and hide weeks that are entirely past. Days SHALL be shaded by count relative to the busiest day shown.
 
 #### Scenario: Local dates
 - **WHEN** the user is at UTC+8 and a card is due at 20:00 UTC on 25 November
@@ -71,6 +71,10 @@ The deck view SHALL show a month calendar marking how many `ready` cards fall du
 #### Scenario: Overdue cards
 - **WHEN** 5 cards became due yesterday and 7 are due later today
 - **THEN** today shows 12
+
+#### Scenario: Late in the month
+- **WHEN** today is Monday 23 November
+- **THEN** November shows only the weeks starting 23 and 30 November
 
 #### Scenario: Empty month
 - **WHEN** the user moves to a month with no cards due

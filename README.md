@@ -91,6 +91,19 @@ Any check edit must keep every **regression bank** answer at its settled verdict
 - **Deck names are unique,** ignoring case. Decks can be renamed, and deleting one asks whether to move its cards to another deck (keeping their history and schedules) or delete them with it.
 - **Search the Library** by keywords across questions and answers, filter to cards that need attention, and keep your filters while you move between screens.
 
+## Study: workload, progress and studying ahead
+
+The Study screen answers two questions before you start: *how long will today take?* and *am I improving?* Every figure follows the decks you've picked.
+
+- **Time estimate.** "12 due · ~9 min" uses the median time of your last 50 answers, measured from the question appearing to the result appearing (marking included). Until 20 answers have been timed, it assumes 45 seconds per card and says so.
+- **Retention.** The share of reviews of review-state cards (not new or still learning) that you recalled in the last 30 days, with how many of those the marker marked rather than you. A 7-day rolling line shows the trend. Easy upgrades and appeals count once, at their final rating.
+- **Mature cards.** Cards whose FSRS stability is at least 21 days, and how that count moved over the month.
+- **Forecast calendar.** How many cards fall due on each day, in your local time zone, with overdue cards on today. Use the arrow keys to move between days, and Enter to see a day's decks and estimate.
+- **Study ahead.** From a future day, start a session with everything due by the end of that day, due-now cards first. These are real reviews: FSRS schedules each card from when you answer it, so an early review gains a little less than an on-time one.
+- **Session summary.** Recalled and missed, the marker's verdicts with why answers were wrong, disputes and whether they changed the outcome, the questions you missed (each opens its card), and what's due next.
+
+There are no streaks.
+
 ## Data model
 
 SQLite, local. Check sets are immutable versions, the review log is append-only, and every mark records the check version and marker profile it used. An [interactive ERD](docs/diagrams/schema-erd.html) is in `docs/diagrams/`; the core:

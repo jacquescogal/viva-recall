@@ -17,28 +17,31 @@
 
 ## 3. Study ahead
 
-- [ ] 3.1 `study:due` takes optional `aheadTo` (`YYYY-MM-DD`) and `tzOffset`; the cutoff becomes the end of that local day; verify in a service test that the queue holds overdue, then tomorrow's, then the chosen day's cards in due order, filtered by deck
-- [ ] 3.2 Session header shows "Studying ahead to <day>" for ahead sessions; verify in `npm run dev` that an ahead session rates and reschedules from now (the card's new due date in Library is computed from today)
+- [x] 3.1 `study:due` takes optional `aheadTo` (`YYYY-MM-DD`) and `tzOffset`; the cutoff becomes the end of that local day; verify in a service test that the queue holds overdue, then tomorrow's, then the chosen day's cards in due order, filtered by deck
+- [x] 3.2 Session header shows "Studying ahead to <day>" for ahead sessions; verify in `npm run dev` that an ahead session rates and reschedules from now (the card's new due date in Library is computed from today)
 
 ## 4. Study lobby
 
-- [ ] 4.1 Lobby shows "N due · ~M min", with the estimate label when fallback applies and nothing when no cards are due; reloads on deck selection change; verify in `npm run dev` with a fresh DB (estimate label) and after 20+ timed reviews (median)
-- [ ] 4.2 Progress panel: retention %, auto-marked share, 30-day sparkline, "not enough data yet" state, mature count with its sparkline; inline SVG with text labels, tokens for light and dark; verify by checking both themes and the empty state
-- [ ] 4.3 Forecast calendar: month grid of day buttons, local dates, today includes overdue, 4-step shading by the busiest day, previous/next month with no going before this month, "nothing due this month" state; verify against seeded data that day counts match `study:forecast`
-- [ ] 4.4 Day detail: count, estimate, per-deck counts; "Study ahead (N) · ~M min" button for future days with cards due on or before them; "Start session" pointer for today; verify that the ahead button's N equals the session length it starts
-- [ ] 4.5 Calendar keyboard: arrows move between days (wrapping across weeks, changing month at the edges), Enter/Space selects, Tab reaches Study ahead, Enter with nothing focused still starts the normal session; verify with a keyboard-only pass, and confirm the existing `keys.test.ts` still passes
+- [x] 4.1 Lobby shows "N due · ~M min", with the estimate label when fallback applies and nothing when no cards are due; reloads on deck selection change; verify in `npm run dev` with a fresh DB (estimate label) and after 20+ timed reviews (median)
+- [x] 4.2 Progress panel: retention %, auto-marked share, 30-day sparkline, "not enough data yet" state, mature count with its sparkline; inline SVG with text labels, tokens for light and dark; verify by checking both themes and the empty state
+- [x] 4.3 Forecast calendar: month grid of day buttons, local dates, today includes overdue, 4-step shading by the busiest day, previous/next month with no going before this month, "nothing due this month" state; verify against seeded data that day counts match `study:forecast`
+- [x] 4.4 Day detail: count, estimate, per-deck counts; "Study ahead (N) · ~M min" button for future days with cards due on or before them; "Start session" pointer for today; verify that the ahead button's N equals the session length it starts
+- [x] 4.5 Calendar keyboard: arrows move between days (wrapping across weeks, changing month at the edges), Enter/Space selects, Tab reaches Study ahead, Enter with nothing focused still starts the normal session; verify with a keyboard-only pass, and confirm the existing `keys.test.ts` still passes
 
 ## 5. Session summary
 
-- [ ] 5.1 Add an App-level session-summary store, and an optional `back` on the `card` route; record a `SessionEntry` per completed card; after an appeal closes, re-read the final grade via `history:log`; verify with `npm run typecheck`
-- [ ] 5.2 Summary view: reviewed count and time, recalled vs missed, auto verdict counts with wrong split by subtype, disputes and changed outcomes, due tomorrow / next 7 days; Back keeps focus and Enter goes back; "Nothing is due." unchanged for empty sessions; verify in `npm run dev` with a mixed session including one overturned dispute
-- [ ] 5.3 Missed list in study order; selecting a question opens card detail, and its back returns to the same summary; no list when nothing was missed; starting a new session clears the stored summary; verify by opening a missed card and returning
+- [x] 5.1 Add an App-level session-summary store, and an optional `back` on the `card` route; record a `SessionEntry` per completed card; after an appeal closes, re-read the final grade via `history:log`; verify with `npm run typecheck`
+- [x] 5.2 Summary view: reviewed count and time, recalled vs missed, auto verdict counts with wrong split by subtype, disputes and changed outcomes, due tomorrow / next 7 days; Back keeps focus and Enter goes back; "Nothing is due." unchanged for empty sessions; verify in `npm run dev` with a mixed session including one overturned dispute
+- [x] 5.3 Missed list in study order; selecting a question opens card detail, and its back returns to the same summary; no list when nothing was missed; starting a new session clears the stored summary; verify by opening a missed card and returning
 
 ## 6. Integration check
 
-- [ ] 6.1 Run `npm run typecheck` and `npm test`, and confirm both pass
-- [ ] 6.2 In `npm run dev`, run a full flow: lobby figures for one deck and for all decks, pick a future day, study ahead through correct, wrong, unsure and manual cards, dispute one, finish, open a missed card and come back; confirm the calendar and estimate update afterwards; record any snags in this change
-- [ ] 6.3 Update README's study section with the statistics, calendar and study-ahead behaviour; verify the described steps match the app
+- [x] 6.1 Run `npm run typecheck` and `npm test`, and confirm both pass
+- [x] 6.2 In `npm run dev`, run a full flow: lobby figures for one deck and for all decks, pick a future day, study ahead through correct, wrong, unsure and manual cards, dispute one, finish, open a missed card and come back; confirm the calendar and estimate update afterwards; record any snags in this change
+  - Done in the built Electron app under Xvfb, driven by Playwright, against a seeded DB (3 decks, 30 days of timed history) with live Jev marking. Lobby: 3 due · ~2 min, 82% retention (57 reviews, 75% auto-marked), 19 mature; narrowing to Chemistry changed every figure. Calendar: → ×4 + Enter selected Fri 27 (2 cards; Chemistry 1 · Economics 1); ↓ ×2 crossed into December. Study ahead: 7 cards, header "Studying ahead to Fri, Nov 27"; manual, live correct, live unsure (self-rated), and a dispute closed unconfirmed. Summary: 6 recalled · 1 missed, 1 correct · 1 unsure, 1 dispute (0 changed); the missed card opened and "← Session summary" returned to it; Enter went back to the lobby with the calendar updated. DB: every review has `answer_ms`; auto and unsure entries match their mark. Untimed DB: "~2 min (estimate)" and "Not enough data yet (7 of 10 reviews)". Dark theme checked.
+  - Snags found and fixed: the daily retention line jumped between 0% and 100% (now a 7-day rolling share); late in the month the grid was mostly past days (whole past weeks are now hidden); today's detail suggested Start session when nothing was due (that line is now hidden).
+  - Worth knowing: new cards and Again ratings come back the same day (FSRS learning steps), so after a session "today" in the calendar can show cards while "0 due" is shown. That's expected: they join once their time comes.
+- [x] 6.3 Update README's study section with the statistics, calendar and study-ahead behaviour; verify the described steps match the app
 
 ## Workflow follow-up
 
