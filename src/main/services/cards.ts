@@ -17,7 +17,7 @@ export class CardService {
     private marking: MarkingService,
     private scheduler: Scheduler,
     /** Tells the renderer a card changed outside the generation queue. */
-    private onChange: (cardId: string) => void = () => {}
+    private onChange: (cardId: string | null) => void = () => {}
   ) {}
 
   create(deckId: string, question: string, answer: string): Card {

@@ -122,13 +122,27 @@ export class Repo {
   private card(r: any): Card {
     return { ...r, manual_marking: bool(r.manual_marking) }
   }
-  createCard(deckId: string, question: string, answer: string): Card {
+  createCard(
+    deckId: string,
+    question: string,
+    answer: string,
+    opts: { status?: CardStatus; manualMarking?: boolean } = {}
+  ): Card {
     const t = now()
-    const c = { id: id(), deck_id: deckId, question, answer, status: 'queued', created_at: t, updated_at: t }
+    const c = {
+      id: id(),
+      deck_id: deckId,
+      question,
+      answer,
+      status: opts.status ?? 'queued',
+      manual_marking: opts.manualMarking ? 1 : 0,
+      created_at: t,
+      updated_at: t
+    }
     this.db
       .prepare(
-        `INSERT INTO cards (id, deck_id, question, answer, status, created_at, updated_at)
-         VALUES (@id, @deck_id, @question, @answer, @status, @created_at, @updated_at)`
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, created_at, updated_at)
+         VALUES (@id, @deck_id, @question, @answer, @status, @manual_marking, @created_at, @updated_at)`
       )
       .run(c)
     return this.getCard(c.id)!

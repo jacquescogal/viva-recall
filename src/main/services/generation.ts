@@ -36,7 +36,8 @@ export interface QueueDeps {
   marking: MarkingService
   llm: () => LlmClient
   concurrency: () => number
-  onChange: (cardId: string) => void
+  /** Null: several cards changed at once. */
+  onChange: (cardId: string | null) => void
 }
 
 /** Background generation queue in the main process. Jobs persist in generation_jobs. */
@@ -59,6 +60,19 @@ export class GenerationQueue {
     this.d.repo.setCardStatus(cardId, 'queued')
     this.d.repo.enqueueJob(cardId)
     this.d.onChange(cardId)
+    this.pump()
+  }
+
+  /** Queues many cards with one job write, one change notification and one pump. */
+  enqueueMany(cardIds: string[]): void {
+    if (!cardIds.length) return
+    this.d.repo.tx(() => {
+      for (const cardId of cardIds) {
+        this.d.repo.setCardStatus(cardId, 'queued')
+        this.d.repo.enqueueJob(cardId)
+      }
+    })
+    this.d.onChange(null)
     this.pump()
   }
 
