@@ -80,7 +80,7 @@ After headers are consumed, each row is an array of fields. Anki `#… column:N`
 **The user's mapping:** column indexes for question, answer and an optional deck, plus `hasHeader`. When given, it overrides the guess. Extra columns are ignored.
 
 ### D5. Cleaning rules
-A field is cleaned as HTML when `#html:true` is set, or when the field matches `/<[a-z!/][^>]*>/i`. Steps, in order:
+A field is cleaned as HTML when `#html:true` is set, or when it contains a tag that Anki or a rich-text editor actually writes (`b`, `br`, `div`, `span`, `img`, …). Matching only known tag names keeps `x<y and z>2` plain. Steps, in order:
 1. Remove `[sound:…]`.
 2. Remove `<img …>` (counted as media removed).
 3. Turn `<br>`, `</div>`, `</p>` and `</li>` into `\n`.
@@ -89,7 +89,7 @@ A field is cleaned as HTML when `#html:true` is set, or when the field matches `
 6. Turn non-breaking spaces into spaces.
 7. Trim each line, collapse three or more newlines to two, and trim the field.
 
-Plain fields (no HTML) are only trimmed, so a literal `<` in a CSV maths answer survives.
+Plain fields (no HTML) only have `[sound:…]` removed, three or more newlines collapsed and the ends trimmed, so a literal `<` and indentation survive. Collapsing spaces and trimming each line follow HTML whitespace rules and apply only to HTML fields.
 
 **Cloze detection** runs on the raw question before cleaning: a notetype containing "cloze" (case-insensitive), or `/\{\{c\d+::/`.
 

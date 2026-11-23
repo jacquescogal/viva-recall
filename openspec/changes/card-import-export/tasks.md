@@ -6,7 +6,7 @@
 
 ## 2. Parsing and cleaning (pure)
 
-- [ ] 2.1 Implement `src/main/import/delimited.ts`:
+- [x] 2.1 Implement `src/main/import/delimited.ts`:
   - strip the BOM
   - read the Anki `#` headers (separator words and characters, `html`, `columns`, notetype, deck, tags and guid columns) and ignore unknown ones
   - detect the delimiter from comma, semicolon and tab
@@ -20,7 +20,7 @@
   - a headerless Anki export
   - a 2.1.55+ Anki export with `#separator:tab` / `#deck column` / `#notetype column`
   - the row cap
-- [ ] 2.2 Implement `src/main/import/clean.ts`:
+- [x] 2.2 Implement `src/main/import/clean.ts`:
   - HTML to plain text, per design D5
   - sound and image removal, with a media-removed flag
   - plain fields left as-is apart from trimming
