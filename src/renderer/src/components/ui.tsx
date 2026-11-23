@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { Band, CardStatus, CheckResult, Verdict, VerdictSubtype } from '@shared/types'
+import { parseInline, type Span } from '../inlineFormat'
 
 export function StatusBadge({ status, manual }: { status: CardStatus; manual?: boolean }) {
   const map: Record<CardStatus, [string, string]> = {
@@ -145,4 +146,18 @@ export function ConfirmPanel({
       </div>
     </div>
   )
+}
+
+function renderSpans(spans: Span[]): ReactNode[] {
+  return spans.map((s, i) => {
+    if (s.kind === 'text') return s.text
+    if (s.kind === 'code') return <code key={i}>{s.text}</code>
+    const Tag = s.kind === 'bold' ? 'strong' : 'em'
+    return <Tag key={i}>{renderSpans(s.children)}</Tag>
+  })
+}
+
+/** Agent-written text with inline `**bold**`, `*italic*` and `` `code` `` rendered; everything else stays plain text. */
+export function Formatted({ text }: { text: string }) {
+  return <>{renderSpans(parseInline(text))}</>
 }

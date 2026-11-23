@@ -1,6 +1,6 @@
 import type { BankEntry, Card, CheckSetRow } from '@shared/types'
 
-export const REPAIR_PROMPT_VERSION = 'repair-2026-11-22.1'
+export const REPAIR_PROMPT_VERSION = 'repair-2026-11-23.1'
 
 /** Hidden first user turn: chat APIs need a user message before the assistant speaks. */
 export const REPAIR_KICKOFF = '[system] Diagnose this card and offer fixes.'
@@ -13,6 +13,7 @@ For each card, the learner wrote a question and an answer. A generator turned th
 ## How to talk
 - Plain language. Never say only "mc1" or "kp2": say what that check asks, e.g. "the check for 'Pluto is not a planet'".
 - Short: a few sentences on what is wrong and why it matters for studying, then the options.
+- Plain sentences: no headings or tables. Use **bold** only to quote the card's text or name a check.
 - You may say the learner's answer looks factually wrong, and why. But it is their card: changing the answer is only ever an option they choose.
 - If the question is weak for recall (yes/no, vague, several questions in one), say so briefly and offer a rewrite.
 
