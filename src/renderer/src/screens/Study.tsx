@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Grade, StudyItem } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { AppealScreen } from './Appeal'
+import { Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
+import { RESULT_GUARD_MS } from '../keys'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -19,11 +21,14 @@ function RateButtons({ onRate, busy }: { onRate: (g: Grade) => void; busy: boole
       {GRADES.map(([g, l]) => (
         <button key={g} className="btn" disabled={busy} onClick={() => onRate(g)}>
           {l}
+          <Kbd>{g}</Kbd>
         </button>
       ))}
     </div>
   )
 }
+
+const KeyHelp = () => <span className="small muted key-help">Press 1–4 to rate, or ← → then ↵</span>
 
 type Result = Returns<'study:submit'>
 
@@ -36,6 +41,8 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
   const [result, setResult] = useState<Result | null>(null)
   const [rated, setRated] = useState(false)
   const [appealId, setAppealId] = useState<string | null>(null)
+  const [guardUntil, setGuardUntil] = useState(0)
+  const answerRef = useRef<HTMLTextAreaElement>(null)
 
   const start = useAction(async () => {
     const q = await call('study:due', selected.length ? selected : (decks ?? []).map((d) => d.id))
@@ -56,6 +63,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
 
   const submit = useAction(async () => {
     const r = await call('study:submit', item!.card.id, answer)
+    setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated(r.kind === 'marked' && !!r.log)
   })
@@ -67,6 +75,43 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
     const a = await call('appeals:open', markId)
     setAppealId(a.id)
   })
+
+  // Ratings from the number keys, wherever rating buttons are shown.
+  const rateKey: ((g: Grade) => void) | undefined =
+    !item || !result || rated || rate.busy
+      ? undefined
+      : result.kind === 'manual'
+        ? (g) => rate.run(() => call('study:manualRate', item.card.id, g))
+        : result.kind === 'marker_error'
+          ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g))
+          : result.decision.verdict === 'unsure'
+            ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g))
+            : undefined
+  const rowRef = useActionRow({
+    active: !!item && !!result && !appealId,
+    guardUntil,
+    onRate: rateKey,
+    focusKey: `${i}:${result?.kind}:${rated}:${submit.busy}`
+  })
+
+  // A fresh answer box for every card.
+  useEffect(() => {
+    if (item && !result && !appealId) answerRef.current?.focus()
+  }, [i, item, result, appealId])
+
+  // Enter starts a session from the deck screen, and leaves the finished screen.
+  useKey(!queue || (!!queue && !item), (e) => {
+    if (keyAction(e) !== 'enter' || !nothingFocused()) return
+    e.preventDefault()
+    if (!queue) start.run()
+    else setQueue(null)
+  })
+
+  const onAnswerKey = (e: React.KeyboardEvent) => {
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (answer.trim() && !submit.busy && !result) submit.run()
+  }
 
   if (appealId) {
     return (
@@ -102,8 +147,8 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
           </div>
           <p className="small muted">Leave it on “All decks” to study every deck.</p>
           <ErrorNotice error={start.error} />
-          <button className="btn primary" onClick={() => start.run()}>
-            Start session
+          <button className="btn primary" autoFocus onClick={() => start.run()}>
+            Start session<Kbd>↵</Kbd>
           </button>
         </Panel>
       </div>
@@ -116,8 +161,8 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
         <h1>Study</h1>
         <Panel>
           <p>{queue.length ? `Session complete: ${queue.length} card${queue.length === 1 ? '' : 's'} reviewed.` : 'Nothing is due.'}</p>
-          <button className="btn" onClick={() => setQueue(null)}>
-            Back
+          <button className="btn" autoFocus onClick={() => setQueue(null)}>
+            Back<Kbd>↵</Kbd>
           </button>
         </Panel>
       </div>
@@ -135,17 +180,20 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
       <Panel>
         <div className="question">{item.card.question}</div>
         <textarea
+          ref={answerRef}
           style={{ width: '100%', minHeight: 110 }}
           value={answer}
           disabled={!!result}
           onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Answer from memory…"
+          onKeyDown={onAnswerKey}
+          placeholder="Answer from memory… (Shift+↵ for a new line)"
           autoFocus
         />
         {!result && (
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn primary" disabled={submit.busy} onClick={() => submit.run()}>
+            <button className="btn primary" disabled={submit.busy || !answer.trim()} onClick={() => submit.run()}>
               {submit.busy ? 'Marking…' : 'Submit'}
+              {!submit.busy && <Kbd>↵</Kbd>}
             </button>
             {item.card.manual_marking && <span className="small muted">Manual marking: you&apos;ll rate yourself.</span>}
           </div>
@@ -156,13 +204,16 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">
           <p>{result.answerKey}</p>
-          {!rated ? (
-            <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g))} />
-          ) : (
-            <button className="btn primary" onClick={next}>
-              Next
-            </button>
-          )}
+          <div className="row action-row" ref={rowRef} tabIndex={-1}>
+            {!rated ? (
+              <>
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g))} />
+                <KeyHelp />
+              </>
+            ) : (
+              <NextButton onClick={next} />
+            )}
+          </div>
         </Panel>
       )}
 
@@ -171,18 +222,19 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
           <div className="notice bad">{result.message}</div>
           <p className="small muted">No verdict was recorded. Retry, or rate yourself against your card:</p>
           <p>{item.card.answer}</p>
-          {!rated ? (
-            <div className="row">
-              <button className="btn" disabled={submit.busy} onClick={() => submit.run()}>
-                Retry
-              </button>
-              <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g))} />
-            </div>
-          ) : (
-            <button className="btn primary" onClick={next}>
-              Next
-            </button>
-          )}
+          <div className="row action-row" ref={rowRef} tabIndex={-1}>
+            {!rated ? (
+              <>
+                <button className="btn" disabled={submit.busy} onClick={() => submit.run()}>
+                  Retry
+                </button>
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g))} />
+                <KeyHelp />
+              </>
+            ) : (
+              <NextButton onClick={next} />
+            )}
+          </div>
         </Panel>
       )}
 
@@ -227,7 +279,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
             <p>{result.answerKey}</p>
           </details>
           <ErrorNotice error={rate.error || dispute.error} />
-          <div className="row">
+          <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {result.decision.verdict === 'unsure' && !rated && (
               <>
                 <span className="small muted">Rate yourself:</span>
@@ -236,6 +288,7 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
                 <button className="btn" onClick={() => dispute.run(result.mark.id)}>
                   Ask the appeal agent
                 </button>
+                <KeyHelp />
               </>
             )}
             {result.decision.verdict === 'correct' && result.log && rated && (
@@ -248,14 +301,18 @@ export function StudyScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean
                 Dispute
               </button>
             )}
-            {rated && (
-              <button className="btn primary" onClick={next}>
-                Next
-              </button>
-            )}
+            {rated && <NextButton onClick={next} />}
           </div>
         </Panel>
       )}
     </div>
+  )
+}
+
+function NextButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="btn primary" data-default onClick={onClick}>
+      Next<Kbd>↵</Kbd>
+    </button>
   )
 }
