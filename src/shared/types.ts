@@ -147,6 +147,8 @@ export interface MarkRow {
   overridden: boolean
   suspect: boolean
   created_at: string
+  /** Question shown → result shown, in ms; null when not timed. */
+  answer_ms: number | null
 }
 
 export interface ReviewLogRow {
@@ -159,6 +161,8 @@ export interface ReviewLogRow {
   state_after: unknown
   reviewed_at: string
   superseded_by: string | null
+  /** Answer duration in ms, copied from the answer it rates; null when not timed. */
+  answer_ms: number | null
 }
 
 export interface AppealProposal {
@@ -269,4 +273,48 @@ export interface ConnectionTestResult {
 export interface StudyItem {
   card: Card
   due_at: string
+}
+
+/** Time per card for estimates; `estimated` means too few timed answers, so a fixed fallback is used. */
+export interface PerCardTime {
+  ms: number
+  estimated: boolean
+}
+
+export interface RetentionStats {
+  /** Counted reviews of review-state cards in the window. */
+  reviews: number
+  /** Share rated Hard, Good or Easy; null below the minimum review count. */
+  share: number | null
+  /** Share of those reviews that were auto-marked; null when there are none. */
+  autoShare: number | null
+  daily: { date: string; reviews: number; recalled: number }[]
+}
+
+export interface MaturityStats {
+  mature: number
+  daily: { date: string; mature: number }[]
+}
+
+export interface StudyStats {
+  due: number
+  perCard: PerCardTime
+  retention: RetentionStats
+  maturity: MaturityStats
+}
+
+export interface ForecastDay {
+  date: string
+  count: number
+  byDeck: Record<string, number>
+}
+
+export interface Forecast {
+  /** Local date of today, YYYY-MM-DD. */
+  today: string
+  month: string
+  days: ForecastDay[]
+  /** For each day of the month: ready cards due on or before the end of that day. */
+  aheadCounts: Record<string, number>
+  perCard: PerCardTime
 }

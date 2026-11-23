@@ -54,7 +54,14 @@ export class Scheduler {
     })
   }
 
-  apply(cardId: string, grade: Grade, source: RatingSource, markId: string | null, at = new Date()): ReviewLogRow {
+  apply(
+    cardId: string,
+    grade: Grade,
+    source: RatingSource,
+    markId: string | null,
+    at = new Date(),
+    answerMs: number | null = null
+  ): ReviewLogRow {
     return this.repo.tx(() => {
       const current = this.repo.getFsrsState(cardId)
       const before = (current?.state as StoredFsrs) ?? emptyState(at)
@@ -67,7 +74,8 @@ export class Scheduler {
         source,
         state_before: before,
         state_after: after,
-        reviewed_at: at.toISOString()
+        reviewed_at: at.toISOString(),
+        answer_ms: answerMs
       })
     })
   }
@@ -88,7 +96,9 @@ export class Scheduler {
         source,
         state_before: original.state_before,
         state_after: original.state_after,
-        reviewed_at: original.reviewed_at
+        reviewed_at: original.reviewed_at,
+        // The replacement rates the same answer, so it keeps that answer's duration.
+        answer_ms: original.answer_ms
       })
       this.repo.supersede(original.id, replacement.id)
       this.replay(original.card_id)

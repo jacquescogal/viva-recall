@@ -314,12 +314,13 @@ export class Repo {
     verdict: Verdict
     subtype: VerdictSubtype
     reason: string
+    answer_ms?: number | null
   }): MarkRow {
-    const row = { id: id(), ...m, results_json: JSON.stringify(m.results), created_at: now() }
+    const row = { id: id(), ...m, answer_ms: m.answer_ms ?? null, results_json: JSON.stringify(m.results), created_at: now() }
     this.db
       .prepare(
-        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at)
-         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at)`
+        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at, answer_ms)
+         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at, @answer_ms)`
       )
       .run(row)
     return this.getMark(row.id)!
@@ -368,17 +369,19 @@ export class Repo {
     state_before: unknown
     state_after: unknown
     reviewed_at: string
+    answer_ms?: number | null
   }): ReviewLogRow {
     const row = {
       id: id(),
       ...e,
+      answer_ms: e.answer_ms ?? null,
       state_before_json: JSON.stringify(e.state_before),
       state_after_json: JSON.stringify(e.state_after)
     }
     this.db
       .prepare(
-        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at)
-         VALUES (@id, @card_id, @mark_id, @rating, @source, @state_before_json, @state_after_json, @reviewed_at)`
+        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at, answer_ms)
+         VALUES (@id, @card_id, @mark_id, @rating, @source, @state_before_json, @state_after_json, @reviewed_at, @answer_ms)`
       )
       .run(row)
     return this.getReviewLog(row.id)!
@@ -418,6 +421,49 @@ export class Repo {
     return rows.map(({ f_due, ...r }) => ({ card: this.card(r), due_at: f_due }))
   }
 
+  /** Ready cards in the decks with their FSRS state (for maturity and the forecast). */
+  readySchedules(deckIds: string[]): { card_id: string; deck_id: string; state: unknown; due_at: string }[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    const rows = this.db
+      .prepare(
+        `SELECT c.id AS card_id, c.deck_id, f.state_json, f.due_at FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE c.status = 'ready' AND c.deck_id IN (${placeholders}) ORDER BY f.due_at`
+      )
+      .all(...deckIds) as any[]
+    return rows.map(({ state_json, ...r }) => ({ ...r, state: JSON.parse(state_json) }))
+  }
+
+  /**
+   * Reviews that count for statistics, once each with their current rating: entries replaced by another
+   * entry are left out, but entries retired by a schedule reset (superseded by themselves) still happened.
+   */
+  countedReviews(deckIds: string[], sinceIso?: string): ReviewLogRow[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    return this.db
+      .prepare(
+        `SELECT l.* FROM review_log l JOIN cards c ON c.id = l.card_id
+         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id)
+           AND c.deck_id IN (${placeholders}) AND l.reviewed_at >= ?
+         ORDER BY l.reviewed_at, l.rowid`
+      )
+      .all(...deckIds, sinceIso ?? '')
+      .map((r) => this.log(r))
+  }
+
+  /** Durations of the latest timed counted reviews across all decks, newest first. */
+  recentAnswerDurations(limit: number): number[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT answer_ms FROM review_log
+           WHERE answer_ms IS NOT NULL AND (superseded_by IS NULL OR superseded_by = id)
+           ORDER BY reviewed_at DESC, rowid DESC LIMIT ?`
+        )
+        .all(limit) as { answer_ms: number }[]
+    ).map((r) => r.answer_ms)
+  }
 
   // ---------- appeals ----------
   private appeal(r: any): AppealRow {

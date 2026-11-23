@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { addMonths } from '@shared/dates'
+import {
+  appealOutcome,
+  calendarWeeks,
+  estimateText,
+  fmtDuration,
+  rollingRetention,
+  shade,
+  summarize,
+  visibleWeeks,
+  type SessionEntry
+} from './studyStats'
+
+describe('durations', () => {
+  it('12 cards at 45 s is ~9 min', () => {
+    expect(estimateText(12, { ms: 45_000, estimated: false })).toBe('~9 min')
+  })
+  it('under a minute', () => {
+    expect(fmtDuration(59_999)).toBe('under a minute')
+    expect(estimateText(1, { ms: 45_000, estimated: true })).toBe('under a minute')
+  })
+})
+
+describe('calendar', () => {
+  it('November 2026 starts on a Sunday, Monday-first grid', () => {
+    const w = calendarWeeks('2026-11')
+    expect(w[0]).toEqual([null, null, null, null, null, null, '2026-11-01'])
+    expect(w[w.length - 1][0]).toBe('2026-11-30')
+    expect(w.every((r) => r.length === 7)).toBe(true)
+  })
+  it('hides weeks entirely in the past', () => {
+    const w = visibleWeeks('2026-11', '2026-11-23')
+    expect(w).toHaveLength(2)
+    expect(w[0][0]).toBe('2026-11-23')
+    expect(visibleWeeks('2026-12', '2026-11-23')).toEqual(calendarWeeks('2026-12'))
+  })
+  it('rolling retention smooths sparse days and skips thin windows', () => {
+    const daily = [
+      { reviews: 1, recalled: 1 },
+      { reviews: 1, recalled: 0 },
+      { reviews: 2, recalled: 2 },
+      { reviews: 0, recalled: 0 }
+    ]
+    expect(rollingRetention(daily, 7, 3)).toEqual([null, null, 0.75, 0.75])
+  })
+  it('month arithmetic crosses years', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01')
+    expect(addMonths('2026-01', -1)).toBe('2025-12')
+  })
+  it('shading is relative to the busiest day', () => {
+    expect(shade(0, 10)).toBe(0)
+    expect(shade(1, 10)).toBe(1)
+    expect(shade(5, 10)).toBe(2)
+    expect(shade(10, 10)).toBe(4)
+  })
+})
+
+const e = (o: Partial<SessionEntry>): SessionEntry => ({
+  cardId: 'c',
+  question: 'q',
+  auto: { verdict: 'correct', subtype: null },
+  grade: 3,
+  disputed: false,
+  changedByAppeal: false,
+  ...o
+})
+
+describe('appealOutcome', () => {
+  const log = (rating: 1 | 3, mark_id = 'm', superseded_by: string | null = null) => ({ rating, mark_id, superseded_by })
+  it('an overturn from wrong to right changes the outcome', () => {
+    expect(appealOutcome(1, [log(1, 'm', 'x'), log(3)], 'm')).toEqual({ grade: 3, changed: true })
+  })
+  it('an appeal that upholds the verdict changes nothing', () => {
+    expect(appealOutcome(1, [log(1)], 'm')).toEqual({ grade: 1, changed: false })
+  })
+  it('an unsure mark gets its first rating, which is not a change', () => {
+    expect(appealOutcome(null, [log(3)], 'm')).toEqual({ grade: 3, changed: false })
+  })
+  it('a closed appeal with no rating keeps what there was', () => {
+    expect(appealOutcome(null, [log(3, 'other')], 'm')).toEqual({ grade: null, changed: false })
+  })
+})
+
+describe('summarize', () => {
+  it('mixed session', () => {
+    const entries = [
+      ...Array.from({ length: 9 }, () => e({})),
+      e({ cardId: 'a', question: 'What does QE do to yields?', auto: { verdict: 'wrong', subtype: 'incomplete' }, grade: 1 }),
+      e({ cardId: 'b', question: 'b?', auto: { verdict: 'wrong', subtype: 'incomplete' }, grade: 1 }),
+      e({ cardId: 'c2', question: 'c?', auto: { verdict: 'wrong', subtype: 'misconception' }, grade: 1 })
+    ]
+    const s = summarize({ entries, startedAt: 0, endedAt: 540_000, aheadTo: null, deckIds: [] })
+    expect(s).toMatchObject({ reviewed: 12, recalled: 9, missed: 3, ms: 540_000, verdicts: { correct: 9, wrong: 3, unsure: 0 } })
+    expect(s.wrongBy).toEqual([
+      ['incomplete', 2],
+      ['misconception', 1]
+    ])
+    expect(s.missedList.map((m) => m.cardId)).toEqual(['a', 'b', 'c2'])
+  })
+  it('an appeal that changes the outcome counts the card as recalled', () => {
+    const s = summarize({
+      entries: [e({ auto: { verdict: 'wrong', subtype: 'incomplete' }, grade: 3, disputed: true, changedByAppeal: true })],
+      startedAt: 0,
+      endedAt: 1,
+      aheadTo: null,
+      deckIds: []
+    })
+    expect(s).toMatchObject({ recalled: 1, missed: 0, disputes: 1, changed: 1 })
+    expect(s.missedList).toEqual([])
+  })
+  it('manual cards count by rating only', () => {
+    const s = summarize({ entries: [e({ auto: null, grade: 1 })], startedAt: 0, endedAt: 1, aheadTo: null, deckIds: [] })
+    expect(s.verdicts).toEqual({ correct: 0, wrong: 0, unsure: 0 })
+    expect(s.missed).toBe(1)
+  })
+})

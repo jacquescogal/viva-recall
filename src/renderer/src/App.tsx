@@ -10,6 +10,7 @@ import { CardDetail } from './screens/CardDetail'
 import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './screens/Library'
 import { SetupScreen } from './screens/Setup'
 import { StudyScreen } from './screens/Study'
+import type { SessionRecord } from './studyStats'
 
 export type Route =
   | { name: 'library'; flash?: string }
@@ -17,7 +18,7 @@ export type Route =
   | { name: 'study' }
   | { name: 'calibration' }
   | { name: 'settings' }
-  | { name: 'card'; id: string; tab?: string }
+  | { name: 'card'; id: string; tab?: string; back?: Route }
   | { name: 'appeal'; appealId: string; back: Route }
 
 export type Nav = (r: Route) => void
@@ -34,6 +35,8 @@ export function App() {
   useBlockHeldEnter()
   // Kept here so the Library's filters survive navigating away and back (reset on restart).
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+  // The last finished study session, so its summary survives opening a missed card.
+  const [studySession, setStudySession] = useState<SessionRecord | null>(null)
   const config = useAsync(() => call('config:get'), [])
   const status = useAsync(() => call('marker:status'), [route.name === 'calibration', config.data?.marker.kind])
   const cardsVersion = useCardsVersion()
@@ -86,10 +89,10 @@ export function App() {
           <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} filters={libraryFilters} setFilters={setLibraryFilters} flash={route.flash} />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
-        {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} />}
+        {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
         {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
-        {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} back={route.back} nav={setRoute} cardsVersion={cardsVersion} />}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>
     </div>

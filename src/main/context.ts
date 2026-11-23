@@ -14,6 +14,7 @@ import { GenerationQueue } from './services/generation'
 import { MarkingService } from './services/marking'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
+import { StudyStatsService } from './services/studyStats'
 
 /** Wires every main-process service together. */
 export class AppContext {
@@ -24,6 +25,7 @@ export class AppContext {
   readonly queue: GenerationQueue
   readonly cards: CardService
   readonly study: StudyService
+  readonly studyStats: StudyStatsService
   readonly appeals: AppealService
   readonly calibration: CalibrationService
   readonly repair: RepairService
@@ -44,6 +46,7 @@ export class AppContext {
     })
     this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler, opts.onCardChanged)
     this.study = new StudyService(this.repo, this.marking, this.scheduler)
+    this.studyStats = new StudyStatsService(this.repo)
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking)

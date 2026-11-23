@@ -86,11 +86,14 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     },
     'checks:validate': (draft) => validateCheckSet(draft),
 
-    'study:due': (deckIds) => ctx.study.due(deckIds),
-    'study:submit': (cardId, answer) => ctx.study.submit(cardId, answer),
+    'study:due': (deckIds, aheadTo, tz) => ctx.study.due(deckIds, aheadTo, tz),
+    'study:submit': (cardId, answer, thinkMs) => ctx.study.submit(cardId, answer, thinkMs),
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
-    'study:manualRate': (cardId, g) => ctx.study.manualRate(cardId, g),
-    'study:selfRate': (cardId, markId, g) => ctx.study.selfRate(cardId, markId, g),
+    'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),
+    'study:selfRate': (cardId, markId, g, thinkMs) => ctx.study.selfRate(cardId, markId, g, thinkMs),
+    'study:stats': (deckIds, tz) => ctx.studyStats.stats(deckIds, tz),
+    'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
+    'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
 
     'history:marks': (cardId) => ctx.repo.listMarks(cardId),
     'history:appeals': (cardId) => ctx.repo.listAppealsForCard(cardId),

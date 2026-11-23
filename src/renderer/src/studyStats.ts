@@ -1,0 +1,138 @@
+import type { Grade, PerCardTime, Verdict, VerdictSubtype } from '@shared/types'
+
+/** Whole minutes, or "under a minute". */
+export function fmtDuration(ms: number): string {
+  if (ms < 60_000) return 'under a minute'
+  return `${Math.round(ms / 60_000)} min`
+}
+
+/** "~9 min" for a number of cards, using the per-card time. */
+export const estimateText = (count: number, perCard: PerCardTime) => {
+  const t = fmtDuration(count * perCard.ms)
+  return t.startsWith('under') ? t : `~${t}`
+}
+
+/** 0 for an empty day, otherwise 1–4 relative to the busiest day shown. */
+export function shade(count: number, max: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0 || max <= 0) return 0
+  return Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4
+}
+
+/** Weeks of a month, Monday first; null pads days outside the month. */
+export function calendarWeeks(month: string): (string | null)[][] {
+  const [y, m] = month.split('-').map(Number)
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7
+  const cells: (string | null)[] = Array(lead).fill(null)
+  for (let d = 1; d <= n; d++) cells.push(`${month}-${String(d).padStart(2, '0')}`)
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7))
+}
+
+const fmt = (date: string, o: Intl.DateTimeFormatOptions) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', ...o })
+export const fmtDay = (date: string) => fmt(date, { weekday: 'short', day: 'numeric', month: 'short' })
+export const fmtMonth = (month: string) => fmt(`${month}-01`, { month: 'long', year: 'numeric' })
+
+export const pct = (x: number) => `${Math.round(x * 100)}%`
+
+/**
+ * Rolling retention over the trailing `window` days, for a smoother trend than single days give.
+ * Null where the window holds fewer than `min` reviews.
+ */
+export function rollingRetention(daily: { reviews: number; recalled: number }[], window = 7, min = 3): (number | null)[] {
+  return daily.map((_, k) => {
+    let reviews = 0
+    let recalled = 0
+    for (let j = Math.max(0, k - window + 1); j <= k; j++) {
+      reviews += daily[j].reviews
+      recalled += daily[j].recalled
+    }
+    return reviews >= min ? recalled / reviews : null
+  })
+}
+
+/** A month's weeks, dropping weeks that are entirely before `today`. */
+export function visibleWeeks(month: string, today: string): (string | null)[][] {
+  return calendarWeeks(month).filter((w) => w.some((d) => d !== null && d >= today))
+}
+
+// ---------- session summary ----------
+
+export interface SessionEntry {
+  cardId: string
+  question: string
+  /** The marker's verdict for auto-marked answers; null for manual cards and marker errors. */
+  auto: { verdict: Verdict; subtype: VerdictSubtype } | null
+  /** Final rating; null if the card was left unrated (e.g. an unsure mark whose appeal was closed). */
+  grade: Grade | null
+  disputed: boolean
+  changedByAppeal: boolean
+}
+
+export interface SessionRecord {
+  entries: SessionEntry[]
+  startedAt: number
+  endedAt: number
+  aheadTo: string | null
+  deckIds: string[]
+}
+
+/**
+ * The final rating after an appeal closes: the live log entry for the mark, if any. The outcome
+ * changed only if a rating existed before and the card moved between recalled and missed.
+ */
+export function appealOutcome(
+  before: Grade | null,
+  log: { mark_id: string | null; superseded_by: string | null; rating: Grade }[],
+  markId: string
+): { grade: Grade | null; changed: boolean } {
+  const live = log.find((e) => e.mark_id === markId && e.superseded_by === null)
+  if (!live) return { grade: before, changed: false }
+  return { grade: live.rating, changed: before !== null && before >= 2 !== live.rating >= 2 }
+}
+
+export interface SessionSummary {
+  reviewed: number
+  ms: number
+  recalled: number
+  missed: number
+  verdicts: { correct: number; wrong: number; unsure: number }
+  wrongBy: [string, number][]
+  disputes: number
+  changed: number
+  missedList: { cardId: string; question: string }[]
+}
+
+const SUBTYPE_LABEL: Partial<Record<NonNullable<VerdictSubtype>, string>> = {
+  incomplete: 'incomplete',
+  misconception: 'misconception',
+  off_target: 'answers a different question',
+  blank: 'blank',
+  no_attempt: 'no attempt'
+}
+
+export function summarize(s: SessionRecord): SessionSummary {
+  const verdicts = { correct: 0, wrong: 0, unsure: 0 }
+  const wrong = new Map<string, number>()
+  for (const e of s.entries) {
+    if (!e.auto) continue
+    verdicts[e.auto.verdict]++
+    if (e.auto.verdict === 'wrong') {
+      const label = (e.auto.subtype && SUBTYPE_LABEL[e.auto.subtype]) || 'other'
+      wrong.set(label, (wrong.get(label) ?? 0) + 1)
+    }
+  }
+  const missed = s.entries.filter((e) => e.grade === 1)
+  return {
+    reviewed: s.entries.length,
+    ms: Math.max(0, s.endedAt - s.startedAt),
+    recalled: s.entries.filter((e) => e.grade !== null && e.grade >= 2).length,
+    missed: missed.length,
+    verdicts,
+    wrongBy: [...wrong.entries()].sort((a, b) => b[1] - a[1]),
+    disputes: s.entries.filter((e) => e.disputed).length,
+    changed: s.entries.filter((e) => e.changedByAppeal).length,
+    missedList: missed.map(({ cardId, question }) => ({ cardId, question }))
+  }
+}

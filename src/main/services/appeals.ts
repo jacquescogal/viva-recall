@@ -162,7 +162,7 @@ export class AppealService {
     const grade = ratingForVerdict(final)!
     const log = this.repo.findReviewLogByMark(markId)
     if (!log) {
-      this.scheduler.apply(cardId, grade, 'appeal_override', markId)
+      this.scheduler.apply(cardId, grade, 'appeal_override', markId, new Date(), this.repo.getMark(markId)?.answer_ms ?? null)
       if (original !== 'unsure') this.repo.setMarkOverridden(markId)
       return
     }

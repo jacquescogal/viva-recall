@@ -70,4 +70,27 @@ describe('Scheduler', () => {
     s.override(log.id, 3)
     expect(() => s.override(log.id, 4)).toThrow()
   })
+
+  it('keeps the answer duration on Easy upgrades and appeal overrides', () => {
+    const { repo, card, s } = setup()
+    s.ensureScheduled(card.id, t0)
+    const first = s.apply(card.id, 3, 'auto', null, t0, 40_000)
+    expect(first.answer_ms).toBe(40_000)
+    const easy = s.override(first.id, 4, 'auto')
+    expect(easy.answer_ms).toBe(40_000)
+    const appeal = s.override(easy.id, 1)
+    expect(appeal.answer_ms).toBe(40_000)
+    const all = repo.listReviewLog(card.id, true)
+    expect(all.map((e) => e.answer_ms)).toEqual([40_000, 40_000, 40_000])
+    // Replaying later reviews leaves durations alone.
+    s.apply(card.id, 3, 'auto', null, days(2), 10_000)
+    s.override(appeal.id, 3)
+    expect(repo.listReviewLog(card.id).map((e) => e.answer_ms)).toEqual([40_000, 10_000])
+  })
+
+  it('stores null when a review is not timed', () => {
+    const { card, s } = setup()
+    s.ensureScheduled(card.id, t0)
+    expect(s.apply(card.id, 3, 'manual', null, t0).answer_ms).toBeNull()
+  })
 })

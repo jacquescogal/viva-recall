@@ -3,6 +3,10 @@ import { z } from 'zod'
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
 const verdict = z.enum(['correct', 'wrong'])
+/** A duration in whole milliseconds. */
+const ms = z.number().int().nonnegative()
+/** Minutes from local time to UTC, as Date.getTimezoneOffset() returns. */
+const tz = z.number().int().min(-14 * 60).max(14 * 60)
 
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
@@ -66,11 +70,17 @@ export const CHANNELS = {
   'checks:run': z.tuple([id, z.unknown(), z.string()]),
   'checks:validate': z.tuple([z.unknown()]),
 
-  'study:due': z.tuple([z.array(id)]),
-  'study:submit': z.tuple([id, z.string()]),
+  // With a local date: study ahead to the end of that day.
+  'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
+  // thinkMs: question shown → submit, measured in the renderer.
+  'study:submit': z.tuple([id, z.string(), ms]),
   'study:easy': z.tuple([id]),
-  'study:manualRate': z.tuple([id, grade]),
-  'study:selfRate': z.tuple([id, id.nullable(), grade]),
+  'study:manualRate': z.tuple([id, grade, ms]),
+  'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
+  // tz: the renderer's Date.getTimezoneOffset(), so dates are the user's local dates.
+  'study:stats': z.tuple([z.array(id), tz]),
+  'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz]),
+  'study:dueNext': z.tuple([z.array(id), tz]),
 
   'history:marks': z.tuple([id]),
   'history:appeals': z.tuple([id]),
