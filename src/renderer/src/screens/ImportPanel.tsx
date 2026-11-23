@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
+import { call } from '../api'
+import { DeckPicker } from '../components/DeckPicker'
+import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+
+const MAX_BYTES = 5 * 1024 * 1024
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+
+/** Library panel: pick a CSV or Anki plain-text file, check the preview, then import as manual or for generation. */
+export function ImportPanel({
+  cardsVersion,
+  onClose,
+  onImported
+}: {
+  cardsVersion: number
+  onClose: () => void
+  onImported: (result: ImportResult, mode: ImportMode) => void
+}) {
+  const [file, setFile] = useState<{ name: string; text: string } | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [overrides, setOverrides] = useState<{ mapping?: ImportMapping; hasHeader?: boolean }>({})
+  const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(null)
+  const options = { ...overrides, fallbackDeckId }
+
+  // Re-planned on every option change and whenever cards change, so duplicate counts stay current.
+  const preview = useAsync(
+    () => (file ? call('cards:importPreview', file.text, options) : Promise.resolve(null)),
+    [file, JSON.stringify(options), cardsVersion]
+  )
+  const plan = preview.data ?? null
+
+  const run = useAction(async (mode: ImportMode) => {
+    const result = await call('cards:import', file!.text, options, mode)
+    onImported(result, mode)
+  })
+
+  const pick = async (f: File | undefined) => {
+    setFile(null)
+    setFileError(null)
+    setOverrides({})
+    run.setError(undefined)
+    if (!f) return
+    if (f.size > MAX_BYTES) return setFileError('This file is larger than 5 MB. Split it and import each part.')
+    setFile({ name: f.name, text: await f.text() })
+  }
+
+  const setColumn = (role: keyof ImportMapping, value: number | null) =>
+    plan && setOverrides({ ...overrides, mapping: { ...plan.mapping, [role]: value } })
+
+  return (
+    <Panel
+      title="Import cards"
+      actions={
+        <button className="btn small" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <p className="small muted">
+        A CSV with question and answer columns (and optionally a deck column), or an Anki export: File › Export › Notes in Plain Text (.txt).
+      </p>
+      <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
+      {fileError && <div className="notice bad">{fileError}</div>}
+      {file && <ErrorNotice error={preview.error} />}
+      {file && plan && <Preview plan={plan} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
+      {file && plan && (
+        <>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
+              Import as manual
+            </button>
+            <button className="btn primary" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('generate')}>
+              Import &amp; generate checks
+            </button>
+            {plan.needsFallback && (
+              <span className="small muted">{plan.mapping.deck === null ? 'Choose a deck for these cards.' : 'Choose a deck for rows without one.'}</span>
+            )}
+          </div>
+          <p className="small muted">
+            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card.
+          </p>
+          <ErrorNotice error={run.error} />
+        </>
+      )}
+    </Panel>
+  )
+}
+
+function columnLabel(c: ImportColumn): string {
+  const text = (c.name ?? c.example).replace(/\s+/g, ' ').trim()
+  const short = text.length > 30 ? `${text.slice(0, 30)}…` : text
+  return `${c.index + 1}${short ? `: ${short}` : ''}${c.metadata ? ' (Anki metadata)' : ''}`
+}
+
+function ColumnSelect({ label, value, columns, optional, onChange }: { label: string; value: number | null; columns: ImportColumn[]; optional?: boolean; onChange: (v: number | null) => void }) {
+  return (
+    <label className="inline">
+      {label}
+      <select value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
+        {optional && <option value="">None</option>}
+        {columns.map((c) => (
+          <option key={c.index} value={c.index}>
+            {columnLabel(c)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function Preview({
+  plan,
+  fallbackDeckId,
+  setFallbackDeckId,
+  setColumn,
+  setHasHeader
+}: {
+  plan: ImportPlan
+  fallbackDeckId: string | null
+  setFallbackDeckId: (id: string | null) => void
+  setColumn: (role: keyof ImportMapping, value: number | null) => void
+  setHasHeader: (v: boolean) => void
+}) {
+  const { skipped } = plan
+  const skips = [
+    skipped.cloze && plural(skipped.cloze, 'cloze note'),
+    skipped.duplicate && plural(skipped.duplicate, 'duplicate'),
+    skipped.invalid && `${skipped.invalid.toLocaleString()} invalid`
+  ].filter(Boolean)
+  const showFallback = plan.mapping.deck === null || plan.needsFallback || fallbackDeckId !== null
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="toolbar">
+        <ColumnSelect label="Question" value={plan.mapping.question} columns={plan.columns} onChange={(v) => setColumn('question', v)} />
+        <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
+        <ColumnSelect label="Deck" value={plan.mapping.deck} columns={plan.columns} optional onChange={(v) => setColumn('deck', v)} />
+        {!plan.anki && (
+          <label className="inline">
+            <input type="checkbox" checked={plan.hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
+            First row is a header
+          </label>
+        )}
+      </div>
+
+      {showFallback && (
+        <div className="toolbar">
+          <span className="small">{plan.mapping.deck === null ? 'Deck for these cards:' : 'Deck for rows without one:'}</span>
+          <DeckPicker mode="single" value={fallbackDeckId} onChange={setFallbackDeckId} create placeholder="Choose or create a deck…" />
+        </div>
+      )}
+
+      <p>
+        <strong>{plural(plan.toImport, 'card')}</strong> to import
+        {skips.length > 0 && <span className="muted"> · Skipped: {skips.join(' · ')}</span>}
+      </p>
+      {plan.invalidLines.length > 0 && (
+        <p className="small muted">
+          Invalid rows have an empty question or answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
+          {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
+        </p>
+      )}
+      {plan.newDecks.length > 0 && <p className="small">New decks: {plan.newDecks.map((d) => `“${d}”`).join(', ')}</p>}
+      {plan.mediaRemoved > 0 && (
+        <div className="notice info small">
+          {plural(plan.mediaRemoved, 'card')} had images removed: a plain-text export doesn’t include media.
+        </div>
+      )}
+      {plan.shortAnswers > 0 && (
+        <div className="notice warn small">
+          {plan.shortAnswers === 1 ? '1 answer is' : `${plan.shortAnswers.toLocaleString()} answers are`} 1–2 words. Auto-marking will likely flag{' '}
+          {plan.shortAnswers === 1 ? 'it' : 'them'}; importing as manual suits {plan.shortAnswers === 1 ? 'it' : 'them'} better.
+        </div>
+      )}
+
+      {plan.sample.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Question</th>
+              <th>Answer</th>
+              <th style={{ width: 160 }}>Deck</th>
+            </tr>
+          </thead>
+          <tbody>
+            {plan.sample.map((c) => (
+              <tr key={c.line}>
+                <td style={{ whiteSpace: 'pre-wrap' }}>{c.question}</td>
+                <td style={{ whiteSpace: 'pre-wrap' }}>{c.answer}</td>
+                <td className="muted">{c.deckName || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}

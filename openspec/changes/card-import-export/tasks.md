@@ -66,7 +66,7 @@
 ## 5. Export
 
 - [x] 5.1 Implement `src/main/import/csv.ts` `toCsv(rows)`: a `deck,question,answer` header, RFC 4180 quoting, `\r\n` line endings, and a leading BOM. Verify with a round-trip test: export 40 cards from two decks, parse and plan the output against an empty database, and get the same decks, questions and answers.
-- [ ] 5.2 Add `CardService.exportCsv(cardIds)` (load the cards and deck names, then `toCsv`) and a main-side save step using `dialog.showSaveDialog` with the default name `viva-recall-cards-YYYY-MM-DD.csv`. Return `{ saved, count }`, with `saved: false` on cancel. Verify the service with a unit test, and the dialog by hand in `npm run dev`.
+- [x] 5.2 Add `CardService.exportCsv(cardIds)` (load the cards and deck names, then `toCsv`) and a main-side save step using `dialog.showSaveDialog` with the default name `viva-recall-cards-YYYY-MM-DD.csv`. Return `{ saved, count }`, with `saved: false` on cancel. Verify the service with a unit test, and the dialog by hand in `npm run dev`.
 
 ## 6. IPC
 
@@ -74,8 +74,8 @@
 
 ## 7. Library UI
 
-- [ ] 7.1 Replace `managing` with a single `panel` state, and add the header buttons `[Import] [Export N cards…] [Manage decks]`. Export passes the shown card ids, is disabled when nothing is shown, and does nothing visible on cancel. Verify in `npm run dev`: opening Import closes Manage decks, and the Export count tracks the filters.
-- [ ] 7.2 Build the import panel:
+- [x] 7.1 Replace `managing` with a single `panel` state, and add the header buttons `[Import] [Export N cards…] [Manage decks]`. Export passes the shown card ids, is disabled when nothing is shown, and does nothing visible on cancel. Verify in `npm run dev`: opening Import closes Manage decks, and the Export count tracks the filters.
+- [x] 7.2 Build the import panel:
   - a file input (`.csv,.tsv,.txt`) that reads with `File.text()`
   - the preview summary, skip reasons with invalid line numbers, decks to create, the media-removed note, the short-answer warning and the sample table
   - mapping selects and a "First row is a header" checkbox, which re-request the preview
@@ -83,7 +83,7 @@
   - errors shown with `ErrorNotice`, and the preview kept open on failure
 
   Verify by hand with a sample Anki `.txt` export and an Excel CSV.
-- [ ] 7.3 On a successful import: close the panel, `setFilters({ deckIds, q: '', attentionOnly: false })`, and navigate to the Library with the flash "Imported N cards · checks are being generated" or "Imported N cards · marked manually". Add Write cards and Import buttons to the empty unfiltered Library. Verify in `npm run dev`, against the `library` delta scenarios.
+- [x] 7.3 On a successful import: close the panel, `setFilters({ deckIds, q: '', attentionOnly: false })`, and navigate to the Library with the flash "Imported N cards · checks are being generated" or "Imported N cards · marked manually". Add Write cards and Import buttons to the empty unfiltered Library. Verify in `npm run dev`, against the `library` delta scenarios.
 - [ ] 7.4 Update the README's "Decks and the Library" section to cover import (CSV and Anki plain text, the two modes, what is skipped) and export (shown cards, CSV format). Verify the described steps match the app.
 
 ## 8. Integration check
