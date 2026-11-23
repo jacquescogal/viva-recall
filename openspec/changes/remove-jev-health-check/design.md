@@ -43,7 +43,7 @@
 ## Risks / Trade-offs
 
 - [A TypeSafe model release changes the recommended thresholds] → `DEFAULT_THRESHOLDS` is still a single point of change. A per-model table can be added later without changing the spec's structure.
-- [Losing the Jev borderline-fixture signal for weak check wording] → The per-card regression bank and Run checks cover check quality on the user's real cards, and the live Jev test (`jev.live.test.ts`) still exercises Jev against the fixtures in development.
+- [Losing the Jev borderline-fixture signal for weak check wording] → The per-card regression bank and Run checks cover check quality on the user's real cards, and the opt-in live test (`jev.live.test.ts`) still runs the fixtures through Jev at 0.7 / 0.3 in development, via `CalibrationService.collectSamples()`, which `run()` wraps for Laya.
 - [A status read writes to the DB] → The write is idempotent, keyed by `(marker, model_version)`. A race between two concurrent first reads could insert two identical rows. That's harmless because lookup takes the latest. If it matters, the insert can be guarded by a transaction (better-sqlite3 calls are synchronous, so in practice it doesn't happen).
 
 ## Migration Plan

@@ -51,9 +51,11 @@ export function App() {
         <SetupScreen
           mode="wizard"
           config={config.data}
-          onDone={() => {
+          onDone={(saved) => {
             config.reload()
-            setRoute({ name: 'calibration' })
+            status.reload()
+            // Only Laya needs calibrating; Jev is ready to mark as soon as it's configured.
+            setRoute(saved.marker.kind === 'laya' ? { name: 'calibration' } : { name: 'library' })
           }}
         />
       </div>
@@ -65,7 +67,8 @@ export function App() {
     ['library', 'Library', attention ? `${attention} !` : undefined],
     ['author', 'Write cards'],
     ['study', 'Study'],
-    ['calibration', 'Calibration', calibrated ? undefined : 'needed'],
+    // Jev uses fixed thresholds, so calibration only exists for Laya.
+    ...(config.data.marker.kind === 'laya' ? [['calibration', 'Calibration', calibrated ? undefined : 'needed'] as [Route['name'], string, string?]] : []),
     ['settings', 'Settings']
   ]
 

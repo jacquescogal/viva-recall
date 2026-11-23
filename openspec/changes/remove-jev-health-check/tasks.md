@@ -12,10 +12,10 @@
 
 ## 3. Renderer
 
-- [ ] 3.1 `App.tsx`: omit the Calibration nav item when the marker is Jev, and send the wizard's `onDone` to `library` for Jev and `calibration` for Laya; verify by running the app with Jev configured (no Calibration item, no "needed" badge, Study has no calibrate banner)
-- [ ] 3.2 `Setup.tsx`: final button reads "Finish" for Jev and "Finish and calibrate" for Laya; show the "requires a new calibration" notice only when the edited marker is Laya; verify in the wizard and settings for both markers
-- [ ] 3.3 `Calibration.tsx`: remove all `isJev` branches (title, copy, button labels, "Save result"); show a one-line note if opened with Jev active; show "fixed" in the agreement column for `static` profiles in the saved-profiles table; verify `npm run typecheck` and that the screen renders for Laya and for a stale Jev route
-- [ ] 3.4 Check `CardDetail.tsx` Run checks no longer shows the "Uncalibrated" label with Jev configured (it reads `calibrated` from the marking service, so this should follow from 1.2); verify in the running app
+- [x] 3.1 `App.tsx`: omit the Calibration nav item when the marker is Jev, and send the wizard's `onDone` to `library` for Jev and `calibration` for Laya; verify by running the app with Jev configured (no Calibration item, no "needed" badge, Study has no calibrate banner)
+- [x] 3.2 `Setup.tsx`: final button reads "Finish" for Jev and "Finish and calibrate" for Laya; show the "requires a new calibration" notice only when the edited marker is Laya; verify in the wizard and settings for both markers
+- [x] 3.3 `Calibration.tsx`: remove all `isJev` branches (title, copy, button labels, "Save result"); show a one-line note if opened with Jev active; show "fixed" in the agreement column for `static` profiles in the saved-profiles table; verify `npm run typecheck` and that the screen renders for Laya and for a stale Jev route
+- [x] 3.4 Check `CardDetail.tsx` Run checks no longer shows the "Uncalibrated" label with Jev configured (it reads `calibrated` from the marking service, so this should follow from 1.2); verify in the running app
 
 ## 4. Docs
 
