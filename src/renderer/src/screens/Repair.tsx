@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import type { CardStatus, RegressionResult, RepairOption, RepairSession } from '@shared/types'
 import { call } from '../api'
-import { ErrorNotice, useAction } from '../components/ui'
+import { ErrorNotice, Formatted, useAction } from '../components/ui'
 import { CheckDiff } from './Appeal'
 import { RegressionTable } from './CardDetail'
 
@@ -68,7 +68,7 @@ export function RepairChat({
       <div className="chat" ref={chatRef}>
         {messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>
-            {m.role === 'assistant' ? m.content.replace(/```options[\s\S]*?```/, '').trim() : m.content}
+            {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
           </div>
         ))}
         {busy && <div className="msg assistant muted">{open.busy ? 'Looking at this card…' : 'Thinking…'}</div>}
@@ -85,7 +85,9 @@ export function RepairChat({
                   {apply.busy ? 'Applying…' : 'Apply'}
                 </button>
               </div>
-              <p className="small">{o.explanation}</p>
+              <p className="small">
+                <Formatted text={o.explanation} />
+              </p>
               {o.new_question && (
                 <p className="small">
                   <b>New question:</b> {o.new_question}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import type { AppealRow, RegressionResult } from '@shared/types'
 import { call } from '../api'
-import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ErrorNotice, Formatted, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RegressionTable } from './CardDetail'
 import { CONFIRM_HINT, Kbd, keyAction, useKey } from '../components/keyboard'
 
@@ -167,10 +167,11 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
           {appeal.transcript.length === 0 && <p className="muted">Explain why you think the mark is wrong.</p>}
           {appeal.transcript.map((msg, i) => {
             const sys = msg.content.startsWith('[system]')
-            const shown = msg.role === 'assistant' ? msg.content.replace(/```proposal[\s\S]*?```/, '').trim() : msg.content
+            const agent = msg.role === 'assistant'
+            const shown = agent ? msg.content.replace(/```proposal[\s\S]*?```/, '').trim() : msg.content
             return (
               <div key={i} className={`msg ${sys ? 'system' : msg.role}`}>
-                {sys ? 'Proposal checked against the regression bank and sent back for revision.' : shown || '(proposal below)'}
+                {sys ? 'Proposal checked against the regression bank and sent back for revision.' : !shown ? '(proposal below)' : agent ? <Formatted text={shown} /> : shown}
               </div>
             )
           })}
@@ -206,7 +207,9 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
           <p>
             Verdict for this answer: <VerdictBadge verdict={p.final_verdict} />
           </p>
-          <p>{p.explanation}</p>
+          <p className="formatted">
+            <Formatted text={p.explanation} />
+          </p>
           {p.new_question && (
             <p>
               <b>New question:</b> {p.new_question}
