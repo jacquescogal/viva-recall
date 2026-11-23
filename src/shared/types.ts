@@ -245,8 +245,11 @@ export interface RegressionResult {
 }
 
 export interface CalibrationReport {
-  /** check = health check at fixed thresholds (Jev); search = thresholds fitted to fixtures (Laya). */
-  mode: 'check' | 'search'
+  /**
+   * static = Jev's fixed per-model thresholds, no fixtures run; search = thresholds fitted to
+   * fixtures (Laya). check = a Jev health check saved by older versions; kept so those rows load.
+   */
+  mode: 'static' | 'check' | 'search'
   t_yes: number
   t_no: number
   agreement: number

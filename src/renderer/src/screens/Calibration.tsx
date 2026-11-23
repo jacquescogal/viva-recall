@@ -32,10 +32,20 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
   })
 
   const profile = status.data?.profile
-  const isJev = status.data?.kind === 'jev'
+  if (status.data?.kind === 'jev') {
+    return (
+      <div>
+        <h1>Marker calibration</h1>
+        <p className="muted">
+          Jev&apos;s probabilities are already calibrated, so it always uses TypeSafe&apos;s recommended thresholds (yes ≥ 0.7, no ≤ 0.3)
+          and needs no calibration.
+        </p>
+      </div>
+    )
+  }
   return (
     <div>
-      <h1>{isJev ? 'Marker health check' : 'Marker calibration'}</h1>
+      <h1>Marker calibration</h1>
       <Panel title="Active marker">
         {status.data?.error ? (
           <div className="notice bad">{status.data.error}</div>
@@ -44,31 +54,21 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
             {status.data?.kind} · <span className="mono">{status.data?.modelVersion ?? '…'}</span>{' '}
             {profile ? (
               <span className="badge ok">
-                {profile.report.mode === 'check' ? 'checked' : 'calibrated'}: yes ≥ {profile.t_yes}, no ≤ {profile.t_no} ·{' '}
+                calibrated: yes ≥ {profile.t_yes}, no ≤ {profile.t_no} ·{' '}
                 {pct(profile.report.balanced_agreement ?? profile.report.agreement)} balanced agreement
               </span>
             ) : (
-              <span className="badge warn">not checked yet: study answers can&apos;t be auto-marked yet</span>
+              <span className="badge warn">not calibrated yet: study answers can&apos;t be auto-marked yet</span>
             )}
           </p>
         )}
         <p className="muted small">
-          {isJev ? (
-            <>
-              Jev&apos;s probabilities are already calibrated, so it uses TypeSafe&apos;s recommended thresholds (yes ≥ 0.7, no ≤ 0.3).
-              This health check runs 60 labelled answers through Jev once and reports how often it agrees. Run it once per model
-              version; re-running to chase a better score only measures noise.
-            </>
-          ) : (
-            <>
-              Laya&apos;s probabilities are not calibrated, so this runs 60 labelled answers through it once and picks the yes/no
-              thresholds that agree most with the known verdicts. Each checkpoint gets its own thresholds.
-            </>
-          )}
+          Laya&apos;s probabilities are not calibrated, so this runs 60 labelled answers through it once and picks the yes/no
+          thresholds that agree most with the known verdicts. Each checkpoint gets its own thresholds.
         </p>
         <div className="row">
           <button className="btn primary" disabled={run.busy || !!status.data?.error} onClick={() => run.run()}>
-            {run.busy ? 'Running…' : isJev ? (profile ? 'Run health check again' : 'Run health check') : profile ? 'Recalibrate' : 'Run calibration'}
+            {run.busy ? 'Running…' : profile ? 'Recalibrate' : 'Run calibration'}
           </button>
           <label style={{ flexDirection: 'row', alignItems: 'center' }}>
             <input type="checkbox" checked={includeUser} onChange={(e) => setIncludeUser(e.target.checked)} />
@@ -94,7 +94,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
           )}
           <div className="row" style={{ gap: 20 }}>
             <div>
-              <div className="muted small">{result.report.mode === 'check' ? 'Thresholds (fixed)' : 'Thresholds (fitted)'}</div>
+              <div className="muted small">Thresholds (fitted)</div>
               <b>
                 yes ≥ {result.report.t_yes} · no ≤ {result.report.t_no}
               </b>
@@ -174,7 +174,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
           <ErrorNotice error={accept.error} />
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn primary" disabled={accept.busy} onClick={() => accept.run()}>
-              {result.report.mode === 'check' ? 'Save result' : 'Accept thresholds'}
+              Accept thresholds
             </button>
             <button className="btn" onClick={() => setResult(null)}>
               Discard
@@ -203,7 +203,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
                   <td>
                     {p.t_yes} / {p.t_no}
                   </td>
-                  <td>{pct(p.report.balanced_agreement ?? p.report.agreement)}</td>
+                  <td>{p.report.mode === 'static' ? 'fixed' : pct(p.report.balanced_agreement ?? p.report.agreement)}</td>
                   <td className="small">{fmtDate(p.calibrated_at)}</td>
                 </tr>
               ))}

@@ -69,16 +69,15 @@ function AgentForm({
   )
 }
 
-export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settings'; config: AppConfig; onDone: () => void }) {
+export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settings'; config: AppConfig; onDone: (saved: AppConfig) => void }) {
   const [cfg, setCfg] = useState<AppConfig>(config)
   const [keys, setKeys] = useState<Keys>({ marker: '', generator: '', appeal: '' })
   const [step, setStep] = useState(0)
   const [tests, setTests] = useState<ConnectionTestResult[] | null>(null)
-  const markerChanged =
-    cfg.marker.kind !== config.marker.kind ||
-    cfg.marker.jevModel !== config.marker.jevModel ||
-    cfg.marker.layaUrl !== config.marker.layaUrl ||
-    cfg.marker.layaModel !== config.marker.layaModel
+  // Only Laya is calibrated; Jev uses fixed thresholds for every model version.
+  const needsRecalibration =
+    cfg.marker.kind === 'laya' &&
+    (cfg.marker.kind !== config.marker.kind || cfg.marker.layaUrl !== config.marker.layaUrl || cfg.marker.layaModel !== config.marker.layaModel)
 
   const persist = async (setupComplete: boolean) => {
     for (const k of ['marker', 'generator', 'appeal'] as const) {
@@ -97,8 +96,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     return r
   })
   const finish = useAction(async () => {
-    await persist(true)
-    onDone()
+    onDone(await persist(true))
   })
 
   const setAgent = (a: AgentName) => (c: AgentConfig) => setCfg({ ...cfg, agents: { ...cfg.agents, [a]: c } })
@@ -153,7 +151,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           </div>
         </div>
       )}
-      {mode === 'settings' && markerChanged && (
+      {mode === 'settings' && needsRecalibration && (
         <div className="notice warn">Changing the marker requires a new calibration before answers can be auto-marked.</div>
       )}
     </Panel>
@@ -279,7 +277,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         )}
         {step === 3 && (
           <button className="btn primary" disabled={finish.busy || !allPassed} onClick={() => finish.run()}>
-            Finish and calibrate
+            {cfg.marker.kind === 'laya' ? 'Finish and calibrate' : 'Finish'}
           </button>
         )}
       </div>
