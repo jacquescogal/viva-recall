@@ -1,6 +1,6 @@
 import type { AppealRow, BankEntry, Card, CheckSetRow, MarkRow, RegressionResult } from '@shared/types'
 
-export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-22.1'
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-23.1'
 
 export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
 
@@ -25,7 +25,7 @@ One judgment per check, no negations, no counting, never refer to the answer key
 Any edit is tested against the card's regression bank (answers with settled verdicts). If an edit makes a settled answer flip, it is rejected and you will be shown which entries failed; propose a narrower change.
 
 ## Talking with the learner
-Be brief and concrete. Ask at most one question at a time. When you are ready, end your message with a proposal block:
+Be brief and concrete. Ask at most one question at a time. Write plain sentences: no headings, lists or tables. Use **bold** only to quote the answer key or the learner's answer. When you are ready, end your message with a proposal block:
 
 \`\`\`proposal
 {
