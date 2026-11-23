@@ -18,23 +18,6 @@ export function shade(count: number, max: number): 0 | 1 | 2 | 3 | 4 {
   return Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4
 }
 
-export const monthOf = (date: string) => date.slice(0, 7)
-
-export function addMonths(month: string, n: number): string {
-  const [y, m] = month.split('-').map(Number)
-  const d = new Date(Date.UTC(y, m - 1 + n, 1))
-  return d.toISOString().slice(0, 7)
-}
-
-export function addDays(date: string, n: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-}
-
-/** Local date of now, YYYY-MM-DD. */
-export function todayLocal(now = new Date()): string {
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
-
 /** Weeks of a month, Monday first; null pads days outside the month. */
 export function calendarWeeks(month: string): (string | null)[][] {
   const [y, m] = month.split('-').map(Number)
@@ -93,6 +76,20 @@ export interface SessionRecord {
   endedAt: number
   aheadTo: string | null
   deckIds: string[]
+}
+
+/**
+ * The final rating after an appeal closes: the live log entry for the mark, if any. The outcome
+ * changed only if a rating existed before and the card moved between recalled and missed.
+ */
+export function appealOutcome(
+  before: Grade | null,
+  log: { mark_id: string | null; superseded_by: string | null; rating: Grade }[],
+  markId: string
+): { grade: Grade | null; changed: boolean } {
+  const live = log.find((e) => e.mark_id === markId && e.superseded_by === null)
+  if (!live) return { grade: before, changed: false }
+  return { grade: live.rating, changed: before !== null && before >= 2 !== live.rating >= 2 }
 }
 
 export interface SessionSummary {

@@ -5,7 +5,7 @@ import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ForecastCalendar, ProgressPanel } from '../components/StudyStats'
-import { estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
+import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
@@ -137,11 +137,9 @@ export function StudyScreen({
   })
   /** After an appeal closes, the card's live log entry for the mark holds the final rating. */
   const afterAppeal = async (cardId: string, markId: string) => {
-    const before = cur.current.grade
-    const log = await call('history:log', cardId)
-    const live = log.find((e) => e.mark_id === markId && e.superseded_by === null)
-    cur.current.grade = live?.rating ?? before
-    if (before !== null && live && (before >= 2) !== (live.rating >= 2)) cur.current.changed = true
+    const o = appealOutcome(cur.current.grade, await call('history:log', cardId), markId)
+    cur.current.grade = o.grade
+    if (o.changed) cur.current.changed = true
   }
 
   // Ratings from the number keys, wherever rating buttons are shown.
@@ -193,11 +191,13 @@ export function StudyScreen({
     return (
       <AppealScreen
         appealId={appealId}
-        onClose={() => {
+        onClose={async () => {
+          // Settle the final rating before the result (and its Next button) comes back,
+          // so a quick Enter can't record the pre-appeal grade.
+          if (item && result?.kind === 'marked') await afterAppeal(item.card.id, result.mark.id).catch(() => {})
           setAppealId(null)
           // An appeal on an unsure mark applies the rating itself.
           setRated(true)
-          if (item && result?.kind === 'marked') void afterAppeal(item.card.id, result.mark.id)
         }}
       />
     )

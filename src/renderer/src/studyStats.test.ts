@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { addMonths } from '@shared/dates'
 import {
-  addMonths,
+  appealOutcome,
   calendarWeeks,
   estimateText,
   fmtDuration,
@@ -63,6 +64,22 @@ const e = (o: Partial<SessionEntry>): SessionEntry => ({
   disputed: false,
   changedByAppeal: false,
   ...o
+})
+
+describe('appealOutcome', () => {
+  const log = (rating: 1 | 3, mark_id = 'm', superseded_by: string | null = null) => ({ rating, mark_id, superseded_by })
+  it('an overturn from wrong to right changes the outcome', () => {
+    expect(appealOutcome(1, [log(1, 'm', 'x'), log(3)], 'm')).toEqual({ grade: 3, changed: true })
+  })
+  it('an appeal that upholds the verdict changes nothing', () => {
+    expect(appealOutcome(1, [log(1)], 'm')).toEqual({ grade: 1, changed: false })
+  })
+  it('an unsure mark gets its first rating, which is not a change', () => {
+    expect(appealOutcome(null, [log(3)], 'm')).toEqual({ grade: 3, changed: false })
+  })
+  it('a closed appeal with no rating keeps what there was', () => {
+    expect(appealOutcome(null, [log(3, 'other')], 'm')).toEqual({ grade: null, changed: false })
+  })
 })
 
 describe('summarize', () => {
