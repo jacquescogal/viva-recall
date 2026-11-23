@@ -2,6 +2,7 @@
   "name": "console-study",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Viva Recall: open-ended flashcards marked by a decision model (Jev), scheduled with FSRS",
   "main": "out/main/index.js",
   "scripts": {

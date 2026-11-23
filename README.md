@@ -159,3 +159,5 @@ docs/            interactive diagrams and screenshots
 ---
 
 Viva Recall is an independent project. It uses TypeSafe's public Jev API and is not affiliated with TypeSafe.
+
+Licensed under the [MIT License](LICENSE).
