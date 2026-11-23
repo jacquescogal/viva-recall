@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Grade, StudyItem } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
@@ -52,9 +52,12 @@ export function StudyScreen({
   const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
   const deckIds = selected.length ? selected : (decks ?? []).map((d) => d.id)
+  // Ratings don't announce card changes, so returning to the lobby bumps this to refetch its figures.
+  const [lobbyVersion, setLobbyVersion] = useState(0)
+  const statsVersion = useMemo(() => ({}), [stats, lobbyVersion])
   const lobbyStats = useAsync(
     () => (decks ? call('study:stats', deckIds, tz()) : Promise.resolve(undefined)),
-    [deckIds.join(','), stats]
+    [deckIds.join(','), statsVersion]
   )
   const [queue, setQueue] = useState<StudyItem[] | null>(null)
   const [aheadTo, setAheadTo] = useState<string | null>(null)
@@ -111,6 +114,7 @@ export function StudyScreen({
   const backToLobby = () => {
     setSession(null)
     setQueue(null)
+    setLobbyVersion((v) => v + 1)
   }
 
   const submit = useAction(async () => {
@@ -240,7 +244,7 @@ export function StudyScreen({
         </Panel>
         <ErrorNotice error={lobbyStats.error} />
         {st && <ProgressPanel stats={st} />}
-        {decks && <ForecastCalendar deckIds={deckIds} decks={decks} version={stats} onStudyAhead={(d) => start.run(d)} />}
+        {decks && <ForecastCalendar deckIds={deckIds} decks={decks} version={statsVersion} onStudyAhead={(d) => start.run(d)} />}
       </div>
     )
   }
