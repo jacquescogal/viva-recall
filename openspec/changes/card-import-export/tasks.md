@@ -84,7 +84,7 @@
 
   Verify by hand with a sample Anki `.txt` export and an Excel CSV.
 - [x] 7.3 On a successful import: close the panel, `setFilters({ deckIds, q: '', attentionOnly: false })`, and navigate to the Library with the flash "Imported N cards · checks are being generated" or "Imported N cards · marked manually". Add Write cards and Import buttons to the empty unfiltered Library. Verify in `npm run dev`, against the `library` delta scenarios.
-- [ ] 7.4 Update the README's "Decks and the Library" section to cover import (CSV and Anki plain text, the two modes, what is skipped) and export (shown cards, CSV format). Verify the described steps match the app.
+- [x] 7.4 Update the README's "Decks and the Library" section to cover import (CSV and Anki plain text, the two modes, what is skipped) and export (shown cards, CSV format). Verify the described steps match the app.
 
 ## 8. Integration check
 

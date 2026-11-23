@@ -90,6 +90,12 @@ Any check edit must keep every **regression bank** answer at its settled verdict
 - **One deck picker everywhere.** Search decks by name, pick several at once (Library and Study), or type a new name to create a deck on the spot.
 - **Deck names are unique,** ignoring case. Decks can be renamed, and deleting one asks whether to move its cards to another deck (keeping their history and schedules) or delete them with it.
 - **Search the Library** by keywords across questions and answers, filter to cards that need attention, and keep your filters while you move between screens.
+- **Import from Anki or a spreadsheet.** In the Library, choose **Import** and pick a CSV (comma, semicolon or tab; header row optional) or an Anki export from *File › Export › Notes in Plain Text*. The preview shows which columns are the question, answer and deck (change them if the guess is wrong), how many cards will be imported, and what's skipped: cloze notes, rows with an empty question or answer, and questions already in the target deck, so importing the same file twice adds nothing. Anki formatting becomes plain text; sounds and images are dropped. Anki sub-decks keep their full name, like `Biology::Cells`. Then either:
+  - **Import as manual**: ready to study straight away, and you rate yourself. A good fit for short Anki answers like "Mitochondria", which the preview counts for you. Turn manual marking off on a card later to generate its checks.
+  - **Import & generate checks**: each card is queued for check generation, like a card you wrote. That's one generator request per card.
+
+  Nothing is written until you choose, and an import that fails partway imports nothing.
+- **Export** saves the cards the Library is showing (after deck, search and attention filters) as a CSV with `deck,question,answer` columns. Checks and review history aren't included. The file imports back into Viva Recall.
 
 ## Study: workload, progress and studying ahead
 
