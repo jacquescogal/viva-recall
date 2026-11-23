@@ -166,6 +166,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T, i: number) =
   return out
 }
 
+type SampleOptions = { includeUserBank?: boolean; onProgress?: (done: number, total: number) => void }
+
 export class CalibrationService {
   constructor(
     private repo: Repo,
@@ -187,10 +189,15 @@ export class CalibrationService {
   /** Runs every case through Laya once, then searches thresholds locally. Jev is never calibrated. */
   async run(
     marker: Marker,
-    opts: { includeUserBank?: boolean; onProgress?: (done: number, total: number) => void } = {}
+    opts: SampleOptions = {}
   ): Promise<{ report: CalibrationReport; modelVersion: string }> {
     if (marker.kind === 'jev') throw new Error('Jev uses fixed thresholds (0.7 / 0.3) and needs no calibration.')
     const modelVersion = await marker.modelVersion()
+    return { report: searchThresholds(await this.collectSamples(marker, opts)), modelVersion }
+  }
+
+  /** Runs every fixture (and optionally regression-bank) answer through the marker once. */
+  async collectSamples(marker: Marker, opts: SampleOptions = {}): Promise<Sample[]> {
     const cases: Omit<Sample, 'probs'>[] = []
     for (const f of loadFixtures(this.fixturesFile)) {
       for (const a of f.answers) {
@@ -219,7 +226,7 @@ export class CalibrationService {
       },
       (n) => opts.onProgress?.(n, cases.length)
     )
-    return { report: searchThresholds(samples), modelVersion }
+    return samples
   }
 
   accept(marker: Marker['kind'], modelVersion: string, report: CalibrationReport): MarkerProfile {
