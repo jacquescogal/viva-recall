@@ -65,12 +65,12 @@
 
 ## 5. Export
 
-- [ ] 5.1 Implement `src/main/import/csv.ts` `toCsv(rows)`: a `deck,question,answer` header, RFC 4180 quoting, `\r\n` line endings, and a leading BOM. Verify with a round-trip test: export 40 cards from two decks, parse and plan the output against an empty database, and get the same decks, questions and answers.
+- [x] 5.1 Implement `src/main/import/csv.ts` `toCsv(rows)`: a `deck,question,answer` header, RFC 4180 quoting, `\r\n` line endings, and a leading BOM. Verify with a round-trip test: export 40 cards from two decks, parse and plan the output against an empty database, and get the same decks, questions and answers.
 - [ ] 5.2 Add `CardService.exportCsv(cardIds)` (load the cards and deck names, then `toCsv`) and a main-side save step using `dialog.showSaveDialog` with the default name `viva-recall-cards-YYYY-MM-DD.csv`. Return `{ saved, count }`, with `saved: false` on cancel. Verify the service with a unit test, and the dialog by hand in `npm run dev`.
 
 ## 6. IPC
 
-- [ ] 6.1 Add `cards:importPreview`, `cards:import` and `cards:export` to `shared/ipc.ts`, with zod limits (text ≤ 5 MB, mapping indexes, mode enum, ≤ 50,000 ids), plus their handlers in `main/ipc.ts`, the preload typings and the shared `ImportPlan` / `ImportOptions` types. Verify with `npm run typecheck`, and with a handler test that an over-limit text is rejected by validation.
+- [x] 6.1 Add `cards:importPreview`, `cards:import` and `cards:export` to `shared/ipc.ts`, with zod limits (text ≤ 5 MB, mapping indexes, mode enum, ≤ 50,000 ids), plus their handlers in `main/ipc.ts`, the preload typings and the shared `ImportPlan` / `ImportOptions` types. Verify with `npm run typecheck`, and with a handler test that an over-limit text is rejected by validation.
 
 ## 7. Library UI
 

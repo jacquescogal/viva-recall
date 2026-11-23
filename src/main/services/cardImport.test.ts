@@ -12,21 +12,19 @@ function setup(concurrency = 2) {
   const scheduler = new Scheduler(repo)
   const marker = new KeywordMarker({ kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] })
   const marking = new MarkingService(repo, () => marker, async () => undefined)
-  const llm = {
-    calls: 0,
-    active: 0,
-    maxActive: 0,
+  const llm = { calls: 0, active: 0, maxActive: 0 }
+  const client: LlmClient = {
     async chat() {
-      this.calls++
-      this.active++
-      this.maxActive = Math.max(this.maxActive, this.active)
+      llm.calls++
+      llm.active++
+      llm.maxActive = Math.max(llm.maxActive, llm.active)
       await new Promise((r) => setTimeout(r, 2))
-      this.active--
+      llm.active--
       return JSON.stringify(sampleCheckSet())
     }
-  } satisfies LlmClient & Record<string, unknown>
+  }
   const changes: (string | null)[] = []
-  const queue = new GenerationQueue({ repo, scheduler, marking, llm: () => llm, concurrency: () => concurrency, onChange: (id) => changes.push(id) })
+  const queue = new GenerationQueue({ repo, scheduler, marking, llm: () => client, concurrency: () => concurrency, onChange: (id) => changes.push(id) })
   const cards = new CardService(repo, queue, marking, scheduler, (id) => changes.push(id))
   return { repo, queue, cards, llm, changes }
 }
@@ -109,5 +107,14 @@ describe('CardService import', () => {
     const card = repo.listCards()[0]
     await cards.setManual(card.id, false)
     expect(repo.getCard(card.id)?.status).toBe('queued')
+  })
+
+  it('exports the given cards as CSV in order, ignoring deleted ids', () => {
+    const { repo, cards } = setup()
+    cards.import(FILE, {}, 'manual')
+    const [a, b] = repo.listCards().sort((x, y) => x.question.localeCompare(y.question))
+    const { csv, count } = cards.exportCsv([b.id, 'gone', a.id])
+    expect(count).toBe(2)
+    expect(csv).toBe('\uFEFFdeck,question,answer\r\nBiology,What is DNA?,Genetic material\r\nBiology,What is ATP?,Energy currency of cells\r\n')
   })
 })

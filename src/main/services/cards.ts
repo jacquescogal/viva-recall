@@ -2,6 +2,7 @@ import { validateCheckSet, type CheckSet } from '@shared/checkSet'
 import type { Card, CheckSetRow, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
+import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
 import { buildPlan, deckKey, type FullPlan } from '../import/plan'
 import type { GenerationQueue } from './generation'
@@ -62,6 +63,16 @@ export class CardService {
     if (mode === 'generate') this.queue.enqueueMany(created)
     else if (created.length) this.onChange(null)
     return { imported: created.length, deckIds: [...deckIds] }
+  }
+
+  /** CSV of the given cards, in the given order; ids of deleted cards are ignored. */
+  exportCsv(cardIds: string[]): { csv: string; count: number } {
+    const deckNames = new Map(this.repo.listDecks().map((d) => [d.id, d.name]))
+    const cards = cardIds.flatMap((id) => {
+      const c = this.repo.getCard(id)
+      return c ? [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer }] : []
+    })
+    return { csv: toCsv(cards), count: cards.length }
   }
 
   private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {

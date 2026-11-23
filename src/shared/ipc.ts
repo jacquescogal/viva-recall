@@ -8,6 +8,15 @@ const ms = z.number().int().nonnegative()
 /** Minutes from local time to UTC, as Date.getTimezoneOffset() returns. */
 const tz = z.number().int().min(-14 * 60).max(14 * 60)
 
+/** File text sent for import; 5 MB of UTF-8 is at most this many UTF-16 units. Main checks the byte size. */
+const importText = z.string().max(5 * 1024 * 1024)
+const column = z.number().int().min(0).max(1000)
+const importOptions = z.object({
+  mapping: z.object({ question: column, answer: column, deck: column.nullable() }).optional(),
+  hasHeader: z.boolean().optional(),
+  fallbackDeckId: id.nullable().optional()
+})
+
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
   baseUrl: z.string(),
@@ -61,6 +70,9 @@ export const CHANNELS = {
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
   'cards:since': z.tuple([z.string()]),
+  'cards:importPreview': z.tuple([importText, importOptions]),
+  'cards:import': z.tuple([importText, importOptions, z.enum(['manual', 'generate'])]),
+  'cards:export': z.tuple([z.array(id).max(50_000)]),
 
   'checks:versions': z.tuple([id]),
   'checks:bank': z.tuple([id]),
