@@ -43,12 +43,10 @@ The verdict order, in code (`src/main/domain/decide.ts`):
 
 When a check lands between 0.3 and 0.7, the app works out the verdict with that check as both yes and no. If both give the same verdict, it stands. Only when the doubt could change the outcome is the answer **unsure**, and then you rate yourself or ask the appeal agent.
 
-## Calibration: a health check, not curve fitting
+## Thresholds: fixed for Jev, fitted for Laya
 
-A bundled set of 60 labelled answers (correct paraphrases, misconceptions, incomplete, off-target, blank, and attempts to instruct the marker) is run through the marker once:
-
-- **Jev** uses TypeSafe's recommended thresholds (0.7 / 0.3) because its probabilities are already calibrated. The run is a health check: agreement for each verdict type, plus a list of borderline answers. In testing at 0.7 / 0.3, Jev credited 10 of 10 correct paraphrases, and never marked a wrong answer correct.
-- **Laya** (open source, run locally, **experimental**) gets a threshold search, scored by *balanced* agreement, because its base checkpoints are uncalibrated. On the same set, zero-shot Laya credited at most 3 of 10 correct paraphrases:
+- **Jev** needs no calibration. Its probabilities are already calibrated, so every Jev model version uses TypeSafe's recommended thresholds (0.7 / 0.3) and marks as soon as it's configured. On a bundled set of 60 labelled answers (correct paraphrases, misconceptions, incomplete, off-target, blank, and attempts to instruct the marker), Jev at 0.7 / 0.3 credited 10 of 10 correct paraphrases and never marked a wrong answer correct.
+- **Laya** (open source, run locally, **experimental**) is calibrated: the 60 answers are run through it once and a threshold search picks the pair with the best *balanced* agreement, because its base checkpoints are uncalibrated. On the same set, zero-shot Laya credited at most 3 of 10 correct paraphrases:
 
   | Laya checkpoint | Correct credited | Wrong caught |
   |---|---|---|
@@ -138,7 +136,7 @@ Requirements: Node 20+, macOS (tested on Apple Silicon), a [TypeSafe](https://ty
 
 ```bash
 npm install        # also rebuilds better-sqlite3 for Electron
-npm run dev        # the setup wizard walks you through keys, a connection test and the health check
+npm run dev        # the setup wizard walks you through keys and a connection test
 ```
 
 Other commands:

@@ -19,8 +19,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Rewrite the README's "Calibration: a health check, not curve fitting" section: Jev uses fixed 0.7 / 0.3 per model with no run, Laya keeps the threshold search and its results table; update the `npm run dev` comment that mentions the health check; verify no "health check" wording remains (`grep -ni "health check" README.md`)
-- [ ] 4.2 Update the Purpose line of `openspec/specs/marker-calibration/spec.md` so it no longer mentions a Jev health check; verify `openspec validate --specs --strict` passes
+- [x] 4.1 Rewrite the README's "Calibration: a health check, not curve fitting" section: Jev uses fixed 0.7 / 0.3 per model with no run, Laya keeps the threshold search and its results table; update the `npm run dev` comment that mentions the health check; verify no "health check" wording remains (`grep -ni "health check" README.md`)
+- [x] 4.2 Update the Purpose line of `openspec/specs/marker-calibration/spec.md` so it no longer mentions a Jev health check; verify `openspec validate --specs` passes (strict reports the same five long-requirement warnings as before this change)
 
 ## 5. Integration check
 

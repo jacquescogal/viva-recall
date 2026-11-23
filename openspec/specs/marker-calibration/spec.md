@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Checking a marker against the bundled fixture suite: a health check at fixed thresholds for Jev, a threshold search for experimental Laya, and marker profiles.
+Marker thresholds and the bundled fixture suite: fixed per-model thresholds for Jev, a threshold search against the fixtures for experimental Laya, and the marker profiles that record which thresholds every mark used.
 
 ## Requirements
 
