@@ -30,8 +30,8 @@
 ## 5. Integration check
 
 - [x] 5.1 Run `npm run typecheck` and `npm test`, and confirm both pass
-- [ ] 5.2 Do a mouse-free run in `npm run dev`: write three cards (one multi-line), end the session, study through correct, wrong, unsure and manual cards, dispute one and confirm, all without the mouse; record any snags in this change
-  - Done against the built renderer in headless Chromium with a mocked backend: 34 scripted keyboard-only checks pass (writing, Esc/picker, start/finish, double-Enter guard, arrows, no default on unsure, 1–4 ratings, dispute focus/Esc/Ctrl+Enter), and the focus ring was checked in light and dark. Still to do: the same run in the real Electron app with live marking.
+- [x] 5.2 Do a mouse-free run in `npm run dev`: write three cards (one multi-line), end the session, study through correct, wrong, unsure and manual cards, dispute one and confirm, all without the mouse; record any snags in this change
+  - Done against the built renderer in headless Chromium with a mocked backend: 34 scripted keyboard-only checks pass (writing, Esc/picker, start/finish, double-Enter guard, arrows, no default on unsure, 1–4 ratings, dispute focus/Esc/Ctrl+Enter), and the focus ring was checked in light and dark. The same run was then done by the user in the real Electron app with live marking.
 
 ## Workflow follow-up
 
