@@ -6,8 +6,8 @@
 
 ## 2. Library selection and bulk move
 
-- [ ] 2.1 Add `librarySelection.ts` (toggle, select-all for shown, mixed state, filters key, moved message, picker exclude) with `librarySelection.test.ts`. Verify: unit tests pass.
-- [ ] 2.2 `CardTable` optional checkbox column with header select-all; Library selection state cleared on filter change; toolbar "N selected" and "Move to…" (disabled with no selection) opening the single deck picker, moving and flashing "Moved N cards to <path>". Verify: typecheck passes; behaviour matches the library scenarios.
+- [x] 2.1 Add `librarySelection.ts` (toggle, select-all for shown, mixed state, filters key, moved message, picker exclude) with `librarySelection.test.ts`. Verify: unit tests pass.
+- [x] 2.2 `CardTable` optional checkbox column with header select-all; Library selection state cleared on filter change; toolbar "N selected" and "Move to…" (disabled with no selection) opening the single deck picker, moving and flashing "Moved N cards to <path>". Verify: typecheck passes; behaviour matches the library scenarios.
 
 ## 3. Card page and Author
 
