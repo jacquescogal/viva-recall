@@ -14,7 +14,7 @@ The system SHALL ship a fixture suite of cards. Each card has a question, an ans
 - **THEN** every answer category listed above is present at least once in the suite
 
 ### Requirement: Threshold calibration
-The system SHALL calibrate only the Laya marker (experimental). Calibration SHALL run every fixture through Laya once, search pairs (YES ≥ t_yes, NO ≤ t_no, t_no < t_yes) and pick the pair with the highest balanced agreement. Ties go to the pair closest to 0.7 / 0.3, then the narrower unsure band. It SHALL report agreement for each expected verdict (correct, wrong, unsure), the balanced agreement (the mean of those), the unsure rate, every fixture whose verdict disagreed, and every *borderline* fixture (one where a check landed between 0.3 and 0.7). The system SHALL NOT run fixtures through Jev.
+The system SHALL calibrate only the Laya marker (experimental). Calibration SHALL run every fixture through Laya once, search pairs (YES ≥ t_yes, NO ≤ t_no, t_no < t_yes) and pick the pair with the highest balanced agreement. Ties go to the pair closest to 0.7 / 0.3, then the narrower unsure band. The system SHALL NOT run fixtures through Jev.
 
 #### Scenario: Laya calibration
 - **WHEN** the user runs calibration with Laya selected
@@ -23,6 +23,9 @@ The system SHALL calibrate only the Laya marker (experimental). Calibration SHAL
 #### Scenario: Jev health check
 - **WHEN** Jev is the active marker
 - **THEN** the app offers no health check or calibration run, and sends no fixture answers to Jev
+
+### Requirement: Calibration report
+Calibration SHALL report agreement for each expected verdict (correct, wrong, unsure), the balanced agreement (the mean of those), the unsure rate, every fixture whose verdict disagreed, and every *borderline* fixture (one where a check landed between 0.3 and 0.7).
 
 #### Scenario: A marker that rejects everything
 - **WHEN** a marker marks every fixture wrong, so overall agreement is high because most fixtures expect wrong
