@@ -287,21 +287,28 @@
         "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
         "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t002-delete-deck-subtree",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-002",
       "branch": "foreman/T-002",
-      "head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
-      "base_synced_at": "48a322958a767b4fe7f70001acd54202dc1cb904",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "630fcdff6c51260e81b4663d15b01200f79e2a14",
+      "base_synced_at": "2427cd6df581e6b7b0b06bdc9f822bd4405edfb2",
+      "merge_commit": "5621c014983e865b67a39eec058adf4bf6c29c92",
+      "approved": true,
+      "approved_head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-002-r1.md",
+          "verdict": "APPROVED",
+          "head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
+          "at": "2026-11-24T13:47Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -348,6 +355,26 @@
           "at": "2026-11-24T13:45Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
