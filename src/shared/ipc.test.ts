@@ -15,3 +15,15 @@ describe('import and export channel validation', () => {
     expect(CHANNELS['cards:export'].safeParse([Array(50_001).fill('id')]).success).toBe(false)
   })
 })
+
+describe('deck hierarchy channel validation', () => {
+  it('create takes a parent id or null/undefined, and move a parent id or null', () => {
+    expect(CHANNELS['decks:create'].safeParse(['Planets', undefined]).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', 'p1']).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', null]).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', '']).success).toBe(false)
+    expect(CHANNELS['decks:move'].safeParse(['d1', 'p1']).success).toBe(true)
+    expect(CHANNELS['decks:move'].safeParse(['d1', null]).success).toBe(true)
+    expect(CHANNELS['decks:move'].safeParse(['d1']).success).toBe(false)
+  })
+})
