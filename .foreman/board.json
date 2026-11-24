@@ -7,7 +7,7 @@
   },
   "sprint": {
     "id": "S-001",
-    "status": "approved",
+    "status": "running",
     "goal": "Deck hierarchy, MCQ and move/duplicate foundations, plus a seeded Solar System starter deck",
     "tasks": [
       "T-001",
@@ -18,7 +18,8 @@
       "T-017"
     ],
     "created": "2026-11-24T13:04Z",
-    "approved": "2026-11-24T13:04Z"
+    "approved": "2026-11-24T13:04Z",
+    "started": "2026-11-24T13:04Z"
   },
   "sprints": [],
   "requirements": [
