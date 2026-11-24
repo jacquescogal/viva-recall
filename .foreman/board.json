@@ -1146,14 +1146,14 @@
         "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
         "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-002",
-      "change": null,
+      "change": "t011-move-duplicate-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-011",
+      "branch": "foreman/T-011",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "92fe9b5b35487e56b1df5aa11da9575a01206e56",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1172,6 +1172,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
