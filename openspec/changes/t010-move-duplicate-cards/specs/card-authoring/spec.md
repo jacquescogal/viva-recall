@@ -30,6 +30,10 @@ The system SHALL duplicate a card into an existing deck as a new card with the s
 - **WHEN** a card that is `queued` or `generating` is duplicated
 - **THEN** the copy is `queued` and joins the generation queue
 
+#### Scenario: Duplicate a multiple-choice card
+- **WHEN** a multiple-choice card is duplicated
+- **THEN** the copy is a `ready` multiple-choice card with the same question and options, a fresh schedule due now, and it is never put in the generation queue
+
 #### Scenario: Duplicate into a nonexistent deck
 - **WHEN** a card is duplicated into a deck that does not exist
 - **THEN** the duplication fails and no card is created

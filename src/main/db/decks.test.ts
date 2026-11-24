@@ -386,6 +386,23 @@ describe('moving and duplicating cards', () => {
     expect(s.repo.getCard(src.id)!.status).toBe('generating')
   })
 
+  it('duplicates a multiple-choice card as ready with its options and a fresh schedule, never queued', () => {
+    const s = setup()
+    const mcq = { options: ['Mars', 'Venus', 'Jupiter'], correct: 2 }
+    const src = s.repo.createMcqCard(s.chem.id, 'Largest planet?', mcq)
+    s.scheduler.ensureScheduled(src.id, new Date('2026-01-01T00:00:00Z'))
+    s.scheduler.apply(src.id, 3, 'manual', null, new Date('2026-01-02T00:00:00Z'))
+    const t0 = Date.now()
+    const copy = s.cards.duplicate(src.id, s.bio.id)
+    expect(copy).toMatchObject({ deck_id: s.bio.id, kind: 'mcq', mcq, question: 'Largest planet?', answer: src.answer, status: 'ready' })
+    expect(s.enqueue).not.toHaveBeenCalled()
+    const f = s.repo.getFsrsState(copy.id)!
+    expect(Date.parse(f.due_at)).toBeGreaterThanOrEqual(t0 - 1000)
+    expect((f.state as { reps: number }).reps).toBe(0)
+    expect(s.repo.listReviewLog(copy.id, true)).toEqual([])
+    expect(s.repo.getCard(src.id)!.mcq).toEqual(mcq)
+  })
+
   it('duplicating into a nonexistent deck fails and creates nothing', () => {
     const s = setup()
     const src = historyCard(s, s.chem.id)

@@ -44,7 +44,7 @@ export class CardService {
       if (c.status === 'ready' || this.repo.getFsrsState(cardId)) this.scheduler.ensureScheduled(c.id)
       return c
     })
-    if (copy.status === 'queued') this.queue.enqueue(copy.id)
+    if (copy.status === 'queued' && copy.kind !== 'mcq') this.queue.enqueue(copy.id)
     else this.onChange(copy.id)
     return this.repo.getCard(copy.id)!
   }

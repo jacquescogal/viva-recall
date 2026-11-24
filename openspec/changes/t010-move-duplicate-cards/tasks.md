@@ -10,6 +10,8 @@
 - [x] 2.1 Add `CardService.move` and `CardService.duplicate` (fresh schedule due now, re-queue queued/generating copies, change broadcast) and verify with service tests in `src/main/db/decks.test.ts`
 - [x] 2.2 Add `cards:move` and `cards:duplicate` channels and handlers, and verify with schema tests in `src/shared/ipc.test.ts` and `npm run typecheck`
 
+- [x] 2.3 Copy `kind` and `options_json` in `duplicateCard`, keep multiple-choice copies `ready` and out of the generation queue, and verify with the multiple-choice duplicate test in `src/main/db/decks.test.ts`
+
 ## 3. Verification
 
 - [x] 3.1 Run `openspec validate t010-move-duplicate-cards --strict`, `npm test` and `npm run typecheck` and verify all pass
