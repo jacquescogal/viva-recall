@@ -741,18 +741,18 @@
         "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
         "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t007-mcq-authoring-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-007",
       "branch": "foreman/T-007",
-      "head": null,
+      "head": "a7528edb8567c5044967976acb6b57b93f00b2e0",
       "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -772,6 +772,16 @@
           "at": "2026-11-24T13:37Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
