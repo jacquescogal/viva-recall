@@ -407,18 +407,18 @@
         "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
         "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t003-parent-includes-subdecks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-003",
       "branch": "foreman/T-003",
-      "head": null,
+      "head": "83e047579f007c4fa8d5dc3e3677f69a9713977c",
       "base_synced_at": "4986db05bf4edffc2eb478b7eb3f88be926c2d69",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -438,6 +438,16 @@
           "at": "2026-11-24T13:47Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:51Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
