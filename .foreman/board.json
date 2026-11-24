@@ -978,7 +978,7 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "blocked",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t008-mcq-study",
       "followup_changes": [],
@@ -989,9 +989,9 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 3,
+      "verify_iterations": 0,
       "review_rounds": 0,
-      "resolve_attempts": 2,
+      "resolve_attempts": 0,
       "reviews": [
         {
           "path": ".foreman/reviews/T-008-r1.md",
@@ -1000,7 +1000,7 @@
           "at": "2026-11-24T14:08Z"
         }
       ],
-      "blocked_reason": "verify limit reached after a RESOLVED merge with T-014 (330df51); tests 391 pass, typecheck clean, 15/15 strict; needs human decision to re-verify",
+      "blocked_reason": null,
       "history": [
         {
           "at": "2026-11-24T13:01Z",
@@ -1077,6 +1077,12 @@
           "from": "resolving",
           "to": "blocked",
           "note": "verify limit reached after a RESOLVED merge with T-014 (330df51); tests 391 pass, typecheck clean, 15/15 strict; needs human decision to re-verify"
+        },
+        {
+          "at": "2026-11-24T14:14Z",
+          "from": "blocked",
+          "to": "verifying",
+          "note": "human chose: reset counters, re-verify and re-review after resolved T-014 merge"
         }
       ],
       "blocked_from": "resolving"
