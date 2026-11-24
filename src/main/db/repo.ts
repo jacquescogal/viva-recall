@@ -16,6 +16,7 @@ import type {
   FixType,
   Grade,
   MarkerKind,
+  McqOptions,
   MarkerProfile,
   MarkRow,
   RatingSource,
@@ -120,7 +121,8 @@ export class Repo {
 
   // ---------- cards ----------
   private card(r: any): Card {
-    return { ...r, manual_marking: bool(r.manual_marking) }
+    const { options_json, ...rest } = r
+    return { ...rest, manual_marking: bool(r.manual_marking), kind: r.kind ?? 'free', mcq: options_json ? JSON.parse(options_json) : null }
   }
   createCard(
     deckId: string,
@@ -176,6 +178,31 @@ export class Repo {
     this.db
       .prepare('UPDATE cards SET question = ?, answer = ?, updated_at = ? WHERE id = ?')
       .run(question, answer, now(), cardId)
+  }
+  /** Inserts a multiple-choice card as ready; its answer is the correct option's text. */
+  createMcqCard(deckId: string, question: string, mcq: McqOptions): Card {
+    const t = now()
+    const c = {
+      id: id(),
+      deck_id: deckId,
+      question,
+      answer: mcq.options[mcq.correct],
+      options_json: JSON.stringify(mcq),
+      created_at: t,
+      updated_at: t
+    }
+    this.db
+      .prepare(
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, kind, options_json, created_at, updated_at)
+         VALUES (@id, @deck_id, @question, @answer, 'ready', 0, 'mcq', @options_json, @created_at, @updated_at)`
+      )
+      .run(c)
+    return this.getCard(c.id)!
+  }
+  updateMcqCard(cardId: string, question: string, mcq: McqOptions): void {
+    this.db
+      .prepare(`UPDATE cards SET question = ?, answer = ?, options_json = ?, updated_at = ? WHERE id = ? AND kind = 'mcq'`)
+      .run(question, mcq.options[mcq.correct], JSON.stringify(mcq), now(), cardId)
   }
   setManualMarking(cardId: string, manual: boolean): void {
     this.db.prepare('UPDATE cards SET manual_marking = ?, updated_at = ? WHERE id = ?').run(manual ? 1 : 0, now(), cardId)

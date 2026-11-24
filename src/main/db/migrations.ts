@@ -184,5 +184,14 @@ CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
 ALTER TABLE marks ADD COLUMN answer_ms INTEGER;
 ALTER TABLE review_log ADD COLUMN answer_ms INTEGER;
 `
+  },
+  {
+    id: 6,
+    name: 'mcq_cards',
+    // Existing cards become 'free'. options_json is {"options": string[], "correct": number}, NULL for free cards.
+    sql: `
+ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free','mcq'));
+ALTER TABLE cards ADD COLUMN options_json TEXT;
+`
   }
 ]

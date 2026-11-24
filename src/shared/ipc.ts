@@ -17,6 +17,8 @@ const importOptions = z.object({
   fallbackDeckId: id.nullable().optional()
 })
 
+const mcqOptions = z.array(z.object({ text: z.string().max(2000), correct: z.boolean() })).max(50)
+
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
   baseUrl: z.string(),
@@ -65,6 +67,9 @@ export const CHANNELS = {
   'cards:list': z.tuple([id.optional()]),
   'cards:get': z.tuple([id]),
   'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
+  // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
+  'cards:createMcq': z.tuple([id, z.string(), mcqOptions]),
+  'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
