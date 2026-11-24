@@ -978,18 +978,18 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "applying",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t008-mcq-study",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-008",
       "branch": "foreman/T-008",
-      "head": "f14c2f0deabb8c85719235241fd8fd03a8f06da4",
+      "head": "32dc68502ea68247170b6d913635d31f3b48e1aa",
       "base_synced_at": "4986db05bf4edffc2eb478b7eb3f88be926c2d69",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1014,6 +1014,11 @@
           "at": "2026-11-24T13:55Z",
           "from": "proposing",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:57Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
