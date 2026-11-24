@@ -1,12 +1,932 @@
 {
   "version": 1,
   "counters": {
-    "R": 0,
-    "T": 0,
+    "R": 6,
+    "T": 17,
     "S": 0
   },
   "sprint": null,
   "sprints": [],
-  "requirements": [],
-  "tasks": []
+  "requirements": [
+    {
+      "id": "R-001",
+      "title": "Nested decks",
+      "detail": "Users can put decks inside other decks to any depth (e.g. Solar System > Planets). Deck names are unique among siblings only, and pickers show the full path. Selecting a parent for study, stats, the Library or export includes all its subdecks. Anki 'A::B' deck paths map to nested decks on import and export, and existing flat 'A::B' decks are converted. Non-goal: per-subdeck study settings.",
+      "source": "human, 2026-11-24",
+      "priority": 1,
+      "tasks": [
+        "T-001",
+        "T-002",
+        "T-003",
+        "T-004",
+        "T-005"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-002",
+      "title": "Multiple-choice questions",
+      "detail": "Users can write multiple-choice cards with a question and 2 to 8 options, exactly one of them correct. Options are shuffled each time the card is shown. They are marked deterministically, with no LLM marker and no check generation, and scheduled with FSRS (correct = Good with optional Easy, wrong = Again). MCQ cards are included in CSV export and import through an options column. Non-goals: disputing MCQ marks, generated distractors, multiple correct options.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-006",
+        "T-007",
+        "T-008",
+        "T-009"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-003",
+      "title": "Move and duplicate cards",
+      "detail": "Users can move one or many cards to another deck, keeping all their history, and duplicate a card into any deck. A duplicate copies the active check set and regression bank and gets a fresh schedule with no marks or log. This saves rewriting cards that belong in several decks or need variants. Non-goal: linked or shared cards.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-010",
+        "T-011"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-004",
+      "title": "Exam mode",
+      "detail": "Users can sit a practice exam over chosen decks: a random N cards from the ready cards whether due or not, with an optional overall time limit, answered in a row with no verdicts until the end. Answers are marked by the configured marker (MCQ cards by the deterministic rule) and never touch FSRS state or the review log. Results (score and per-question answer, verdict and reason) are saved and can be reviewed later. Non-goals: appeals from exam results, exam data in study-stats.",
+      "source": "human, 2026-11-24",
+      "priority": 3,
+      "tasks": [
+        "T-012",
+        "T-013"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-005",
+      "title": "Active, inactive and archived decks",
+      "detail": "Users can mark a deck active (the default), inactive or archived. Inactive decks are left out of 'all decks' study, due counts and stats but can be chosen explicitly. Archived decks are hidden from pickers and the Library unless 'Show archived' is on, can't be studied, and keep all their history. A subdeck's effective state is the strictest of its own and its ancestors'. Non-goal: automatic archiving.",
+      "source": "human, 2026-11-24",
+      "priority": 3,
+      "tasks": [
+        "T-014",
+        "T-015"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-006",
+      "title": "Solar System starter deck, seeded on first run",
+      "detail": "Every user gets a ready-to-study Solar System deck tree (Solar System > Planets / Moons / Sun & Small Bodies, about 30 free-text cards), created once automatically. It is marked by the normal marker, using check sets and test answers shipped with the app, so no generation calls are made. A live Jev test proves each card's expected answer and test answers get their expected verdicts at 0.7 / 0.3. If the user deletes the deck it is not recreated. Non-goals: a template gallery, user-made templates, MCQ cards in the template.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-016",
+        "T-017"
+      ],
+      "created": "2026-11-24T13:01Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-001",
+      "requirement": "R-001",
+      "title": "Deck hierarchy: parent, per-parent unique names, move, roll-up counts",
+      "description": "First split the long 'Delete a deck' and 'Searchable deck picker' requirements in openspec/specs/deck-management so the spec passes strict validation. Migration 5 adds decks.parent_id (nullable, references decks) and replaces decks_name_unique with a unique index on (coalesce(parent_id,''), lower(trim(name))). The repo and IPC can create a deck with a parent and move a deck (rejecting cycles and self-parenting). Add a descendants(deckIds) helper, a deckPath(deckId) that renders 'A / B', and deckStats counts that include subdecks. The name-clash message names the parent.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "openspec/specs/deck-management/spec.md"
+      ],
+      "acceptance": [
+        "Given 'Planets' exists under 'Solar System', when the user creates 'Planets' under 'Exoplanets', then it succeeds; when the user creates ' planets ' under 'Solar System', then it fails with 'A deck named \u201cPlanets\u201d already exists in Solar System'",
+        "Given decks A and B, when B is moved under A, then B.parent_id = A, deckPath(B) = 'A / B', and deckStats(A) includes B's cards and due counts",
+        "Given A > B > C, when the user tries to move A under C, then the move fails with a readable 'can't move a deck inside itself' error and nothing changes",
+        "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
+        "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-002",
+      "requirement": "R-001",
+      "title": "Deleting a deck that has subdecks",
+      "description": "Extend deleteDeck: a deck with subdecks keeps the existing Move cards / Delete cards choice for its own cards. With Move, its direct subdecks move up to the deleted deck's parent (renamed '(2)' on a sibling name clash). With Delete, the whole subtree and all its cards are deleted after the user types the deck name. Everything happens in one transaction. Update the delete dialog to say how many subdecks are affected.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/renderer/src/screens/Library.tsx"
+      ],
+      "acceptance": [
+        "Given A > B where A has cards, when A is deleted with 'Move cards' to D, then A's cards are in D, B is top-level with its cards untouched, and A is gone",
+        "Given A > B > C with cards in each, when A is deleted with 'Delete cards' and the typed name matches, then A, B, C and all their cards are removed",
+        "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
+        "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-003",
+      "requirement": "R-001",
+      "title": "Selecting a parent deck includes its subdecks in study, stats, Library and export",
+      "description": "Wherever deck ids are selected (due queue, study ahead, stats, forecast, dueNext, Library filter, export of shown cards), expand them with descendants() before querying.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "review-scheduling",
+        "study-stats",
+        "library"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts"
+      ],
+      "acceptance": [
+        "Given A > B with 3 due cards in B and 2 in A, when the user studies with only A selected, then all 5 cards are queued in due order",
+        "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
+        "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-004",
+      "requirement": "R-001",
+      "title": "Deck tree in the deck picker and Manage decks panel",
+      "description": "The deck picker shows an indented tree, labels chosen decks and chips with the full path, and matches search on the full path. Manage decks shows the tree with roll-up counts and adds 'New subdeck' and 'Move to\u2026' (including Top level). The picker's 'Create deck' creates a top-level deck.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given A > B, when any deck picker opens, then B is indented under A, and searching 'a / b' or 'b' finds it shown as 'A / B'",
+        "Given Manage decks, when the user picks 'Move to\u2026' > 'Top level' on B, then B appears at the root",
+        "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
+        "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-005",
+      "requirement": "R-001",
+      "title": "Map Anki :: paths to nested decks on import and export, and convert existing flat decks",
+      "description": "Import resolves 'A::B' to B under A, matching each level by the per-parent name rule and creating missing levels. The preview lists the decks to be created as paths. Export writes the deck column as the '::' path. Migration 9 converts existing flat decks named 'A::B' into nested decks; if the nested deck already exists, the flat deck's cards are merged into it and the flat deck is removed. Overlaps with r2-t4 on card-import-export, plan.ts, csv.ts and cards.ts.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "card-import-export"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/import/csv.ts",
+        "src/main/import/csv.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/main/ipc.ts"
+      ],
+      "acceptance": [
+        "Given no decks, when a row's deck is 'Biology::Cells', then the preview lists 'Biology' and 'Biology / Cells' as new decks and import creates them nested",
+        "Given 'Biology' exists, when importing 'Biology::Cells', then only 'Cells' is created, under the existing Biology",
+        "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
+        "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-006",
+      "requirement": "R-002",
+      "title": "MCQ card type: data model, validation and creation service",
+      "description": "Migration 6 adds cards.kind ('free' | 'mcq', default 'free') and cards.options_json (an array of option strings plus the correct index). Validate: 2 to 8 non-blank options, unique case-insensitively, exactly one correct. MCQ cards skip the generation queue and are saved 'ready' and scheduled. Editing the options keeps the schedule. Add IPC for create and edit. Spec as a new multiple-choice-cards capability so answer-marking and grade-appeals (both fail strict validation) aren't touched.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/generation.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given a question with options [Mars, Venus, Jupiter] and Jupiter correct, when the card is created, then it is kind 'mcq', status 'ready', due immediately, and no generation job exists",
+        "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
+        "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-007",
+      "requirement": "R-002",
+      "title": "Write and edit MCQ cards in Author and CardDetail",
+      "description": "Add a Free text / Multiple choice switch on Write cards, with an option list editor (add, remove, choose the one correct option via radio) that keeps the Enter-to-advance flow. CardDetail shows and edits the options and hides the checks, regression bank and repair panels for MCQ cards.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given Write cards in Multiple choice mode, when the user enters a question, 3 options, marks one correct and submits, then the card is created and the editor clears, keeping the mode and the deck",
+        "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
+        "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-008",
+      "requirement": "R-002",
+      "title": "Study MCQ cards: shuffled options and deterministic marking",
+      "description": "Study shows the options in a fresh random order each time the card is shown, and the user picks with a click or number keys. On submit, the main process compares the choice with the correct option (by option, not by position), records a mark and review-log entry with source 'auto' and the answer time, and maps correct to Good (with the Easy upgrade) and wrong to Again. No marker request is made. The result shows the correct option and no Dispute action. The number keys choose an option before submitting and rate the card after; update keyboard-navigation to say so.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/keys.ts",
+        "src/renderer/src/keys.test.ts"
+      ],
+      "acceptance": [
+        "Given a due MCQ card, when the user picks the correct option and submits, then the verdict is 'correct', FSRS gets Good, and no marker request is made",
+        "Given a due MCQ card, when the user picks a wrong option, then the correct option is highlighted, the rating is Again, and Dispute is not shown",
+        "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
+        "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-009",
+      "requirement": "R-002",
+      "title": "Export and import MCQ cards through an options column",
+      "description": "CSV export adds an 'options' column. For MCQ cards it holds the options separated by newlines inside the quoted cell, and the answer column holds the correct option. Free-text cards leave it empty. Import gains an optional Options column in the column mapping. A row with options becomes an MCQ card ('ready', not queued), and it is invalid (counted under its reason) if the answer doesn't exactly match one option or the options fail MCQ validation. Overlaps with r1-t4 on card-import-export, csv.ts, plan.ts and cards.ts.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "card-import-export",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/import/csv.ts",
+        "src/main/import/csv.test.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/renderer/src/screens/ImportPanel.tsx"
+      ],
+      "acceptance": [
+        "Given an MCQ card with options Mars/Venus/Jupiter and Jupiter correct, when it is exported, then the row's options cell is 'Mars\\nVenus\\nJupiter' and the answer is 'Jupiter'",
+        "Given that exported file, when it is imported into an empty database, then an MCQ card with the same options and correct option is created, 'ready', with no generation job",
+        "Given a row whose answer matches none of its options, when it is previewed, then it is counted as invalid with its row number",
+        "Given a file with no options column, when it is imported, then behaviour is unchanged from today"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-010",
+      "requirement": "R-003",
+      "title": "Move and duplicate card APIs",
+      "description": "Add moveCards(cardIds, deckId) in one transaction, keeping check versions, marks, appeals, bank, review log and FSRS state, the same way cards move when their deck is deleted. Add duplicateCard(cardId, deckId), which copies the question, answer, manual flag, status and kind/options (if r2-t1 has merged), copies the active check set as version 1 with its markability data, copies the bank entries, creates a fresh FSRS state (due now), and copies no marks, appeals, repairs or log. Expose both over IPC.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-authoring"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given 3 cards in Chemistry with review history, when they are moved to Biology, then they are in Biology with identical FSRS state, review log and check versions",
+        "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
+        "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-011",
+      "requirement": "R-003",
+      "title": "Move and duplicate actions in Library and CardDetail",
+      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-010"
+      ],
+      "capabilities": [
+        "library",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given 4 selected Library rows, when the user chooses 'Move to\u2026' > Biology, then the rows show Biology and the flash reads 'Moved 4 cards to Biology'",
+        "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
+        "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-012",
+      "requirement": "R-004",
+      "title": "Exam session service and storage",
+      "description": "Migration 8 adds exam_sessions (decks, size, time limit, started_at, finished_at, score) and exam_answers (card, answer, verdict, reason, answer_ms). ExamService.start samples N distinct ready cards from the selected decks (using descendants() and the active-state rules once r1-t1 and r5-t1 have merged). answer marks through the marker, or the MCQ rule if r2-t1 has merged, without writing marks, fsrs_cards or review_log. finish scores the exam; unanswered questions count as wrong. Answers after the time limit are rejected and the exam is finished. Add IPC for start, answer, finish, list and get.",
+      "priority": 2,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/main/context.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given 40 ready cards in the chosen decks, when an exam of 10 starts, then 10 distinct cards are sampled and some are not yet due",
+        "Given an exam answer marked wrong, when the exam finishes, then the card's FSRS state, marks and review log are unchanged",
+        "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
+        "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-013",
+      "requirement": "R-004",
+      "title": "Exam setup, run and results screens",
+      "description": "Add an Exam entry point. Setup: deck picker, number of questions, optional time limit. Run: 'question N of M', a countdown when there is a limit, Enter submits, MCQ options when relevant, no verdict shown. Results: score and each question's answer against the key, with verdict and reason. Add a past-exams list that opens saved results. Reuse the Study keyboard conventions.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-012"
+      ],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given setup, when the user picks decks, 10 questions and no limit and starts, then question 1 of 10 is shown and submitting shows no verdict",
+        "Given the last answer is submitted, when results appear, then the score and each question's verdict, reason and correct answer are listed",
+        "Given a time limit, when it reaches zero, then the exam ends and results are shown",
+        "Given a past exam in the list, when it is opened, then its saved results are shown"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-014",
+      "requirement": "R-005",
+      "title": "Deck state model and filtering rules",
+      "description": "Migration 7 adds decks.state ('active' | 'inactive' | 'archived', default 'active') and an API to set it. effectiveState takes the strictest of the deck's ancestors. An empty selection meaning 'all decks' in study, due counts, stats and the Library resolves to effectively active decks only. Explicitly chosen inactive decks are allowed. Effectively archived decks are excluded from study, and listDecks omits them unless includeArchived is set.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/study.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given Biology active and Chemistry inactive, when the user studies with an empty selection, then only Biology's due cards are queued",
+        "Given Chemistry inactive, when the user explicitly selects it and studies, then its due cards are queued",
+        "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
+        "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-015",
+      "requirement": "R-005",
+      "title": "Deck state controls in Manage decks, pickers and Library",
+      "description": "Manage decks gets a state control per deck (Active / Inactive / Archive, and Unarchive) and badges inactive and inherited states. The Library gets a 'Show archived' toggle that persists with the other filters. Pickers dim inactive decks and hide archived ones.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-014",
+        "T-004"
+      ],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given Manage decks, when the user archives Physics, then it disappears from the Study and Write pickers and from the Library deck list",
+        "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
+        "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-016",
+      "requirement": "R-006",
+      "title": "Bundled Solar System content with pre-generated checks, plus validation and live Jev tests",
+      "description": "Write resources/templates/solar-system.json: a format version, the deck tree, and about 30 cards each with question, answer, a check set that passes validateCheckSet (marking-checks schema) and 3 to 5 test answers with expected verdicts (rules from 'Seeded test answers'). Add a typed loader and validator in src/main/templates/. An offline unit test validates every card. A live test (src/main/marker/solarSystem.live.test.ts, describe.skipIf(!TYPESAFE_API_KEY), same pattern as jev.live.test.ts and the proxy setup) runs JevMarker plus decide at DEFAULT_THRESHOLDS on each card's own answer (expect correct) and each test answer (expect its verdict), and reports the failures. Checks may be drafted with the generator prompt but are committed as static JSON.",
+      "priority": 1,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "deck-templates"
+      ],
+      "paths": [
+        "resources/templates/solar-system.json",
+        "src/main/templates/template.ts",
+        "src/main/templates/template.test.ts",
+        "src/main/marker/solarSystem.live.test.ts"
+      ],
+      "acceptance": [
+        "Given the bundled template, when the unit test suite runs offline, then every card's check set passes validateCheckSet and has 3 to 5 test answers including a paraphrase and a misconception",
+        "Given TYPESAFE_API_KEY is set, when `npm test -- solarSystem.live` runs, then every card's expected answer is marked 'correct' by Jev at 0.7 / 0.3 against its bundled checks",
+        "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
+        "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-017",
+      "requirement": "R-006",
+      "title": "Seed the Solar System deck once at startup",
+      "description": "Resolve the template path for dev and packaged builds, the same way fixturesFile() is resolved in src/main/index.ts, and add resources/templates to packaging. At startup (not in the setup wizard, so existing users get it too), TemplateSeeder checks settings 'seeded_templates'. If 'solar-system' is missing, it creates the nested decks and cards in one transaction: each card 'ready' with manual marking off, its check set as version 1 (author 'generator', prompt_version 'template:solar-system@<version>', markability passed), its test answers as 'seeded' bank entries, and a fresh FSRS state. It never enqueues generation. It records the seeding in the same transaction. If a top-level 'Solar System' deck already exists, it skips creation and still records the seeding.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-016",
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-templates"
+      ],
+      "paths": [
+        "src/main/templates/seed.ts",
+        "src/main/templates/seed.test.ts",
+        "src/main/index.ts",
+        "src/main/context.ts",
+        "src/main/db/repo.ts",
+        "package.json",
+        "electron.vite.config.ts"
+      ],
+      "acceptance": [
+        "Given a fresh install, when the app starts, then 'Solar System' with its subdecks exists, every template card is 'ready' with an active check set and seeded bank entries, and no generation job or generator request exists",
+        "Given the deck was seeded and the user deleted it, when the app restarts, then it is not recreated",
+        "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
+        "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        }
+      ]
+    }
+  ]
 }
