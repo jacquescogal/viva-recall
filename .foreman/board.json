@@ -1568,18 +1568,18 @@
         "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
         "Given the diff, then only files under openspec/ change and npm test still passes"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-002",
       "change": "t018-split-long-requirements",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-018",
       "branch": "foreman/T-018",
-      "head": "be1303b92ecca4972b54f24c111ac8c5038b364e",
-      "base_synced_at": "5dc29e87edcd42cd028e9570bbe36afefd72f7af",
+      "head": "d9f23ef27d13564523fcfc82f4167d12a4bd3b79",
+      "base_synced_at": "38dd2087fe2b7ae5e0818ad4d3a474fb9b1cf23e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -1641,6 +1641,31 @@
           "at": "2026-11-24T13:45Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     }
