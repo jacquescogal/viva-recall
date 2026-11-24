@@ -3,6 +3,7 @@ import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
 import { addDays, addMonths, monthOf } from '@shared/dates'
 import { estimateText, fmtDay, fmtMonth, pct, rollingRetention, shade, visibleWeeks } from '../studyStats'
+import { deckPaths } from '@shared/deckTree'
 import { ErrorNotice, Panel, useAsync } from './ui'
 
 const tz = () => new Date().getTimezoneOffset()
@@ -138,7 +139,8 @@ export function ForecastCalendar({
   const byDate = new Map(f.days.map((d) => [d.date, d]))
   const max = Math.max(0, ...f.days.map((d) => d.count))
   const tabStop = focusDate && monthOf(focusDate) === month && focusDate >= today ? focusDate : month === thisMonth ? today : `${month}-01`
-  const deckName = (id: string) => decks.find((d) => d.id === id)?.name ?? 'Deleted deck'
+  const paths = deckPaths(decks)
+  const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
 
   const move = (date: string, by: number) => {
     let next = addDays(date, by)
