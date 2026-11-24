@@ -1218,21 +1218,28 @@
         "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
         "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t011-move-duplicate-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-011",
       "branch": "foreman/T-011",
-      "head": "7f35da377933df48bae819db35fffc48363b04fe",
-      "base_synced_at": "3591404302c8ca5bbc8b0ee0b7e831aecba9c912",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "6c9f9fb37fcea739a188bcddc7a144baed2f7807",
+      "base_synced_at": "c491153de1ad0a06e927e330da52c8d92d431487",
+      "merge_commit": "7faaa11192ebc57b1f3f7929748ed7dd5f182df5",
+      "approved": true,
+      "approved_head": "7f35da377933df48bae819db35fffc48363b04fe",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 1,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-011-r1.md",
+          "verdict": "APPROVED",
+          "head": "7f35da377933df48bae819db35fffc48363b04fe",
+          "at": "2026-11-24T14:00Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1284,6 +1291,26 @@
           "at": "2026-11-24T13:57Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
