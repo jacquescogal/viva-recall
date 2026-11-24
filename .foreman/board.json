@@ -1,11 +1,26 @@
 {
   "version": 1,
   "counters": {
-    "R": 6,
-    "T": 17,
-    "S": 1
+    "R": 7,
+    "T": 18,
+    "S": 2
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-002",
+    "status": "approved",
+    "goal": "Make S-001's foundations usable: subdeck study and deletion, MCQ authoring and study, move/duplicate UI, deck states; specs pass strict validation",
+    "tasks": [
+      "T-018",
+      "T-002",
+      "T-003",
+      "T-007",
+      "T-008",
+      "T-011",
+      "T-014"
+    ],
+    "created": "2026-11-24T13:36Z",
+    "approved": "2026-11-24T13:37Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -115,6 +130,17 @@
         "T-017"
       ],
       "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-007",
+      "title": "Specs pass strict validation",
+      "detail": "Every spec in openspec/specs passes openspec validate --specs --strict, so future changes aren't blocked by pre-existing long-requirement warnings. Meaning-preserving restructuring only; no behaviour change.",
+      "source": "human, 2026-11-24",
+      "priority": 1,
+      "tasks": [
+        "T-018"
+      ],
+      "created": "2026-11-24T13:36Z"
     }
   ],
   "tasks": [
@@ -241,7 +267,7 @@
       "requirement": "R-001",
       "title": "Deleting a deck that has subdecks",
       "description": "Extend deleteDeck: a deck with subdecks keeps the existing Move cards / Delete cards choice for its own cards. With Move, its direct subdecks move up to the deleted deck's parent (renamed '(2)' on a sibling name clash). With Delete, the whole subtree and all its cards are deleted after the user types the deck name. Everything happens in one transaction. Update the delete dialog to say how many subdecks are affected. [From T-017 review: switch seed.test.ts's deletion test to the real deck-deletion service; the seeded Solar System root has subdecks, so until this lands users can't delete it in one step.]",
-      "priority": 3,
+      "priority": 1,
       "estimate": "S",
       "depends_on": [
         "T-001"
@@ -260,8 +286,8 @@
         "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
         "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -280,6 +306,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -312,8 +344,8 @@
         "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
         "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -332,6 +364,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -697,8 +735,8 @@
         "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
         "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -717,6 +755,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -747,8 +791,8 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -767,6 +811,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -961,8 +1011,8 @@
         "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
         "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -981,6 +1031,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -1113,8 +1169,8 @@
         "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
         "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-002",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -1133,6 +1189,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     },
@@ -1407,6 +1469,60 @@
           "at": "2026-11-24T13:34Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-018",
+      "requirement": "R-007",
+      "title": "Split over-long requirements in answer-marking, card-repair, grade-appeals and marker-calibration",
+      "description": "Split each requirement over 500 characters in openspec/specs/answer-marking, card-repair, grade-appeals and marker-calibration into smaller requirements, moving examples and edge cases into scenarios, the same way T-001 split deck-management. Meaning-preserving only: no behaviour change, no code change. Every new requirement has at least one scenario that matches current behaviour.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "answer-marking",
+        "card-repair",
+        "grade-appeals",
+        "marker-calibration"
+      ],
+      "paths": [
+        "openspec/specs/answer-marking/spec.md",
+        "openspec/specs/card-repair/spec.md",
+        "openspec/specs/grade-appeals/spec.md",
+        "openspec/specs/marker-calibration/spec.md"
+      ],
+      "acceptance": [
+        "Given the change, when openspec validate --specs --strict runs, then all specs pass",
+        "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
+        "Given the diff, then only files under openspec/ change and npm test still passes"
+      ],
+      "state": "ready",
+      "sprint": "S-002",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:36Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
         }
       ]
     }
