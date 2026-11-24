@@ -112,3 +112,13 @@ export function canCreateTopLevel(rows: DeckTreeRow[], query: string): boolean {
   if (!q) return false
   return !rows.some((r) => normaliseDeckQuery(r.path) === q)
 }
+
+/**
+ * What the delete dialog says about a deck's direct subdecks: with "Move" they move up a level (into
+ * `parentPath`, or to the top level when null); with "Delete" they are deleted with all their cards.
+ */
+export function subdeckDeleteNote(count: number, parentPath: string | null): string {
+  const one = count === 1
+  const where = parentPath ? `into “${parentPath}”` : 'to the top level'
+  return `With “Move”, its ${count} subdeck${one ? '' : 's'} move${one ? 's' : ''} up a level (${where}); with “Delete”, ${one ? 'it is' : 'they are'} deleted with all ${one ? 'its' : 'their'} cards.`
+}

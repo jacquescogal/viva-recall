@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery } from './deckTree'
+import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery, subdeckDeleteNote } from './deckTree'
 import type { Deck } from './types'
 
 const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '' })
@@ -97,5 +97,16 @@ describe('canCreateTopLevel', () => {
   it('is offered for a new name, including one only used by a subdeck', () => {
     expect(canCreateTopLevel(rows, 'Organic chem')).toBe(true)
     expect(canCreateTopLevel(rows, 'planets')).toBe(true)
+  })
+})
+
+describe('subdeckDeleteNote', () => {
+  it('says how many subdecks move up a level or are deleted, depending on the choice', () => {
+    expect(subdeckDeleteNote(2, null)).toBe(
+      'With “Move”, its 2 subdecks move up a level (to the top level); with “Delete”, they are deleted with all their cards.'
+    )
+    expect(subdeckDeleteNote(1, 'Space / Solar System')).toBe(
+      'With “Move”, its 1 subdeck moves up a level (into “Space / Solar System”); with “Delete”, it is deleted with all its cards.'
+    )
   })
 })

@@ -215,17 +215,6 @@ describe('nested decks', () => {
     expect(repo.getDeck(b.id)!.parent_id).toBeNull()
   })
 
-  it('refuses to delete a deck that has subdecks', () => {
-    const repo = memoryRepo()
-    const a = repo.createDeck('A')
-    const b = repo.createDeck('B', a.id)
-    expect(() => repo.deleteDeck(a.id)).toThrow(/subdecks/)
-    expect(repo.getDeck(a.id)).toBeDefined()
-    repo.deleteDeck(b.id)
-    repo.deleteDeck(a.id)
-    expect(repo.listDecks()).toHaveLength(0)
-  })
-
   it('migration 5 makes every existing deck top-level with names and cards unchanged', () => {
     const db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
@@ -245,6 +234,124 @@ describe('nested decks', () => {
     expect(v4.listCards('bio').map((c) => c.question).sort()).toEqual(['q1', 'q2'])
     expect(() => v4.createDeck('biology')).toThrow('A deck named “Biology” already exists')
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'decks_name_unique'").get()).toBeUndefined()
+  })
+})
+
+describe('deleting a deck with subdecks', () => {
+  /** A > B > C, each with one card that has history, plus a top-level D. */
+  function tree() {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const c = repo.createDeck('C', b.id)
+    const d = repo.createDeck('D')
+    const card = (deckId: string) => {
+      const k = repo.createCard(deckId, `q ${deckId}`, 'a')
+      const cs = repo.insertCheckSet({ card_id: k.id, parent_id: null, author: 'generator', fix_type: null, prompt_version: 'p', json: sampleCheckSet() })
+      repo.setActiveCheckSet(k.id, cs.id)
+      repo.setFsrsState(k.id, { s: 1 }, '2026-01-05T00:00:00.000Z')
+      repo.addBankEntry(k.id, 'an answer', 'correct', 'appeal')
+      return k
+    }
+    return { repo, a, b, c, d, cardA: card(a.id), cardB: card(b.id), cardC: card(c.id) }
+  }
+
+  it('refuses without a mode and changes nothing', () => {
+    const { repo, a } = tree()
+    const before = repo.listDecks()
+    expect(() => repo.deleteDeck(a.id)).toThrow(/subdecks/)
+    expect(repo.listDecks()).toEqual(before)
+  })
+
+  it('move: A’s cards go to D, B moves up to the top level untouched, A is gone', () => {
+    const { repo, a, b, c, d, cardA, cardB, cardC } = tree()
+    repo.deleteDeck(a.id, { mode: 'move', to: d.id })
+    expect(repo.getDeck(a.id)).toBeUndefined()
+    expect(repo.getCard(cardA.id)!.deck_id).toBe(d.id)
+    expect(repo.getFsrsState(cardA.id)!.due_at).toBe('2026-01-05T00:00:00.000Z')
+    expect(repo.getDeck(b.id)).toMatchObject({ name: 'B', parent_id: null })
+    expect(repo.getDeck(c.id)!.parent_id).toBe(b.id)
+    expect(repo.deckPath(c.id)).toBe('B / C')
+    expect(repo.getCard(cardB.id)!.deck_id).toBe(b.id)
+    expect(repo.getCard(cardC.id)!.deck_id).toBe(c.id)
+  })
+
+  it('move lifts subdecks to the deleted deck’s own parent', () => {
+    const { repo, a, b, c, d } = tree()
+    repo.deleteDeck(b.id, { mode: 'move', to: d.id })
+    expect(repo.getDeck(c.id)!.parent_id).toBe(a.id)
+    expect(repo.deckPath(c.id)).toBe('A / C')
+  })
+
+  it('delete_cards removes A, B, C and all their cards with history', () => {
+    const { repo, a, b, c, d, cardA, cardB, cardC } = tree()
+    repo.deleteDeck(a.id, { mode: 'delete_cards' })
+    for (const x of [a, b, c]) expect(repo.getDeck(x.id)).toBeUndefined()
+    for (const k of [cardA, cardB, cardC]) {
+      expect(repo.getCard(k.id)).toBeUndefined()
+      expect(repo.listCheckSets(k.id)).toHaveLength(0)
+      expect(repo.listBank(k.id)).toHaveLength(0)
+    }
+    expect(repo.listDecks().map((x) => x.id)).toEqual([d.id])
+  })
+
+  it('a lifted subdeck that clashes with a sibling name becomes "B (2)", then "(3)"', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const sub = repo.createDeck('B', a.id)
+    repo.createDeck('b')
+    repo.deleteDeck(a.id, { mode: 'move' })
+    expect(repo.getDeck(sub.id)).toMatchObject({ name: 'B (2)', parent_id: null })
+
+    const x = repo.createDeck('X')
+    const sub2 = repo.createDeck('B', x.id)
+    repo.deleteDeck(x.id, { mode: 'move' })
+    expect(repo.getDeck(sub2.id)!.name).toBe('B (3)')
+  })
+
+  it('a subdeck named like the deleted deck keeps its name', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const sub = repo.createDeck('a', a.id)
+    repo.deleteDeck(a.id, { mode: 'move' })
+    expect(repo.getDeck(sub.id)).toMatchObject({ name: 'a', parent_id: null })
+  })
+
+  it('move rejects a target inside the subtree and changes nothing', () => {
+    const { repo, a, b, c, cardA } = tree()
+    const before = repo.listDecks()
+    for (const to of [a.id, b.id, c.id]) expect(() => repo.deleteDeck(a.id, { mode: 'move', to })).toThrow(/outside|another/)
+    expect(repo.listDecks()).toEqual(before)
+    expect(repo.getCard(cardA.id)!.deck_id).toBe(a.id)
+  })
+
+  it('move needs a target only when the deck has cards of its own', () => {
+    const { repo, a, b } = tree()
+    expect(() => repo.deleteDeck(a.id, { mode: 'move' })).toThrow(/another existing deck/)
+    const empty = repo.createDeck('E')
+    const sub = repo.createDeck('F', empty.id)
+    repo.deleteDeck(empty.id, { mode: 'move' })
+    expect(repo.getDeck(empty.id)).toBeUndefined()
+    expect(repo.getDeck(sub.id)!.parent_id).toBeNull()
+    expect(repo.getDeck(b.id)!.parent_id).toBe(a.id)
+  })
+
+  it('a failure part-way rolls everything back', () => {
+    const { repo, a, b, cardA } = tree()
+    const before = repo.listDecks()
+    expect(() => repo.deleteDeck(a.id, { mode: 'move', to: 'missing' })).toThrow()
+    // Force a failure after the cards have moved and the subdecks have been lifted.
+    const d = repo.createDeck('Target')
+    const prepare = repo.db.prepare.bind(repo.db)
+    const spy = vi.spyOn(repo.db, 'prepare').mockImplementation(((sql: string) => {
+      if (sql.startsWith('DELETE FROM decks')) throw new Error('boom')
+      return prepare(sql)
+    }) as typeof repo.db.prepare)
+    expect(() => repo.deleteDeck(a.id, { mode: 'move', to: d.id })).toThrow('boom')
+    spy.mockRestore()
+    expect(repo.listDecks().filter((x) => x.id !== d.id)).toEqual(before)
+    expect(repo.getCard(cardA.id)!.deck_id).toBe(a.id)
+    expect(repo.getDeck(b.id)!.parent_id).toBe(a.id)
   })
 })
 
