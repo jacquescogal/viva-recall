@@ -344,18 +344,18 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-001",
-      "change": null,
+      "change": "t004-deck-tree-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
+      "branch": "foreman/T-004",
+      "head": "cb2cf45f019765dcb306bd7bb8446e10be7fefb0",
+      "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -370,6 +370,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -450,21 +465,28 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "reverifying",
+      "state": "done",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
       "branch": "foreman/T-006",
-      "head": "0b6b601e3d4db059bb286630699f02d26b7a4be3",
-      "base_synced_at": "b310230ea11e0b93c0e5bce73502823acf4f9379",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 3,
+      "head": "3229bd47342235521ca76116e6483539b644dfce",
+      "base_synced_at": "d7ea8440eb2cfd67f1ead7f8efdf9dd8ef4aae70",
+      "merge_commit": "0f19abed417e0575772cd874b039ed3168867551",
+      "approved": true,
+      "approved_head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-006-r1.md",
+          "verdict": "APPROVED",
+          "head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+          "at": "2026-11-24T13:23Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -516,8 +538,76 @@
           "at": "2026-11-24T13:15Z",
           "from": "syncing_base",
           "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-24T13:19Z",
+          "from": "resolving",
+          "to": "blocked",
+          "note": "verify limit hit; 3rd verify was a board-only base sync; human chose reset counters"
+        },
+        {
+          "at": "2026-11-24T13:19Z",
+          "from": "blocked",
+          "to": "verifying",
+          "note": "human chose: reset counters and continue"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "merging",
+          "to": "done"
         }
-      ]
+      ],
+      "blocked_from": "resolving"
     },
     {
       "id": "T-007",
@@ -692,14 +782,14 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-001",
-      "change": null,
+      "change": "t010-move-duplicate-cards",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
+      "branch": "foreman/T-010",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -718,6 +808,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -994,21 +1089,28 @@
         "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
         "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-001",
       "change": "t016-solar-system-content",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-016",
       "branch": "foreman/T-016",
-      "head": "a0360b12e0e5fdd6284de4f2f222d0cd4a5ee8ef",
-      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+      "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
+      "merge_commit": "0800008f1af2a39f68d60535297f81884fd8df9d",
+      "approved": true,
+      "approved_head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-016-r1.md",
+          "verdict": "APPROVED",
+          "head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+          "at": "2026-11-24T13:20Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1035,6 +1137,36 @@
           "at": "2026-11-24T13:14Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:18Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

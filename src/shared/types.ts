@@ -64,6 +64,20 @@ export interface Deck {
   parent_id: string | null
 }
 
+export type CardKind = 'free' | 'mcq'
+
+/** A multiple-choice card's options in display order and the index of the correct one. */
+export interface McqOptions {
+  options: string[]
+  correct: number
+}
+
+/** One option as submitted by the editor. */
+export interface McqOptionInput {
+  text: string
+  correct: boolean
+}
+
 export interface Card {
   id: string
   deck_id: string
@@ -75,6 +89,9 @@ export interface Card {
   active_check_set_id: string | null
   created_at: string
   updated_at: string
+  kind: CardKind
+  /** Set only for kind 'mcq'. */
+  mcq: McqOptions | null
 }
 
 export interface CheckSetRow {
