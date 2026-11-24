@@ -1463,18 +1463,18 @@
         "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
         "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t014-deck-states",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-014",
       "branch": "foreman/T-014",
-      "head": null,
+      "head": "5c8fe32cf0e58feb9372ace31af4a3ded1fb41b3",
       "base_synced_at": "a67ae0e8e7cb6b595d83d5425529b6105934b12c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1494,6 +1494,16 @@
           "at": "2026-11-24T13:54Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T14:02Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T14:02Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
