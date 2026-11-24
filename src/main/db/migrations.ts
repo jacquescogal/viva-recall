@@ -16,6 +16,30 @@ function dedupeDeckNames(db: Database.Database): void {
   }
 }
 
+/**
+ * Rebuilds `marks` with nullable `check_set_id` and `marker_profile_id` (SQLite can't drop NOT NULL in
+ * place). The new table is derived from the current definition, so columns and indexes added by any
+ * other migration are kept whether or not it has run. Only migrations up to 6 are assumed. The runner
+ * turns foreign keys off, so review_log/appeals keep referring to "marks" after the rename.
+ */
+function relaxMarkRefs(db: Database.Database): void {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'marks'").get() as { sql: string }
+  const relaxed = table.sql
+    .replace(/^CREATE TABLE\s+"?marks"?/i, 'CREATE TABLE marks_new')
+    .replace(/(check_set_id\s+TEXT)\s+NOT NULL/i, '$1')
+    .replace(/(marker_profile_id\s+TEXT)\s+NOT NULL/i, '$1')
+  if (/check_set_id\s+TEXT\s+NOT NULL|marker_profile_id\s+TEXT\s+NOT NULL/i.test(relaxed)) throw new Error('marks: could not relax references')
+  const indexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'marks' AND sql IS NOT NULL")
+    .all() as { sql: string }[]
+  const cols = (db.prepare('PRAGMA table_info(marks)').all() as { name: string }[]).map((c) => `"${c.name}"`).join(', ')
+  db.exec(relaxed)
+  db.exec(`INSERT INTO marks_new (${cols}) SELECT ${cols} FROM marks`)
+  db.exec('DROP TABLE marks')
+  db.exec('ALTER TABLE marks_new RENAME TO marks')
+  for (const ix of indexes) db.exec(ix.sql)
+}
+
 /** Numbered migrations. Append only; never edit a shipped migration. */
 export const MIGRATIONS: Migration[] = [
   {
@@ -213,5 +237,12 @@ ALTER TABLE cards ADD COLUMN options_json TEXT;
     sql: `
 ALTER TABLE decks ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','inactive','archived'));
 `
+  },
+  {
+    // Ids 8–9 are reserved for other features; the runner applies by id, so the gap is fine.
+    id: 10,
+    name: 'mcq_marks',
+    // Multiple-choice marks have no check set and no marker profile, so both become nullable.
+    run: relaxMarkRefs
   }
 ]

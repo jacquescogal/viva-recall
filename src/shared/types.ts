@@ -167,8 +167,9 @@ export interface MarkerProfile {
 export interface MarkRow {
   id: string
   card_id: string
-  check_set_id: string
-  marker_profile_id: string
+  /** Null for multiple-choice marks, which are not marked by checks. */
+  check_set_id: string | null
+  marker_profile_id: string | null
   learner_answer: string
   results: Record<string, CheckResult>
   verdict: Verdict
@@ -306,6 +307,8 @@ export interface ConnectionTestResult {
 export interface StudyItem {
   card: Card
   due_at: string
+  /** Multiple-choice cards only: the option texts in this session's shuffled display order. */
+  choices?: string[]
 }
 
 /** Time per card for estimates; `estimated` means too few timed answers, so a fixed fallback is used. */

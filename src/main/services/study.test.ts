@@ -154,6 +154,102 @@ describe('StudyService study ahead', () => {
   })
 })
 
+describe('StudyService multiple-choice cards', () => {
+  function mcqSetup(random?: () => number) {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    let markerCalls = 0
+    const marking = new MarkingService(
+      repo,
+      () => {
+        markerCalls++
+        return new KeywordMarker(rules)
+      },
+      async () => undefined // not calibrated: multiple choice must not need it
+    )
+    const study = new StudyService(repo, marking, scheduler, () => new Date(), random)
+    const deck = repo.createDeck('Space')
+    const card = repo.createMcqCard(deck.id, 'Which planet is largest?', { options: ['Mars', 'Venus', 'Jupiter', 'Saturn'], correct: 2 })
+    scheduler.ensureScheduled(card.id)
+    return { repo, study, card, deck, markerCalls: () => markerCalls }
+  }
+
+  it('correct choice: verdict correct, Good, auto log entry with answer time, no marker request', async () => {
+    const { repo, study, card, markerCalls } = mcqSetup()
+    const r = await study.submit(card.id, 'Jupiter', 12_000)
+    if (r.kind !== 'choice') throw new Error(r.kind)
+    expect(r.verdict).toBe('correct')
+    expect(r.log).toMatchObject({ rating: 3, source: 'auto', mark_id: r.mark.id, answer_ms: 12_000 })
+    expect(r.mark).toMatchObject({ check_set_id: null, marker_profile_id: null, learner_answer: 'Jupiter', verdict: 'correct', answer_ms: 12_000, results: {} })
+    expect(markerCalls()).toBe(0)
+    expect(repo.listMarks(card.id)).toHaveLength(1)
+    // The usual Easy upgrade replaces Good.
+    expect(study.upgradeEasy(r.log.id).rating).toBe(4)
+  })
+
+  it('wrong choice: verdict wrong, Again, the correct option is reported', async () => {
+    const { study, card, markerCalls } = mcqSetup()
+    const r = await study.submit(card.id, 'Mars', 4_000)
+    if (r.kind !== 'choice') throw new Error(r.kind)
+    expect(r).toMatchObject({ verdict: 'wrong', chosen: 'Mars', correct: 'Jupiter' })
+    expect(r.log.rating).toBe(1)
+    expect(markerCalls()).toBe(0)
+  })
+
+  it('ignores manual marking', async () => {
+    const { repo, study, card } = mcqSetup()
+    repo.setManualMarking(card.id, true)
+    const r = await study.submit(card.id, 'Jupiter', 1_000)
+    expect(r.kind).toBe('choice')
+  })
+
+  it('shuffles the options afresh for each session and marks by option, not position', async () => {
+    const seq = [0, 0, 0, 0.999, 0.999, 0.999]
+    const { study, card, deck } = mcqSetup(() => seq.shift() ?? 0.5)
+    const first = study.due([deck.id])[0].choices!
+    const second = study.due([deck.id])[0].choices!
+    expect([...first].sort()).toEqual(['Jupiter', 'Mars', 'Saturn', 'Venus'])
+    expect(first).not.toEqual(second)
+    // Option 2 as displayed in each session is a different option; marking follows the option itself.
+    const pick = second[1]
+    const r = await study.submit(card.id, pick, 2_000)
+    if (r.kind !== 'choice') throw new Error()
+    expect(r.chosen).toBe(pick)
+    expect(r.verdict).toBe(pick === 'Jupiter' ? 'correct' : 'wrong')
+  })
+
+  it('pressing 2 then Enter submits the second displayed option with an answer duration', async () => {
+    const { repo, study, card, deck } = mcqSetup(() => 0)
+    const choices = study.due([deck.id])[0].choices!
+    const r = await study.submit(card.id, choices[1], 7_500)
+    if (r.kind !== 'choice') throw new Error()
+    expect(r.chosen).toBe(choices[1])
+    expect(repo.getReviewLog(r.log.id)!.answer_ms).toBe(7_500)
+  })
+
+  it('free-text items carry no choices', () => {
+    const { repo, study, deck } = mcqSetup()
+    const c = repo.createCard(deck.id, 'q', 'a', { status: 'ready', manualMarking: true })
+    new Scheduler(repo).ensureScheduled(c.id)
+    expect(study.due([deck.id]).find((i) => i.card.id === c.id)!.choices).toBeUndefined()
+  })
+
+  it('an option removed mid-session fails readably and records nothing', async () => {
+    const { repo, study, card } = mcqSetup()
+    await expect(study.submit(card.id, 'Pluto', 1_000)).rejects.toThrow(/no longer on this card/)
+    expect(repo.listMarks(card.id)).toHaveLength(0)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+  })
+
+  it('refuses a multiple-choice card whose deck is archived, recording nothing', async () => {
+    const { repo, study, card, deck } = mcqSetup()
+    repo.setDeckState(deck.id, 'archived')
+    await expect(study.submit(card.id, 'Jupiter', 1_000)).rejects.toThrow(/archived/)
+    expect(repo.listMarks(card.id)).toHaveLength(0)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+  })
+})
+
 describe('StudyService deck states', () => {
   const now = new Date('2026-11-23T04:00:00Z')
 

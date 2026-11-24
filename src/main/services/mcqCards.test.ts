@@ -116,16 +116,19 @@ describe('manual marking toggle on a multiple-choice card', () => {
   })
 })
 
-describe('study queue before multiple-choice study exists', () => {
-  it('leaves due multiple-choice cards out of due and study-ahead', () => {
+describe('multiple-choice cards in the study queue', () => {
+  it('includes due multiple-choice cards in due and study-ahead, and due counts agree', () => {
     const { repo, scheduler, marking, cards, deck } = setup()
     const mcq = cards.createMcq(deck.id, 'Which planet is largest?', planets())
     const free = repo.createCard(deck.id, 'q', 'a', { status: 'ready', manualMarking: true })
     scheduler.ensureScheduled(free.id)
     const study = new StudyService(repo, marking, scheduler)
     const due = study.due([deck.id]).map((i) => i.card.id)
-    expect(due).toEqual([free.id])
-    expect(due).not.toContain(mcq.id)
-    expect(study.due([deck.id], '2999-12-31', 0).map((i) => i.card.id)).toEqual([free.id])
+    expect(due.sort()).toEqual([mcq.id, free.id].sort())
+    expect(study.due([deck.id], '2999-12-31', 0).map((i) => i.card.id).sort()).toEqual([mcq.id, free.id].sort())
+    // Deck due counts and the schedules behind the lobby count, forecast and maturity present the same cards.
+    const at = new Date().toISOString()
+    expect(repo.deckStats(at)[deck.id].due).toBe(2)
+    expect(repo.readySchedules([deck.id]).filter((s) => s.due_at <= at).map((s) => s.card_id).sort()).toEqual(due.sort())
   })
 })

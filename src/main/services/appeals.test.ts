@@ -32,7 +32,7 @@ function setup(rules: Record<string, string[]>, llmOutputs: string[]) {
   repo.replaceSeededBank(card.id, sampleCheckSet().test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
   repo.setCardStatus(card.id, 'ready')
   scheduler.ensureScheduled(card.id)
-  return { repo, card, appeals, study, cards, cs }
+  return { repo, card, appeals, study, cards, cs, deck }
 }
 
 const rules = { kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }
@@ -161,5 +161,19 @@ describe('CardService', () => {
     repo.setCardStatus(card.id, 'needs_attention', 'x')
     await cards.setManual(card.id, true)
     expect(repo.getCard(card.id)).toMatchObject({ status: 'ready', manual_marking: true })
+  })
+})
+
+describe('multiple-choice marks', () => {
+  it('cannot be disputed: open refuses and no appeal is created', async () => {
+    const { repo, deck, cards, appeals, study } = setup(rules, [])
+    const mcq = cards.createMcq(deck.id, 'Which planet is largest?', [
+      { text: 'Mars', correct: false },
+      { text: 'Jupiter', correct: true }
+    ])
+    const r = await study.submit(mcq.id, 'Mars', 5_000)
+    if (r.kind !== 'choice') throw new Error()
+    expect(() => appeals.open(r.mark.id)).toThrow(/Multiple-choice marks can't be disputed/)
+    expect(repo.listAppealsForCard(mcq.id)).toHaveLength(0)
   })
 })

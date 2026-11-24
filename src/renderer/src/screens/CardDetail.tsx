@@ -744,14 +744,17 @@ function History({ cardId, versions, nav }: { cardId: string; versions: CheckSet
                       {m.overridden && <div className="badge warn">overridden</div>}
                       {m.suspect && <div className="badge warn">suspect: question changed</div>}
                     </td>
-                    <td>v{vnum(m.check_set_id)}</td>
+                    <td>{m.check_set_id ? `v${vnum(m.check_set_id)}` : <span className="muted">—</span>}</td>
                     {ids.map((i) => (
                       <td key={i}>{m.results[i] ? <Prob r={m.results[i]} /> : <span className="muted">—</span>}</td>
                     ))}
                     <td>
-                      <button className="btn small" onClick={() => dispute.run(m.id)}>
-                        Dispute
-                      </button>
+                      {/* Multiple-choice marks (no check set) are deterministic and can't be disputed. */}
+                      {m.check_set_id && (
+                        <button className="btn small" onClick={() => dispute.run(m.id)}>
+                          Dispute
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
