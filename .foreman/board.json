@@ -1303,18 +1303,18 @@
         "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
         "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t017-seed-solar-system",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-017",
       "branch": "foreman/T-017",
-      "head": null,
+      "head": "cae0e13601d10342131d4df48104cf012f29a81c",
       "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1334,6 +1334,16 @@
           "at": "2026-11-24T13:25Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }
