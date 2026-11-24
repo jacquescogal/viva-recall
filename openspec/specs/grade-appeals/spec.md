@@ -40,8 +40,8 @@ Two outcomes SHALL leave the card and its checks unchanged:
 - **WHEN** an appeal closes as `marker_misjudged`
 - **THEN** no new check-set version is saved and the card's question and answer are unchanged
 
-### Requirement: Outcomes that edit the checks
-Three outcomes SHALL change the card's checks:
+### Requirement: Outcomes that edit only the checks
+Three outcomes SHALL change the card's checks and leave its question and answer as they are:
 - `paraphrase_rejected`: a check's `true` criterion is broadened by stating the principle, not by pasting in the learner's wording
 - `unanticipated_answer`: a new alternative check is added to an existing any-of group, or a new group is added
 - `confusing_check`: a check is split or rewritten so it judges one thing
@@ -50,9 +50,9 @@ Three outcomes SHALL change the card's checks:
 - **WHEN** the user confirms an `unanticipated_answer` proposal whose check set passes the regression bank
 - **THEN** a new check-set version is saved and recorded on the appeal
 
-### Requirement: Outcomes that change the card
-Two outcomes SHALL change the card itself:
-- `ambiguous_question`: the question is rewritten and earlier marks on the card are flagged suspect
+### Requirement: Outcomes that change the card's question or answer
+Two outcomes SHALL change the card's question or answer:
+- `ambiguous_question`: the question is rewritten, its checks are revised (see Check edits pass the regression bank), and earlier marks on the card are flagged suspect
 - `answer_key_wrong`: the user updates the card's answer, and the checks are regenerated
 
 #### Scenario: Answer key corrected
