@@ -344,18 +344,18 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t004-deck-tree-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
       "branch": "foreman/T-004",
-      "head": null,
+      "head": "cb2cf45f019765dcb306bd7bb8446e10be7fefb0",
       "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -375,6 +375,16 @@
           "at": "2026-11-24T13:16Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
