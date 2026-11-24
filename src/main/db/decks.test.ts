@@ -112,3 +112,134 @@ describe('deleting decks', () => {
     expect(repo.deckStats('2026-01-06T00:00:00.000Z')).toEqual({ [chem.id]: { cards: 1, due: 1 }, [bio.id]: { cards: 0, due: 0 } })
   })
 })
+
+describe('nested decks', () => {
+  const at = '2026-01-06T00:00:00.000Z'
+  function dueCard(repo: Repo, deckId: string, due = true) {
+    const c = repo.createCard(deckId, 'q', 'a', { status: 'ready' })
+    repo.setFsrsState(c.id, { s: 1 }, due ? '2026-01-05T00:00:00.000Z' : '2026-02-01T00:00:00.000Z')
+    return c
+  }
+
+  it('names are unique per parent, and the clash message names the parent', () => {
+    const repo = memoryRepo()
+    const solar = repo.createDeck('Solar System')
+    const exo = repo.createDeck('Exoplanets')
+    const planets = repo.createDeck('Planets', solar.id)
+    expect(planets.parent_id).toBe(solar.id)
+    expect(repo.createDeck('Planets', exo.id).parent_id).toBe(exo.id)
+    expect(() => repo.createDeck(' planets ', solar.id)).toThrow('A deck named “Planets” already exists in Solar System')
+    // A top-level "Planets" is a different sibling set.
+    expect(repo.createDeck('Planets').parent_id).toBeNull()
+    expect(repo.listDecks()).toHaveLength(5)
+  })
+
+  it('the index enforces per-parent uniqueness, top-level decks included', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    repo.createDeck('X', a.id)
+    const ins = repo.db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (?, ?, ?, ?)')
+    expect(() => ins.run('x1', ' x', 'now', a.id)).toThrow(/UNIQUE/)
+    expect(() => ins.run('x2', 'a ', 'now', null)).toThrow(/UNIQUE/)
+    expect(() => ins.run('x3', 'X', 'now', null)).not.toThrow()
+  })
+
+  it('rejects an unknown parent', () => {
+    const repo = memoryRepo()
+    expect(() => repo.createDeck('Orphan', 'missing')).toThrow(/no longer exists/)
+    expect(repo.listDecks()).toHaveLength(0)
+  })
+
+  it('rename checks only siblings and names the parent', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    repo.createDeck('Moons', a.id)
+    const b = repo.createDeck('B', a.id)
+    repo.createDeck('Top')
+    expect(repo.renameDeck(b.id, 'Top').name).toBe('Top')
+    expect(() => repo.renameDeck(b.id, 'moons')).toThrow('A deck named “Moons” already exists in A')
+  })
+
+  it('moving B under A sets the parent, path and roll-up counts', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B')
+    dueCard(repo, a.id)
+    dueCard(repo, b.id)
+    dueCard(repo, b.id, false)
+    repo.createCard(b.id, 'q', 'a') // queued: counts as a card, never due
+    expect(repo.moveDeck(b.id, a.id).parent_id).toBe(a.id)
+    expect(repo.getDeck(b.id)!.parent_id).toBe(a.id)
+    expect(repo.deckPath(b.id)).toBe('A / B')
+    expect(repo.deckStats(at)).toEqual({ [a.id]: { cards: 4, due: 2 }, [b.id]: { cards: 3, due: 1 } })
+    expect(repo.moveDeck(b.id, null).parent_id).toBeNull()
+    expect(repo.deckStats(at)[a.id]).toEqual({ cards: 1, due: 1 })
+  })
+
+  it('descendants and paths cover every depth', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const c = repo.createDeck('C', b.id)
+    const other = repo.createDeck('Other')
+    expect(new Set(repo.descendants([a.id]))).toEqual(new Set([a.id, b.id, c.id]))
+    expect(new Set(repo.descendants([b.id, c.id, other.id]))).toEqual(new Set([b.id, c.id, other.id]))
+    expect(repo.descendants([])).toEqual([])
+    expect(repo.deckPath(c.id)).toBe('A / B / C')
+    dueCard(repo, c.id)
+    expect(repo.deckStats(at)[a.id]).toEqual({ cards: 1, due: 1 })
+  })
+
+  it('refuses to move a deck inside itself or a descendant, changing nothing', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const c = repo.createDeck('C', b.id)
+    const before = repo.listDecks()
+    expect(() => repo.moveDeck(a.id, c.id)).toThrow(/can.t move a deck inside itself/i)
+    expect(() => repo.moveDeck(a.id, a.id)).toThrow(/can.t move a deck inside itself/i)
+    expect(repo.listDecks()).toEqual(before)
+  })
+
+  it('refuses a move onto a sibling’s name or an unknown parent', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    repo.createDeck('b', a.id)
+    const b = repo.createDeck('B')
+    expect(() => repo.moveDeck(b.id, a.id)).toThrow('A deck named “b” already exists in A')
+    expect(() => repo.moveDeck(b.id, 'missing')).toThrow(/no longer exists/)
+    expect(repo.getDeck(b.id)!.parent_id).toBeNull()
+  })
+
+  it('refuses to delete a deck that has subdecks', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    expect(() => repo.deleteDeck(a.id)).toThrow(/subdecks/)
+    expect(repo.getDeck(a.id)).toBeDefined()
+    repo.deleteDeck(b.id)
+    repo.deleteDeck(a.id)
+    expect(repo.listDecks()).toHaveLength(0)
+  })
+
+  it('migration 5 makes every existing deck top-level with names and cards unchanged', () => {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    migrate(db, MIGRATIONS.filter((m) => m.id < 5))
+    const v4 = new Repo(db)
+    const ins = db.prepare('INSERT INTO decks (id, name, created_at) VALUES (?, ?, ?)')
+    ins.run('bio', 'Biology', '2026-01-01')
+    ins.run('chem', 'Chemistry', '2026-01-02')
+    db.prepare("INSERT INTO cards (id, deck_id, question, answer, status, created_at, updated_at) VALUES ('c1', 'bio', 'q1', 'a1', 'ready', 't', 't')").run()
+    db.prepare("INSERT INTO cards (id, deck_id, question, answer, status, created_at, updated_at) VALUES ('c2', 'bio', 'q2', 'a2', 'ready', 't', 't')").run()
+    migrate(db)
+    const decks = db.prepare('SELECT id, name, parent_id FROM decks ORDER BY id').all()
+    expect(decks).toEqual([
+      { id: 'bio', name: 'Biology', parent_id: null },
+      { id: 'chem', name: 'Chemistry', parent_id: null }
+    ])
+    expect(v4.listCards('bio').map((c) => c.question).sort()).toEqual(['q1', 'q2'])
+    expect(() => v4.createDeck('biology')).toThrow('A deck named “Biology” already exists')
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'decks_name_unique'").get()).toBeUndefined()
+  })
+})

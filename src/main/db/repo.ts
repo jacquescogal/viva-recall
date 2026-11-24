@@ -36,8 +36,12 @@ const bool = (v: unknown) => v === 1 || v === true
 export type DeckDeleteMode = { mode: 'move'; to: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
-  constructor(readonly existing: string) {
-    super(`A deck named “${existing}” already exists`)
+  /** `parent` is the parent deck's path, or undefined for a top-level clash. */
+  constructor(
+    readonly existing: string,
+    readonly parent?: string
+  ) {
+    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}`)
   }
 }
 
@@ -50,26 +54,34 @@ export class Repo {
   }
 
   // ---------- decks ----------
-  private deckName(name: string, exceptId?: string): string {
+  /** Trims and checks a name against the decks under `parentId` (null = top level), ignoring `exceptId`. */
+  private deckName(name: string, parentId: string | null, exceptId?: string): string {
     const n = name.trim()
     if (!n) throw new Error('Deck name can’t be blank')
     const clash = this.db
-      .prepare('SELECT name FROM decks WHERE lower(trim(name)) = lower(?) AND id IS NOT ?')
-      .get(n, exceptId ?? null) as { name: string } | undefined
-    if (clash) throw new DeckNameTaken(clash.name)
+      .prepare("SELECT name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
+      .get(parentId ?? '', n, exceptId ?? null) as { name: string } | undefined
+    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId))
     return n
   }
-  private uniqueWrite(name: string, fn: () => void): void {
+  private parentLabel(parentId: string | null): string | undefined {
+    return parentId ? this.deckPath(parentId) : undefined
+  }
+  private uniqueWrite(name: string, parentId: string | null, fn: () => void): void {
     try {
       fn()
     } catch (e) {
-      if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') throw new DeckNameTaken(name)
+      if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') throw new DeckNameTaken(name, this.parentLabel(parentId))
       throw e
     }
   }
-  createDeck(name: string): Deck {
-    const d: Deck = { id: id(), name: this.deckName(name), created_at: now() }
-    this.uniqueWrite(d.name, () => this.db.prepare('INSERT INTO decks (id, name, created_at) VALUES (@id, @name, @created_at)').run(d))
+  /** Creates a deck at the top level, or under `parentId`. */
+  createDeck(name: string, parentId: string | null = null): Deck {
+    if (parentId && !this.getDeck(parentId)) throw new Error('The parent deck no longer exists')
+    const d: Deck = { id: id(), name: this.deckName(name, parentId), created_at: now(), parent_id: parentId }
+    this.uniqueWrite(d.name, parentId, () =>
+      this.db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (@id, @name, @created_at, @parent_id)').run(d)
+    )
     return d
   }
   listDecks(): Deck[] {
@@ -79,18 +91,64 @@ export class Repo {
     return this.db.prepare('SELECT * FROM decks WHERE id = ?').get(deckId) as Deck | undefined
   }
   renameDeck(deckId: string, name: string): Deck {
-    if (!this.getDeck(deckId)) throw new Error('No such deck')
-    const n = this.deckName(name, deckId)
-    this.uniqueWrite(n, () => this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(n, deckId))
+    const deck = this.getDeck(deckId)
+    if (!deck) throw new Error('No such deck')
+    const n = this.deckName(name, deck.parent_id, deckId)
+    this.uniqueWrite(n, deck.parent_id, () => this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(n, deckId))
     return this.getDeck(deckId)!
+  }
+  /** The given decks and every deck below them, each once. Unknown ids are dropped. */
+  descendants(deckIds: string[]): string[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    // UNION (not UNION ALL) also stops on a corrupt cycle.
+    const rows = this.db
+      .prepare(
+        `WITH RECURSIVE sub(id) AS (
+           SELECT id FROM decks WHERE id IN (${placeholders})
+           UNION SELECT d.id FROM decks d JOIN sub ON d.parent_id = sub.id
+         ) SELECT id FROM sub`
+      )
+      .all(...deckIds) as { id: string }[]
+    return rows.map((r) => r.id)
+  }
+  /** Names from the top-level deck down to this one, joined by " / ". */
+  deckPath(deckId: string): string {
+    const names: string[] = []
+    const seen = new Set<string>()
+    for (let d = this.getDeck(deckId); d && !seen.has(d.id); d = d.parent_id ? this.getDeck(d.parent_id) : undefined) {
+      seen.add(d.id)
+      names.unshift(d.name)
+    }
+    return names.join(' / ')
+  }
+  /** Moves a deck (with its subdecks and cards) under `parentId`, or to the top level when null. */
+  moveDeck(deckId: string, parentId: string | null): Deck {
+    return this.tx(() => {
+      const deck = this.getDeck(deckId)
+      if (!deck) throw new Error('No such deck')
+      if (parentId) {
+        if (!this.getDeck(parentId)) throw new Error('The target deck no longer exists')
+        if (this.descendants([deckId]).includes(parentId)) throw new Error('Can’t move a deck inside itself or one of its subdecks')
+      }
+      const n = this.deckName(deck.name, parentId, deckId)
+      this.uniqueWrite(n, parentId, () =>
+        this.db.prepare('UPDATE decks SET parent_id = ?, name = ? WHERE id = ?').run(parentId, n, deckId)
+      )
+      return this.getDeck(deckId)!
+    })
   }
   /**
    * Deletes a deck. A deck with cards needs an explicit mode: move its cards to another deck
    * (history and schedules untouched), or delete every card with its full history.
+   * A deck with subdecks can't be deleted until they are moved or deleted.
    */
   deleteDeck(deckId: string, opts?: DeckDeleteMode): void {
     this.tx(() => {
       if (!this.getDeck(deckId)) throw new Error('No such deck')
+      if (this.db.prepare('SELECT 1 FROM decks WHERE parent_id = ? LIMIT 1').get(deckId)) {
+        throw new Error('This deck has subdecks: move or delete them first')
+      }
       const cardIds = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
       if (cardIds.length) {
         if (opts?.mode === 'move') {
@@ -105,13 +163,18 @@ export class Repo {
       this.db.prepare('DELETE FROM decks WHERE id = ?').run(deckId)
     })
   }
+  /** Card and due counts per deck, each including all of the deck's subdecks. */
   deckStats(at: string): Record<string, { cards: number; due: number }> {
     const rows = this.db
       .prepare(
-        `SELECT d.id,
-           (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id) AS cards,
-           (SELECT COUNT(*) FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-             WHERE c.deck_id = d.id AND c.status = 'ready' AND f.due_at <= ?) AS due
+        `WITH RECURSIVE tree(root, id) AS (
+           SELECT id, id FROM decks
+           UNION SELECT tree.root, d.id FROM decks d JOIN tree ON d.parent_id = tree.id
+         )
+         SELECT d.id,
+           (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id WHERE t.root = d.id) AS cards,
+           (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id JOIN fsrs_cards f ON f.card_id = c.id
+             WHERE t.root = d.id AND c.status = 'ready' AND f.due_at <= ?) AS due
          FROM decks d`
       )
       .all(at) as { id: string; cards: number; due: number }[]

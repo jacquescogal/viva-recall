@@ -61,7 +61,8 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'calibration:profiles': () => ctx.repo.listMarkerProfiles(),
 
     'decks:list': () => ctx.repo.listDecks(),
-    'decks:create': (name) => decksChanged(ctx.repo.createDeck(name)),
+    'decks:create': (name, parentId) => decksChanged(ctx.repo.createDeck(name, parentId ?? null)),
+    'decks:move': (deckId, parentId) => decksChanged(ctx.repo.moveDeck(deckId, parentId)),
     'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),

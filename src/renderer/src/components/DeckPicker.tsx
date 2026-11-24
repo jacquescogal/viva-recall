@@ -89,7 +89,7 @@ export function DeckPicker(props: Single | Multi) {
     setCreating(true)
     setCreateError(null)
     try {
-      const d = await call('decks:create', q.trim())
+      const d = await call('decks:create', q.trim(), null)
       setQ('')
       if (props.mode === 'multi') props.onChange([...props.value, d.id])
       else {

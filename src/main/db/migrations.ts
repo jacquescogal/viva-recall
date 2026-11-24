@@ -184,5 +184,17 @@ CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
 ALTER TABLE marks ADD COLUMN answer_ms INTEGER;
 ALTER TABLE review_log ADD COLUMN answer_ms INTEGER;
 `
+  },
+  {
+    id: 5,
+    name: 'deck_hierarchy',
+    // NULL parent = top-level. Names are unique among siblings; coalesce makes top-level decks siblings
+    // (SQLite treats NULLs as distinct in unique indexes). No ON DELETE: the repo refuses to delete parents.
+    sql: `
+ALTER TABLE decks ADD COLUMN parent_id TEXT REFERENCES decks(id);
+DROP INDEX decks_name_unique;
+CREATE UNIQUE INDEX decks_name_unique_in_parent ON decks(coalesce(parent_id, ''), lower(trim(name)));
+CREATE INDEX decks_parent ON decks(parent_id);
+`
   }
 ]
