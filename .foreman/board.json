@@ -3,9 +3,23 @@
   "counters": {
     "R": 6,
     "T": 17,
-    "S": 0
+    "S": 1
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-001",
+    "status": "approved",
+    "goal": "Deck hierarchy, MCQ and move/duplicate foundations, plus a seeded Solar System starter deck",
+    "tasks": [
+      "T-001",
+      "T-006",
+      "T-010",
+      "T-016",
+      "T-004",
+      "T-017"
+    ],
+    "created": "2026-11-24T13:04Z",
+    "approved": "2026-11-24T13:04Z"
+  },
   "sprints": [],
   "requirements": [
     {
@@ -114,8 +128,8 @@
         "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
         "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -134,6 +148,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     },
@@ -261,8 +281,8 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -281,6 +301,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     },
@@ -361,8 +387,8 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -381,6 +407,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     },
@@ -557,8 +589,8 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -577,6 +609,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     },
@@ -853,8 +891,8 @@
         "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
         "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -873,6 +911,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     },
@@ -905,8 +949,8 @@
         "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
         "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-001",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -925,6 +969,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
         }
       ]
     }
