@@ -64,9 +64,9 @@ export function LibraryScreen({
   const set = (patch: Partial<LibraryFilters>) => setFilters({ ...filters, ...patch })
 
   const all = cards.data ?? []
-  const inDecks = filterCards(all, { ...filters, q: '', attentionOnly: false })
+  const inDecks = filterCards(all, { ...filters, q: '', attentionOnly: false }, decks ?? [])
   const attention = inDecks.filter(flagged).length
-  const shown = filterCards(all, filters)
+  const shown = filterCards(all, filters, decks ?? [])
   const filtering = filters.deckIds.length > 0 || !!filters.q.trim() || filters.attentionOnly
 
   // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
