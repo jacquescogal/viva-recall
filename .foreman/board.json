@@ -465,21 +465,28 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
       "branch": "foreman/T-006",
-      "head": "e5441288b4849a1a418455d89ba19bd57941e21e",
-      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "3229bd47342235521ca76116e6483539b644dfce",
+      "base_synced_at": "d7ea8440eb2cfd67f1ead7f8efdf9dd8ef4aae70",
+      "merge_commit": "0f19abed417e0575772cd874b039ed3168867551",
+      "approved": true,
+      "approved_head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-006-r1.md",
+          "verdict": "APPROVED",
+          "head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+          "at": "2026-11-24T13:23Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -578,6 +585,26 @@
           "at": "2026-11-24T13:21Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "merging",
+          "to": "done"
         }
       ],
       "blocked_from": "resolving"
