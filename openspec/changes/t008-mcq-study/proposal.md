@@ -23,6 +23,9 @@ Multiple-choice cards can be written and edited (T-006, T-007) but are held out 
 
 - `multiple-choice-cards`: remove "held out of study"; add studying, deterministic marking, recording, shuffling and no-dispute requirements.
 - `keyboard-navigation`: Enter-submit and number-key requirements cover multiple-choice cards (number keys pick an option before submit).
+- `grade-appeals`: "Dispute any mark" excludes multiple-choice marks.
+- `answer-marking`: "Mark history" limits check-set version, marker profile and check results to marker-produced marks; multiple-choice marks store none.
+- `marker-calibration`: "Marker profiles" requires a profile ID only on marker-produced marks.
 
 ## Impact
 
