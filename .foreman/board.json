@@ -344,18 +344,18 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t004-deck-tree-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
       "branch": "foreman/T-004",
-      "head": null,
+      "head": "cb2cf45f019765dcb306bd7bb8446e10be7fefb0",
       "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -375,6 +375,16 @@
           "at": "2026-11-24T13:16Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -455,18 +465,18 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
       "branch": "foreman/T-006",
-      "head": "b1eda586fe03543f864d26c482b046b9a98ebcee",
-      "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
+      "head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -548,6 +558,26 @@
           "from": "blocked",
           "to": "verifying",
           "note": "human chose: reset counters and continue"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ],
       "blocked_from": "resolving"
@@ -725,14 +755,14 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-001",
-      "change": null,
+      "change": "t010-move-duplicate-cards",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
+      "branch": "foreman/T-010",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -751,6 +781,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
