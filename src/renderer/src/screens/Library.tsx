@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { deckPaths, deckTree, descendantIds } from '@shared/deckTree'
+import { deckPaths, deckTree, descendantIds, subdeckDeleteNote } from '@shared/deckTree'
 import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
@@ -174,26 +174,39 @@ export function LibraryScreen({
 function ManageDecks() {
   const { decks, stats } = useDecks()
   const rows = useMemo(() => deckTree(decks ?? []), [decks])
-  const parents = useMemo(() => new Set((decks ?? []).map((d) => d.parent_id).filter(Boolean)), [decks])
+  const children = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const d of decks ?? []) if (d.parent_id) m.set(d.parent_id, [...(m.get(d.parent_id) ?? []), d.id])
+    return m
+  }, [decks])
+  const paths = useMemo(() => new Map(rows.map((r) => [r.deck.id, r.path])), [rows])
   return (
     <Panel title="Manage decks">
       {decks && decks.length === 0 && <p className="muted">No decks yet. Create one from the deck picker below or on Write cards.</p>}
       <table>
         <tbody>
           {decks &&
-            rows.map((r) => (
-              <DeckRow
-                key={r.deck.id}
-                deck={r.deck}
-                depth={r.depth}
-                path={r.path}
-                stats={stats[r.deck.id]}
-                hasSubdecks={parents.has(r.deck.id)}
-                otherDecks={decks.length - 1}
-                // A deck can't move into itself or any of its subdecks.
-                notTargets={[...descendantIds(decks, r.deck.id)]}
-              />
-            ))}
+            rows.map((r) => {
+              const subdecks = children.get(r.deck.id) ?? []
+              // Counts are rolled up, so a deck's own cards are its total minus its direct subdecks' totals.
+              const ownCards = (stats[r.deck.id]?.cards ?? 0) - subdecks.reduce((n, id) => n + (stats[id]?.cards ?? 0), 0)
+              // A deck can't move into itself or any of its subdecks, nor send its cards there when deleted.
+              const subtree = [...descendantIds(decks, r.deck.id)]
+              return (
+                <DeckRow
+                  key={r.deck.id}
+                  deck={r.deck}
+                  depth={r.depth}
+                  path={r.path}
+                  parentPath={r.deck.parent_id ? (paths.get(r.deck.parent_id) ?? null) : null}
+                  stats={stats[r.deck.id]}
+                  subdecks={subdecks.length}
+                  ownCards={ownCards}
+                  otherDecks={decks.length - subtree.length}
+                  notTargets={subtree}
+                />
+              )
+            })}
         </tbody>
       </table>
     </Panel>
@@ -206,16 +219,23 @@ function DeckRow({
   deck,
   depth,
   path,
+  parentPath,
   stats,
-  hasSubdecks,
+  subdecks,
+  ownCards,
   otherDecks,
   notTargets
 }: {
   deck: Deck
   depth: number
   path: string
+  parentPath: string | null
   stats?: { cards: number; due: number }
-  hasSubdecks: boolean
+  /** Number of direct subdecks. */
+  subdecks: number
+  /** Cards in this deck itself, not in its subdecks. */
+  ownCards: number
+  /** Decks outside this deck's subtree (possible targets for its cards). */
   otherDecks: number
   notTargets: string[]
 }) {
@@ -223,9 +243,11 @@ function DeckRow({
   const [name, setName] = useState(deck.name)
   const [subName, setSubName] = useState('')
   const [target, setTarget] = useState<string | null>(deck.parent_id)
-  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(otherDecks ? 'move' : 'delete_cards')
-  const [moveTo, setMoveTo] = useState<string | null>(null)
   const cards = stats?.cards ?? 0
+  // "Move" needs a target only for the deck's own cards; with none, it just lifts the subdecks.
+  const canMove = ownCards > 0 ? otherDecks > 0 : subdecks > 0
+  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(canMove ? 'move' : 'delete_cards')
+  const [moveTo, setMoveTo] = useState<string | null>(null)
 
   const rename = useAction(async () => {
     await call('decks:rename', deck.id, name)
@@ -241,8 +263,8 @@ function DeckRow({
     setMode('view')
   })
   const del = useAction(async () => {
-    if (!cards) await call('decks:delete', deck.id, undefined)
-    else if (deleteMode === 'move') await call('decks:delete', deck.id, { mode: 'move', to: moveTo! })
+    if (!cards && !subdecks) await call('decks:delete', deck.id, undefined)
+    else if (deleteMode === 'move') await call('decks:delete', deck.id, ownCards > 0 ? { mode: 'move', to: moveTo! } : { mode: 'move' })
     else await call('decks:delete', deck.id, { mode: 'delete_cards' })
   })
   const open = (m: RowMode) => {
@@ -253,6 +275,8 @@ function DeckRow({
     setName(deck.name)
     setSubName('')
     setTarget(deck.parent_id)
+    setDeleteMode(canMove ? 'move' : 'delete_cards')
+    setMoveTo(null)
     setMode(m)
   }
   const cancel = () => open('view')
@@ -331,52 +355,68 @@ function DeckRow({
         <ErrorNotice error={move.error} />
 
         {mode === 'delete' &&
-          (hasSubdecks ? (
-            <div className="notice bad spread" role="alert">
-              <span>“{path}” has subdecks. Move or delete its subdecks first, then delete it.</span>
-              <button className="btn small" onClick={cancel}>
-                OK
-              </button>
-            </div>
-          ) : cards === 0 ? (
+          (cards === 0 && subdecks === 0 ? (
             <ConfirmPanel message={`Delete the empty deck “${path}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={cancel} />
           ) : (
             <ConfirmPanel
               message={
                 <>
-                  “{path}” has {cards} card{cards > 1 ? 's' : ''}. What should happen to {cards > 1 ? 'them' : 'it'}?
+                  {ownCards > 0 ? (
+                    <>
+                      “{path}” has {ownCards} card{ownCards > 1 ? 's' : ''}. What should happen to {ownCards > 1 ? 'them' : 'it'}?
+                    </>
+                  ) : (
+                    <>“{path}” has no cards of its own.</>
+                  )}
+                  {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath)}</>}
                 </>
               }
-              confirmLabel={deleteMode === 'move' ? 'Move and delete deck' : `Delete deck and ${cards} card${cards > 1 ? 's' : ''}`}
+              confirmLabel={
+                deleteMode === 'move'
+                  ? ownCards > 0
+                    ? 'Move and delete deck'
+                    : 'Move subdecks up and delete deck'
+                  : `Delete deck${subdecks ? ', subdecks' : ''} and ${cards} card${cards === 1 ? '' : 's'}`
+              }
               typeToConfirm={deleteMode === 'delete_cards' ? deck.name : undefined}
-              disabled={deleteMode === 'move' && !moveTo}
+              disabled={deleteMode === 'move' && ownCards > 0 && !moveTo}
               busy={del.busy}
               onConfirm={() => del.run()}
               onCancel={cancel}
             >
               <div className="col">
-                {otherDecks > 0 && (
-                  <div className="row">
+                {canMove &&
+                  (ownCards > 0 ? (
+                    <div className="row">
+                      <label className="inline">
+                        <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
+                        Move the cards to
+                      </label>
+                      <DeckPicker
+                        mode="single"
+                        value={moveTo}
+                        onChange={(id) => {
+                          setMoveTo(id)
+                          setDeleteMode('move')
+                        }}
+                        exclude={notTargets}
+                        placeholder="Choose a deck"
+                      />
+                      <span className="small">
+                        then delete the deck{subdecks ? ' and move its subdecks up a level' : ''} (default; history and schedules are kept)
+                      </span>
+                    </div>
+                  ) : (
                     <label className="inline">
                       <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
-                      Move the cards to
+                      Move the subdecks up a level, then delete the deck (default)
                     </label>
-                    <DeckPicker
-                      mode="single"
-                      value={moveTo}
-                      onChange={(id) => {
-                        setMoveTo(id)
-                        setDeleteMode('move')
-                      }}
-                      exclude={[deck.id]}
-                      placeholder="Choose a deck"
-                    />
-                    <span className="small">then delete the deck (default; history and schedules are kept)</span>
-                  </div>
-                )}
+                  ))}
                 <label className="inline">
                   <input type="radio" checked={deleteMode === 'delete_cards'} onChange={() => setDeleteMode('delete_cards')} />
-                  Delete the deck and its cards, including their marks, appeals and review history
+                  {subdecks
+                    ? 'Delete the deck, all its subdecks and their cards, including their marks, appeals and review history'
+                    : 'Delete the deck and its cards, including their marks, appeals and review history'}
                 </label>
               </div>
             </ConfirmPanel>

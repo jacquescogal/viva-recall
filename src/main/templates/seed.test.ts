@@ -124,8 +124,9 @@ describe('TemplateSeeder at startup', () => {
     first.ctx.start()
     const repo = first.ctx.repo
     const root = deckByPath(repo, ['Solar System'])!
-    for (const d of repo.listDecks().filter((d) => d.parent_id === root.id)) repo.deleteDeck(d.id, { mode: 'delete_cards' })
+    // The root has subdecks: one delete removes the whole tree and its cards.
     repo.deleteDeck(root.id, { mode: 'delete_cards' })
+    expect(repo.listCards()).toEqual([])
     expect(repo.listDecks()).toEqual([])
     first.close()
 

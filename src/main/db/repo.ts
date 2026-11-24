@@ -40,7 +40,8 @@ const bool = (v: unknown) => v === 1 || v === true
  */
 const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
 
-export type DeckDeleteMode = { mode: 'move'; to: string } | { mode: 'delete_cards' }
+/** `to` is required for `move` only when the deck has cards of its own. */
+export type DeckDeleteMode = { mode: 'move'; to?: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
   /** `parent` is the parent deck's path, or undefined for a top-level clash. */
@@ -151,26 +152,60 @@ export class Repo {
       return this.getDeck(deckId)!
     })
   }
+  /** A name for a deck moving under `parentId`: its own if free there, else "Name (2)", "Name (3)", … */
+  private freeDeckName(name: string, parentId: string | null, exceptId: string): string {
+    const taken = this.db.prepare("SELECT 1 FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(trim(?)) AND id IS NOT ?")
+    let n = name
+    for (let i = 2; taken.get(parentId ?? '', n, exceptId); i++) n = `${name} (${i})`
+    return n
+  }
   /**
-   * Deletes a deck. A deck with cards needs an explicit mode: move its cards to another deck
-   * (history and schedules untouched), or delete every card with its full history.
-   * A deck with subdecks can't be deleted until they are moved or deleted.
+   * Deletes a deck. A deck with cards or subdecks needs an explicit mode:
+   * - `move`: its own cards move to `to` (outside its subtree; history and schedules untouched), its direct
+   *   subdecks move up to its parent (renamed "Name (2)", … on a clash), then the deck is deleted.
+   *   `to` may be omitted when the deck has no cards of its own.
+   * - `delete_cards`: the deck, every subdeck at any depth and all their cards (with full history) are deleted.
+   * Runs in one transaction.
    */
   deleteDeck(deckId: string, opts?: DeckDeleteMode): void {
     this.tx(() => {
-      if (!this.getDeck(deckId)) throw new Error('No such deck')
-      if (this.db.prepare('SELECT 1 FROM decks WHERE parent_id = ? LIMIT 1').get(deckId)) {
-        throw new Error('This deck has subdecks: move or delete them first')
+      const deck = this.getDeck(deckId)
+      if (!deck) throw new Error('No such deck')
+      const children = this.db.prepare('SELECT * FROM decks WHERE parent_id = ? ORDER BY name COLLATE NOCASE').all(deckId) as Deck[]
+      const ownCards = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
+      if (!opts && children.length) throw new Error('This deck has subdecks: move its cards and lift its subdecks, or delete them with the deck')
+      if (!opts && ownCards.length) throw new Error('This deck has cards: move them to another deck or delete them with the deck')
+
+      if (opts?.mode === 'delete_cards') {
+        const subtree = this.descendants([deckId])
+        const placeholders = subtree.map(() => '?').join(',')
+        const cardIds = this.db.prepare(`SELECT id FROM cards WHERE deck_id IN (${placeholders})`).all(...subtree) as { id: string }[]
+        for (const c of cardIds) this.deleteCard(c.id)
+        // Deepest first, so no deck ever points at a parent that is already gone.
+        const byDepth = this.db
+          .prepare(
+            `WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM decks WHERE id = ?
+               UNION SELECT d.id, sub.depth + 1 FROM decks d JOIN sub ON d.parent_id = sub.id
+             ) SELECT id FROM sub GROUP BY id ORDER BY max(depth) DESC`
+          )
+          .all(deckId) as { id: string }[]
+        const del = this.db.prepare('DELETE FROM decks WHERE id = ?')
+        for (const d of byDepth) del.run(d.id)
+        return
       }
-      const cardIds = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
-      if (cardIds.length) {
-        if (opts?.mode === 'move') {
-          if (opts.to === deckId || !this.getDeck(opts.to)) throw new Error('Choose another existing deck to move the cards to')
+
+      if (opts?.mode === 'move') {
+        if (ownCards.length) {
+          if (!opts.to || !this.getDeck(opts.to)) throw new Error('Choose another existing deck to move the cards to')
+          if (this.descendants([deckId]).includes(opts.to)) throw new Error('Choose another deck, outside the one being deleted and its subdecks')
           this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE deck_id = ?').run(opts.to, now(), deckId)
-        } else if (opts?.mode === 'delete_cards') {
-          for (const c of cardIds) this.deleteCard(c)
-        } else {
-          throw new Error('This deck has cards: move them to another deck or delete them with the deck')
+        }
+        if (children.length) {
+          // Free the deleted deck's own name first, so a subdeck sharing it can take it under the parent.
+          this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(deckId, deckId)
+          const lift = this.db.prepare('UPDATE decks SET parent_id = ?, name = ? WHERE id = ?')
+          for (const c of children) lift.run(deck.parent_id, this.freeDeckName(c.name.trim(), deck.parent_id, c.id), c.id)
         }
       }
       this.db.prepare('DELETE FROM decks WHERE id = ?').run(deckId)

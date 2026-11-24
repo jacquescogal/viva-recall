@@ -61,9 +61,10 @@ export const CHANNELS = {
   // Target parent id, or null to move to the top level.
   'decks:move': z.tuple([id, id.nullable()]),
   'decks:rename': z.tuple([id, z.string().min(1)]),
+  // Move target is optional when the deck has no cards of its own (only its subdecks move up).
   'decks:delete': z.tuple([
     id,
-    z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id }), z.object({ mode: z.literal('delete_cards') })]).optional()
+    z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id.optional() }), z.object({ mode: z.literal('delete_cards') })]).optional()
   ]),
   'decks:stats': z.tuple([]),
 
