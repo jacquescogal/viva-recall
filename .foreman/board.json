@@ -1508,18 +1508,18 @@
         "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
         "Given the diff, then only files under openspec/ change and npm test still passes"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t018-split-long-requirements",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-018",
       "branch": "foreman/T-018",
-      "head": null,
+      "head": "5a36f2c1dcca2a1e21479640fbfc33031e5f0f1f",
       "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1539,6 +1539,16 @@
           "at": "2026-11-24T13:37Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }
