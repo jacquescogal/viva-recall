@@ -1208,7 +1208,7 @@
         "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
         "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
       ],
-      "state": "verifying",
+      "state": "resolving",
       "sprint": "S-002",
       "change": "t011-move-duplicate-ui",
       "followup_changes": [],
@@ -1221,7 +1221,7 @@
       "approved_head": null,
       "verify_iterations": 1,
       "review_rounds": 0,
-      "resolve_attempts": 0,
+      "resolve_attempts": 1,
       "reviews": [],
       "blocked_reason": null,
       "history": [
@@ -1249,6 +1249,21 @@
           "at": "2026-11-24T13:55Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "syncing_base",
+          "to": "resolving"
         }
       ]
     },
