@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery } from './deckTree'
+import type { Deck } from './types'
+
+const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '' })
+
+describe('deckTree', () => {
+  it('puts subdecks right after their parent, indented, siblings by name ignoring case', () => {
+    const decks = [deck('c', 'c'), deck('b', 'B', 'a'), deck('a', 'A'), deck('d', 'a2', 'a'), deck('e', 'E', 'b')]
+    expect(deckTree(decks).map((r) => [r.deck.id, r.depth, r.path])).toEqual([
+      ['a', 0, 'A'],
+      ['d', 1, 'A / a2'],
+      ['b', 1, 'A / B'],
+      ['e', 2, 'A / B / E'],
+      ['c', 0, 'c']
+    ])
+  })
+
+  it('treats decks with a missing parent or on a cycle as top-level', () => {
+    const decks = [deck('x', 'X', 'gone'), deck('p', 'P', 'q'), deck('q', 'Q', 'p'), deck('s', 'S', 's')]
+    const rows = deckTree(decks)
+    expect(rows).toHaveLength(4)
+    expect(rows.find((r) => r.deck.id === 'x')).toMatchObject({ depth: 0, path: 'X' })
+    expect(rows.find((r) => r.deck.id === 's')).toMatchObject({ depth: 0, path: 'S' })
+    expect(new Set(rows.map((r) => r.deck.id))).toEqual(new Set(['x', 'p', 'q', 's']))
+  })
+
+  it('deckPaths maps every id to its full path', () => {
+    const paths = deckPaths([deck('a', 'Solar System'), deck('b', 'Planets', 'a')])
+    expect(paths.get('b')).toBe('Solar System / Planets')
+    expect(paths.get('a')).toBe('Solar System')
+  })
+})
+
+describe('descendantIds', () => {
+  it('includes the deck and all its subdecks only', () => {
+    const decks = [deck('a', 'A'), deck('b', 'B', 'a'), deck('c', 'C', 'b'), deck('z', 'Z')]
+    expect(descendantIds(decks, 'a')).toEqual(new Set(['a', 'b', 'c']))
+    expect(descendantIds(decks, 'b')).toEqual(new Set(['b', 'c']))
+    expect(descendantIds(decks, 'z')).toEqual(new Set(['z']))
+  })
+})
+
+describe('matchesDeck', () => {
+  const rows = deckTree([deck('a', 'A'), deck('b', 'B', 'a'), deck('bio', 'Biology'), deck('cells', 'Cells', 'bio')])
+  const find = (q: string) => rows.filter((r) => matchesDeck(r, q)).map((r) => r.path)
+
+  it('finds a subdeck by its name or its full path, shown as the path', () => {
+    expect(find('a / b')).toEqual(['A / B'])
+    expect(find('b')).toEqual(['A / B', 'Biology'])
+    expect(find('A/B')).toEqual(['A / B'])
+  })
+
+  it('without "/" matches deck names only, ignoring case; an empty query matches everything', () => {
+    expect(find('BIO')).toEqual(['Biology'])
+    expect(find('biology/')).toEqual(['Biology / Cells'])
+    expect(find('  ')).toHaveLength(4)
+  })
+
+  it('normalises spaces around slashes', () => {
+    expect(normaliseDeckQuery('  A  /B ')).toBe('a / b')
+  })
+})
+
+describe('deckOptions', () => {
+  const rows = deckTree([deck('c', 'C'), deck('b', 'B', 'a'), deck('a', 'A')])
+
+  it('browsing shows the indented tree by name, in arrow-key order', () => {
+    expect(deckOptions(rows, '').map((o) => [o.label, o.indent])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 0]
+    ])
+    // Down arrow once from the first row highlights B, the subdeck under A.
+    expect(deckOptions(rows, '')[1].deck.id).toBe('b')
+  })
+
+  it('searching lists matches flat, labelled by full path', () => {
+    expect(deckOptions(rows, 'b').map((o) => [o.label, o.indent])).toEqual([['A / B', 0]])
+    expect(deckOptions(rows, 'a / b').map((o) => o.label)).toEqual(['A / B'])
+  })
+
+  it('drops excluded decks', () => {
+    expect(deckOptions(rows, '', new Set(['a', 'b'])).map((o) => o.label)).toEqual(['C'])
+  })
+})
+
+describe('canCreateTopLevel', () => {
+  const rows = deckTree([deck('s', 'Solar System'), deck('p', 'Planets', 's'), deck('bio', 'Biology')])
+
+  it('is hidden for blank text, a top-level name or a full path, ignoring case', () => {
+    expect(canCreateTopLevel(rows, '  ')).toBe(false)
+    expect(canCreateTopLevel(rows, ' biology ')).toBe(false)
+    expect(canCreateTopLevel(rows, 'solar system/planets')).toBe(false)
+  })
+
+  it('is offered for a new name, including one only used by a subdeck', () => {
+    expect(canCreateTopLevel(rows, 'Organic chem')).toBe(true)
+    expect(canCreateTopLevel(rows, 'planets')).toBe(true)
+  })
+})
