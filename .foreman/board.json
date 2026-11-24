@@ -978,18 +978,18 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-002",
       "change": "t008-mcq-study",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-008",
       "branch": "foreman/T-008",
-      "head": "330df51176fb9db03ffe24dc38d14e13820f1dec",
-      "base_synced_at": "09d72c366dba7bb8ef9ee69a2e151faae39179f9",
+      "head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
+      "base_synced_at": "0d80fbdf35d593cb44ae9429451619656c4af8e0",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [
@@ -1083,6 +1083,26 @@
           "from": "blocked",
           "to": "verifying",
           "note": "human chose: reset counters, re-verify and re-review after resolved T-014 merge"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ],
       "blocked_from": "resolving"
