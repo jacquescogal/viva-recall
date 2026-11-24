@@ -27,7 +27,7 @@ Multiple-choice cards can be written and edited (T-006, T-007) but are held out 
 ## Impact
 
 - `src/main/domain/mcq.ts` (new, pure marking rule reused later by exam mode), `src/main/services/study.ts`, `src/main/services/appeals.ts`, `src/main/db/repo.ts` (`dueCards` filter, nullable mark references), `src/main/db/migrations.ts` (migration 7 rebuilds `marks` with nullable `check_set_id` / `marker_profile_id`), `src/shared/types.ts` (`StudyItem.choices`, `MarkRow` nullable refs).
-- Renderer: `screens/Study.tsx`, `keys.ts`, and a small guard in `screens/CardDetail.tsx` (no Dispute / check version for multiple-choice marks).
+- Renderer: `screens/Study.tsx`, `keys.ts`, option styles in `styles.css`, and a small guard in `screens/CardDetail.tsx` (no Dispute / check version for multiple-choice marks).
 
 ## Assumptions
 

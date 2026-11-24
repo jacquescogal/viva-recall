@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyKey, moveIndex, RESULT_GUARD_MS } from './keys'
+import { choiceKey, classifyKey, moveIndex, RESULT_GUARD_MS } from './keys'
 
 const mac = { mac: true }
 const pc = { mac: false }
@@ -75,5 +75,31 @@ describe('moveIndex', () => {
   })
   it('handles an empty row', () => {
     expect(moveIndex(0, -1, 'right')).toBe(-1)
+  })
+})
+
+describe('choiceKey', () => {
+  it('digits 1..count pick the option at that displayed position', () => {
+    expect(choiceKey({ key: '1' }, 4)).toBe(0)
+    expect(choiceKey({ key: '2' }, 4)).toBe(1)
+    expect(choiceKey({ key: '8' }, 8)).toBe(7)
+  })
+
+  it('numbers beyond the option count, and other keys, choose nothing', () => {
+    expect(choiceKey({ key: '5' }, 3)).toBeNull()
+    expect(choiceKey({ key: '9' }, 8)).toBeNull()
+    expect(choiceKey({ key: '0' }, 8)).toBeNull()
+    expect(choiceKey({ key: 'a' }, 8)).toBeNull()
+    expect(choiceKey({ key: 'Enter' }, 8)).toBeNull()
+  })
+
+  it('ignores modified, held and composing presses', () => {
+    expect(choiceKey({ key: '1', ctrlKey: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', metaKey: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', altKey: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', shiftKey: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', repeat: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', isComposing: true }, 4)).toBeNull()
+    expect(choiceKey({ key: '1', keyCode: 229 }, 4)).toBeNull()
   })
 })

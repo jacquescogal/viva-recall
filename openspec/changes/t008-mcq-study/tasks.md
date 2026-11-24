@@ -13,5 +13,5 @@
 
 ## 3. Renderer
 
-- [ ] 3.1 Add `choiceKey` to `keys.ts`; verify keys tests (1..count, beyond count, modifiers, repeat, IME)
-- [ ] 3.2 Study screen: numbered option list, click/number to choose, Enter/Submit to submit, result highlighting the correct and wrong pick, no Dispute; card detail hides Dispute and check version for multiple-choice marks; verify with `npm run typecheck` and `npm test`
+- [x] 3.1 Add `choiceKey` to `keys.ts`; verify keys tests (1..count, beyond count, modifiers, repeat, IME)
+- [x] 3.2 Study screen: numbered option list, click/number to choose, Enter/Submit to submit, result highlighting the correct and wrong pick, no Dispute; card detail hides Dispute and check version for multiple-choice marks; verify with `npm run typecheck` and `npm test`
