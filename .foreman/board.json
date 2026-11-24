@@ -129,7 +129,7 @@
         "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
         "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
       ],
-      "state": "reverifying",
+      "state": "in_review",
       "sprint": "S-001",
       "change": "t001-deck-hierarchy",
       "followup_changes": [],
@@ -185,6 +185,11 @@
           "at": "2026-11-24T13:12Z",
           "from": "syncing_base",
           "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:13Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
