@@ -16,4 +16,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `openspec validate t011-move-duplicate-ui --strict`, `npm test` and `npm run typecheck`; all pass.
+- [x] 4.1 Run `openspec validate t011-move-duplicate-ui --strict`, `npm test` and `npm run typecheck`; all pass.
