@@ -407,21 +407,28 @@
         "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
         "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t003-parent-includes-subdecks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-003",
       "branch": "foreman/T-003",
-      "head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
-      "base_synced_at": "cc31a16822d4af78abaac4cbcd4be083a6a8ca3d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "34f1f25cf35ab975024c1fd18e0489ac3174d7a2",
+      "base_synced_at": "e3eb9cfdf2e1d4fe97025633e2d77fea239ade99",
+      "merge_commit": "52db3add20a9206aa5a65063c1b24e25f03351d2",
+      "approved": true,
+      "approved_head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-003-r1.md",
+          "verdict": "APPROVED",
+          "head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
+          "at": "2026-11-24T13:54Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -468,6 +475,26 @@
           "at": "2026-11-24T13:52Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -1313,7 +1340,7 @@
       "id": "T-014",
       "requirement": "R-005",
       "title": "Deck state model and filtering rules",
-      "description": "Migration 7 adds decks.state ('active' | 'inactive' | 'archived', default 'active') and an API to set it. effectiveState takes the strictest of the deck's ancestors. An empty selection meaning 'all decks' in study, due counts, stats and the Library resolves to effectively active decks only. Explicitly chosen inactive decks are allowed. Effectively archived decks are excluded from study, and listDecks omits them unless includeArchived is set.",
+      "description": "Migration 7 adds decks.state ('active' | 'inactive' | 'archived', default 'active') and an API to set it. effectiveState takes the strictest of the deck's ancestors. An empty selection meaning 'all decks' in study, due counts, stats and the Library resolves to effectively active decks only. Explicitly chosen inactive decks are allowed. Effectively archived decks are excluded from study, and listDecks omits them unless includeArchived is set. [From T-003 review: subdeck expansion exists in two places (Repo.descendants in main, descendantIds in src/shared/deckTree.ts used by the Library) \u2014 apply state rules in both or move the Library's expansion into main; 'all decks' is decided in Study.tsx:54 (sends every deck id) \u2014 let main interpret an empty selection or filter there; decide whether selecting an active parent includes inactive/archived subdecks (spec says effective state = strictest ancestor, so archived subdecks are excluded). Also: label StudyStats forecast breakdown rows with full deck paths (StudyStats.tsx:141).]",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
