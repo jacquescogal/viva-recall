@@ -129,18 +129,18 @@
         "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
         "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-001",
-      "change": null,
+      "change": "t001-deck-hierarchy",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-001",
+      "branch": "foreman/T-001",
+      "head": "bf6765bf5cb43da670d5e570c8ac156f49c6988d",
+      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -155,6 +155,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -388,18 +403,18 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-001",
-      "change": null,
+      "change": "t006-mcq-card-type",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
+      "branch": "foreman/T-006",
+      "head": "77c538c08bbe39d602848261c8a15524383c86c8",
+      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -414,6 +429,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -892,14 +922,14 @@
         "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
         "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-001",
-      "change": null,
+      "change": "t016-solar-system-content",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-016",
+      "branch": "foreman/T-016",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -918,6 +948,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
