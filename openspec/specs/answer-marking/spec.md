@@ -44,19 +44,24 @@ Code SHALL decide the verdict as follows:
 2. `is_attempt` is `no` → `wrong` ("no real attempt")
 3. any misconception `yes` → `wrong`, with that misconception's `why_wrong`
 4. rule met → `correct`
-5. at least one key point passed → `wrong`, subtype `incomplete`, listing the groups that did not pass
-6. any off-target check `yes` → `wrong` ("answers a different question")
-7. otherwise → `wrong` ("none of the key points")
-
-When any check other than `talks_to_marker` is `unsure`, code SHALL apply steps 2–7 with every combination of yes/no for the unsure checks. If every combination gives the same verdict, that verdict SHALL stand. Otherwise the verdict SHALL be `unsure`, and the reason SHALL name the unsure checks that decide it.
+5. otherwise, as described in "Verdict when the rule is not met"
 
 #### Scenario: Correct but with a misconception
 - **WHEN** every key point passes and misconception mc1 is `yes`
 - **THEN** the verdict is `wrong` with mc1's `why_wrong`
 
+### Requirement: Verdict when the rule is not met
+When steps 1–4 of the verdict logic give no verdict, code SHALL continue in this order:
+5. at least one key point passed → `wrong`, subtype `incomplete`, listing the groups that did not pass
+6. any off-target check `yes` → `wrong` ("answers a different question")
+7. otherwise → `wrong` ("none of the key points")
+
 #### Scenario: Incomplete
 - **WHEN** two of three required groups pass and no misconception fires
 - **THEN** the verdict is `wrong`, subtype `incomplete`, with the missing group's key points shown as feedback
+
+### Requirement: Unsure checks in the verdict
+When any check other than `talks_to_marker` is `unsure`, code SHALL apply steps 2–7 of the verdict logic with every combination of yes/no for the unsure checks. If every combination gives the same verdict, that verdict SHALL stand. Otherwise the verdict SHALL be `unsure`, and the reason SHALL name the unsure checks that decide it.
 
 #### Scenario: Unsure check that cannot change the verdict
 - **WHEN** an off-target answer passes no key points and `is_attempt` is `unsure`
