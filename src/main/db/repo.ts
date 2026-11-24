@@ -34,6 +34,12 @@ const now = () => new Date().toISOString()
 const id = () => randomUUID()
 const bool = (v: unknown) => v === 1 || v === true
 
+/**
+ * Card columns a duplicate copies from its source: everything describing the card itself.
+ * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
+ */
+const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
+
 export type DeckDeleteMode = { mode: 'move'; to: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
@@ -278,6 +284,62 @@ export class Repo {
   }
   setActiveCheckSet(cardId: string, checkSetId: string): void {
     this.db.prepare('UPDATE cards SET active_check_set_id = ?, updated_at = ? WHERE id = ?').run(checkSetId, now(), cardId)
+  }
+  /**
+   * Moves cards to another deck in one transaction. History hangs off the card id, so check versions,
+   * marks, appeals, bank, review log and schedule move with it (as when a deck is deleted with `move`).
+   * A missing deck or card fails the whole move.
+   */
+  moveCards(cardIds: string[], deckId: string): void {
+    this.tx(() => {
+      if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
+      const ids = [...new Set(cardIds)]
+      if (ids.some((c) => !this.getCard(c))) throw new Error('Some of these cards no longer exist')
+      const upd = this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE id = ?')
+      const t = now()
+      for (const c of ids) upd.run(deckId, t, c)
+    })
+  }
+  /**
+   * Copies a card into a deck: its content columns, its active check set as version 1 (with markability),
+   * and its bank entries. No marks, appeals, repairs, review log or schedule are copied.
+   * A card still queued or generating is copied as queued; a multiple-choice card is always copied as ready.
+   */
+  duplicateCard(cardId: string, deckId: string): Card {
+    return this.tx(() => {
+      const src = this.getCard(cardId)
+      if (!src) throw new Error('card not found')
+      if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
+      const t = now()
+      const newId = id()
+      const cols = CARD_COPY_COLUMNS.join(', ')
+      this.db
+        .prepare(
+          `INSERT INTO cards (id, deck_id, ${cols}, created_at, updated_at)
+           SELECT ?, ?, ${cols}, ?, ? FROM cards WHERE id = ?`
+        )
+        .run(newId, deckId, t, t, cardId)
+      // Multiple-choice cards have no generation step, so their copies are always ready.
+      this.db.prepare("UPDATE cards SET status = 'ready', status_reason = NULL WHERE id = ? AND kind = 'mcq'").run(newId)
+      this.db.prepare("UPDATE cards SET status = 'queued' WHERE id = ? AND status = 'generating'").run(newId)
+      if (src.active_check_set_id) {
+        const csId = id()
+        this.db
+          .prepare(
+            `INSERT INTO check_sets (id, card_id, parent_id, version, author, fix_type, prompt_version, json,
+               markability_passed, markability_json, saved_anyway, created_at)
+             SELECT ?, ?, NULL, 1, author, fix_type, prompt_version, json,
+               markability_passed, markability_json, saved_anyway, ? FROM check_sets WHERE id = ?`
+          )
+          .run(csId, newId, t, src.active_check_set_id)
+        this.db.prepare('UPDATE cards SET active_check_set_id = ? WHERE id = ?').run(csId, newId)
+      }
+      const bank = this.db.prepare(
+        'INSERT INTO bank_entries (id, card_id, answer, expected_verdict, source, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      )
+      for (const e of this.listBank(cardId)) bank.run(id(), newId, e.answer, e.expected_verdict, e.source, e.created_at)
+      return this.getCard(newId)!
+    })
   }
   deleteCard(cardId: string): void {
     this.tx(() => {

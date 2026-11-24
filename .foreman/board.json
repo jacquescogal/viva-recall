@@ -344,21 +344,28 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-001",
       "change": "t004-deck-tree-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
       "branch": "foreman/T-004",
-      "head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
-      "base_synced_at": "21b09b34aa036ea68519d9d9db85d6388e0c4873",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "138587010ebb15e5f7654562eccd7204aea3b5ec",
+      "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
+      "merge_commit": "c1e2f4eedd0daeca12474acca7c5ecb48b681027",
+      "approved": true,
+      "approved_head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-004-r1.md",
+          "verdict": "APPROVED",
+          "head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+          "at": "2026-11-24T13:26Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -405,6 +412,26 @@
           "at": "2026-11-24T13:24Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -802,21 +829,28 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-001",
       "change": "t010-move-duplicate-cards",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
       "branch": "foreman/T-010",
-      "head": "180219d1c22ffa80ef881608116a0cabffc3730f",
-      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "head": "86ea89301bd630a848701882b474aa3715eb3c29",
+      "base_synced_at": "365a711ba63780f8fdb4961f8d219069f24b63ef",
+      "merge_commit": "e4a6d27d643ee0a0016c1317aaed494e95913c83",
+      "approved": true,
+      "approved_head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-010-r1.md",
+          "verdict": "APPROVED",
+          "head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+          "at": "2026-11-24T13:29Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -838,6 +872,51 @@
           "at": "2026-11-24T13:24Z",
           "from": "proposing",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -845,7 +924,7 @@
       "id": "T-011",
       "requirement": "R-003",
       "title": "Move and duplicate actions in Library and CardDetail",
-      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card.",
+      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card. [From T-010 review: reword duplicateCard's 'card not found' error to a user-facing sentence; optionally lighten moveCards' per-id existence check and add a move-to-own-deck test.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -1224,18 +1303,18 @@
         "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
         "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-001",
-      "change": null,
+      "change": "t017-seed-solar-system",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-017",
+      "branch": "foreman/T-017",
+      "head": "cae0e13601d10342131d4df48104cf012f29a81c",
+      "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1250,6 +1329,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:25Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }

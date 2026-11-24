@@ -1,5 +1,9 @@
 import Database from 'better-sqlite3'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { Scheduler } from '../domain/scheduler'
+import { CardService } from '../services/cards'
+import type { GenerationQueue } from '../services/generation'
+import type { MarkingService } from '../services/marking'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { migrate } from './connection'
 import { MIGRATIONS } from './migrations'
@@ -241,5 +245,169 @@ describe('nested decks', () => {
     expect(v4.listCards('bio').map((c) => c.question).sort()).toEqual(['q1', 'q2'])
     expect(() => v4.createDeck('biology')).toThrow('A deck named “Biology” already exists')
     expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'decks_name_unique'").get()).toBeUndefined()
+  })
+})
+
+describe('moving and duplicating cards', () => {
+  function setup() {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const enqueue = vi.fn((cardId: string) => repo.setCardStatus(cardId, 'queued'))
+    const changes: (string | null)[] = []
+    const cards = new CardService(
+      repo,
+      { enqueue } as unknown as GenerationQueue,
+      {} as MarkingService,
+      scheduler,
+      (id) => changes.push(id)
+    )
+    const profile = repo.saveMarkerProfile('jev', 'fake-1', {
+      mode: 'check', borderline: [], t_yes: 0.7, t_no: 0.3, agreement: 1, balanced_agreement: 1, by_verdict: {}, unsure_rate: 0, total: 1, disagreements: [], low_agreement: false
+    } as never)
+    const chem = repo.createDeck('Chemistry')
+    const bio = repo.createDeck('Biology')
+    return { repo, scheduler, cards, enqueue, changes, profile, chem, bio }
+  }
+
+  /** A ready card with two check versions, 4 bank entries, a mark, an appeal and two reviews. */
+  function historyCard(s: ReturnType<typeof setup>, deckId: string, q = 'q') {
+    const { repo, scheduler, profile } = s
+    const card = repo.createCard(deckId, q, 'a', { status: 'ready' })
+    const v1 = repo.insertCheckSet({ card_id: card.id, parent_id: null, author: 'generator', prompt_version: 'p1', json: sampleCheckSet() })
+    const v2 = repo.insertCheckSet({ card_id: card.id, parent_id: v1.id, author: 'user', fix_type: 'paraphrase_rejected', json: { ...sampleCheckSet(), off_target: [] }, saved_anyway: true })
+    repo.setMarkability(v2.id, true, { passed: true, entries: [] })
+    repo.setActiveCheckSet(card.id, v2.id)
+    repo.addBankEntry(card.id, 'seed ok', 'correct', 'seeded')
+    repo.addBankEntry(card.id, 'seed bad', 'wrong', 'seeded')
+    repo.addBankEntry(card.id, 'mine', 'correct', 'user')
+    repo.addBankEntry(card.id, 'appealed', 'wrong', 'appeal')
+    scheduler.ensureScheduled(card.id, new Date('2026-01-01T00:00:00Z'))
+    const mark = repo.insertMark({ card_id: card.id, check_set_id: v2.id, marker_profile_id: profile.id, learner_answer: 'x', results: {}, verdict: 'wrong', subtype: null as never, reason: 'r' })
+    repo.createAppeal(mark.id, v2.id)
+    scheduler.apply(card.id, 1, 'auto', mark.id, new Date('2026-01-02T00:00:00Z'))
+    scheduler.apply(card.id, 3, 'manual', null, new Date('2026-01-03T00:00:00Z'))
+    return repo.getCard(card.id)!
+  }
+
+  const snapshot = (repo: ReturnType<typeof memoryRepo>, cardId: string) => ({
+    fsrs: repo.getFsrsState(cardId),
+    log: repo.listReviewLog(cardId, true),
+    versions: repo.listCheckSets(cardId),
+    active: repo.getCard(cardId)!.active_check_set_id,
+    marks: repo.listMarks(cardId),
+    appeals: repo.listAppealsForCard(cardId),
+    bank: repo.listBank(cardId)
+  })
+
+  it('moves 3 cards with review history to another deck, keeping schedule, log and check versions', () => {
+    const s = setup()
+    const ids = ['q1', 'q2', 'q3'].map((q) => historyCard(s, s.chem.id, q).id)
+    const before = ids.map((c) => snapshot(s.repo, c))
+    s.cards.move(ids, s.bio.id)
+    expect(s.repo.listCards(s.bio.id).map((c) => c.id).sort()).toEqual([...ids].sort())
+    expect(s.repo.listCards(s.chem.id)).toHaveLength(0)
+    expect(ids.map((c) => snapshot(s.repo, c))).toEqual(before)
+    expect(before[0].log).toHaveLength(2)
+    expect(s.changes).toContain(null)
+  })
+
+  it('a move to a nonexistent deck fails and no card changes', () => {
+    const s = setup()
+    const ids = ['q1', 'q2'].map((q) => historyCard(s, s.chem.id, q).id)
+    const before = ids.map((c) => s.repo.getCard(c))
+    expect(() => s.cards.move(ids, 'no-such-deck')).toThrow(/no longer exists/)
+    expect(ids.map((c) => s.repo.getCard(c))).toEqual(before)
+  })
+
+  it('a move naming a deleted card fails and moves none of the others', () => {
+    const s = setup()
+    const a = historyCard(s, s.chem.id)
+    expect(() => s.repo.moveCards([a.id, 'gone'], s.bio.id)).toThrow(/no longer exist/)
+    expect(s.repo.getCard(a.id)!.deck_id).toBe(s.chem.id)
+  })
+
+  it('duplicates a ready card with its active checks and bank, due now, without marks or log', () => {
+    const s = setup()
+    const src = historyCard(s, s.chem.id)
+    s.repo.setManualMarking(src.id, true)
+    const srcBefore = snapshot(s.repo, src.id)
+    const t0 = Date.now()
+    const copy = s.cards.duplicate(src.id, s.bio.id)
+    const t1 = Date.now()
+
+    expect(copy.id).not.toBe(src.id)
+    expect(copy).toMatchObject({ deck_id: s.bio.id, question: src.question, answer: src.answer, status: 'ready', manual_marking: true })
+    const versions = s.repo.listCheckSets(copy.id)
+    expect(versions).toHaveLength(1)
+    const active = s.repo.activeCheckSet(copy.id)!
+    const srcActive = s.repo.activeCheckSet(src.id)!
+    expect(active.version).toBe(1)
+    expect(active.parent_id).toBeNull()
+    const pick = (r: typeof active) => ({ json: r.json, author: r.author, fix_type: r.fix_type, prompt_version: r.prompt_version, markability_passed: r.markability_passed, markability: r.markability, saved_anyway: r.saved_anyway })
+    expect(pick(active)).toEqual(pick(srcActive))
+
+    const bank = s.repo.listBank(copy.id)
+    expect(bank).toHaveLength(4)
+    expect(bank.map(({ answer, expected_verdict, source }) => ({ answer, expected_verdict, source }))).toEqual(
+      s.repo.listBank(src.id).map(({ answer, expected_verdict, source }) => ({ answer, expected_verdict, source }))
+    )
+
+    const due = Date.parse(s.repo.getFsrsState(copy.id)!.due_at)
+    expect(due).toBeGreaterThanOrEqual(t0 - 1000)
+    expect(due).toBeLessThanOrEqual(t1)
+    expect((s.repo.getFsrsState(copy.id)!.state as { reps: number }).reps).toBe(0)
+    expect(s.repo.dueCards([s.bio.id], new Date().toISOString()).map((d) => d.card.id)).toEqual([copy.id])
+    expect(s.repo.listMarks(copy.id)).toEqual([])
+    expect(s.repo.listReviewLog(copy.id, true)).toEqual([])
+    expect(s.repo.listAppealsForCard(copy.id)).toEqual([])
+    expect(s.repo.openRepairSession(copy.id)).toBeUndefined()
+
+    expect(snapshot(s.repo, src.id)).toEqual(srcBefore)
+    expect(s.repo.getCard(src.id)!.deck_id).toBe(s.chem.id)
+    expect(s.enqueue).not.toHaveBeenCalled()
+    expect(s.changes).toContain(copy.id)
+  })
+
+  it('copies status and reason of a card that needs attention, without a schedule if it had none', () => {
+    const s = setup()
+    const src = s.repo.createCard(s.chem.id, 'q', 'a', { status: 'needs_attention' })
+    s.repo.setCardStatus(src.id, 'needs_attention', 'A correct answer worded differently failed check kp2')
+    const copy = s.cards.duplicate(src.id, s.chem.id)
+    expect(copy).toMatchObject({ status: 'needs_attention', status_reason: 'A correct answer worded differently failed check kp2', active_check_set_id: null })
+    expect(s.repo.getFsrsState(copy.id)).toBeUndefined()
+  })
+
+  it('a card still generating is copied as queued and joins the generation queue', () => {
+    const s = setup()
+    const src = s.repo.createCard(s.chem.id, 'q', 'a', { status: 'generating' })
+    const copy = s.cards.duplicate(src.id, s.bio.id)
+    expect(copy.status).toBe('queued')
+    expect(s.enqueue).toHaveBeenCalledWith(copy.id)
+    expect(s.repo.getCard(src.id)!.status).toBe('generating')
+  })
+
+  it('duplicates a multiple-choice card as ready with its options and a fresh schedule, never queued', () => {
+    const s = setup()
+    const mcq = { options: ['Mars', 'Venus', 'Jupiter'], correct: 2 }
+    const src = s.repo.createMcqCard(s.chem.id, 'Largest planet?', mcq)
+    s.scheduler.ensureScheduled(src.id, new Date('2026-01-01T00:00:00Z'))
+    s.scheduler.apply(src.id, 3, 'manual', null, new Date('2026-01-02T00:00:00Z'))
+    const t0 = Date.now()
+    const copy = s.cards.duplicate(src.id, s.bio.id)
+    expect(copy).toMatchObject({ deck_id: s.bio.id, kind: 'mcq', mcq, question: 'Largest planet?', answer: src.answer, status: 'ready' })
+    expect(s.enqueue).not.toHaveBeenCalled()
+    const f = s.repo.getFsrsState(copy.id)!
+    expect(Date.parse(f.due_at)).toBeGreaterThanOrEqual(t0 - 1000)
+    expect((f.state as { reps: number }).reps).toBe(0)
+    expect(s.repo.listReviewLog(copy.id, true)).toEqual([])
+    expect(s.repo.getCard(src.id)!.mcq).toEqual(mcq)
+  })
+
+  it('duplicating into a nonexistent deck fails and creates nothing', () => {
+    const s = setup()
+    const src = historyCard(s, s.chem.id)
+    expect(() => s.cards.duplicate(src.id, 'no-such-deck')).toThrow(/no longer exists/)
+    expect(s.repo.listCards()).toHaveLength(1)
+    expect(() => s.cards.duplicate('gone', s.bio.id)).toThrow(/not found/)
   })
 })

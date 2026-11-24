@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { deckPaths, deckTree, descendantIds } from '@shared/deckTree'
 import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
@@ -59,7 +60,7 @@ export function LibraryScreen({
   const { decks } = useDecks()
   const [panel, setPanel] = useState<'none' | 'import' | 'manage'>('none')
   const toggle = (p: 'import' | 'manage') => setPanel(panel === p ? 'none' : p)
-  const deckNames = new Map((decks ?? []).map((d) => [d.id, d.name]))
+  const deckNames = useMemo(() => deckPaths(decks ?? []), [decks])
   const set = (patch: Partial<LibraryFilters>) => setFilters({ ...filters, ...patch })
 
   const all = cards.data ?? []
@@ -172,24 +173,57 @@ export function LibraryScreen({
 
 function ManageDecks() {
   const { decks, stats } = useDecks()
+  const rows = useMemo(() => deckTree(decks ?? []), [decks])
+  const parents = useMemo(() => new Set((decks ?? []).map((d) => d.parent_id).filter(Boolean)), [decks])
   return (
     <Panel title="Manage decks">
       {decks && decks.length === 0 && <p className="muted">No decks yet. Create one from the deck picker below or on Write cards.</p>}
       <table>
         <tbody>
-          {decks?.map((d) => (
-            <DeckRow key={d.id} deck={d} stats={stats[d.id]} others={decks.filter((x) => x.id !== d.id)} />
-          ))}
+          {decks &&
+            rows.map((r) => (
+              <DeckRow
+                key={r.deck.id}
+                deck={r.deck}
+                depth={r.depth}
+                path={r.path}
+                stats={stats[r.deck.id]}
+                hasSubdecks={parents.has(r.deck.id)}
+                otherDecks={decks.length - 1}
+                // A deck can't move into itself or any of its subdecks.
+                notTargets={[...descendantIds(decks, r.deck.id)]}
+              />
+            ))}
         </tbody>
       </table>
     </Panel>
   )
 }
 
-function DeckRow({ deck, stats, others }: { deck: Deck; stats?: { cards: number; due: number }; others: Deck[] }) {
-  const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view')
+type RowMode = 'view' | 'rename' | 'subdeck' | 'move' | 'delete'
+
+function DeckRow({
+  deck,
+  depth,
+  path,
+  stats,
+  hasSubdecks,
+  otherDecks,
+  notTargets
+}: {
+  deck: Deck
+  depth: number
+  path: string
+  stats?: { cards: number; due: number }
+  hasSubdecks: boolean
+  otherDecks: number
+  notTargets: string[]
+}) {
+  const [mode, setMode] = useState<RowMode>('view')
   const [name, setName] = useState(deck.name)
-  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(others.length ? 'move' : 'delete_cards')
+  const [subName, setSubName] = useState('')
+  const [target, setTarget] = useState<string | null>(deck.parent_id)
+  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(otherDecks ? 'move' : 'delete_cards')
   const [moveTo, setMoveTo] = useState<string | null>(null)
   const cards = stats?.cards ?? 0
 
@@ -197,51 +231,120 @@ function DeckRow({ deck, stats, others }: { deck: Deck; stats?: { cards: number;
     await call('decks:rename', deck.id, name)
     setMode('view')
   })
+  const addSubdeck = useAction(async () => {
+    await call('decks:create', subName.trim(), deck.id)
+    setSubName('')
+    setMode('view')
+  })
+  const move = useAction(async () => {
+    await call('decks:move', deck.id, target)
+    setMode('view')
+  })
   const del = useAction(async () => {
     if (!cards) await call('decks:delete', deck.id, undefined)
     else if (deleteMode === 'move') await call('decks:delete', deck.id, { mode: 'move', to: moveTo! })
     else await call('decks:delete', deck.id, { mode: 'delete_cards' })
   })
+  const open = (m: RowMode) => {
+    rename.setError(undefined)
+    addSubdeck.setError(undefined)
+    move.setError(undefined)
+    del.setError(undefined)
+    setName(deck.name)
+    setSubName('')
+    setTarget(deck.parent_id)
+    setMode(m)
+  }
+  const cancel = () => open('view')
 
   return (
     <tr>
       <td>
-        {mode === 'rename' ? (
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (name.trim()) rename.run()
-            }}
-          >
-            <input className="grow" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-            <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
-              Save
-            </button>
-            <button
-              className="btn small"
-              type="button"
-              onClick={() => {
-                setMode('view')
-                setName(deck.name)
-                rename.setError(undefined)
+        <div className="deck-tree-name" style={{ '--depth': depth } as React.CSSProperties}>
+          {depth > 0 && (
+            <span className="twig" aria-hidden>
+              └
+            </span>
+          )}
+          {mode === 'rename' ? (
+            <form
+              className="row grow"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (name.trim()) rename.run()
               }}
             >
+              <input className="grow" value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-label={`New name for ${path}`} />
+              <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
+                Save
+              </button>
+              <button className="btn small" type="button" onClick={cancel}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <b title={path}>{deck.name}</b>
+          )}
+        </div>
+        <ErrorNotice error={rename.error} />
+
+        {mode === 'subdeck' && (
+          <form
+            className="row"
+            style={{ marginTop: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (subName.trim()) addSubdeck.run()
+            }}
+          >
+            <span className="small">New subdeck in “{path}”:</span>
+            <input className="grow" value={subName} onChange={(e) => setSubName(e.target.value)} autoFocus placeholder="Subdeck name" aria-label={`New subdeck name in ${path}`} />
+            <button className="btn small primary" type="submit" disabled={addSubdeck.busy || !subName.trim()}>
+              Create
+            </button>
+            <button className="btn small" type="button" onClick={cancel}>
               Cancel
             </button>
           </form>
-        ) : (
-          <b>{deck.name}</b>
         )}
-        <ErrorNotice error={rename.error} />
+        <ErrorNotice error={addSubdeck.error} />
+
+        {mode === 'move' && (
+          <form
+            className="row"
+            style={{ marginTop: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (target !== deck.parent_id) move.run()
+            }}
+          >
+            <span className="small">Move “{path}” to</span>
+            <DeckPicker mode="single" topLevel value={target} onChange={setTarget} exclude={notTargets} />
+            <button className="btn small primary" type="submit" disabled={move.busy || target === deck.parent_id}>
+              Move
+            </button>
+            <button className="btn small" type="button" onClick={cancel}>
+              Cancel
+            </button>
+          </form>
+        )}
+        <ErrorNotice error={move.error} />
+
         {mode === 'delete' &&
-          (cards === 0 ? (
-            <ConfirmPanel message={`Delete the empty deck “${deck.name}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={() => setMode('view')} />
+          (hasSubdecks ? (
+            <div className="notice bad spread" role="alert">
+              <span>“{path}” has subdecks. Move or delete its subdecks first, then delete it.</span>
+              <button className="btn small" onClick={cancel}>
+                OK
+              </button>
+            </div>
+          ) : cards === 0 ? (
+            <ConfirmPanel message={`Delete the empty deck “${path}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={cancel} />
           ) : (
             <ConfirmPanel
               message={
                 <>
-                  “{deck.name}” has {cards} card{cards > 1 ? 's' : ''}. What should happen to {cards > 1 ? 'them' : 'it'}?
+                  “{path}” has {cards} card{cards > 1 ? 's' : ''}. What should happen to {cards > 1 ? 'them' : 'it'}?
                 </>
               }
               confirmLabel={deleteMode === 'move' ? 'Move and delete deck' : `Delete deck and ${cards} card${cards > 1 ? 's' : ''}`}
@@ -249,10 +352,10 @@ function DeckRow({ deck, stats, others }: { deck: Deck; stats?: { cards: number;
               disabled={deleteMode === 'move' && !moveTo}
               busy={del.busy}
               onConfirm={() => del.run()}
-              onCancel={() => setMode('view')}
+              onCancel={cancel}
             >
               <div className="col">
-                {others.length > 0 && (
+                {otherDecks > 0 && (
                   <div className="row">
                     <label className="inline">
                       <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
@@ -284,13 +387,19 @@ function DeckRow({ deck, stats, others }: { deck: Deck; stats?: { cards: number;
         {cards} card{cards === 1 ? '' : 's'}
         {stats?.due ? ` · ${stats.due} due` : ''}
       </td>
-      <td style={{ width: 160, textAlign: 'right' }}>
+      <td style={{ width: 280, textAlign: 'right' }}>
         {mode === 'view' && (
-          <span className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn small" onClick={() => setMode('rename')}>
+          <span className="row deck-actions">
+            <button className="btn small" onClick={() => open('rename')}>
               Rename
             </button>
-            <button className="btn small danger" onClick={() => setMode('delete')}>
+            <button className="btn small" onClick={() => open('subdeck')}>
+              New subdeck
+            </button>
+            <button className="btn small" onClick={() => open('move')}>
+              Move to…
+            </button>
+            <button className="btn small danger" onClick={() => open('delete')}>
               Delete
             </button>
           </span>
