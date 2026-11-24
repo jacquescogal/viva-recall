@@ -77,7 +77,7 @@ A card in `needs_attention` SHALL show a `!` indicator and its reason wherever i
 - **THEN** the card returns to `queued`, and the new checks are saved as a new check version
 
 ### Requirement: Manual marking toggle
-The system SHALL let the user switch any card to manual marking. A manual card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn manual marking off. If the card's current checks have not passed the markability test, turning manual marking off SHALL run that test again.
+The system SHALL let the user switch any free-text card to manual marking. A manual card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn manual marking off. If the card's current checks have not passed the markability test, turning manual marking off SHALL run that test again. Card detail SHALL NOT offer the toggle for multiple-choice cards.
 
 #### Scenario: Resolve by manual marking
 - **WHEN** the user turns on manual marking for a needs-attention card
@@ -86,6 +86,10 @@ The system SHALL let the user switch any card to manual marking. A manual card S
 #### Scenario: Switch back to auto marking
 - **WHEN** the user turns manual marking off on a card whose checks never passed the markability test
 - **THEN** the markability test runs, and the card becomes `ready` or `needs_attention` from the result
+
+#### Scenario: No toggle for multiple-choice cards
+- **WHEN** the user opens a multiple-choice card in Card detail
+- **THEN** no Manual marking toggle is shown
 
 ### Requirement: Editing a ready card's question or answer
 Editing the question or answer of a `ready` card SHALL require regenerating checks, and SHALL keep the card's FSRS schedule unless the user chooses to reset it.
