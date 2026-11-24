@@ -380,14 +380,14 @@
         "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
         "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-002",
-      "change": null,
+      "change": "t003-parent-includes-subdecks",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-003",
+      "branch": "foreman/T-003",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "4986db05bf4edffc2eb478b7eb3f88be926c2d69",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -406,6 +406,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -889,14 +894,14 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-002",
-      "change": null,
+      "change": "t008-mcq-study",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-008",
+      "branch": "foreman/T-008",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "4986db05bf4edffc2eb478b7eb3f88be926c2d69",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -915,6 +920,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
