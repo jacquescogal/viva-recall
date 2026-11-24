@@ -328,11 +328,10 @@ export class Repo {
   moveCards(cardIds: string[], deckId: string): void {
     this.tx(() => {
       if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
-      const ids = [...new Set(cardIds)]
-      if (ids.some((c) => !this.getCard(c))) throw new Error('Some of these cards no longer exist')
       const upd = this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE id = ?')
       const t = now()
-      for (const c of ids) upd.run(deckId, t, c)
+      // An update that touches no row names a missing card; throwing rolls back the ones already moved.
+      for (const c of new Set(cardIds)) if (upd.run(deckId, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
     })
   }
   /**
@@ -343,7 +342,7 @@ export class Repo {
   duplicateCard(cardId: string, deckId: string): Card {
     return this.tx(() => {
       const src = this.getCard(cardId)
-      if (!src) throw new Error('card not found')
+      if (!src) throw new Error('This card no longer exists, so it can’t be duplicated')
       if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
       const t = now()
       const newId = id()
