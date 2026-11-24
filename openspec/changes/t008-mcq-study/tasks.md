@@ -2,7 +2,7 @@
 
 ## 1. Storage and queue
 
-- [x] 1.1 Add migration 7 rebuilding `marks` with nullable `check_set_id`/`marker_profile_id`, update `MarkRow`/`insertMark` types; verify with a migration test that existing marks and their log/appeal links survive and NULL refs are accepted
+- [x] 1.1 Add migration 10 rebuilding `marks` with nullable `check_set_id`/`marker_profile_id`, update `MarkRow`/`insertMark` types; verify with a migration test that existing marks and their log/appeal links survive and NULL refs are accepted
 - [x] 1.2 Lift the `kind = 'free'` filter in `Repo.dueCards`; verify with a test that `dueCards`, `deckStats` due counts and `readySchedules` agree for a deck with free and multiple-choice cards
 
 ## 2. Marking rule and study service

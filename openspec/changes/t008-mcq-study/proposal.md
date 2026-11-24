@@ -26,12 +26,12 @@ Multiple-choice cards can be written and edited (T-006, T-007) but are held out 
 
 ## Impact
 
-- `src/main/domain/mcq.ts` (new, pure marking rule reused later by exam mode), `src/main/services/study.ts`, `src/main/services/appeals.ts`, `src/main/db/repo.ts` (`dueCards` filter, nullable mark references), `src/main/db/migrations.ts` (migration 7 rebuilds `marks` with nullable `check_set_id` / `marker_profile_id`), `src/shared/types.ts` (`StudyItem.choices`, `MarkRow` nullable refs).
+- `src/main/domain/mcq.ts` (new, pure marking rule reused later by exam mode), `src/main/services/study.ts`, `src/main/services/appeals.ts`, `src/main/db/repo.ts` (`dueCards` filter, nullable mark references), `src/main/db/migrations.ts` (migration 10 rebuilds `marks` with nullable `check_set_id` / `marker_profile_id`), `src/shared/types.ts` (`StudyItem.choices`, `MarkRow` nullable refs).
 - Renderer: `screens/Study.tsx`, `keys.ts`, option styles in `styles.css`, and a small guard in `screens/CardDetail.tsx` (no Dispute / check version for multiple-choice marks).
 
 ## Assumptions
 
-- **Mark storage:** multiple-choice marks live in the existing `marks` table so mark history, review-log links and timing keep working. The table's `check_set_id` and `marker_profile_id` become nullable (migration 7, a standard SQLite table rebuild); multiple-choice marks store NULL for both, `{}` as check results, the chosen option's text as the learner answer, subtype NULL, and a reason naming the chosen and correct options. Free-text marks are unchanged.
+- **Mark storage:** multiple-choice marks live in the existing `marks` table so mark history, review-log links and timing keep working. The table's `check_set_id` and `marker_profile_id` become nullable (migration 10, a SQLite table rebuild derived from the current table definition; ids 7–9 are reserved for other tasks); multiple-choice marks store NULL for both, `{}` as check results, the chosen option's text as the learner answer, subtype NULL, and a reason naming the chosen and correct options. Free-text marks are unchanged.
 - **Option identity:** the renderer submits the chosen option's text; the main process looks it up among the card's current options (ignoring case and surrounding spaces, which option rules already make unique). If the option no longer exists because the card was edited mid-session, submit fails with a readable message and nothing is recorded.
 - **Shuffling** happens in the main process each time the queue is built (`study:due`), so each session presents a fresh order; the order is fixed for the card within that session.
 - **Manual marking** is ignored for multiple-choice cards in study (they are always marked deterministically). The existing spec keeps the toggle harmless for multiple-choice cards, so `setManual` is not changed to reject them.

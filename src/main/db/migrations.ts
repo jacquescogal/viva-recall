@@ -16,6 +16,30 @@ function dedupeDeckNames(db: Database.Database): void {
   }
 }
 
+/**
+ * Rebuilds `marks` with nullable `check_set_id` and `marker_profile_id` (SQLite can't drop NOT NULL in
+ * place). The new table is derived from the current definition, so columns and indexes added by any
+ * other migration are kept whether or not it has run. Only migrations up to 6 are assumed. The runner
+ * turns foreign keys off, so review_log/appeals keep referring to "marks" after the rename.
+ */
+function relaxMarkRefs(db: Database.Database): void {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'marks'").get() as { sql: string }
+  const relaxed = table.sql
+    .replace(/^CREATE TABLE\s+"?marks"?/i, 'CREATE TABLE marks_new')
+    .replace(/(check_set_id\s+TEXT)\s+NOT NULL/i, '$1')
+    .replace(/(marker_profile_id\s+TEXT)\s+NOT NULL/i, '$1')
+  if (/check_set_id\s+TEXT\s+NOT NULL|marker_profile_id\s+TEXT\s+NOT NULL/i.test(relaxed)) throw new Error('marks: could not relax references')
+  const indexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'marks' AND sql IS NOT NULL")
+    .all() as { sql: string }[]
+  const cols = (db.prepare('PRAGMA table_info(marks)').all() as { name: string }[]).map((c) => `"${c.name}"`).join(', ')
+  db.exec(relaxed)
+  db.exec(`INSERT INTO marks_new (${cols}) SELECT ${cols} FROM marks`)
+  db.exec('DROP TABLE marks')
+  db.exec('ALTER TABLE marks_new RENAME TO marks')
+  for (const ix of indexes) db.exec(ix.sql)
+}
+
 /** Numbered migrations. Append only; never edit a shipped migration. */
 export const MIGRATIONS: Migration[] = [
   {
@@ -207,31 +231,10 @@ ALTER TABLE cards ADD COLUMN options_json TEXT;
 `
   },
   {
-    id: 7,
+    // Ids 7–9 are reserved for other features; the runner applies by id, so the gap is fine.
+    id: 10,
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.
-    // Standard SQLite rebuild; the runner turns foreign keys off, so review_log/appeals keep pointing at "marks".
-    sql: `
-CREATE TABLE marks_new (
-  id TEXT PRIMARY KEY,
-  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
-  check_set_id TEXT REFERENCES check_sets(id),
-  marker_profile_id TEXT REFERENCES marker_profiles(id),
-  learner_answer TEXT NOT NULL,
-  results_json TEXT NOT NULL,
-  verdict TEXT NOT NULL CHECK (verdict IN ('correct','wrong','unsure')),
-  subtype TEXT,
-  reason TEXT NOT NULL,
-  overridden INTEGER NOT NULL DEFAULT 0,
-  suspect INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  answer_ms INTEGER
-);
-INSERT INTO marks_new (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, overridden, suspect, created_at, answer_ms)
-  SELECT id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, overridden, suspect, created_at, answer_ms FROM marks;
-DROP TABLE marks;
-ALTER TABLE marks_new RENAME TO marks;
-CREATE INDEX marks_card ON marks(card_id, created_at);
-`
+    run: relaxMarkRefs
   }
 ]
