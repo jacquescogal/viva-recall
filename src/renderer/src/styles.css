@@ -14,6 +14,7 @@
   --warn-bg: #fff4dc;
   --info-bg: #eef2ff;
   --radius: 8px;
+  --tree-indent: 18px;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   color-scheme: light;
 }
@@ -158,6 +159,12 @@ pre { white-space: pre-wrap; margin: 0; }
 .picker-row.on { font-weight: 500; }
 .picker-row.create { color: var(--accent); }
 .picker-row.muted { cursor: default; }
+.picker-row.top-level { font-style: italic; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+
+/* Manage decks tree */
+.deck-tree-name { display: flex; align-items: center; gap: 6px; padding-left: calc(var(--depth, 0) * var(--tree-indent)); }
+.deck-tree-name .twig { color: var(--muted); font-size: 11px; }
+.deck-actions { justify-content: flex-end; flex-wrap: wrap; }
 .picker-foot { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
 
 /* Inline confirmation */

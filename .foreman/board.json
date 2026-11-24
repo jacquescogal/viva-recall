@@ -344,21 +344,28 @@
         "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
         "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-001",
       "change": "t004-deck-tree-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
       "branch": "foreman/T-004",
-      "head": "cb2cf45f019765dcb306bd7bb8446e10be7fefb0",
-      "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "138587010ebb15e5f7654562eccd7204aea3b5ec",
+      "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
+      "merge_commit": "c1e2f4eedd0daeca12474acca7c5ecb48b681027",
+      "approved": true,
+      "approved_head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-004-r1.md",
+          "verdict": "APPROVED",
+          "head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+          "at": "2026-11-24T13:26Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -385,6 +392,46 @@
           "at": "2026-11-24T13:22Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -613,7 +660,7 @@
       "id": "T-007",
       "requirement": "R-002",
       "title": "Write and edit MCQ cards in Author and CardDetail",
-      "description": "Add a Free text / Multiple choice switch on Write cards, with an option list editor (add, remove, choose the one correct option via radio) that keeps the Enter-to-advance flow. CardDetail shows and edits the options and hides the checks, regression bank and repair panels for MCQ cards.",
+      "description": "Add a Free text / Multiple choice switch on Write cards, with an option list editor (add, remove, choose the one correct option via radio) that keeps the Enter-to-advance flow. CardDetail shows and edits the options and hides the checks, regression bank and repair panels for MCQ cards. [From T-006 review: hide the Manual marking toggle for MCQ cards; if this ships well before T-008, add AND c.kind = 'free' to the deckStats due subquery so due counts match study.]",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -661,7 +708,7 @@
       "id": "T-008",
       "requirement": "R-002",
       "title": "Study MCQ cards: shuffled options and deterministic marking",
-      "description": "Study shows the options in a fresh random order each time the card is shown, and the user picks with a click or number keys. On submit, the main process compares the choice with the correct option (by option, not by position), records a mark and review-log entry with source 'auto' and the answer time, and maps correct to Good (with the Easy upgrade) and wrong to Again. No marker request is made. The result shows the correct option and no Dispute action. The number keys choose an option before submitting and rate the card after; update keyboard-navigation to say so.",
+      "description": "Study shows the options in a fresh random order each time the card is shown, and the user picks with a click or number keys. On submit, the main process compares the choice with the correct option (by option, not by position), records a mark and review-log entry with source 'auto' and the answer time, and maps correct to Good (with the Easy upgrade) and wrong to Again. No marker request is made. The result shows the correct option and no Dispute action. The number keys choose an option before submitting and rate the card after; update keyboard-navigation to say so. [From T-006 review: when lifting the dueCards free-only filter, make deckStats due counts and readySchedules (forecast/maturity) agree with what study presents; consider rejecting setManual for MCQ.]",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -782,18 +829,18 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t010-move-duplicate-cards",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
       "branch": "foreman/T-010",
-      "head": null,
+      "head": "281c6c5c2ac85b55f093bf09c844277cfd4011f6",
       "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -813,6 +860,16 @@
           "at": "2026-11-24T13:20Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -1199,14 +1256,14 @@
         "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
         "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-001",
-      "change": null,
+      "change": "t017-seed-solar-system",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-017",
+      "branch": "foreman/T-017",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1225,6 +1282,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:25Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     }
