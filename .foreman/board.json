@@ -751,18 +751,18 @@
         "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
         "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-002",
       "change": "t007-mcq-authoring-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-007",
       "branch": "foreman/T-007",
-      "head": "a7528edb8567c5044967976acb6b57b93f00b2e0",
-      "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
+      "head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
+      "base_synced_at": "8168e40afd3b4111457f11f60c4d545fbf8453f9",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -792,6 +792,26 @@
           "at": "2026-11-24T13:43Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -1528,7 +1548,7 @@
         "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
         "Given the diff, then only files under openspec/ change and npm test still passes"
       ],
-      "state": "in_review",
+      "state": "applying",
       "sprint": "S-002",
       "change": "t018-split-long-requirements",
       "followup_changes": [],
@@ -1539,10 +1559,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 2,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-018-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "be1303b92ecca4972b54f24c111ac8c5038b364e",
+          "at": "2026-11-24T13:45Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1589,6 +1616,11 @@
           "at": "2026-11-24T13:44Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     }
