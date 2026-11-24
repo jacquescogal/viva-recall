@@ -1203,18 +1203,18 @@
         "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
         "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-002",
       "change": "t011-move-duplicate-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-011",
       "branch": "foreman/T-011",
-      "head": null,
+      "head": "00c3eb546bb91cf8b8209c4190d5c938ef21f361",
       "base_synced_at": "92fe9b5b35487e56b1df5aa11da9575a01206e56",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1234,6 +1234,16 @@
           "at": "2026-11-24T13:48Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:55Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:55Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -1366,14 +1376,14 @@
         "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
         "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-002",
-      "change": null,
+      "change": "t014-deck-states",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-014",
+      "branch": "foreman/T-014",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "a67ae0e8e7cb6b595d83d5425529b6105934b12c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1392,6 +1402,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
