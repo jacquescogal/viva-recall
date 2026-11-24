@@ -771,21 +771,28 @@
         "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
         "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t007-mcq-authoring-ui",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-007",
       "branch": "foreman/T-007",
-      "head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
-      "base_synced_at": "8168e40afd3b4111457f11f60c4d545fbf8453f9",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "7514a2df4a2638c1da438e0b7f357c2ae331278d",
+      "base_synced_at": "d6159abde1eb53d63404777c0b4e456408f736b7",
+      "merge_commit": "1ecd2cd3d0599e5a252dce52f05846803b31695e",
+      "approved": true,
+      "approved_head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-007-r1.md",
+          "verdict": "APPROVED",
+          "head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
+          "at": "2026-11-24T13:46Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -832,6 +839,26 @@
           "at": "2026-11-24T13:44Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -1061,7 +1088,7 @@
       "id": "T-011",
       "requirement": "R-003",
       "title": "Move and duplicate actions in Library and CardDetail",
-      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card. [From T-010 review: reword duplicateCard's 'card not found' error to a user-facing sentence; optionally lighten moveCards' per-id existence check and add a move-to-own-deck test.]",
+      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card. [From T-010 review: reword duplicateCard's 'card not found' error to a user-facing sentence; optionally lighten moveCards' per-id existence check and add a move-to-own-deck test.] [From T-007 review: any new CardDetail tab must be added to TABS/MCQ_TABS and TAB_LABEL or it silently falls back to the first tab; move/duplicate buttons fit next to Delete for both card kinds. Also add a 'Choose a deck' hint in Author MCQ mode when no deck is chosen.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
