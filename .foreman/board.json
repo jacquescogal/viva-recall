@@ -287,18 +287,18 @@
         "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
         "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-002",
       "change": "t002-delete-deck-subtree",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-002",
       "branch": "foreman/T-002",
-      "head": "d3f67e09649581e15770f373000114fb9de90612",
-      "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
+      "head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
+      "base_synced_at": "48a322958a767b4fe7f70001acd54202dc1cb904",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -328,6 +328,26 @@
           "at": "2026-11-24T13:44Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
