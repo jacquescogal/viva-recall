@@ -50,3 +50,14 @@ describe('multiple-choice channel validation', () => {
     expect(CHANNELS['cards:createMcq'].safeParse(['d1', 'q', ['Mars']]).success).toBe(false)
   })
 })
+
+describe('deck state channel validation', () => {
+  it('list takes no arguments or an includeArchived option; setState takes a deck id and a known state', () => {
+    expect(CHANNELS['decks:list'].safeParse([]).success).toBe(true)
+    expect(CHANNELS['decks:list'].safeParse([{ includeArchived: true }]).success).toBe(true)
+    expect(CHANNELS['decks:list'].safeParse([{ includeArchived: 'yes' }]).success).toBe(false)
+    for (const state of ['active', 'inactive', 'archived']) expect(CHANNELS['decks:setState'].safeParse(['d1', state]).success).toBe(true)
+    expect(CHANNELS['decks:setState'].safeParse(['d1', 'paused']).success).toBe(false)
+    expect(CHANNELS['decks:setState'].safeParse(['', 'active']).success).toBe(false)
+  })
+})

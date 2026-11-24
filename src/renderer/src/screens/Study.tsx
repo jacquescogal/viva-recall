@@ -51,7 +51,8 @@ export function StudyScreen({
 }) {
   const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
-  const deckIds = selected.length ? selected : (decks ?? []).map((d) => d.id)
+  // Empty means all decks; main resolves that to the effectively active ones.
+  const deckIds = selected
   // Ratings don't announce card changes, so returning to the lobby bumps this to refetch its figures.
   const [lobbyVersion, setLobbyVersion] = useState(0)
   const statsVersion = useMemo(() => ({}), [stats, lobbyVersion])

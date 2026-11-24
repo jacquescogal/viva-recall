@@ -55,7 +55,9 @@ export const CHANNELS = {
   'calibration:accept': z.tuple([z.string(), z.any()]),
   'calibration:profiles': z.tuple([]),
 
-  'decks:list': z.tuple([]),
+  // Effectively archived decks are left out unless includeArchived is set.
+  'decks:list': z.union([z.tuple([]), z.tuple([z.object({ includeArchived: z.boolean().optional() })])]),
+  'decks:setState': z.tuple([id, z.enum(['active', 'inactive', 'archived'])]),
   // Parent deck id; null or undefined creates a top-level deck.
   'decks:create': z.tuple([z.string().min(1), id.nullable().optional()]),
   // Target parent id, or null to move to the top level.
@@ -95,6 +97,7 @@ export const CHANNELS = {
   'checks:run': z.tuple([id, z.unknown(), z.string()]),
   'checks:validate': z.tuple([z.unknown()]),
 
+  // Deck ids: empty means every effectively active deck (also for the study:stats/forecast/dueNext channels).
   // With a local date: study ahead to the end of that day.
   'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
   // thinkMs: question shown → submit, measured in the renderer.

@@ -131,3 +131,16 @@ describe('StudyStatsService with subdecks', () => {
     expect(svc.dueNext([a.id], UTC8).tomorrow).toBe(1)
   })
 })
+
+describe('deck states', () => {
+  it('an empty selection covers only active decks; an inactive deck can still be chosen', () => {
+    const { repo, svc, bio, chem } = seed()
+    repo.setDeckState(chem.id, 'inactive')
+    expect(svc.stats([], UTC8)).toEqual(svc.stats([bio.id], UTC8))
+    expect(svc.forecast([], '2026-11', UTC8)).toEqual(svc.forecast([bio.id], '2026-11', UTC8))
+    expect(svc.dueNext([], UTC8)).toEqual(svc.dueNext([bio.id], UTC8))
+    expect(svc.stats([chem.id], UTC8).due).toBe(1)
+    repo.setDeckState(chem.id, 'archived')
+    expect(svc.stats([chem.id], UTC8).due).toBe(0)
+  })
+})

@@ -13,6 +13,7 @@ import type {
   CheckResult,
   CheckSetRow,
   Deck,
+  DeckState,
   FixType,
   Grade,
   MarkerKind,
@@ -28,6 +29,7 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
+import { DECK_STATES } from '@shared/types'
 import type { DB } from './connection'
 
 const now = () => new Date().toISOString()
@@ -39,6 +41,24 @@ const bool = (v: unknown) => v === 1 || v === true
  * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
  */
 const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
+
+/** Deck states by strictness: index 0 (active) < 1 (inactive) < 2 (archived). */
+const STATE_RANKS: readonly DeckState[] = ['active', 'inactive', 'archived']
+const ARCHIVED_RANK = 2
+const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
+/**
+ * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
+ * of its own and its ancestors'. Decks with a missing parent count as top-level; decks on a corrupt parent cycle
+ * (unreachable from the top level) fall back to their own state.
+ */
+const EFFECTIVE_CTE = `
+  eff_walk(id, rank) AS (
+    SELECT id, ${rank('state')} FROM decks WHERE parent_id IS NULL OR parent_id NOT IN (SELECT id FROM decks)
+    UNION SELECT d.id, max(w.rank, ${rank('d.state')}) FROM decks d JOIN eff_walk w ON d.parent_id = w.id
+  ),
+  eff(id, rank) AS (
+    SELECT d.id, coalesce((SELECT max(w.rank) FROM eff_walk w WHERE w.id = d.id), ${rank('d.state')}) FROM decks d
+  )`
 
 /** `to` is required for `move` only when the deck has cards of its own. */
 export type DeckDeleteMode = { mode: 'move'; to?: string } | { mode: 'delete_cards' }
@@ -86,23 +106,57 @@ export class Repo {
   /** Creates a deck at the top level, or under `parentId`. */
   createDeck(name: string, parentId: string | null = null): Deck {
     if (parentId && !this.getDeck(parentId)) throw new Error('The parent deck no longer exists')
-    const d: Deck = { id: id(), name: this.deckName(name, parentId), created_at: now(), parent_id: parentId }
+    const d = { id: id(), name: this.deckName(name, parentId), created_at: now(), parent_id: parentId }
     this.uniqueWrite(d.name, parentId, () =>
       this.db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (@id, @name, @created_at, @parent_id)').run(d)
     )
-    return d
+    return this.getDeck(d.id)!
   }
-  listDecks(): Deck[] {
-    return this.db.prepare('SELECT * FROM decks ORDER BY name COLLATE NOCASE').all() as Deck[]
+  private deck(r: any): Deck {
+    const { eff_rank, ...rest } = r
+    return { ...rest, effective_state: STATE_RANKS[eff_rank] ?? rest.state }
+  }
+  /** Decks by name, with their effective states. Effectively archived decks are left out unless `includeArchived`. */
+  listDecks(opts: { includeArchived?: boolean } = {}): Deck[] {
+    const where = opts.includeArchived ? '' : `WHERE e.rank < ${ARCHIVED_RANK}`
+    return this.db
+      .prepare(`WITH RECURSIVE ${EFFECTIVE_CTE} SELECT d.*, e.rank AS eff_rank FROM decks d JOIN eff e ON e.id = d.id ${where} ORDER BY d.name COLLATE NOCASE`)
+      .all()
+      .map((r) => this.deck(r))
+  }
+  /** Sets a deck's own state; its subdecks keep theirs (their effective states follow). */
+  setDeckState(deckId: string, state: DeckState): Deck {
+    if (!DECK_STATES.includes(state)) throw new Error(`Unknown deck state: ${state}`)
+    if (!this.getDeck(deckId)) throw new Error('No such deck')
+    this.db.prepare('UPDATE decks SET state = ? WHERE id = ?').run(state, deckId)
+    return this.getDeck(deckId)!
+  }
+  /**
+   * The decks a study or statistics selection covers. Empty means every effectively active deck. Otherwise each
+   * selected deck that isn't effectively archived, plus the subdecks sharing its effective state (an active deck
+   * brings its active subdecks, an inactive deck its inactive ones). Unknown ids are dropped.
+   */
+  studyDecks(selected: string[]): string[] {
+    const eff = new Map(this.listDecks({ includeArchived: true }).map((d) => [d.id, d.effective_state]))
+    if (!selected.length) return [...eff].filter(([, s]) => s === 'active').map(([deckId]) => deckId)
+    const out = new Set<string>()
+    for (const deckId of selected) {
+      const s = eff.get(deckId)
+      if (!s || s === 'archived') continue
+      for (const d of this.descendants([deckId])) if (eff.get(d) === s) out.add(d)
+    }
+    return [...out]
   }
   /** The top-level deck with this name (trimmed, case-insensitive), if any. */
   topLevelDeckNamed(name: string): Deck | undefined {
-    return this.db
-      .prepare('SELECT * FROM decks WHERE parent_id IS NULL AND lower(trim(name)) = lower(trim(?))')
-      .get(name) as Deck | undefined
+    const r = this.db
+      .prepare('SELECT id FROM decks WHERE parent_id IS NULL AND lower(trim(name)) = lower(trim(?))')
+      .get(name) as { id: string } | undefined
+    return r ? this.getDeck(r.id) : undefined
   }
   getDeck(deckId: string): Deck | undefined {
-    return this.db.prepare('SELECT * FROM decks WHERE id = ?').get(deckId) as Deck | undefined
+    const r = this.db.prepare(`WITH RECURSIVE ${EFFECTIVE_CTE} SELECT d.*, e.rank AS eff_rank FROM decks d JOIN eff e ON e.id = d.id WHERE d.id = ?`).get(deckId)
+    return r ? this.deck(r) : undefined
   }
   renameDeck(deckId: string, name: string): Deck {
     const deck = this.getDeck(deckId)
@@ -211,18 +265,24 @@ export class Repo {
       this.db.prepare('DELETE FROM decks WHERE id = ?').run(deckId)
     })
   }
-  /** Card and due counts per deck, each including all of the deck's subdecks. */
+  /**
+   * Card and due counts per deck. Cards include all of the deck's subdecks; due cards only the subdecks sharing the
+   * deck's effective state (what selecting it would study), and none for an effectively archived deck.
+   */
   deckStats(at: string): Record<string, { cards: number; due: number }> {
     const rows = this.db
       .prepare(
-        `WITH RECURSIVE tree(root, id) AS (
+        `WITH RECURSIVE ${EFFECTIVE_CTE},
+         tree(root, id) AS (
            SELECT id, id FROM decks
            UNION SELECT tree.root, d.id FROM decks d JOIN tree ON d.parent_id = tree.id
          )
          SELECT d.id,
            (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id WHERE t.root = d.id) AS cards,
            (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id JOIN fsrs_cards f ON f.card_id = c.id
-             WHERE t.root = d.id AND c.status = 'ready' AND f.due_at <= ?) AS due
+             JOIN eff te ON te.id = t.id JOIN eff re ON re.id = t.root
+             WHERE t.root = d.id AND te.rank = re.rank AND re.rank < ${ARCHIVED_RANK}
+               AND c.status = 'ready' AND f.due_at <= ?) AS due
          FROM decks d`
       )
       .all(at) as { id: string; cards: number; due: number }[]
@@ -263,10 +323,16 @@ export class Repo {
     const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
     return r ? this.card(r) : undefined
   }
+  /** A deck's cards, or with no deck every card outside effectively archived decks; newest first. */
   listCards(deckId?: string): Card[] {
     const rows = deckId
       ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
-      : this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+      : this.db
+          .prepare(
+            `WITH RECURSIVE ${EFFECTIVE_CTE}
+             SELECT c.* FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
+          )
+          .all()
     return rows.map((r) => this.card(r))
   }
   /** Every card's deck and question, for spotting duplicates on import. */

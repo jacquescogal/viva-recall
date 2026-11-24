@@ -116,7 +116,7 @@ export class CardService {
 
   /** CSV of the given cards, in the given order; ids of deleted cards are ignored. */
   exportCsv(cardIds: string[]): { csv: string; count: number } {
-    const deckNames = new Map(this.repo.listDecks().map((d) => [d.id, d.name]))
+    const deckNames = new Map(this.repo.listDecks({ includeArchived: true }).map((d) => [d.id, d.name]))
     const cards = cardIds.flatMap((id) => {
       const c = this.repo.getCard(id)
       return c ? [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer }] : []
@@ -125,7 +125,7 @@ export class CardService {
   }
 
   private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {
-    return buildPlan(parsed, options, { decks: this.repo.listDecks(), questions: this.repo.listQuestions() })
+    return buildPlan(parsed, options, { decks: this.repo.listDecks({ includeArchived: true }), questions: this.repo.listQuestions() })
   }
 
   regenerate(cardId: string): void {

@@ -231,7 +231,15 @@ ALTER TABLE cards ADD COLUMN options_json TEXT;
 `
   },
   {
-    // Ids 7–9 are reserved for other features; the runner applies by id, so the gap is fine.
+    id: 7,
+    name: 'deck_states',
+    // A deck's own state; its effective state (strictest of it and its ancestors) is derived in the repo.
+    sql: `
+ALTER TABLE decks ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','inactive','archived'));
+`
+  },
+  {
+    // Ids 8–9 are reserved for other features; the runner applies by id, so the gap is fine.
     id: 10,
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.

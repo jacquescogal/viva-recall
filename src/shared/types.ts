@@ -56,12 +56,23 @@ export interface Decision {
   missing: string[][]
 }
 
+/**
+ * active: studied as part of "all decks". inactive: visible and selectable, but left out of "all decks".
+ * archived: hidden from deck lists by default and never studied; keeps its cards and history.
+ */
+export type DeckState = 'active' | 'inactive' | 'archived'
+export const DECK_STATES: readonly DeckState[] = ['active', 'inactive', 'archived']
+
 export interface Deck {
   id: string
   name: string
   created_at: string
   /** Parent deck id; null for a top-level deck. */
   parent_id: string | null
+  /** The deck's own state. */
+  state: DeckState
+  /** The strictest of the deck's own state and every ancestor's (archived > inactive > active). */
+  effective_state: DeckState
 }
 
 export type CardKind = 'free' | 'mcq'

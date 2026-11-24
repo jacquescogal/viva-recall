@@ -240,4 +240,80 @@ describe('StudyService multiple-choice cards', () => {
     expect(repo.listMarks(card.id)).toHaveLength(0)
     expect(repo.listReviewLog(card.id)).toHaveLength(0)
   })
+
+  it('refuses a multiple-choice card whose deck is archived, recording nothing', async () => {
+    const { repo, study, card, deck } = mcqSetup()
+    repo.setDeckState(deck.id, 'archived')
+    await expect(study.submit(card.id, 'Jupiter', 1_000)).rejects.toThrow(/archived/)
+    expect(repo.listMarks(card.id)).toHaveLength(0)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+  })
+})
+
+describe('StudyService deck states', () => {
+  const now = new Date('2026-11-23T04:00:00Z')
+
+  function seed() {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    const add = (deckId: string, q: string) => {
+      const c = repo.createCard(deckId, q, 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, '2026-11-20T00:00:00Z')
+      return c
+    }
+    return { repo, study, add }
+  }
+  const qs = (items: { card: { question: string } }[]) => items.map((i) => i.card.question).sort()
+
+  it('an empty selection queues only effectively active decks', () => {
+    const { repo, study, add } = seed()
+    const bio = repo.createDeck('Biology')
+    const chem = repo.createDeck('Chemistry')
+    add(bio.id, 'bio')
+    add(chem.id, 'chem')
+    repo.setDeckState(chem.id, 'inactive')
+    expect(qs(study.due([]))).toEqual(['bio'])
+  })
+
+  it('an explicitly selected inactive deck is queued', () => {
+    const { repo, study, add } = seed()
+    const chem = repo.createDeck('Chemistry')
+    add(chem.id, 'chem')
+    repo.setDeckState(chem.id, 'inactive')
+    expect(qs(study.due([chem.id]))).toEqual(['chem'])
+  })
+
+  it('archived decks and their subdecks are never studied, even when selected', async () => {
+    const { repo, study, add } = seed()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    add(a.id, 'a')
+    const bc = add(b.id, 'b')
+    repo.setDeckState(a.id, 'archived')
+    expect(repo.getDeck(b.id)!.effective_state).toBe('archived')
+    expect(study.due([])).toEqual([])
+    expect(study.due([a.id, b.id])).toEqual([])
+    expect(study.due([b.id], '2026-11-30')).toEqual([])
+    await expect(study.submit(bc.id, 'x')).rejects.toThrow(/archived/)
+  })
+
+  it('a selected deck brings only subdecks sharing its effective state', () => {
+    const { repo, study, add } = seed()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const c = repo.createDeck('C', b.id)
+    add(a.id, 'a')
+    add(b.id, 'b')
+    add(c.id, 'c')
+    repo.setDeckState(b.id, 'inactive')
+    expect(qs(study.due([a.id]))).toEqual(['a'])
+    expect(qs(study.due([b.id]))).toEqual(['b', 'c'])
+    expect(qs(study.due([a.id, b.id]))).toEqual(['a', 'b', 'c'])
+    repo.setDeckState(c.id, 'archived')
+    expect(qs(study.due([b.id]))).toEqual(['b'])
+  })
 })

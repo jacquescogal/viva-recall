@@ -24,13 +24,14 @@ export class StudyService {
 
   /**
    * Ready cards due now, ordered by due date. With `aheadTo` (a local YYYY-MM-DD, today or later), a
-   * study-ahead queue: everything due by the end of that day, overdue cards first. Each selected deck
-   * includes all its subdecks. Multiple-choice items carry their options in a fresh random order each
+   * study-ahead queue: everything due by the end of that day, overdue cards first. An empty selection means
+   * every effectively active deck; each selected deck includes its subdecks that share its effective state, and
+   * archived decks are never included. Multiple-choice items carry their options in a fresh random order each
    * time a queue is built.
    */
   due(selected: string[], aheadTo?: string, tz = 0): StudyItem[] {
     const now = this.now()
-    const deckIds = this.repo.descendants(selected)
+    const deckIds = this.repo.studyDecks(selected)
     if (aheadTo && aheadTo < localDate(now, tz)) throw new Error('Study ahead needs today or a later date')
     const items: StudyItem[] = this.repo.dueCards(deckIds, aheadTo ? localDayEndIso(aheadTo, tz) : now.toISOString())
     return items.map((it) => (it.card.mcq ? { ...it, choices: shuffleOptions(it.card.mcq.options, this.random) } : it))
@@ -41,6 +42,7 @@ export class StudyService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     if (card.status !== 'ready') throw new Error('card is not ready for study')
+    if (this.repo.getDeck(card.deck_id)?.effective_state === 'archived') throw new Error('this card’s deck is archived')
     if (card.kind === 'mcq') return this.submitChoice(card.id, card.mcq!, answer, thinkMs)
     if (card.manual_marking) return { kind: 'manual', answerKey: card.answer }
     try {
