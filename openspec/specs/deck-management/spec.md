@@ -29,23 +29,29 @@ The user SHALL be able to rename a deck. The unique-name rule SHALL ignore the d
 - **THEN** the rename fails with a readable message and "Chem" keeps its name
 
 ### Requirement: Delete a deck
-Deleting an empty deck SHALL remove it immediately. Deleting a deck that has cards SHALL require the user to choose one of:
-- **Move cards**, the default: move every card to another existing deck the user picks, then delete the deck. Cards keep their check versions, marks, appeals, regression bank, review log and FSRS state.
-- **Delete cards**: delete the deck and every card in it, with all their history. This SHALL require the user to type the deck's name to confirm.
+Deleting an empty deck SHALL remove it immediately. Deleting a deck that has cards SHALL require the user to choose between moving its cards to another deck and deleting the cards with the deck. Either path SHALL run in a single transaction.
 
-Either path SHALL run in a single transaction.
+#### Scenario: Delete an empty deck
+- **WHEN** the user deletes a deck that has no cards
+- **THEN** the deck is removed without asking what to do with cards
+
+### Requirement: Move cards when deleting a deck
+**Move cards** SHALL be the default choice when deleting a deck that has cards: every card moves to another existing deck the user picks, then the deck is deleted. Cards SHALL keep their check versions, marks, appeals, regression bank, review log and FSRS state.
 
 #### Scenario: Move then delete
 - **WHEN** the user deletes "Chemistry" (14 cards) choosing to move cards to "Biology"
 - **THEN** "Biology" contains the 14 cards with their schedules unchanged and "Chemistry" no longer exists
 
-#### Scenario: Delete with cards requires typed name
-- **WHEN** the user chooses "Delete cards" and the typed text does not match the deck name
-- **THEN** the delete button stays disabled
-
 #### Scenario: Deleting the only deck with cards
 - **WHEN** the deck with cards is the only deck
 - **THEN** "Move cards" is unavailable and only "Delete cards" is offered
+
+### Requirement: Delete cards with a deck
+**Delete cards** SHALL delete the deck and every card in it, with all their history. It SHALL require the user to type the deck's name to confirm.
+
+#### Scenario: Delete with cards requires typed name
+- **WHEN** the user chooses "Delete cards" and the typed text does not match the deck name
+- **THEN** the delete button stays disabled
 
 ### Requirement: Manage decks panel
 The Library SHALL offer a "Manage decks" panel listing every deck with its card count and due count, and Rename and Delete actions for each.
@@ -55,12 +61,18 @@ The Library SHALL offer a "Manage decks" panel listing every deck with its card 
 - **THEN** each deck is listed with its card and due counts and Rename and Delete actions
 
 ### Requirement: Searchable deck picker
-Every place the user chooses decks SHALL use one deck picker component. The picker SHALL:
-- open a dropdown with a search box that filters decks by name, case-insensitively
-- support single-select and multi-select modes; multi-select shows chosen decks as removable chips
-- show each deck's due count where the caller asks for it
-- when creation is enabled and the trimmed search text matches no deck name case-insensitively, offer "Create deck “…”", which creates the deck and selects it
-- be operable with the keyboard (arrow keys to move, Enter to choose, Escape to close)
+Every place the user chooses decks SHALL use one deck picker component. The picker SHALL open a dropdown with a search box that filters decks by name, case-insensitively. It SHALL support single-select and multi-select modes; multi-select shows chosen decks as removable chips. It SHALL show each deck's due count where the caller asks for it.
+
+#### Scenario: Filter by name
+- **WHEN** the user types "bio" in the picker's search box
+- **THEN** only decks whose names contain "bio", ignoring case, are listed
+
+#### Scenario: Selected deck deleted
+- **WHEN** a deck selected in a picker is deleted
+- **THEN** it is removed from the selection
+
+### Requirement: Create a deck from the picker
+When creation is enabled and the trimmed search text matches no deck name case-insensitively, the picker SHALL offer "Create deck “…”", which creates the deck and selects it.
 
 #### Scenario: Create from search
 - **WHEN** creation is enabled and the user types "Organic chem" with no such deck
@@ -70,6 +82,13 @@ Every place the user chooses decks SHALL use one deck picker component. The pick
 - **WHEN** the user types "biology" and "Biology" exists
 - **THEN** no create option is shown and "Biology" is listed
 
-#### Scenario: Selected deck deleted
-- **WHEN** a deck selected in a picker is deleted
-- **THEN** it is removed from the selection
+### Requirement: Keyboard use of the deck picker
+The deck picker SHALL be operable with the keyboard: arrow keys move between options, Enter chooses the highlighted option and Escape closes the dropdown.
+
+#### Scenario: Choose with the keyboard
+- **WHEN** the dropdown is open and the user presses the down arrow then Enter
+- **THEN** the highlighted deck is chosen
+
+#### Scenario: Close with Escape
+- **WHEN** the dropdown is open and the user presses Escape
+- **THEN** the dropdown closes
