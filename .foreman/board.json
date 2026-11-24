@@ -129,18 +129,18 @@
         "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
         "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
       ],
-      "state": "verifying",
+      "state": "reverifying",
       "sprint": "S-001",
       "change": "t001-deck-hierarchy",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-001",
       "branch": "foreman/T-001",
-      "head": "bf6765bf5cb43da670d5e570c8ac156f49c6988d",
-      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
+      "head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
+      "base_synced_at": "599b959c2d6d1175e4f322a2cc8cfcf552464829",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -170,6 +170,21 @@
           "at": "2026-11-24T13:10Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "syncing_base",
+          "to": "reverifying"
         }
       ]
     },
@@ -403,7 +418,7 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
@@ -444,6 +459,11 @@
           "at": "2026-11-24T13:10Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
