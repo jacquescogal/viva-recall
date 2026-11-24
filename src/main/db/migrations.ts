@@ -205,5 +205,33 @@ CREATE INDEX decks_parent ON decks(parent_id);
 ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free','mcq'));
 ALTER TABLE cards ADD COLUMN options_json TEXT;
 `
+  },
+  {
+    id: 7,
+    name: 'mcq_marks',
+    // Multiple-choice marks have no check set and no marker profile, so both become nullable.
+    // Standard SQLite rebuild; the runner turns foreign keys off, so review_log/appeals keep pointing at "marks".
+    sql: `
+CREATE TABLE marks_new (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  check_set_id TEXT REFERENCES check_sets(id),
+  marker_profile_id TEXT REFERENCES marker_profiles(id),
+  learner_answer TEXT NOT NULL,
+  results_json TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('correct','wrong','unsure')),
+  subtype TEXT,
+  reason TEXT NOT NULL,
+  overridden INTEGER NOT NULL DEFAULT 0,
+  suspect INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  answer_ms INTEGER
+);
+INSERT INTO marks_new (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, overridden, suspect, created_at, answer_ms)
+  SELECT id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, overridden, suspect, created_at, answer_ms FROM marks;
+DROP TABLE marks;
+ALTER TABLE marks_new RENAME TO marks;
+CREATE INDEX marks_card ON marks(card_id, created_at);
+`
   }
 ]

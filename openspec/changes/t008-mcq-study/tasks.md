@@ -2,14 +2,14 @@
 
 ## 1. Storage and queue
 
-- [ ] 1.1 Add migration 7 rebuilding `marks` with nullable `check_set_id`/`marker_profile_id`, update `MarkRow`/`insertMark` types; verify with a migration test that existing marks and their log/appeal links survive and NULL refs are accepted
-- [ ] 1.2 Lift the `kind = 'free'` filter in `Repo.dueCards`; verify with a test that `dueCards`, `deckStats` due counts and `readySchedules` agree for a deck with free and multiple-choice cards
+- [x] 1.1 Add migration 7 rebuilding `marks` with nullable `check_set_id`/`marker_profile_id`, update `MarkRow`/`insertMark` types; verify with a migration test that existing marks and their log/appeal links survive and NULL refs are accepted
+- [x] 1.2 Lift the `kind = 'free'` filter in `Repo.dueCards`; verify with a test that `dueCards`, `deckStats` due counts and `readySchedules` agree for a deck with free and multiple-choice cards
 
 ## 2. Marking rule and study service
 
-- [ ] 2.1 Add pure `markChoice` in `src/main/domain/mcq.ts`; verify unit tests for correct, wrong, case/space-insensitive identity and unknown option
-- [ ] 2.2 `StudyService.due` adds shuffled `choices` to multiple-choice items; `submit` marks multiple-choice answers deterministically, records the mark and an `auto` log entry with answer time, ignores manual marking; verify study tests (no marker call, Good/Again, Easy upgrade, shuffle across sessions, identity marking, answer duration)
-- [ ] 2.3 `AppealService.open` refuses multiple-choice marks; verify an appeals test
+- [x] 2.1 Add pure `markChoice` in `src/main/domain/mcq.ts`; verify unit tests for correct, wrong, case/space-insensitive identity and unknown option
+- [x] 2.2 `StudyService.due` adds shuffled `choices` to multiple-choice items; `submit` marks multiple-choice answers deterministically, records the mark and an `auto` log entry with answer time, ignores manual marking; verify study tests (no marker call, Good/Again, Easy upgrade, shuffle across sessions, identity marking, answer duration)
+- [x] 2.3 `AppealService.open` refuses multiple-choice marks; verify an appeals test
 
 ## 3. Renderer
 
