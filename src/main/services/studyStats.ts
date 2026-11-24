@@ -12,14 +12,18 @@ import {
   TIMED_WINDOW
 } from '../domain/stats'
 
-/** Workload and progress figures for the Study screen. `tz` is the renderer's `getTimezoneOffset()`. */
+/**
+ * Workload and progress figures for the Study screen. `tz` is the renderer's `getTimezoneOffset()`.
+ * Each selected deck includes all its subdecks.
+ */
 export class StudyStatsService {
   constructor(
     private repo: Repo,
     private now: () => Date = () => new Date()
   ) {}
 
-  stats(deckIds: string[], tz: number): StudyStats {
+  stats(selected: string[], tz: number): StudyStats {
+    const deckIds = this.repo.descendants(selected)
     const now = this.now()
     const schedules = this.repo.readySchedules(deckIds)
     const nowIso = now.toISOString()
@@ -34,7 +38,8 @@ export class StudyStatsService {
     }
   }
 
-  forecast(deckIds: string[], month: string, tz: number): Forecast {
+  forecast(selected: string[], month: string, tz: number): Forecast {
+    const deckIds = this.repo.descendants(selected)
     const now = this.now()
     const buckets = bucketByLocalDate(this.repo.readySchedules(deckIds), now, tz)
     const dates = monthDays(month)
@@ -58,7 +63,8 @@ export class StudyStatsService {
   }
 
   /** Cards due tomorrow, and over the next 7 days (tomorrow through a week from today). */
-  dueNext(deckIds: string[], tz: number): { tomorrow: number; week: number } {
+  dueNext(selected: string[], tz: number): { tomorrow: number; week: number } {
+    const deckIds = this.repo.descendants(selected)
     const now = this.now()
     const today = localDate(now, tz)
     const buckets = bucketByLocalDate(this.repo.readySchedules(deckIds), now, tz)

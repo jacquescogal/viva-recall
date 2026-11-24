@@ -20,10 +20,12 @@ export class StudyService {
 
   /**
    * Ready cards due now, ordered by due date. With `aheadTo` (a local YYYY-MM-DD, today or later), a
-   * study-ahead queue: everything due by the end of that day, overdue cards first.
+   * study-ahead queue: everything due by the end of that day, overdue cards first. Each selected deck
+   * includes all its subdecks.
    */
-  due(deckIds: string[], aheadTo?: string, tz = 0): StudyItem[] {
+  due(selected: string[], aheadTo?: string, tz = 0): StudyItem[] {
     const now = this.now()
+    const deckIds = this.repo.descendants(selected)
     if (!aheadTo) return this.repo.dueCards(deckIds, now.toISOString())
     if (aheadTo < localDate(now, tz)) throw new Error('Study ahead needs today or a later date')
     return this.repo.dueCards(deckIds, localDayEndIso(aheadTo, tz))
