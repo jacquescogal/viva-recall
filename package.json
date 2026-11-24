@@ -29,6 +29,10 @@
         "to": "fixtures"
       },
       {
+        "from": "resources/templates",
+        "to": "templates"
+      },
+      {
         "from": "THIRD_PARTY_NOTICES.md",
         "to": "THIRD_PARTY_NOTICES.md"
       },

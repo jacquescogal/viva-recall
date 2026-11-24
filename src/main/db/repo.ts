@@ -88,6 +88,12 @@ export class Repo {
   listDecks(): Deck[] {
     return this.db.prepare('SELECT * FROM decks ORDER BY name COLLATE NOCASE').all() as Deck[]
   }
+  /** The top-level deck with this name (trimmed, case-insensitive), if any. */
+  topLevelDeckNamed(name: string): Deck | undefined {
+    return this.db
+      .prepare('SELECT * FROM decks WHERE parent_id IS NULL AND lower(trim(name)) = lower(trim(?))')
+      .get(name) as Deck | undefined
+  }
   getDeck(deckId: string): Deck | undefined {
     return this.db.prepare('SELECT * FROM decks WHERE id = ?').get(deckId) as Deck | undefined
   }

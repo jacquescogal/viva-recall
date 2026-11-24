@@ -15,6 +15,7 @@ import { MarkingService } from './services/marking'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
 import { StudyStatsService } from './services/studyStats'
+import { TemplateSeeder } from './templates/seed'
 
 /** Wires every main-process service together. */
 export class AppContext {
@@ -29,9 +30,17 @@ export class AppContext {
   readonly appeals: AppealService
   readonly calibration: CalibrationService
   readonly repair: RepairService
+  readonly templates: TemplateSeeder
   private markerCache?: { key: string; marker: Marker }
 
-  constructor(opts: { dbFile: string; fixturesFile: string; cipher: Cipher; onCardChanged: (id: string | null) => void }) {
+  constructor(opts: {
+    dbFile: string
+    fixturesFile: string
+    /** The bundled Solar System deck template (resources/templates/solar-system.json). */
+    solarSystemTemplateFile: string
+    cipher: Cipher
+    onCardChanged: (id: string | null) => void
+  }) {
     this.repo = new Repo(openDatabase(opts.dbFile))
     this.config = new ConfigStore(this.repo, opts.cipher)
     this.scheduler = new Scheduler(this.repo)
@@ -50,9 +59,16 @@ export class AppContext {
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking)
+    this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
   }
 
   start(): void {
+    // Every launch, not just setup, so existing users get the starter deck too. Never blocks startup.
+    try {
+      this.templates.seedSolarSystem()
+    } catch (e) {
+      console.error('Could not seed the Solar System deck:', (e as Error).message)
+    }
     if (this.config.get().setupComplete) this.queue.start()
   }
 
