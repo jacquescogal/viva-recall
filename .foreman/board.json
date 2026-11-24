@@ -423,18 +423,18 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "applying",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
       "branch": "foreman/T-006",
-      "head": "77c538c08bbe39d602848261c8a15524383c86c8",
+      "head": "82a0659ec980ad0b31b5e7b076e3de2c1195fb02",
       "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -469,6 +469,11 @@
           "at": "2026-11-24T13:12Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -947,18 +952,18 @@
         "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
         "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-001",
       "change": "t016-solar-system-content",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-016",
       "branch": "foreman/T-016",
-      "head": null,
+      "head": "a0360b12e0e5fdd6284de4f2f222d0cd4a5ee8ef",
       "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -978,6 +983,16 @@
           "at": "2026-11-24T13:04Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
