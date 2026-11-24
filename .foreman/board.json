@@ -829,21 +829,28 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-001",
       "change": "t010-move-duplicate-cards",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
       "branch": "foreman/T-010",
-      "head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
-      "base_synced_at": "d6fe7a56893f9925901cce7838cf0790459abf9a",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "86ea89301bd630a848701882b474aa3715eb3c29",
+      "base_synced_at": "365a711ba63780f8fdb4961f8d219069f24b63ef",
+      "merge_commit": "e4a6d27d643ee0a0016c1317aaed494e95913c83",
+      "approved": true,
+      "approved_head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-010-r1.md",
+          "verdict": "APPROVED",
+          "head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+          "at": "2026-11-24T13:29Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -890,6 +897,26 @@
           "at": "2026-11-24T13:27Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -897,7 +924,7 @@
       "id": "T-011",
       "requirement": "R-003",
       "title": "Move and duplicate actions in Library and CardDetail",
-      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card.",
+      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card. [From T-010 review: reword duplicateCard's 'card not found' error to a user-facing sentence; optionally lighten moveCards' per-id existence check and add a move-to-own-deck test.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
