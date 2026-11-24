@@ -60,7 +60,8 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'calibration:accept': (modelVersion, report) => ctx.calibration.accept(ctx.marker().kind, modelVersion, report),
     'calibration:profiles': () => ctx.repo.listMarkerProfiles(),
 
-    'decks:list': () => ctx.repo.listDecks(),
+    'decks:list': (opts?: { includeArchived?: boolean }) => ctx.repo.listDecks(opts),
+    'decks:setState': (deckId, state) => decksChanged(ctx.repo.setDeckState(deckId, state)),
     'decks:create': (name, parentId) => decksChanged(ctx.repo.createDeck(name, parentId ?? null)),
     'decks:move': (deckId, parentId) => decksChanged(ctx.repo.moveDeck(deckId, parentId)),
     'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),

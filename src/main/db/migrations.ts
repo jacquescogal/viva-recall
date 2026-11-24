@@ -205,5 +205,13 @@ CREATE INDEX decks_parent ON decks(parent_id);
 ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free','mcq'));
 ALTER TABLE cards ADD COLUMN options_json TEXT;
 `
+  },
+  {
+    id: 7,
+    name: 'deck_states',
+    // A deck's own state; its effective state (strictest of it and its ancestors) is derived in the repo.
+    sql: `
+ALTER TABLE decks ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','inactive','archived'));
+`
   }
 ]

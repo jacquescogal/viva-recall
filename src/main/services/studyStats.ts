@@ -14,7 +14,7 @@ import {
 
 /**
  * Workload and progress figures for the Study screen. `tz` is the renderer's `getTimezoneOffset()`.
- * Each selected deck includes all its subdecks.
+ * Each selected deck includes its subdecks that share its state; an empty selection means every active deck.
  */
 export class StudyStatsService {
   constructor(
@@ -23,7 +23,7 @@ export class StudyStatsService {
   ) {}
 
   stats(selected: string[], tz: number): StudyStats {
-    const deckIds = this.repo.descendants(selected)
+    const deckIds = this.repo.studyDecks(selected)
     const now = this.now()
     const schedules = this.repo.readySchedules(deckIds)
     const nowIso = now.toISOString()
@@ -39,7 +39,7 @@ export class StudyStatsService {
   }
 
   forecast(selected: string[], month: string, tz: number): Forecast {
-    const deckIds = this.repo.descendants(selected)
+    const deckIds = this.repo.studyDecks(selected)
     const now = this.now()
     const buckets = bucketByLocalDate(this.repo.readySchedules(deckIds), now, tz)
     const dates = monthDays(month)
@@ -64,7 +64,7 @@ export class StudyStatsService {
 
   /** Cards due tomorrow, and over the next 7 days (tomorrow through a week from today). */
   dueNext(selected: string[], tz: number): { tomorrow: number; week: number } {
-    const deckIds = this.repo.descendants(selected)
+    const deckIds = this.repo.studyDecks(selected)
     const now = this.now()
     const today = localDate(now, tz)
     const buckets = bucketByLocalDate(this.repo.readySchedules(deckIds), now, tz)
