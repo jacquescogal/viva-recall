@@ -234,3 +234,8 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .mcq-option { display: flex; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; }
 .mcq-option.correct { border-color: var(--ok); background: var(--ok-bg); }
 .mode-switch { display: flex; gap: 14px; align-items: center; }
+
+/* Library row selection and the card page's move / duplicate panels */
+.select-col { width: 28px; }
+.selection-actions { margin-left: auto; }
+.card-action-panel { margin: 8px 0; }

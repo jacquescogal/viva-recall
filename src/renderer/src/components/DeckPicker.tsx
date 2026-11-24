@@ -12,6 +12,8 @@ type Common = {
   /** Deck ids that can't be chosen (e.g. the deck being deleted). */
   exclude?: string[]
   placeholder?: string
+  /** Start with the list open (when the picker is shown in response to a click). */
+  autoOpen?: boolean
 }
 type Single = Common & {
   mode: 'single'
@@ -50,7 +52,7 @@ const TOP_LEVEL = 'Top level'
  */
 export function DeckPicker(props: Single | Multi) {
   const { decks, stats } = useDecks()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!props.autoOpen)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
   const [createError, setCreateError] = useState<string | null>(null)

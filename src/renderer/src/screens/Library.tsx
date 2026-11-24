@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { deckPaths, deckTree, descendantIds, subdeckDeleteNote } from '@shared/deckTree'
 import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
@@ -6,16 +6,25 @@ import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ConfirmPanel, ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
 import { EMPTY_FILTERS, filterCards, flagged, type LibraryFilters } from '../libraryFilter'
+import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
 import { ImportPanel } from './ImportPanel'
 
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
 
-export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; deckNames?: Map<string, string> }) {
+type RowSelection = { selected: Selection; onChange: (s: Selection) => void }
+
+export function CardTable({ cards, nav, deckNames, selection }: { cards: Card[]; nav: Nav; deckNames?: Map<string, string>; selection?: RowSelection }) {
   if (!cards.length) return <p className="muted">No cards.</p>
+  const ids = cards.map((c) => c.id)
   return (
     <table>
       <thead>
         <tr>
+          {selection && (
+            <th className="select-col">
+              <SelectAll state={selectAllState(selection.selected, ids)} onClick={() => selection.onChange(toggleAllShown(selection.selected, ids))} />
+            </th>
+          )}
           <th>Question</th>
           {deckNames && <th style={{ width: 160 }}>Deck</th>}
           <th style={{ width: 150 }}>Status</th>
@@ -24,6 +33,17 @@ export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; 
       <tbody>
         {cards.map((c) => (
           <tr key={c.id} className="clickable" onClick={() => nav({ name: 'card', id: c.id })}>
+            {selection && (
+              // The checkbox cell selects without opening the card.
+              <td className="select-col" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={selection.selected.has(c.id)}
+                  onChange={() => selection.onChange(toggleId(selection.selected, c.id))}
+                  aria-label={`Select “${c.question}”`}
+                />
+              </td>
+            )}
             <td>
               {c.question}
               {c.status_reason && flagged(c) && (
@@ -41,6 +61,14 @@ export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; 
       </tbody>
     </table>
   )
+}
+
+function SelectAll({ state, onClick }: { state: 'none' | 'some' | 'all'; onClick: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = state === 'some'
+  }, [state])
+  return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label="Select all shown cards" />
 }
 
 export function LibraryScreen({
@@ -68,6 +96,23 @@ export function LibraryScreen({
   const attention = inDecks.filter(flagged).length
   const shown = filterCards(all, filters, decks ?? [])
   const filtering = filters.deckIds.length > 0 || !!filters.q.trim() || filters.attentionOnly
+
+  // Only shown cards can be selected; changing a filter starts a fresh selection.
+  const [selection, setSelection] = useState<Selection>(NO_SELECTION)
+  const [picking, setPicking] = useState(false)
+  const selectedIds = selectedShown(selection, shown.map((c) => c.id))
+  const key = filtersKey(filters)
+  useEffect(() => setSelection(NO_SELECTION), [key])
+  useEffect(() => {
+    if (!selectedIds.length) setPicking(false)
+  }, [selectedIds.length])
+
+  const moveCards = useAction(async (deckId: string) => {
+    await call('cards:move', selectedIds, deckId)
+    setSelection(NO_SELECTION)
+    setPicking(false)
+    nav({ name: 'library', flash: movedMessage(selectedIds.length, deckNames.get(deckId) ?? 'the deck') })
+  })
 
   // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
   useEffect(() => {
@@ -102,7 +147,7 @@ export function LibraryScreen({
           </button>
         </div>
       </div>
-      <ErrorNotice error={exportCards.error} />
+      <ErrorNotice error={exportCards.error || moveCards.error} />
 
       {flash && (
         <div className="notice ok spread">
@@ -129,6 +174,28 @@ export function LibraryScreen({
           <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
           Needs attention only
         </label>
+        <span className="row selection-actions">
+          {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
+          {picking ? (
+            <>
+              <DeckPicker
+                mode="single"
+                value={null}
+                onChange={(id) => id && !moveCards.busy && moveCards.run(id)}
+                exclude={moveExclude(all, selectedIds)}
+                placeholder={`Move ${selectedIds.length} to…`}
+                autoOpen
+              />
+              <button className="btn small" onClick={() => setPicking(false)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button className="btn small" disabled={!selectedIds.length} onClick={() => setPicking(true)}>
+              Move to…
+            </button>
+          )}
+        </span>
       </div>
 
       {attention > 0 && !filters.attentionOnly && (
@@ -157,7 +224,7 @@ export function LibraryScreen({
               </button>
             </div>
           ) : shown.length || !filtering ? (
-            <CardTable cards={shown} nav={nav} deckNames={deckNames} />
+            <CardTable cards={shown} nav={nav} deckNames={deckNames} selection={{ selected: selection, onChange: setSelection }} />
           ) : (
             <div className="row">
               <span className="muted">No cards match.</span>
