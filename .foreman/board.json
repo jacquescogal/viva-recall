@@ -829,18 +829,18 @@
         "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
         "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-001",
       "change": "t010-move-duplicate-cards",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
       "branch": "foreman/T-010",
-      "head": "281c6c5c2ac85b55f093bf09c844277cfd4011f6",
-      "base_synced_at": "8a765145d3d75b59eb82f75693a3d17ad31048ab",
+      "head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+      "base_synced_at": "d6fe7a56893f9925901cce7838cf0790459abf9a",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -870,6 +870,26 @@
           "at": "2026-11-24T13:26Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
