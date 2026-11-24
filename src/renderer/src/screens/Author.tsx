@@ -4,7 +4,9 @@ import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
+import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { CardTable } from './Library'
 
 const GROUPS: { title: string; statuses: CardStatus[] }[] = [
@@ -20,20 +22,31 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   const [deckId, setDeckId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
+  const [mode, setMode] = useState<'free' | 'mcq'>('free')
+  const [mcq, setMcq] = useState(newDraft)
   const [ended, setEnded] = useState(false)
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const optionsRef = useRef<McqOptionsEditorHandle>(null)
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
   useEffect(() => {
     if (!deckId && decks?.length) setDeckId(decks[0].id)
   }, [decks, deckId])
 
+  const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
+  const canSubmit = !!deckId && (mode === 'mcq' ? mcqErrors.length === 0 : !!question.trim() && !!answer.trim())
+
   const submit = useAction(async () => {
-    await call('cards:create', deckId!, question, answer)
+    if (mode === 'mcq') {
+      await call('cards:createMcq', deckId!, question, toInputs(mcq))
+      setMcq(newDraft())
+    } else {
+      await call('cards:create', deckId!, question, answer)
+      setAnswer('')
+    }
     setQuestion('')
-    setAnswer('')
     qRef.current?.focus()
     session.reload()
   })
@@ -66,7 +79,9 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
-    if (question.trim()) aRef.current?.focus()
+    if (!question.trim()) return
+    if (mode === 'mcq') optionsRef.current?.focus(0)
+    else aRef.current?.focus()
   }
   const onAnswerKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()
@@ -87,7 +102,7 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
               className="col"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (question.trim() && answer.trim() && deckId && !submit.busy) submit.run()
+                if (canSubmit && !submit.busy) submit.run()
               }}
             >
               <div className="field">
@@ -95,17 +110,36 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
                 <DeckPicker mode="single" value={deckId} onChange={setDeckId} create />
                 {decks?.length === 0 && <span className="small muted">Type a name in the deck box to create your first deck.</span>}
               </div>
+              <div className="mode-switch" role="radiogroup" aria-label="Card type">
+                <label className="inline">
+                  <input type="radio" name="card-mode" checked={mode === 'free'} onChange={() => setMode('free')} /> Free text
+                </label>
+                <label className="inline">
+                  <input type="radio" name="card-mode" checked={mode === 'mcq'} onChange={() => setMode('mcq')} /> Multiple choice
+                </label>
+              </div>
               <label>
                 Question
                 <textarea ref={qRef} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onQuestionKey} placeholder="Ask one thing, in words that make sense weeks from now." />
               </label>
-              <label>
-                Answer (the authority for marking)
-                <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} placeholder="Write the complete answer you expect, in 2–4 points." />
-              </label>
+              {mode === 'free' ? (
+                <label>
+                  Answer (the authority for marking)
+                  <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} placeholder="Write the complete answer you expect, in 2–4 points." />
+                </label>
+              ) : (
+                <McqOptionsEditor
+                  ref={optionsRef}
+                  name="author-correct"
+                  draft={mcq}
+                  onChange={setMcq}
+                  valid={canSubmit}
+                  onSubmit={() => formRef.current?.requestSubmit()}
+                />
+              )}
               <ErrorNotice error={submit.error} />
               <div className="row">
-                <button className="btn primary" type="submit" disabled={submit.busy || !question.trim() || !answer.trim() || !deckId}>
+                <button className="btn primary" type="submit" disabled={submit.busy || !canSubmit}>
                   Submit and write the next<Kbd>↵</Kbd>
                 </button>
                 {cards.length > 0 && (
@@ -113,7 +147,15 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
                     End session<Kbd>Esc</Kbd>
                   </button>
                 )}
-                <span className="muted small">Checks are generated in the background; keep writing. Shift+↵ for a new line.</span>
+                {mode === 'mcq' ? (
+                  mcqErrors.length ? (
+                    <McqHint errors={mcqErrors} />
+                  ) : (
+                    <span className="muted small">Multiple-choice cards need no generated checks. ↵ in an empty option submits.</span>
+                  )
+                ) : (
+                  <span className="muted small">Checks are generated in the background; keep writing. Shift+↵ for a new line.</span>
+                )}
               </div>
             </form>
         </Panel>
