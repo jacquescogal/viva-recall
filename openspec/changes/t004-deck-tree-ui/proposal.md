@@ -31,7 +31,7 @@ None.
 
 ## Assumptions
 
-- While the search box is empty the picker shows the indented tree; once the user types, it shows a flat list of matches labelled with full paths (an indented tree with gaps would hide why a row matched). Matching is case-insensitive substring on the deck's name or its full path, with spaces around "/" normalised so "a/b" also matches "A / B".
+- While the search box is empty the picker shows the indented tree; once the user types, it shows a flat list of matches labelled with full paths (an indented tree with gaps would hide why a row matched). Matching is case-insensitive substring: on the deck's own name, or on its full path when the text contains "/" (so "bio" keeps listing only decks named like "bio", as the existing "Filter by name" scenario says, rather than every subdeck of "Biology"). Spaces around "/" are normalised so "a/b" also matches "A / B".
 - The picker's create option is hidden when the typed text equals a top-level deck name or any deck's full path (case-insensitive). Typing a name that only exists as a subdeck (e.g. "Planets" under "Solar System") still offers creating a top-level "Planets", which the sibling-scoped name rule allows.
 - Own-only card counts are not needed: delete is only possible for decks without subdecks, where the rolled-up count equals the own count, so `decks:stats` is unchanged.
 - "Move to…" is a small inline form with a single-select deck picker (offering "Top level") and a Move button; the current location is preselected and the Move button stays disabled until a different target is chosen.

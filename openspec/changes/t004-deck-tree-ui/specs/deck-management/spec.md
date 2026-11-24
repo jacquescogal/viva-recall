@@ -14,7 +14,7 @@ The Library SHALL offer a "Manage decks" panel listing every deck as an indented
 - **THEN** "B" is listed indented directly under "A", "A" shows 3 cards and "B" shows 2 cards
 
 ### Requirement: Searchable deck picker
-Every place the user chooses decks SHALL use one deck picker component. The picker SHALL open a dropdown with a search box that filters decks by name or full path, case-insensitively. It SHALL support single-select and multi-select modes; multi-select shows chosen decks as removable chips. It SHALL show each deck's due count where the caller asks for it.
+Every place the user chooses decks SHALL use one deck picker component. The picker SHALL open a dropdown with a search box that filters decks case-insensitively: by name, or by full path when the search text contains "/". It SHALL support single-select and multi-select modes; multi-select shows chosen decks as removable chips. It SHALL show each deck's due count where the caller asks for it.
 
 #### Scenario: Filter by name
 - **WHEN** the user types "bio" in the picker's search box
