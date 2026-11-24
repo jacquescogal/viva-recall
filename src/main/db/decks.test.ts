@@ -515,6 +515,21 @@ describe('moving and duplicating cards', () => {
     const src = historyCard(s, s.chem.id)
     expect(() => s.cards.duplicate(src.id, 'no-such-deck')).toThrow(/no longer exists/)
     expect(s.repo.listCards()).toHaveLength(1)
-    expect(() => s.cards.duplicate('gone', s.bio.id)).toThrow(/not found/)
+  })
+
+  it('duplicating a card that no longer exists fails with a readable sentence and creates nothing', () => {
+    const s = setup()
+    historyCard(s, s.chem.id)
+    expect(() => s.cards.duplicate('gone', s.bio.id)).toThrow('This card no longer exists, so it can’t be duplicated')
+    expect(s.repo.listCards()).toHaveLength(1)
+  })
+
+  it('moving cards to the deck they are already in keeps them there with history unchanged', () => {
+    const s = setup()
+    const ids = ['q1', 'q2'].map((q) => historyCard(s, s.chem.id, q).id)
+    const before = ids.map((c) => snapshot(s.repo, c))
+    s.cards.move(ids, s.chem.id)
+    expect(ids.map((c) => s.repo.getCard(c)!.deck_id)).toEqual([s.chem.id, s.chem.id])
+    expect(ids.map((c) => snapshot(s.repo, c))).toEqual(before)
   })
 })

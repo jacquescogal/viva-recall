@@ -148,8 +148,8 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
                   </button>
                 )}
                 {mode === 'mcq' ? (
-                  mcqErrors.length ? (
-                    <McqHint errors={mcqErrors} />
+                  !deckId || mcqErrors.length ? (
+                    <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...mcqErrors]} />
                   ) : (
                     <span className="muted small">Multiple-choice cards need no generated checks. ↵ in an empty option submits.</span>
                   )
