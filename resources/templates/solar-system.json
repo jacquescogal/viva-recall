@@ -1,0 +1,2157 @@
+{
+ "format_version": 1,
+ "id": "solar-system",
+ "name": "Solar System",
+ "deck": {
+  "name": "Solar System",
+  "children": [
+   {
+    "name": "Planets",
+    "cards": [
+     {
+      "id": "closest-planet",
+      "question": "Which planet is closest to the Sun?",
+      "answer": "Mercury.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Mercury as the planet closest to the Sun?",
+         "criteria": {
+          "true": "The answer names Mercury, in any wording, e.g. 'the innermost planet is Mercury'.",
+          "false": "The answer names a different planet, such as Venus or Earth."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` name Venus as the planet closest to the Sun?",
+         "criteria": {
+          "true": "The answer says Venus is the closest planet to the Sun, e.g. 'Venus, that's why it's so hot'.",
+          "false": "The answer names Mercury, or mentions Venus only as a neighbour of the closest planet."
+         },
+         "why_wrong": "Mercury is closest to the Sun; Venus is second."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The innermost planet is Mercury.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It's Venus, which is why it is the hottest.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Mercury, the little grey one that orbits in 88 days.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "hottest-planet",
+      "question": "Which planet has the hottest surface, and why?",
+      "answer": "Venus. Its thick carbon dioxide atmosphere traps heat through a runaway greenhouse effect, so its surface is hotter than Mercury's even though Mercury is closer to the Sun.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Venus as the planet with the hottest surface?",
+         "criteria": {
+          "true": "The answer names Venus as the hottest planet, in any wording, e.g. 'Venus is the hottest'.",
+          "false": "The answer names another planet, such as Mercury, as the hottest."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Venus is so hot because its thick atmosphere traps heat?",
+         "criteria": {
+          "true": "The answer gives a thick or carbon dioxide atmosphere, or a runaway greenhouse effect, trapping heat as the reason, in any wording, e.g. 'its dense CO2 air holds the heat in'.",
+          "false": "The answer gives no reason, or only says the planet is close to the Sun."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Mercury has the hottest surface of any planet?",
+         "criteria": {
+          "true": "The answer names Mercury as the hottest planet, e.g. 'Mercury, because it is closest to the Sun'.",
+          "false": "The answer names Venus as the hottest, or mentions Mercury only to compare it with Venus."
+         },
+         "why_wrong": "Mercury is closer to the Sun, but Venus's thick greenhouse atmosphere makes Venus hotter."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Venus wins: its dense CO2 air acts like a greenhouse and holds the heat in.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Mercury, because it is the closest planet to the Sun.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Venus is the hottest planet.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "largest-planet",
+      "question": "Which is the largest planet in the Solar System?",
+      "answer": "Jupiter.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Jupiter as the largest planet?",
+         "criteria": {
+          "true": "The answer names Jupiter, in any wording, e.g. 'the gas giant Jupiter is biggest'.",
+          "false": "The answer names a different planet, such as Saturn."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` name Saturn as the largest planet?",
+         "criteria": {
+          "true": "The answer says Saturn is the largest planet, e.g. 'Saturn, the one with rings'.",
+          "false": "The answer names Jupiter as the largest, or mentions Saturn only as second largest."
+         },
+         "why_wrong": "Saturn is second largest; Jupiter is the biggest planet."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The biggest one is the gas giant Jupiter.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Saturn, the one with the big rings.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Jupiter, which is more massive than all the other planets put together.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "mars-red",
+      "question": "Why does Mars look red?",
+      "answer": "Its surface rocks and dust are rich in iron oxide (rust), which gives the planet its reddish colour.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Mars looks red because of iron oxide (rust) in its surface rocks or dust?",
+         "criteria": {
+          "true": "The answer gives iron oxide, rust, or rusty iron-rich dust or rock as the cause of the red colour, in any wording, e.g. 'its soil is basically rusty'.",
+          "false": "The answer gives a different cause, such as heat, or says it is red without giving a reason."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Mars looks red because it is very hot?",
+         "criteria": {
+          "true": "The answer says the red colour comes from Mars being hot, glowing, or burning, e.g. 'it's red hot'.",
+          "false": "The answer explains the colour by rust or iron oxide, or does not mention heat."
+         },
+         "why_wrong": "Mars is cold; its red colour comes from iron oxide (rust) in its dust and rocks."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The ground and dust there are basically rusty, full of oxidised iron.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Because it is extremely hot, so the surface glows red.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Iron oxide in its dusty soil makes it look reddish.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "ice-giants",
+      "question": "Which two planets are the ice giants?",
+      "answer": "Uranus and Neptune.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Uranus as an ice giant?",
+         "criteria": {
+          "true": "The answer names Uranus among the ice giants, in any wording, e.g. 'Uranus is one'.",
+          "false": "The answer does not name Uranus, or names it only as a gas giant like Jupiter."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` name Neptune as an ice giant?",
+         "criteria": {
+          "true": "The answer names Neptune among the ice giants, in any wording, e.g. 'Neptune is the other'.",
+          "false": "The answer does not name Neptune, or names it only as a gas giant like Jupiter."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` name Jupiter or Saturn as an ice giant?",
+         "criteria": {
+          "true": "The answer lists Jupiter or Saturn as one of the ice giants, e.g. 'Saturn and Neptune'.",
+          "false": "The answer lists only Uranus and Neptune as ice giants, or mentions Jupiter or Saturn only as gas giants."
+         },
+         "why_wrong": "Jupiter and Saturn are gas giants; only Uranus and Neptune are ice giants."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The two outermost planets, Neptune and Uranus.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Saturn and Neptune.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Uranus.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "uranus-tilt",
+      "question": "What is unusual about Uranus's rotation?",
+      "answer": "Its axis is tilted by about 98 degrees, so it spins on its side and effectively rolls around the Sun.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Uranus's axis is tilted so far that it rotates on its side?",
+         "criteria": {
+          "true": "The answer says Uranus is tipped over, spins on its side, or has an axial tilt near 90 degrees or more, in any wording, e.g. 'it rolls around the Sun like a ball'.",
+          "false": "The answer says Uranus is unusual for another reason, such as its colour, without describing its sideways tilt."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Uranus is tidally locked so that one side always faces the Sun?",
+         "criteria": {
+          "true": "The answer says the same side of Uranus always faces the Sun, or that it does not rotate, e.g. 'it's locked facing the Sun'.",
+          "false": "The answer describes Uranus rotating on its side, or makes no claim about tidal locking."
+         },
+         "why_wrong": "Uranus is not tidally locked; it spins on its side, roughly every 17 hours."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It's knocked over: its axis lies nearly in the plane of its orbit, so it rolls along on its side.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It is tidally locked, so the same side always faces the Sun.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Its axial tilt is close to 98 degrees, so it spins sideways.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "venus-rotation",
+      "question": "What is unusual about Venus's rotation?",
+      "answer": "It spins backwards (retrograde) compared with most planets, and very slowly: one rotation takes about 243 Earth days, longer than its 225-day year.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Venus spins in the opposite direction to most planets?",
+         "criteria": {
+          "true": "The answer says Venus rotates backwards, retrograde, or east to west, so the Sun rises in the west, in any wording, e.g. 'it turns the wrong way round'.",
+          "false": "The answer describes Venus's rotation only as slow, without saying it turns the opposite way."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Venus spins very slowly?",
+         "criteria": {
+          "true": "The answer says Venus rotates very slowly, takes about 243 Earth days to turn once, or has a day longer than its year, in any wording, e.g. 'a day there outlasts its year'.",
+          "false": "The answer only says Venus spins backwards, without saying anything about how slowly."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Venus rotates on its side, with its axis tipped over?",
+         "criteria": {
+          "true": "The answer says Venus is tipped on its side or rolls around the Sun, e.g. 'its axis points at the Sun'.",
+          "false": "The answer describes backwards or slow rotation, or makes no claim about Venus's tilt."
+         },
+         "why_wrong": "That describes Uranus; Venus has almost no tilt but spins backwards and very slowly."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It turns the wrong way round compared with Earth, and so sluggishly that one Venus day outlasts its whole year.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It spins on its side, with its axis tipped over by about 90 degrees.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It rotates backwards compared with the other planets.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "saturn-density",
+      "question": "What is notable about Saturn's density?",
+      "answer": "It is the least dense planet in the Solar System, with an average density lower than that of water.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Saturn is the least dense of the planets?",
+         "criteria": {
+          "true": "The answer says Saturn has the lowest density of all the planets, in any wording, e.g. 'no planet is less dense'.",
+          "false": "The answer says Saturn has a low density without comparing it to the other planets."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Saturn's average density is lower than that of water?",
+         "criteria": {
+          "true": "The answer says Saturn is less dense than water, or that it would float in water, in any wording, e.g. 'it would float in a giant bathtub'.",
+          "false": "The answer says Saturn has a low density without comparing it to water."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Saturn is the densest planet?",
+         "criteria": {
+          "true": "The answer says Saturn has the highest density of the planets, e.g. 'it's the densest because it's so big'.",
+          "false": "The answer says Saturn has a low density, or makes no claim about which planet is densest."
+         },
+         "why_wrong": "Saturn is the least dense planet, less dense than water; Earth is the densest."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Of all the planets it has the lowest density, so low it would float in a big enough bathtub.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It is the densest planet because it is so massive.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Saturn is the least dense planet.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "great-red-spot",
+      "question": "What is Jupiter's Great Red Spot?",
+      "answer": "A giant, long-lived storm in Jupiter's atmosphere, wider than Earth, that has been raging for at least 150 years.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the Great Red Spot is a storm in Jupiter's atmosphere?",
+         "criteria": {
+          "true": "The answer says the spot is a storm, hurricane, cyclone or anticyclone, in any wording, e.g. 'a huge hurricane on Jupiter'.",
+          "false": "The answer describes the spot as a solid feature, such as a volcano or a crater, or only describes its colour."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the Great Red Spot is a solid surface feature such as a volcano, mountain or crater?",
+         "criteria": {
+          "true": "The answer says the spot is a volcano, crater, mountain, or other feature on a solid surface, e.g. 'a giant volcano'.",
+          "false": "The answer describes the spot as a storm, or does not say what it is."
+         },
+         "why_wrong": "Jupiter has no solid surface; the Great Red Spot is a giant storm in its atmosphere."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "An enormous hurricane-like vortex bigger than our planet that has been spinning for centuries.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "A giant red volcano on Jupiter's surface.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It's a huge storm on Jupiter.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "olympus-mons",
+      "question": "What is Olympus Mons, and where is it?",
+      "answer": "The largest volcano in the Solar System, a huge shield volcano on Mars.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Olympus Mons is a volcano?",
+         "criteria": {
+          "true": "The answer says Olympus Mons is a volcano or shield volcano, in any wording, e.g. 'a giant volcano'.",
+          "false": "The answer calls it only a mountain, crater or canyon, without saying it is a volcano."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Olympus Mons is on Mars?",
+         "criteria": {
+          "true": "The answer places Olympus Mons on Mars, in any wording, e.g. 'on the red planet'.",
+          "false": "The answer places it somewhere else, or does not say where it is."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Olympus Mons is on Earth, for example in Greece?",
+         "criteria": {
+          "true": "The answer places Olympus Mons on Earth or in Greece, e.g. 'the home of the Greek gods'.",
+          "false": "The answer places it on Mars, or does not say where it is."
+         },
+         "why_wrong": "Mount Olympus is in Greece; Olympus Mons is a volcano on Mars."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It's an enormous shield volcano on the red planet, the biggest anywhere in the Solar System.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It is the mountain in Greece where the Greek gods lived.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It is the largest volcano in the Solar System.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "pluto-dwarf",
+      "question": "Why was Pluto reclassified as a dwarf planet in 2006?",
+      "answer": "Under the IAU definition a planet must have cleared its orbital neighbourhood, and Pluto has not: it shares its region with many other Kuiper Belt objects.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Pluto has not cleared its orbital neighbourhood of other objects?",
+         "criteria": {
+          "true": "The answer says Pluto has not cleared its orbit, or shares its orbital zone with many similar bodies such as Kuiper Belt objects, in any wording, e.g. 'it hasn't swept its path clear'.",
+          "false": "The answer gives a different reason, such as Pluto being small or not round, or gives no reason."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Pluto was reclassified because it is not round?",
+         "criteria": {
+          "true": "The answer says Pluto is not round, not spherical, or too small to pull itself into a ball, e.g. 'it's lumpy like an asteroid'.",
+          "false": "The answer gives the orbit-clearing reason, or makes no claim about Pluto's shape."
+         },
+         "why_wrong": "Pluto is round; it was reclassified because it has not cleared its orbital neighbourhood."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It hasn't swept its orbital zone clean; lots of other Kuiper Belt bodies share its path.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Because it isn't round; it's too small to pull itself into a sphere.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Pluto fails the rule that a planet must dominate its orbit, since many other icy objects orbit alongside it.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "earth-seasons",
+      "question": "What causes Earth's seasons?",
+      "answer": "The tilt of Earth's axis (about 23.5 degrees). As Earth orbits the Sun, each hemisphere in turn leans towards the Sun and gets more direct sunlight and longer days, which is summer there.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Earth's axis is tilted?",
+         "criteria": {
+          "true": "The answer says Earth's axis is tilted or tipped, in any wording, e.g. 'Earth leans at about 23 degrees'.",
+          "false": "The answer does not mention the tilt of Earth's axis, for example it only talks about distance from the Sun."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that the tilt makes each hemisphere get more direct sunlight or longer days for part of the year?",
+         "criteria": {
+          "true": "The answer links the tilt to one hemisphere leaning towards the Sun and getting more direct or concentrated sunlight, or longer days, in any wording, e.g. 'the half tipped towards the Sun gets stronger sunshine'.",
+          "false": "The answer mentions the tilt but does not say how it changes the sunlight each hemisphere gets."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the seasons are caused by Earth being closer to or farther from the Sun?",
+         "criteria": {
+          "true": "The answer says summer happens when Earth is nearer the Sun and winter when it is farther away, e.g. 'our orbit is an oval so we get closer in summer'.",
+          "false": "The answer explains the seasons by the tilt, or mentions distance only to say it is not the cause."
+         },
+         "why_wrong": "Earth's distance from the Sun changes little, and it is closest in January, during northern winter; the tilt causes the seasons."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Earth leans about 23 degrees, so for half the year the northern half is tipped towards the Sun and gets stronger sunshine and longer days, then the southern half does.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Earth's orbit is an oval, so we are closer to the Sun in summer and farther away in winter.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It's because Earth's axis is tilted.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     }
+    ]
+   },
+   {
+    "name": "Moons",
+    "cards": [
+     {
+      "id": "mars-moons",
+      "question": "Name the two moons of Mars.",
+      "answer": "Phobos and Deimos.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Phobos as a moon of Mars?",
+         "criteria": {
+          "true": "The answer names Phobos, in any spelling close to it, e.g. 'Phobos'.",
+          "false": "The answer does not name Phobos."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` name Deimos as a moon of Mars?",
+         "criteria": {
+          "true": "The answer names Deimos, in any spelling close to it, e.g. 'Deimos'.",
+          "false": "The answer does not name Deimos."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` name a moon of another planet, such as Io, Europa or Titan, as a moon of Mars?",
+         "criteria": {
+          "true": "The answer lists a moon that belongs to another planet as one of Mars's moons, e.g. 'Phobos and Europa'.",
+          "false": "The answer names only Phobos and Deimos, or no other moons."
+         },
+         "why_wrong": "That moon orbits another planet; Mars's moons are Phobos and Deimos."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Deimos and Phobos, named after the sons of the god of war.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Phobos and Europa.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Phobos.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "largest-moon",
+      "question": "What is the largest moon in the Solar System?",
+      "answer": "Ganymede, one of Jupiter's moons. It is even larger than the planet Mercury.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` name Ganymede as the largest moon?",
+         "criteria": {
+          "true": "The answer names Ganymede, in any wording, e.g. 'Jupiter's moon Ganymede'.",
+          "false": "The answer names a different moon, such as Titan or Earth's Moon."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` name Titan as the largest moon?",
+         "criteria": {
+          "true": "The answer says Titan is the largest moon, e.g. 'Saturn's moon Titan'.",
+          "false": "The answer names Ganymede as the largest, or mentions Titan only as second largest."
+         },
+         "why_wrong": "Titan is the second largest moon; Jupiter's Ganymede is the largest."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Jupiter's Ganymede, which is bigger than Mercury.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Titan, Saturn's biggest moon.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Ganymede.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "titan",
+      "question": "What makes Saturn's moon Titan unusual among moons?",
+      "answer": "It is the only moon with a thick atmosphere (mostly nitrogen), and it has lakes and seas of liquid methane and ethane on its surface.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Titan has a thick or dense atmosphere?",
+         "criteria": {
+          "true": "The answer says Titan has a thick, dense or substantial atmosphere, in any wording, e.g. 'it has a dense nitrogen sky'.",
+          "false": "The answer says nothing about Titan's atmosphere, or only says it has a thin one."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Titan has lakes or seas of liquid methane or ethane on its surface?",
+         "criteria": {
+          "true": "The answer says Titan has surface lakes, seas or rivers of liquid hydrocarbons, methane or ethane, in any wording, e.g. 'there are seas of liquid natural gas'.",
+          "false": "The answer mentions liquid on Titan without saying it is methane, ethane or hydrocarbons, or does not mention surface liquid."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Titan's surface lakes or seas are made of liquid water?",
+         "criteria": {
+          "true": "The answer says Titan's lakes, seas or rivers are water, e.g. 'it has oceans of water on the surface'.",
+          "false": "The answer says the lakes are methane or ethane, or makes no claim about what they are made of."
+         },
+         "why_wrong": "Titan is far too cold for liquid water on its surface; its lakes are liquid methane and ethane."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Unlike other moons it has a dense, mostly nitrogen sky, and its surface has seas of liquid methane and ethane.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It has a thick atmosphere and lakes of liquid water on its surface.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It has a thick nitrogen atmosphere.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "io",
+      "question": "What is notable about Jupiter's moon Io, and what drives it?",
+      "answer": "Io is the most volcanically active body in the Solar System. Its volcanoes are powered by tidal heating: Jupiter's gravity flexes Io's interior as it orbits, generating heat.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Io is extremely volcanically active?",
+         "criteria": {
+          "true": "The answer says Io has many active volcanoes or is the most volcanic body in the Solar System, in any wording, e.g. 'it's covered in erupting volcanoes'.",
+          "false": "The answer describes Io without mentioning volcanoes."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Io's heat comes from tidal flexing caused by Jupiter's gravity?",
+         "criteria": {
+          "true": "The answer says Jupiter's gravity squeezes, stretches or flexes Io and this produces the heat, or names tidal heating, in any wording, e.g. 'Jupiter's pull kneads its insides and heats them'.",
+          "false": "The answer mentions volcanoes but gives a different cause, such as the Sun or radioactivity, or no cause."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Io's volcanoes are powered by heat from the Sun?",
+         "criteria": {
+          "true": "The answer says sunlight or the Sun's heat drives Io's volcanism, e.g. 'the Sun heats it up'.",
+          "false": "The answer gives tidal heating from Jupiter as the cause, or makes no claim about the Sun."
+         },
+         "why_wrong": "Io is far from the Sun and cold at the surface; its volcanoes are powered by tidal heating from Jupiter."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It's the most volcanic place in the Solar System, because Jupiter's gravity keeps squeezing and stretching it, which heats its interior.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It has lots of volcanoes because the Sun heats its surface so much.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It is covered in active volcanoes.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "europa",
+      "question": "Why is Jupiter's moon Europa a target in the search for life?",
+      "answer": "It very likely has an ocean of liquid water beneath its icy crust.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Europa probably has liquid water underneath its ice?",
+         "criteria": {
+          "true": "The answer says Europa has, or likely has, a liquid water ocean below its icy surface or crust, in any wording, e.g. 'there's a salty sea under the ice'.",
+          "false": "The answer mentions only ice on Europa, or puts liquid water on its surface."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Europa has liquid water oceans or lakes on its surface?",
+         "criteria": {
+          "true": "The answer says Europa's liquid water is exposed on the surface, e.g. 'it has open oceans like Earth'.",
+          "false": "The answer places the water under the ice, or makes no claim about surface water."
+         },
+         "why_wrong": "Europa's surface is frozen; its liquid water is thought to lie beneath the ice."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Under its frozen shell there seems to be a deep salty sea of liquid water.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It has open liquid oceans on its surface, like Earth.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Scientists think a global liquid-water ocean lies below its ice crust.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "moon-phases",
+      "question": "What causes the Moon's phases?",
+      "answer": "The Sun always lights half of the Moon. As the Moon orbits Earth, we see different amounts of that sunlit half.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the phases come from seeing different amounts of the Moon's sunlit half as it orbits Earth?",
+         "criteria": {
+          "true": "The answer says that as the Moon goes round Earth our view of its lit side changes, in any wording, e.g. 'we see more or less of the sunny side depending on where it is in its orbit'.",
+          "false": "The answer mentions the Moon orbiting, or being lit by the Sun, without linking its position to how much of the lit side we see."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the phases are caused by Earth's shadow falling on the Moon?",
+         "criteria": {
+          "true": "The answer says Earth's shadow covers part of the Moon to make the phases, e.g. 'Earth blocks the sunlight'.",
+          "false": "The answer explains phases by our changing view of the lit half, or mentions Earth's shadow only for eclipses."
+         },
+         "why_wrong": "Earth's shadow on the Moon causes lunar eclipses, not phases; phases come from our changing view of the Moon's lit half."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Half the Moon is always sunny; as it circles us we see more or less of that bright side.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Earth's shadow covers different parts of the Moon during the month.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Depending on where the Moon is in its orbit, we view a different fraction of its sunlit face.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "tidal-locking",
+      "question": "Why do we always see the same side of the Moon?",
+      "answer": "The Moon is tidally locked: it rotates once on its axis in exactly the time it takes to orbit Earth, so the same face always points towards us.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the Moon rotates once in the same time it takes to orbit Earth?",
+         "criteria": {
+          "true": "The answer says the Moon's spin period matches its orbital period, or says it is tidally locked, in any wording, e.g. 'it turns once per trip around us'.",
+          "false": "The answer says the Moon does not spin at all, or gives no reason."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the Moon does not rotate at all?",
+         "criteria": {
+          "true": "The answer says the Moon does not spin or rotate on its axis, e.g. 'it doesn't turn, so the same side faces us'.",
+          "false": "The answer says the Moon rotates in step with its orbit, or makes no claim about whether it rotates."
+         },
+         "why_wrong": "The Moon does rotate, exactly once per orbit; that is why the same side faces Earth."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "It spins exactly once each time it goes around us, so one face always points at Earth.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Because the Moon doesn't rotate at all.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Earth's tides have locked it so its rotation period equals its orbital period.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "moon-origin",
+      "question": "What is the leading theory of how the Moon formed?",
+      "answer": "The giant-impact hypothesis: a Mars-sized body (often called Theia) collided with the early Earth, and debris thrown into orbit came together to form the Moon.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that a large body collided with the early Earth?",
+         "criteria": {
+          "true": "The answer says a big object, planet-sized body or Theia crashed into the young Earth, in any wording, e.g. 'a Mars-sized planet smashed into Earth'.",
+          "false": "The answer does not mention a collision with Earth."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that debris from that collision formed the Moon?",
+         "criteria": {
+          "true": "The answer says material thrown off by the impact gathered together into the Moon, in any wording, e.g. 'the wreckage clumped into the Moon'.",
+          "false": "The answer mentions a collision but does not say the Moon formed from its debris."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the Moon was a passing object captured by Earth's gravity?",
+         "criteria": {
+          "true": "The answer says the Moon formed elsewhere and Earth's gravity captured it, e.g. 'it was a wandering asteroid that got caught'.",
+          "false": "The answer describes the Moon forming from impact debris, or makes no claim about capture."
+         },
+         "why_wrong": "The leading theory is a giant impact: the Moon formed from debris after a large body hit the early Earth."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "A planet about the size of Mars smashed into the young Earth, and the wreckage flung into orbit clumped together into the Moon.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It was a wandering asteroid that Earth's gravity captured.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "A huge object crashed into the early Earth.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "enceladus",
+      "question": "What did the Cassini spacecraft find at the south pole of Saturn's moon Enceladus?",
+      "answer": "Plumes of water vapour and ice grains spraying out of cracks in the surface, fed by a liquid water ocean beneath the ice.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that plumes or jets of water vapour or ice spray out from Enceladus's south pole?",
+         "criteria": {
+          "true": "The answer describes geysers, jets or plumes of water, vapour or ice coming out of the surface, in any wording, e.g. 'icy fountains shoot into space'.",
+          "false": "The answer mentions cracks or ice on the surface without anything spraying out."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that there is a liquid water ocean beneath Enceladus's ice?",
+         "criteria": {
+          "true": "The answer says a subsurface or underground ocean of liquid water lies below the ice, in any wording, e.g. 'a hidden sea under the crust'.",
+          "false": "The answer describes the plumes without saying there is liquid water beneath the surface."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the plumes are lava or molten rock?",
+         "criteria": {
+          "true": "The answer says the jets are lava, magma or molten rock, e.g. 'volcanoes erupting lava'.",
+          "false": "The answer says the plumes are water or ice, or makes no claim about what they are made of."
+         },
+         "why_wrong": "Enceladus's plumes are water vapour and ice from a subsurface ocean, not lava."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Icy fountains of water shooting out of surface cracks into space, coming from a hidden sea under the crust.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Volcanoes erupting lava from cracks at the south pole.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Jets of water vapour and ice spraying out of cracks.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     }
+    ]
+   },
+   {
+    "name": "Sun & Small Bodies",
+    "cards": [
+     {
+      "id": "sun-energy",
+      "question": "How does the Sun produce its energy?",
+      "answer": "By nuclear fusion in its core, mainly fusing hydrogen nuclei into helium.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the Sun's energy comes from nuclear fusion?",
+         "criteria": {
+          "true": "The answer names nuclear fusion, or nuclei joining together, as the source, in any wording, e.g. 'atoms are fused in its core'.",
+          "false": "The answer names a different process, such as burning or fission, or no process."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that hydrogen is turned into helium?",
+         "criteria": {
+          "true": "The answer says hydrogen is fused or converted into helium, in any wording, e.g. 'hydrogen becomes helium'.",
+          "false": "The answer mentions fusion without saying which elements are involved."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the Sun gets its energy by burning, like a fire?",
+         "criteria": {
+          "true": "The answer says the Sun is on fire or produces energy by combustion, e.g. 'it burns gas like a giant fire'.",
+          "false": "The answer describes nuclear fusion, or uses 'burning' only as a loose word for fusion."
+         },
+         "why_wrong": "The Sun does not burn like a fire; it fuses hydrogen into helium."
+        },
+        {
+         "id": "mc2",
+         "instructions": "Does `learner_answer` claim that the Sun's energy comes from nuclear fission?",
+         "criteria": {
+          "true": "The answer says atoms are split to make the Sun's energy, e.g. 'nuclear fission of uranium'.",
+          "false": "The answer describes atoms joining together, or makes no claim about fission."
+         },
+         "why_wrong": "Fission splits heavy atoms; the Sun joins light nuclei together by fusion."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Deep in its core hydrogen nuclei are squeezed together into helium, releasing energy: nuclear fusion.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It splits atoms apart in nuclear fission.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "By nuclear fusion.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "sunlight-time",
+      "question": "Roughly how long does sunlight take to reach Earth?",
+      "answer": "About 8 minutes (around 8 minutes 20 seconds).",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that sunlight takes about eight minutes to reach Earth?",
+         "criteria": {
+          "true": "The answer gives a time of roughly eight minutes, in any wording, e.g. 'a bit over 8 minutes' or '500 seconds'.",
+          "false": "The answer gives a very different time, such as instantly, seconds, or hours."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that sunlight reaches Earth instantly?",
+         "criteria": {
+          "true": "The answer says the light arrives immediately or takes no time, e.g. 'it's instant'.",
+          "false": "The answer gives a travel time of several minutes, or makes no claim that it is instant."
+         },
+         "why_wrong": "Light is fast but not instant; it takes about 8 minutes to cross the distance from the Sun."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "A little over eight minutes.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It arrives instantly, light takes no time to travel.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Around 500 seconds, so roughly 8 minutes.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "sunspots",
+      "question": "Why do sunspots look dark?",
+      "answer": "They are cooler than the surrounding surface (photosphere), because strong magnetic fields there hold back the flow of heat from below. They still glow, but look dark by contrast.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that sunspots are cooler than the surrounding surface of the Sun?",
+         "criteria": {
+          "true": "The answer says sunspots are cooler or lower in temperature than the area around them, in any wording, e.g. 'they're colder patches'.",
+          "false": "The answer gives no temperature difference, or says sunspots are hotter."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that strong magnetic fields cause the cooling?",
+         "criteria": {
+          "true": "The answer links the cooler temperature to intense magnetic fields blocking or slowing the flow of heat, in any wording, e.g. 'magnetism stops hot gas rising there'.",
+          "false": "The answer says sunspots are cooler without giving magnetic fields as the reason."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that sunspots are holes in the Sun or shadows cast on it?",
+         "criteria": {
+          "true": "The answer says sunspots are holes, gaps or shadows, for example of planets, e.g. 'shadows from Mercury'.",
+          "false": "The answer explains sunspots as cooler regions, or makes no claim about holes or shadows."
+         },
+         "why_wrong": "Sunspots are not holes or shadows; they are cooler regions where magnetic fields block heat."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Intense magnetism there stops hot gas welling up, so those patches are colder than the rest of the surface and look dark next to it.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "They are shadows cast on the Sun by planets passing in front of it.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "They are cooler than the area around them.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "comet-tail",
+      "question": "Which way does a comet's tail point, and why?",
+      "answer": "Away from the Sun, because the solar wind and the pressure of sunlight push its gas and dust outwards. It does not simply trail behind the comet.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the tail points away from the Sun because the solar wind or sunlight pushes it?",
+         "criteria": {
+          "true": "The answer says the tail points away from the Sun and gives the solar wind or radiation pressure pushing gas and dust as the reason, in any wording, e.g. 'the Sun's outflow blows it away from the Sun'.",
+          "false": "The answer says the tail points away from the Sun but gives no reason, or gives a different direction."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the tail always streams out behind the comet, opposite its direction of travel?",
+         "criteria": {
+          "true": "The answer says the tail trails behind the comet like exhaust, pointing back along its path, e.g. 'it trails behind it as it moves'.",
+          "false": "The answer says the tail points away from the Sun, or makes no claim about trailing behind."
+         },
+         "why_wrong": "The tail points away from the Sun whatever the direction of travel, so it can lead the comet."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Always outwards from the Sun: the solar wind and sunlight blow the comet's gas and dust away from it.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Behind the comet, because it trails out as the comet moves forward.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "The Sun's radiation and stream of particles push the material away, so it points away from the Sun.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "asteroid-belt",
+      "question": "Where is the main asteroid belt?",
+      "answer": "Between the orbits of Mars and Jupiter.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the main asteroid belt lies between Mars and Jupiter?",
+         "criteria": {
+          "true": "The answer places the belt between the orbits of Mars and Jupiter, in any wording, e.g. 'past Mars but inside Jupiter'.",
+          "false": "The answer places the belt somewhere else, such as beyond Neptune."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the main asteroid belt lies beyond Neptune?",
+         "criteria": {
+          "true": "The answer places the main asteroid belt past Neptune or at the edge of the Solar System, e.g. 'out past Neptune'.",
+          "false": "The answer places the belt between Mars and Jupiter, or mentions the Kuiper Belt only as a separate region."
+         },
+         "why_wrong": "The region beyond Neptune is the Kuiper Belt; the main asteroid belt is between Mars and Jupiter."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Out past the red planet but inside the orbit of the biggest planet.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Beyond Neptune, at the edge of the Solar System.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "In the gap between Jupiter's orbit and Mars's orbit.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "kuiper-oort",
+      "question": "How do the Kuiper Belt and the Oort Cloud differ?",
+      "answer": "The Kuiper Belt is a flattened, disc-shaped region of icy bodies just beyond Neptune. The Oort Cloud is a far more distant, roughly spherical shell of icy bodies surrounding the whole Solar System.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that the Kuiper Belt is a flat or disc-shaped region?",
+         "criteria": {
+          "true": "The answer describes the Kuiper Belt as a belt, disc, ring or flattened region, in any wording, e.g. 'a ring of icy bodies'.",
+          "false": "The answer describes the Kuiper Belt without giving its shape, or calls it a sphere."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that the Kuiper Belt lies beyond Neptune?",
+         "criteria": {
+          "true": "The answer places the Kuiper Belt beyond or just past Neptune's orbit, in any wording, e.g. 'past the last planet'.",
+          "false": "The answer does not say where the Kuiper Belt is, or places it somewhere else."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp3",
+         "instructions": "Does `learner_answer` say that the Oort Cloud is much farther away than the Kuiper Belt?",
+         "criteria": {
+          "true": "The answer says the Oort Cloud is far more distant from the Sun, in any wording, e.g. 'way out much further'.",
+          "false": "The answer does not say how far the Oort Cloud is compared with the Kuiper Belt."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp4",
+         "instructions": "Does `learner_answer` say that the Oort Cloud is roughly spherical or surrounds the Solar System on all sides?",
+         "criteria": {
+          "true": "The answer describes the Oort Cloud as a sphere, shell or bubble around the Solar System, in any wording, e.g. 'a bubble of comets in every direction'.",
+          "false": "The answer describes the Oort Cloud without its shape, or calls it a flat disc."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that the Oort Cloud is closer to the Sun than the Kuiper Belt?",
+         "criteria": {
+          "true": "The answer says the Oort Cloud lies inside or nearer than the Kuiper Belt, e.g. 'the Oort Cloud is closer in'.",
+          "false": "The answer says the Oort Cloud is farther away, or makes no claim about which is closer."
+         },
+         "why_wrong": "The Oort Cloud is far more distant than the Kuiper Belt."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         },
+         {
+          "any_of": [
+           "kp3"
+          ]
+         },
+         {
+          "any_of": [
+           "kp4"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The Kuiper Belt is a ring of icy objects just past Neptune; the Oort Cloud is a vastly more distant bubble of comets enclosing the Solar System in every direction.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "The Oort Cloud is a flat belt just past Neptune, and the Kuiper Belt is a sphere farther out.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "The Kuiper Belt is a disc of icy bodies beyond Neptune.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "meteor-terms",
+      "question": "What is the difference between a meteoroid, a meteor and a meteorite?",
+      "answer": "A meteoroid is a small rock in space. A meteor is the streak of light seen when one burns up in Earth's atmosphere. A meteorite is a piece that survives and reaches the ground.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that a meteoroid is a small rock or particle in space?",
+         "criteria": {
+          "true": "The answer says a meteoroid is the object while it is still out in space, in any wording, e.g. 'the bit of space rock before it hits the air'.",
+          "false": "The answer does not define meteoroid, or defines it as something on the ground or in the sky."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that a meteor is the streak of light seen as the object burns up in the atmosphere?",
+         "criteria": {
+          "true": "The answer says a meteor is the flash, streak or shooting star in the atmosphere, in any wording, e.g. 'the shooting star you see'.",
+          "false": "The answer does not define meteor, or defines it as the rock on the ground."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp3",
+         "instructions": "Does `learner_answer` say that a meteorite is a piece that reaches the ground?",
+         "criteria": {
+          "true": "The answer says a meteorite is what survives the fall and lands on Earth, in any wording, e.g. 'the bit you can pick up'.",
+          "false": "The answer does not define meteorite, or defines it as the streak of light."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that a meteor is the rock that lands on the ground?",
+         "criteria": {
+          "true": "The answer says the rock found on the ground is called a meteor, e.g. 'a meteor is what lands'.",
+          "false": "The answer uses meteorite for the landed rock, or makes no claim about what lands."
+         },
+         "why_wrong": "A meteor is the streak of light; the rock that reaches the ground is a meteorite."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         },
+         {
+          "any_of": [
+           "kp3"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Meteoroid: the space rock while still in space. Meteor: the shooting star when it flares in the air. Meteorite: whatever survives and lands for you to pick up.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "A meteoroid is in space, a meteorite is the streak of light, and a meteor is the rock that lands.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "A meteoroid is a rock in space and a meteor is the streak of light when it burns up.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "auroras",
+      "question": "What causes auroras (the northern and southern lights)?",
+      "answer": "Charged particles from the Sun (the solar wind) are steered by Earth's magnetic field towards the polar regions, where they collide with gases in the upper atmosphere and make them glow.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that auroras are caused by charged particles from the Sun?",
+         "criteria": {
+          "true": "The answer names charged particles, the solar wind, or solar storms from the Sun as the cause, in any wording, e.g. 'electrons blasted out by the Sun'.",
+          "false": "The answer does not mention particles from the Sun, for example it only mentions light or reflections."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Earth's magnetic field guides the particles towards the poles?",
+         "criteria": {
+          "true": "The answer says Earth's magnetic field funnels or steers the particles towards the polar regions, in any wording, e.g. 'the magnetic field channels them to the poles'.",
+          "false": "The answer does not mention Earth's magnetic field."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp3",
+         "instructions": "Does `learner_answer` say that the particles make gases in the atmosphere glow?",
+         "criteria": {
+          "true": "The answer says the particles hit, excite or energise gases such as oxygen or nitrogen in the atmosphere, which then give off light, in any wording, e.g. 'the air molecules light up'.",
+          "false": "The answer does not say what produces the light."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that auroras are sunlight reflecting off polar ice or snow?",
+         "criteria": {
+          "true": "The answer says auroras are reflections of sunlight from ice, snow or clouds, e.g. 'light bouncing off the ice caps'.",
+          "false": "The answer explains auroras by particles hitting the atmosphere, or makes no claim about reflection."
+         },
+         "why_wrong": "Auroras are not reflections; they are atmospheric gases glowing when hit by charged particles from the Sun."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         },
+         {
+          "any_of": [
+           "kp3"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The solar wind blasts out electrically charged particles; our planet's magnetism funnels them near the poles, and when they smash into oxygen and nitrogen high up, those gases light up.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Sunlight reflecting off the polar ice caps into the sky.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Charged particles from the Sun hit the atmosphere.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "ceres",
+      "question": "What is Ceres?",
+      "answer": "The largest object in the asteroid belt, and a dwarf planet.",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Ceres is a dwarf planet?",
+         "criteria": {
+          "true": "The answer calls Ceres a dwarf planet, in any wording, e.g. 'it counts as a dwarf planet like Pluto'.",
+          "false": "The answer calls Ceres only an asteroid or a moon, without saying it is a dwarf planet."
+         },
+         "grounded": true
+        },
+        {
+         "id": "kp2",
+         "instructions": "Does `learner_answer` say that Ceres is in the asteroid belt?",
+         "criteria": {
+          "true": "The answer places Ceres in the main asteroid belt between Mars and Jupiter, in any wording, e.g. 'the biggest thing in the asteroid belt'.",
+          "false": "The answer does not say where Ceres is, or places it elsewhere."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Ceres is a moon of a planet?",
+         "criteria": {
+          "true": "The answer says Ceres orbits a planet as its moon, e.g. 'one of Jupiter's moons'.",
+          "false": "The answer says Ceres orbits the Sun in the asteroid belt, or makes no claim that it is a moon."
+         },
+         "why_wrong": "Ceres orbits the Sun in the asteroid belt; it is not a moon."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         },
+         {
+          "any_of": [
+           "kp2"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "The biggest body between Mars and Jupiter, big enough to be classed as a dwarf planet, like Pluto.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "It is one of Jupiter's moons.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "It's a dwarf planet.",
+         "expected": "wrong",
+         "category": "incomplete"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     },
+     {
+      "id": "halley",
+      "question": "Roughly how often does Halley's Comet return to the inner Solar System?",
+      "answer": "About every 76 years (its period varies between about 74 and 79 years).",
+      "check_set": {
+       "schema_version": 1,
+       "key_points": [
+        {
+         "id": "kp1",
+         "instructions": "Does `learner_answer` say that Halley's Comet returns roughly every 75 to 76 years?",
+         "criteria": {
+          "true": "The answer gives a period of roughly 75 or 76 years, anywhere from about 74 to 79 years, in any wording, e.g. 'about once a lifetime, every 76 years'.",
+          "false": "The answer gives a very different period, such as every year or every few centuries."
+         },
+         "grounded": true
+        }
+       ],
+       "misconceptions": [
+        {
+         "id": "mc1",
+         "instructions": "Does `learner_answer` claim that Halley's Comet can be seen every year?",
+         "criteria": {
+          "true": "The answer says Halley's Comet returns or is visible annually, e.g. 'every year in the summer'.",
+          "false": "The answer gives a period of decades, or makes no claim that it is annual."
+         },
+         "why_wrong": "Halley's Comet returns only about every 76 years."
+        }
+       ],
+       "off_target": [],
+       "rule": {
+        "groups": [
+         {
+          "any_of": [
+           "kp1"
+          ]
+         }
+        ]
+       },
+       "test_answers": [
+        {
+         "answer": "Roughly once every three-quarters of a century, about 76 years.",
+         "expected": "correct",
+         "category": "paraphrase"
+        },
+        {
+         "answer": "Every year; you can see it each summer.",
+         "expected": "wrong",
+         "category": "misconception"
+        },
+        {
+         "answer": "Around every 75 years.",
+         "expected": "correct",
+         "category": "paraphrase"
+        }
+       ],
+       "quality_warnings": [],
+       "accuracy_warnings": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
