@@ -7,7 +7,7 @@
   },
   "sprint": {
     "id": "S-002",
-    "status": "approved",
+    "status": "running",
     "goal": "Make S-001's foundations usable: subdeck study and deletion, MCQ authoring and study, move/duplicate UI, deck states; specs pass strict validation",
     "tasks": [
       "T-018",
@@ -19,7 +19,8 @@
       "T-014"
     ],
     "created": "2026-11-24T13:36Z",
-    "approved": "2026-11-24T13:37Z"
+    "approved": "2026-11-24T13:37Z",
+    "started": "2026-11-24T13:37Z"
   },
   "sprints": [
     {
@@ -286,18 +287,18 @@
         "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
         "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-002",
-      "change": null,
+      "change": "t002-delete-deck-subtree",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-002",
+      "branch": "foreman/T-002",
+      "head": "d3f67e09649581e15770f373000114fb9de90612",
+      "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -312,6 +313,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -735,18 +751,18 @@
         "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
         "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-002",
-      "change": null,
+      "change": "t007-mcq-authoring-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-007",
+      "branch": "foreman/T-007",
+      "head": "a7528edb8567c5044967976acb6b57b93f00b2e0",
+      "base_synced_at": "97194b1850ec571a6678da96586c438d3f439e2c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -761,6 +777,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -1497,18 +1528,18 @@
         "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
         "Given the diff, then only files under openspec/ change and npm test still passes"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-002",
-      "change": null,
+      "change": "t018-split-long-requirements",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-018",
+      "branch": "foreman/T-018",
+      "head": "be1303b92ecca4972b54f24c111ac8c5038b364e",
+      "base_synced_at": "5dc29e87edcd42cd028e9570bbe36afefd72f7af",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1523,6 +1554,41 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     }
