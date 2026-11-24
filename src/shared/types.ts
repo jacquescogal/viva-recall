@@ -60,6 +60,8 @@ export interface Deck {
   id: string
   name: string
   created_at: string
+  /** Parent deck id; null for a top-level deck. */
+  parent_id: string | null
 }
 
 export type CardKind = 'free' | 'mcq'

@@ -16,6 +16,18 @@ describe('import and export channel validation', () => {
   })
 })
 
+describe('deck hierarchy channel validation', () => {
+  it('create takes a parent id or null/undefined, and move a parent id or null', () => {
+    expect(CHANNELS['decks:create'].safeParse(['Planets', undefined]).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', 'p1']).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', null]).success).toBe(true)
+    expect(CHANNELS['decks:create'].safeParse(['Planets', '']).success).toBe(false)
+    expect(CHANNELS['decks:move'].safeParse(['d1', 'p1']).success).toBe(true)
+    expect(CHANNELS['decks:move'].safeParse(['d1', null]).success).toBe(true)
+    expect(CHANNELS['decks:move'].safeParse(['d1']).success).toBe(false)
+  })
+})
+
 describe('multiple-choice channel validation', () => {
   it('passes option lists through for the service to check, but rejects malformed ones', () => {
     const one = [{ text: 'Mars', correct: true }]

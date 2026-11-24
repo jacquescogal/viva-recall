@@ -56,7 +56,10 @@ export const CHANNELS = {
   'calibration:profiles': z.tuple([]),
 
   'decks:list': z.tuple([]),
-  'decks:create': z.tuple([z.string().min(1)]),
+  // Parent deck id; null or undefined creates a top-level deck.
+  'decks:create': z.tuple([z.string().min(1), id.nullable().optional()]),
+  // Target parent id, or null to move to the top level.
+  'decks:move': z.tuple([id, id.nullable()]),
   'decks:rename': z.tuple([id, z.string().min(1)]),
   'decks:delete': z.tuple([
     id,
