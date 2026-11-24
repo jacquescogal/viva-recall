@@ -978,18 +978,18 @@
         "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
         "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t008-mcq-study",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-008",
       "branch": "foreman/T-008",
-      "head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
-      "base_synced_at": "0d80fbdf35d593cb44ae9429451619656c4af8e0",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "12680bb30b6158de2729479e10aada24619d632d",
+      "base_synced_at": "99b7bc7c3238cea2ad15385c8c8224e119e41bfc",
+      "merge_commit": "b8e33d03025632a8be7470855ec9880995245ade",
+      "approved": true,
+      "approved_head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [
@@ -998,6 +998,12 @@
           "verdict": "APPROVED",
           "head": "bc1a86463749068f57a12a6f99e0d150ac66872b",
           "at": "2026-11-24T14:08Z"
+        },
+        {
+          "path": ".foreman/reviews/T-008-r2.md",
+          "verdict": "APPROVED",
+          "head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
+          "at": "2026-11-24T14:17Z"
         }
       ],
       "blocked_reason": null,
@@ -1103,6 +1109,26 @@
           "at": "2026-11-24T14:16Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "merging",
+          "to": "done"
         }
       ],
       "blocked_from": "resolving"
