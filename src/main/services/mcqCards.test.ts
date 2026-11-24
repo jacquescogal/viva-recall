@@ -6,6 +6,7 @@ import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { CardService } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
+import { StudyService } from './study'
 
 function setup() {
   const repo = memoryRepo()
@@ -18,7 +19,7 @@ function setup() {
   queue.stop() // keep any job queued so it can be counted
   const cards = new CardService(repo, queue, marking, scheduler, (id) => changes.push(id))
   const deck = repo.createDeck('Space')
-  return { repo, scheduler, cards, deck, changes }
+  return { repo, scheduler, marking, cards, deck, changes }
 }
 
 const planets = (correct: string[] = ['Jupiter'], texts = ['Mars', 'Venus', 'Jupiter']) => texts.map((text) => ({ text, correct: correct.includes(text) }))
@@ -34,7 +35,6 @@ describe('creating a multiple-choice card', () => {
     const fsrs = repo.getFsrsState(card.id)!
     expect(Date.parse(fsrs.due_at)).toBeGreaterThanOrEqual(before - 1)
     expect(Date.parse(fsrs.due_at)).toBeLessThanOrEqual(Date.now())
-    expect(repo.dueCards([deck.id], new Date().toISOString()).map((d) => d.card.id)).toEqual([card.id])
     expect(jobs(repo)).toBe(0)
     expect(changes).toEqual([card.id])
   })
@@ -102,5 +102,30 @@ describe('editing a multiple-choice card', () => {
     expect(() => cards.editText(card.id, 'q', 'a', true)).toThrow(/no generated checks/)
     expect(jobs(repo)).toBe(0)
     expect(repo.getCard(card.id)).toMatchObject({ status: 'ready', answer: 'Jupiter' })
+  })
+})
+
+describe('manual marking toggle on a multiple-choice card', () => {
+  it('turning manual marking off or on never queues generation and keeps it ready', async () => {
+    const { repo, cards, deck } = setup()
+    const card = cards.createMcq(deck.id, 'Which planet is largest?', planets())
+    await cards.setManual(card.id, true)
+    await cards.setManual(card.id, false)
+    expect(jobs(repo)).toBe(0)
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'ready', kind: 'mcq' })
+  })
+})
+
+describe('study queue before multiple-choice study exists', () => {
+  it('leaves due multiple-choice cards out of due and study-ahead', () => {
+    const { repo, scheduler, marking, cards, deck } = setup()
+    const mcq = cards.createMcq(deck.id, 'Which planet is largest?', planets())
+    const free = repo.createCard(deck.id, 'q', 'a', { status: 'ready', manualMarking: true })
+    scheduler.ensureScheduled(free.id)
+    const study = new StudyService(repo, marking, scheduler)
+    const due = study.due([deck.id]).map((i) => i.card.id)
+    expect(due).toEqual([free.id])
+    expect(due).not.toContain(mcq.id)
+    expect(study.due([deck.id], '2999-12-31', 0).map((i) => i.card.id)).toEqual([free.id])
   })
 })

@@ -14,4 +14,5 @@
 - [x] 3.1 Add `CardService.createMcq` (ready, scheduled due now, no generation job, nothing saved on failure); verify with service tests
 - [x] 3.2 Add `CardService.editMcq` (keeps schedule, no job) and guard `editText`/`regenerate` against MCQ cards; verify with service tests
 - [x] 3.3 Add `cards:createMcq` and `cards:editMcq` channels and handlers; verify with a channel schema test and `npm run typecheck`
-- [x] 3.4 Run `npm test` and `npm run typecheck`; both pass
+- [x] 3.4 Make `setManual` a no-op on status/queue for MCQ cards and leave MCQ cards out of `dueCards` (study due and study-ahead) until T-008; verify with service tests asserting no job and a free-only study queue
+- [x] 3.5 Run `npm test` and `npm run typecheck`; both pass

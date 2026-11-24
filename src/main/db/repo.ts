@@ -453,13 +453,14 @@ export class Repo {
       .prepare('UPDATE review_log SET state_before_json = ?, state_after_json = ? WHERE id = ?')
       .run(JSON.stringify(before), JSON.stringify(after), logId)
   }
+  /** Due free-text cards. Multiple-choice cards are left out until study supports them (T-008). */
   dueCards(deckIds: string[], at: string): { card: Card; due_at: string }[] {
     if (!deckIds.length) return []
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
         `SELECT c.*, f.due_at AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-         WHERE c.status = 'ready' AND f.due_at <= ? AND c.deck_id IN (${placeholders})
+         WHERE c.status = 'ready' AND c.kind = 'free' AND f.due_at <= ? AND c.deck_id IN (${placeholders})
          ORDER BY f.due_at`
       )
       .all(at, ...deckIds) as any[]

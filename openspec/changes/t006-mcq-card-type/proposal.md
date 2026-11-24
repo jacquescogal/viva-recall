@@ -10,7 +10,8 @@ Some facts are best tested by recognition (pick the right planet) rather than a 
 - New validation for multiple-choice options: 2 to 8 options, none blank, unique ignoring case and surrounding spaces, and exactly one marked correct. Failures return a readable message and save nothing.
 - Creating a multiple-choice card saves it `ready` and schedules it due immediately. It never enters the generation queue.
 - Editing a multiple-choice card's question or options keeps its schedule and never queues generation.
-- Free-text-only actions (edit question/answer text, regenerate checks) refuse multiple-choice cards with a readable message, so they can't be pushed into the generation queue.
+- Free-text-only actions (edit question/answer text, regenerate checks) refuse multiple-choice cards with a readable message, and the manual-marking toggle never queues them, so they can't be pushed into the generation queue.
+- Due multiple-choice cards are left out of study sessions (due and study-ahead) until MCQ study lands (T-008).
 - New IPC channels `cards:createMcq` and `cards:editMcq`.
 
 ## Capabilities
@@ -37,3 +38,4 @@ Some facts are best tested by recognition (pick the right planet) rather than a 
 - A multiple-choice card's `answer` column holds the correct option's text, so search, export and the existing NOT NULL column keep working.
 - Multiple-choice cards have no check set and are not auto-marked; marking a chosen option is a later study-time task.
 - Free-text text-editing and regenerate are refused for multiple-choice cards; converting a card between kinds is out of scope.
+- Holding MCQ cards out of study is temporary; T-008 removes the filter. Deck due counts still include them.

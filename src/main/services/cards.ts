@@ -135,6 +135,8 @@ export class CardService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     this.repo.setManualMarking(cardId, manual)
+    // Multiple-choice cards have no generated checks, so the toggle never touches status or the queue.
+    if (card.kind === 'mcq') return
     if (manual) {
       if (card.status === 'needs_attention' || card.status === 'ready') {
         this.repo.setCardStatus(cardId, 'ready')

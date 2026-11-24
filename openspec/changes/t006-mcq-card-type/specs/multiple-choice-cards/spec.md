@@ -70,6 +70,17 @@ The system SHALL let the user edit a multiple-choice card's question, options an
 - **WHEN** a multiple-choice edit is requested for a free-text card
 - **THEN** the edit fails with a message saying the card is not multiple choice, and the card is unchanged
 
+#### Scenario: Toggle manual marking on a multiple-choice card
+- **WHEN** manual marking is turned on or off for a multiple-choice card
+- **THEN** the card stays `ready` and no generation job is created
+
 #### Scenario: Regenerate a multiple-choice card
 - **WHEN** check regeneration or a written-answer edit is requested for a multiple-choice card
 - **THEN** it fails with a message saying multiple-choice cards have no generated checks, and no generation job is created
+
+### Requirement: Multiple-choice cards are held out of study for now
+Until study sessions can present and mark multiple-choice cards (a later task, T-008, lifts this), the study queue and study-ahead SHALL NOT include multiple-choice cards, even when they are due. They keep their schedule while held out.
+
+#### Scenario: Due multiple-choice card in a study session
+- **WHEN** a deck has a due free-text card and a due multiple-choice card and the user starts studying it, now or ahead
+- **THEN** the session contains only the free-text card, and the multiple-choice card keeps its schedule
