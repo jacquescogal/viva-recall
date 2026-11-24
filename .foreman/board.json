@@ -224,7 +224,7 @@
       "id": "T-002",
       "requirement": "R-001",
       "title": "Deleting a deck that has subdecks",
-      "description": "Extend deleteDeck: a deck with subdecks keeps the existing Move cards / Delete cards choice for its own cards. With Move, its direct subdecks move up to the deleted deck's parent (renamed '(2)' on a sibling name clash). With Delete, the whole subtree and all its cards are deleted after the user types the deck name. Everything happens in one transaction. Update the delete dialog to say how many subdecks are affected.",
+      "description": "Extend deleteDeck: a deck with subdecks keeps the existing Move cards / Delete cards choice for its own cards. With Move, its direct subdecks move up to the deleted deck's parent (renamed '(2)' on a sibling name clash). With Delete, the whole subtree and all its cards are deleted after the user types the deck name. Everything happens in one transaction. Update the delete dialog to say how many subdecks are affected. [From T-017 review: switch seed.test.ts's deletion test to the real deck-deletion service; the seeded Solar System root has subdecks, so until this lands users can't delete it in one step.]",
       "priority": 3,
       "estimate": "S",
       "depends_on": [
@@ -1303,21 +1303,28 @@
         "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
         "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-001",
       "change": "t017-seed-solar-system",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-017",
       "branch": "foreman/T-017",
-      "head": "53e45a00322ae3d7a82a5f9a8ecf319418c9c1c4",
-      "base_synced_at": "1b4d4894c1b5c4ab54c08d100e7df89cecd17006",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "842330497c79cc25870d639ed7901fa5a665ddc6",
+      "base_synced_at": "c1f94462ebe3baec48c701dd28fb4da96b3c7be5",
+      "merge_commit": "217420f2c40fd314fa5bd7fd7043618ce4f5a6ba",
+      "approved": true,
+      "approved_head": "53e45a00322ae3d7a82a5f9a8ecf319418c9c1c4",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-017-r1.md",
+          "verdict": "APPROVED",
+          "head": "53e45a00322ae3d7a82a5f9a8ecf319418c9c1c4",
+          "at": "2026-11-24T13:34Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1364,6 +1371,26 @@
           "at": "2026-11-24T13:32Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }
