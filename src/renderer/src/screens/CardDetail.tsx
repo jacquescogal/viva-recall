@@ -3,12 +3,17 @@ import type { CheckSet } from '@shared/checkSet'
 import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
+import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
 import { RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
-type Tab = (typeof TABS)[number]
+/** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
+const MCQ_TABS = ['options', 'history', 'appeals'] as const
+type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number]
 const TAB_LABEL: Record<Tab, string> = {
+  options: 'Options',
   checks: 'Checks',
   run: 'Run checks',
   bank: 'Regression bank',
@@ -57,6 +62,9 @@ export function CardDetail({
   if (card.error) return <ErrorNotice error={card.error} />
   const c = card.data
   if (!c) return null
+  const isMcq = c.kind === 'mcq'
+  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
+  const shown = tabs.includes(tab) ? tab : tabs[0]
 
   return (
     <div className={repairing ? 'with-pane' : undefined}>
@@ -68,13 +76,19 @@ export function CardDetail({
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} />
         {active && <span className="badge">checks v{active.version}</span>}
-        <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
-          <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-          Manual marking (I rate myself)
-        </label>
-        <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
-          Regenerate checks
-        </button>
+        {isMcq ? (
+          <span className="badge">multiple choice</span>
+        ) : (
+          <>
+            <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
+              <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
+              Manual marking (I rate myself)
+            </label>
+            <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
+              Regenerate checks
+            </button>
+          </>
+        )}
         <button className="btn small danger" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
           Delete
         </button>
@@ -88,7 +102,7 @@ export function CardDetail({
           onCancel={() => setConfirmDelete(false)}
         />
       )}
-      {(c.status === 'needs_attention' || c.status === 'failed') && (
+      {!isMcq && (c.status === 'needs_attention' || c.status === 'failed') && (
         <div className="notice bad spread">
           <span>
             {c.status === 'needs_attention' && <span className="bang">!</span>} {c.status_reason}
@@ -104,15 +118,16 @@ export function CardDetail({
       <ErrorNotice error={toggleManual.error || regenerate.error || del.error} />
 
       <div className="tabs">
-        {TABS.map((t) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+        {tabs.map((t) => (
+          <button key={t} className={shown === t ? 'active' : ''} onClick={() => setTab(t)}>
             {TAB_LABEL[t]}
             {t === 'checks' && draft ? ' •' : ''}
           </button>
         ))}
       </div>
 
-      {tab === 'checks' &&
+      {shown === 'options' && <McqEditCard key={c.updated_at} card={c} onSaved={card.reload} />}
+      {shown === 'checks' &&
         (active ? (
           <CheckEditor
             cardId={id}
@@ -129,13 +144,13 @@ export function CardDetail({
         ) : (
           <p className="muted">No checks yet.</p>
         ))}
-      {tab === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
-      {tab === 'bank' && <Bank cardId={id} />}
-      {tab === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
-      {tab === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
-      {tab === 'appeals' && <Appeals cardId={id} nav={nav} />}
+      {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
+      {shown === 'bank' && <Bank cardId={id} />}
+      {shown === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
+      {shown === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
+      {shown === 'appeals' && <Appeals cardId={id} nav={nav} />}
     </div>
-      {repairing && (
+      {repairing && !isMcq && (
         <aside className="repair-pane">
           <RepairChat
             cardId={id}
@@ -585,6 +600,37 @@ function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'c
           <button className="btn primary" disabled={!changed || save.busy} onClick={() => save.run()}>
             Save and regenerate
           </button>
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
+// ---------------- multiple-choice options ----------------
+
+function McqEditCard({ card, onSaved }: { card: NonNullable<Returns<'cards:get'>>; onSaved: () => void }) {
+  const [q, setQ] = useState(card.question)
+  const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
+  const errors = draftErrors(q, draft)
+  const changed = draftChanged(q, draft, card.question, card.mcq)
+  const save = useAction(async () => {
+    await call('cards:editMcq', card.id, q, toInputs(draft))
+    onSaved()
+  })
+  return (
+    <Panel>
+      <div className="col">
+        <label>
+          Question
+          <textarea value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <McqOptionsEditor name={`mcq-correct-${card.id}`} draft={draft} onChange={setDraft} valid={errors.length === 0} />
+        <ErrorNotice error={save.error} />
+        <div className="row">
+          <button className="btn primary" disabled={!changed || errors.length > 0 || save.busy} onClick={() => save.run()}>
+            Save
+          </button>
+          {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}
         </div>
       </div>
     </Panel>
