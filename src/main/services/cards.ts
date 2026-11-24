@@ -30,6 +30,24 @@ export class CardService {
     return this.repo.getCard(card.id)!
   }
 
+  /** Moves cards to another deck, keeping all their history and schedules. */
+  move(cardIds: string[], deckId: string): void {
+    this.repo.moveCards(cardIds, deckId)
+    this.onChange(null)
+  }
+
+  /** Copies a card into a deck with a fresh schedule due now; a copy still awaiting checks is queued. */
+  duplicate(cardId: string, deckId: string): Card {
+    const copy = this.repo.tx(() => {
+      const c = this.repo.duplicateCard(cardId, deckId)
+      if (c.status === 'ready' || this.repo.getFsrsState(cardId)) this.scheduler.ensureScheduled(c.id)
+      return c
+    })
+    if (copy.status === 'queued') this.queue.enqueue(copy.id)
+    else this.onChange(copy.id)
+    return this.repo.getCard(copy.id)!
+  }
+
   /** The preview of an import: everything but the full card list. */
   previewImport(text: string, options: ImportOptions): ImportPlan {
     const { cards: _cards, ...plan } = this.planImport(parseDelimited(text), options)

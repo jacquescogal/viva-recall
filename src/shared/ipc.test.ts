@@ -27,3 +27,13 @@ describe('deck hierarchy channel validation', () => {
     expect(CHANNELS['decks:move'].safeParse(['d1']).success).toBe(false)
   })
 })
+
+describe('move and duplicate card channel validation', () => {
+  it('move takes a non-empty id list and a deck id; duplicate takes a card id and a deck id', () => {
+    expect(CHANNELS['cards:move'].safeParse([['c1', 'c2'], 'd1']).success).toBe(true)
+    expect(CHANNELS['cards:move'].safeParse([[], 'd1']).success).toBe(false)
+    expect(CHANNELS['cards:move'].safeParse([['c1'], '']).success).toBe(false)
+    expect(CHANNELS['cards:duplicate'].safeParse(['c1', 'd1']).success).toBe(true)
+    expect(CHANNELS['cards:duplicate'].safeParse(['c1']).success).toBe(false)
+  })
+})

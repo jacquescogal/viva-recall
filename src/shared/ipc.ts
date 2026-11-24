@@ -72,6 +72,10 @@ export const CHANNELS = {
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
+  // Card ids, then the target deck id.
+  'cards:move': z.tuple([z.array(id).min(1).max(50_000), id]),
+  // Source card id, then the deck the copy goes into.
+  'cards:duplicate': z.tuple([id, id]),
   'cards:since': z.tuple([z.string()]),
   'cards:importPreview': z.tuple([importText, importOptions]),
   'cards:import': z.tuple([importText, importOptions, z.enum(['manual', 'generate'])]),
