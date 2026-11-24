@@ -407,18 +407,18 @@
         "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
         "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-002",
       "change": "t003-parent-includes-subdecks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-003",
       "branch": "foreman/T-003",
-      "head": "83e047579f007c4fa8d5dc3e3677f69a9713977c",
-      "base_synced_at": "4986db05bf4edffc2eb478b7eb3f88be926c2d69",
+      "head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
+      "base_synced_at": "cc31a16822d4af78abaac4cbcd4be083a6a8ca3d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -448,6 +448,26 @@
           "at": "2026-11-24T13:51Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
