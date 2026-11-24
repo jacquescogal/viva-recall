@@ -37,3 +37,13 @@ describe('move and duplicate card channel validation', () => {
     expect(CHANNELS['cards:duplicate'].safeParse(['c1']).success).toBe(false)
   })
 })
+
+describe('multiple-choice channel validation', () => {
+  it('passes option lists through for the service to check, but rejects malformed ones', () => {
+    const one = [{ text: 'Mars', correct: true }]
+    expect(CHANNELS['cards:createMcq'].safeParse(['d1', 'q', one]).success).toBe(true)
+    expect(CHANNELS['cards:editMcq'].safeParse(['c1', 'q', one]).success).toBe(true)
+    expect(CHANNELS['cards:createMcq'].safeParse(['d1', 'q', [{ text: 'Mars' }]]).success).toBe(false)
+    expect(CHANNELS['cards:createMcq'].safeParse(['d1', 'q', ['Mars']]).success).toBe(false)
+  })
+})

@@ -196,5 +196,14 @@ DROP INDEX decks_name_unique;
 CREATE UNIQUE INDEX decks_name_unique_in_parent ON decks(coalesce(parent_id, ''), lower(trim(name)));
 CREATE INDEX decks_parent ON decks(parent_id);
 `
+  },
+  {
+    id: 6,
+    name: 'mcq_cards',
+    // Existing cards become 'free'. options_json is {"options": string[], "correct": number}, NULL for free cards.
+    sql: `
+ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free','mcq'));
+ALTER TABLE cards ADD COLUMN options_json TEXT;
+`
   }
 ]

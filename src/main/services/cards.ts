@@ -1,5 +1,6 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import type { Card, CheckSetRow, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
+import { validateMcq } from '@shared/mcq'
+import type { Card, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { toCsv } from '../import/csv'
@@ -46,6 +47,36 @@ export class CardService {
     if (copy.status === 'queued') this.queue.enqueue(copy.id)
     else this.onChange(copy.id)
     return this.repo.getCard(copy.id)!
+  }
+
+  /** Multiple-choice cards skip generation: they are saved ready and due now. Nothing is saved if invalid. */
+  createMcq(deckId: string, question: string, options: McqOptionInput[]): Card {
+    const v = validateMcq(question, options)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
+    const card = this.repo.tx(() => {
+      const c = this.repo.createMcqCard(deckId, v.value.question, v.value.mcq)
+      this.scheduler.ensureScheduled(c.id)
+      return c
+    })
+    this.onChange(card.id)
+    return this.repo.getCard(card.id)!
+  }
+
+  /** Replaces a multiple-choice card's question and options; the schedule and history are kept. */
+  editMcq(cardId: string, question: string, options: McqOptionInput[]): Card {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    if (card.kind !== 'mcq') throw new Error('This card is not multiple choice')
+    const v = validateMcq(question, options)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    this.repo.updateMcqCard(cardId, v.value.question, v.value.mcq)
+    this.onChange(cardId)
+    return this.repo.getCard(cardId)!
+  }
+
+  private requireFree(cardId: string): void {
+    if (this.repo.getCard(cardId)?.kind === 'mcq') throw new Error('Multiple-choice cards have no generated checks')
   }
 
   /** The preview of an import: everything but the full card list. */
@@ -98,11 +129,13 @@ export class CardService {
   }
 
   regenerate(cardId: string): void {
+    this.requireFree(cardId)
     this.queue.enqueue(cardId)
   }
 
   /** Editing question/answer always regenerates checks; the schedule is kept unless reset. */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
+    this.requireFree(cardId)
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
     this.queue.enqueue(cardId)
@@ -120,6 +153,8 @@ export class CardService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     this.repo.setManualMarking(cardId, manual)
+    // Multiple-choice cards have no generated checks, so the toggle never touches status or the queue.
+    if (card.kind === 'mcq') return
     if (manual) {
       if (card.status === 'needs_attention' || card.status === 'ready') {
         this.repo.setCardStatus(cardId, 'ready')
