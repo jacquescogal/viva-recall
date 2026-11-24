@@ -1473,21 +1473,28 @@
         "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
         "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-002",
       "change": "t014-deck-states",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-014",
       "branch": "foreman/T-014",
-      "head": "30b6780061dfa39b4ef12ad5749164c26239822f",
-      "base_synced_at": "55dd33ef309cec3668b4235e611808e3e5d8db03",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "5cacdbffdb17178371ae9c4deda1fcc625d08312",
+      "base_synced_at": "861c01c1c9d6e6707860de0f8a7caccf6b7e0865",
+      "merge_commit": "5294318bf8acbdd4764b577c3ca19b6b8f96afa0",
+      "approved": true,
+      "approved_head": "30b6780061dfa39b4ef12ad5749164c26239822f",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-014-r1.md",
+          "verdict": "APPROVED",
+          "head": "30b6780061dfa39b4ef12ad5749164c26239822f",
+          "at": "2026-11-24T14:08Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1534,6 +1541,26 @@
           "at": "2026-11-24T14:04Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -1541,7 +1568,7 @@
       "id": "T-015",
       "requirement": "R-005",
       "title": "Deck state controls in Manage decks, pickers and Library",
-      "description": "Manage decks gets a state control per deck (Active / Inactive / Archive, and Unarchive) and badges inactive and inherited states. The Library gets a 'Show archived' toggle that persists with the other filters. Pickers dim inactive decks and hide archived ones.",
+      "description": "Manage decks gets a state control per deck (Active / Inactive / Archive, and Unarchive) and badges inactive and inherited states. The Library gets a 'Show archived' toggle that persists with the other filters. Pickers dim inactive decks and hide archived ones. [From T-014 review, MUST: (1) Manage decks must list with includeArchived \u2014 otherwise the delete dialog's subdeck count omits archived subdecks while delete_cards still deletes their cards and history, and a name clash with a hidden archived sibling is unexplained; (2) add the archived-deck guard to manualRate/selfRate/upgradeEasy (Scheduler.apply/override or a shared helper) with a test, since this task makes mid-session archiving possible. SHOULD: (3) importing into an archived deck shows an empty Library afterwards \u2014 surface that it's archived or offer to unarchive.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
