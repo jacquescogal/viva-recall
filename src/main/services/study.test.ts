@@ -106,6 +106,32 @@ describe('StudyService study ahead', () => {
     expect(study.due([bio.id], '2026-11-26', UTC8).map((i) => i.card.question)).toEqual(['overdue', 'tomorrow'])
   })
 
+  it('a parent deck includes its subdecks, now and ahead', () => {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const add = (deckId: string, dueIso: string, q: string) => {
+      const c = repo.createCard(deckId, q, 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, dueIso)
+    }
+    add(b.id, '2026-11-19T00:00:00Z', 'b1')
+    add(a.id, '2026-11-20T00:00:00Z', 'a1')
+    add(b.id, '2026-11-21T00:00:00Z', 'b2')
+    add(a.id, '2026-11-22T00:00:00Z', 'a2')
+    add(b.id, '2026-11-23T01:00:00Z', 'b3')
+    add(b.id, '2026-11-24T02:00:00Z', 'b tomorrow')
+    const q = (ids: string[], ahead?: string) => study.due(ids, ahead, UTC8).map((i) => i.card.question)
+    expect(q([a.id])).toEqual(['b1', 'a1', 'b2', 'a2', 'b3'])
+    expect(q([a.id], '2026-11-24')).toEqual(['b1', 'a1', 'b2', 'a2', 'b3', 'b tomorrow'])
+    expect(q([a.id, b.id])).toEqual(['b1', 'a1', 'b2', 'a2', 'b3'])
+    expect(q([b.id])).toEqual(['b1', 'b2', 'b3'])
+  })
+
   it('refuses a date before today', () => {
     const { study, bio } = seed()
     expect(() => study.due([bio.id], '2026-11-22', UTC8)).toThrow(/today or a later date/)

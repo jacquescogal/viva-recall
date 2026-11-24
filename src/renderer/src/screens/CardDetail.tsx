@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
+import { deckPaths } from '@shared/deckTree'
 import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
+import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
@@ -41,10 +43,19 @@ export function CardDetail({
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
   const [repairing, setRepairing] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  // At most one of the move, duplicate and delete panels is open.
+  const [panel, setPanel] = useState<'none' | 'move' | 'duplicate' | 'delete'>('none')
+  const [dupTarget, setDupTarget] = useState<string | null>(null)
+  const { decks } = useDecks()
+  const paths = useMemo(() => deckPaths(decks ?? []), [decks])
   const active = versions.data?.find((v) => v.id === card.data?.active_check_set_id)
 
   useEffect(() => setDraft(null), [active?.id])
+  // Opening another card (e.g. a new copy) reuses this screen, so start it fresh.
+  useEffect(() => {
+    setPanel('none')
+    setRepairing(false)
+  }, [id])
 
   const toggleManual = useAction(async (on: boolean) => {
     await call('cards:setManual', id, on)
@@ -58,6 +69,21 @@ export function CardDetail({
     await call('cards:delete', id)
     nav({ name: 'library' })
   })
+  const move = useAction(async (deckId: string) => {
+    await call('cards:move', [id], deckId)
+    setPanel('none')
+    card.reload()
+  })
+  const duplicate = useAction(async (deckId: string) => {
+    const copy = await call('cards:duplicate', id, deckId)
+    nav({ name: 'card', id: copy.id, back })
+  })
+  const openPanel = (p: typeof panel) => {
+    move.setError(undefined)
+    duplicate.setError(undefined)
+    if (p === 'duplicate') setDupTarget(card.data?.deck_id ?? null)
+    setPanel(p)
+  }
 
   if (card.error) return <ErrorNotice error={card.error} />
   const c = card.data
@@ -75,6 +101,9 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} />
+        <span className="badge" title="Deck">
+          {paths.get(c.deck_id) ?? '…'}
+        </span>
         {active && <span className="badge">checks v{active.version}</span>}
         {isMcq ? (
           <span className="badge">multiple choice</span>
@@ -89,17 +118,51 @@ export function CardDetail({
             </button>
           </>
         )}
-        <button className="btn small danger" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
+        <button className="btn small" onClick={() => openPanel('move')} disabled={panel === 'move'}>
+          Move to…
+        </button>
+        <button className="btn small" onClick={() => openPanel('duplicate')} disabled={panel === 'duplicate'}>
+          Duplicate
+        </button>
+        <button className="btn small danger" onClick={() => openPanel('delete')} disabled={panel === 'delete'}>
           Delete
         </button>
       </div>
-      {confirmDelete && (
+      {panel === 'move' && (
+        <div className="row card-action-panel">
+          <span className="small">Move this card to</span>
+          <DeckPicker mode="single" value={null} onChange={(d) => d && !move.busy && move.run(d)} exclude={[c.deck_id]} autoOpen />
+          <button className="btn small" onClick={() => setPanel('none')}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {panel === 'duplicate' && (
+        <form
+          className="row card-action-panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (dupTarget && !duplicate.busy) duplicate.run(dupTarget)
+          }}
+        >
+          <span className="small">Duplicate into</span>
+          <DeckPicker mode="single" value={dupTarget} onChange={setDupTarget} />
+          <button className="btn small primary" type="submit" disabled={!dupTarget || duplicate.busy}>
+            Duplicate
+          </button>
+          <button className="btn small" type="button" onClick={() => setPanel('none')}>
+            Cancel
+          </button>
+          <span className="small muted">The copy keeps the checks and starts a fresh schedule.</span>
+        </form>
+      )}
+      {panel === 'delete' && (
         <ConfirmPanel
           message="Delete this card? Its checks, marks, appeals and review history are deleted too. This can't be undone."
           confirmLabel="Delete card"
           busy={del.busy}
           onConfirm={() => del.run()}
-          onCancel={() => setConfirmDelete(false)}
+          onCancel={() => setPanel('none')}
         />
       )}
       {!isMcq && (c.status === 'needs_attention' || c.status === 'failed') && (
@@ -115,7 +178,7 @@ export function CardDetail({
           </button>
         </div>
       )}
-      <ErrorNotice error={toggleManual.error || regenerate.error || del.error} />
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error} />
 
       <div className="tabs">
         {tabs.map((t) => (

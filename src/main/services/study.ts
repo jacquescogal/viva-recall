@@ -24,11 +24,13 @@ export class StudyService {
 
   /**
    * Ready cards due now, ordered by due date. With `aheadTo` (a local YYYY-MM-DD, today or later), a
-   * study-ahead queue: everything due by the end of that day, overdue cards first.
-   * Multiple-choice items carry their options in a fresh random order each time a queue is built.
+   * study-ahead queue: everything due by the end of that day, overdue cards first. Each selected deck
+   * includes all its subdecks. Multiple-choice items carry their options in a fresh random order each
+   * time a queue is built.
    */
-  due(deckIds: string[], aheadTo?: string, tz = 0): StudyItem[] {
+  due(selected: string[], aheadTo?: string, tz = 0): StudyItem[] {
     const now = this.now()
+    const deckIds = this.repo.descendants(selected)
     if (aheadTo && aheadTo < localDate(now, tz)) throw new Error('Study ahead needs today or a later date')
     const items: StudyItem[] = this.repo.dueCards(deckIds, aheadTo ? localDayEndIso(aheadTo, tz) : now.toISOString())
     return items.map((it) => (it.card.mcq ? { ...it, choices: shuffleOptions(it.card.mcq.options, this.random) } : it))

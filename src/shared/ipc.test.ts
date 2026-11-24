@@ -25,6 +25,9 @@ describe('deck hierarchy channel validation', () => {
     expect(CHANNELS['decks:move'].safeParse(['d1', 'p1']).success).toBe(true)
     expect(CHANNELS['decks:move'].safeParse(['d1', null]).success).toBe(true)
     expect(CHANNELS['decks:move'].safeParse(['d1']).success).toBe(false)
+    expect(CHANNELS['decks:delete'].safeParse(['d1', { mode: 'move', to: 'd2' }]).success).toBe(true)
+    expect(CHANNELS['decks:delete'].safeParse(['d1', { mode: 'move' }]).success).toBe(true)
+    expect(CHANNELS['decks:delete'].safeParse(['d1', { mode: 'move', to: '' }]).success).toBe(false)
   })
 })
 
