@@ -129,21 +129,28 @@
         "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
         "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-001",
       "change": "t001-deck-hierarchy",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-001",
       "branch": "foreman/T-001",
-      "head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
-      "base_synced_at": "599b959c2d6d1175e4f322a2cc8cfcf552464829",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "d6ae9d575a6bd113ac4e89da3244f844ba0feada",
+      "base_synced_at": "b310230ea11e0b93c0e5bce73502823acf4f9379",
+      "merge_commit": "8d55afcd2f04884d989b03b26da2b18d8fba0653",
+      "approved": true,
+      "approved_head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-001-r1.md",
+          "verdict": "APPROVED",
+          "head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
+          "at": "2026-11-24T13:15Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -190,6 +197,26 @@
           "at": "2026-11-24T13:13Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -423,18 +450,18 @@
         "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
         "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
       ],
-      "state": "verifying",
+      "state": "reverifying",
       "sprint": "S-001",
       "change": "t006-mcq-card-type",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
       "branch": "foreman/T-006",
-      "head": "82a0659ec980ad0b31b5e7b076e3de2c1195fb02",
-      "base_synced_at": "ecfec919090c849dfacbf3b3980760ba6215c069",
+      "head": "0b6b601e3d4db059bb286630699f02d26b7a4be3",
+      "base_synced_at": "b310230ea11e0b93c0e5bce73502823acf4f9379",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 2,
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -474,6 +501,21 @@
           "at": "2026-11-24T13:14Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
         }
       ]
     },
