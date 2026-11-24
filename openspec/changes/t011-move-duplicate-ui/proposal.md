@@ -9,7 +9,7 @@ The backend can move cards between decks and duplicate a card (T-010), but nothi
 - Library rows get a checkbox, and the table header a select-all checkbox that selects (or clears) every card currently shown. The selection is cleared when the deck, search or attention filters change, and after a move.
 - The Library toolbar gets a "Move to…" bulk action, disabled when no rows are selected. It opens the single-select deck picker; choosing a deck moves the selected cards there and shows the flash "Moved N cards to <deck path>".
 - CardDetail shows the card's deck and gets "Move to…" and "Duplicate" buttons next to Delete, for free-text and multiple-choice cards alike. Duplicate offers a target deck that defaults to the card's own deck and opens the new card.
-- Author: in multiple-choice mode with no deck chosen, the hint next to Submit says "Choose a deck" instead of staying silent about the disabled button.
+- Author: in multiple-choice mode with no deck chosen, the hint next to Submit starts with "Choose a deck" instead of staying silent about the disabled button.
 - Backend follow-ups from the T-010 review: duplicating a card that no longer exists fails with a user-facing sentence instead of "card not found"; the move's existence check uses each update's row count instead of a lookup per card; a test covers moving cards to the deck they are already in.
 
 ## Capabilities
@@ -25,7 +25,7 @@ None.
 
 ## Impact
 
-- `src/renderer/src/screens/Library.tsx`, `src/renderer/src/screens/CardDetail.tsx`, `src/renderer/src/screens/Author.tsx`, `src/renderer/src/styles.css`.
+- `src/renderer/src/screens/Library.tsx`, `src/renderer/src/screens/CardDetail.tsx`, `src/renderer/src/screens/Author.tsx`, `src/renderer/src/styles.css`, and an `autoOpen` option on `src/renderer/src/components/DeckPicker.tsx` so a picker shown by "Move to…" opens its list at once.
 - New pure module `src/renderer/src/librarySelection.ts` with unit tests.
 - `src/main/db/repo.ts` (`moveCards`, `duplicateCard` error text) and `src/main/db/decks.test.ts`.
 - No IPC, schema or migration changes. `src/renderer/src/api.ts` needs no change: `call` is already typed from the handlers.

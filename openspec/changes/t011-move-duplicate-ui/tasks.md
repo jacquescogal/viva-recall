@@ -11,8 +11,8 @@
 
 ## 3. Card page and Author
 
-- [ ] 3.1 CardDetail: deck path badge, "Move to…" and "Duplicate" (target defaults to the current deck; opens the copy) beside Delete for both kinds; state resets on id change. Verify: typecheck passes; no new tabs added.
-- [ ] 3.2 Author: "Choose a deck" hint in multiple-choice mode with no deck chosen. Verify: typecheck passes.
+- [x] 3.1 CardDetail: deck path badge, "Move to…" and "Duplicate" (target defaults to the current deck; opens the copy) beside Delete for both kinds; state resets on id change. Verify: typecheck passes; no new tabs added.
+- [x] 3.2 Author: "Choose a deck" hint in multiple-choice mode with no deck chosen. Verify: typecheck passes.
 
 ## 4. Verification
 

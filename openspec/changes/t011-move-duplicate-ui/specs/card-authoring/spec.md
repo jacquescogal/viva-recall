@@ -34,4 +34,4 @@ When the user is writing a multiple-choice card and no deck is chosen, the hint 
 
 #### Scenario: No deck chosen
 - **WHEN** the user is in multiple-choice mode and no deck is chosen
-- **THEN** Submit is disabled and the hint beside it says "Choose a deck"
+- **THEN** Submit is disabled and the hint beside it includes "Choose a deck"
