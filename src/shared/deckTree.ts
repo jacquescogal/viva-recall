@@ -115,10 +115,12 @@ export function canCreateTopLevel(rows: DeckTreeRow[], query: string): boolean {
 
 /**
  * What the delete dialog says about a deck's direct subdecks: with "Move" they move up a level (into
- * `parentPath`, or to the top level when null); with "Delete" they are deleted with all their cards.
+ * `parentPath`, or to the top level when null); with "Delete" they are deleted with all their cards. `archived` is how
+ * many of them are effectively archived, named when above 0.
  */
-export function subdeckDeleteNote(count: number, parentPath: string | null): string {
+export function subdeckDeleteNote(count: number, parentPath: string | null, archived = 0): string {
   const one = count === 1
   const where = parentPath ? `into “${parentPath}”` : 'to the top level'
-  return `With “Move”, its ${count} subdeck${one ? '' : 's'} move${one ? 's' : ''} up a level (${where}); with “Delete”, ${one ? 'it is' : 'they are'} deleted with all ${one ? 'its' : 'their'} cards.`
+  const incl = archived > 0 ? `, including ${archived} archived subdeck${archived === 1 ? '' : 's'},` : ''
+  return `With “Move”, its ${count} subdeck${one ? '' : 's'}${incl} move${one ? 's' : ''} up a level (${where}); with “Delete”, ${one ? 'it is' : 'they are'} deleted with all ${one ? 'its' : 'their'} cards.`
 }

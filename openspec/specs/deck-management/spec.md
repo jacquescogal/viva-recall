@@ -66,7 +66,7 @@ Deleting an empty deck (no cards and no subdecks) SHALL remove it immediately. D
 - **THEN** the delete button stays disabled
 
 ### Requirement: Manage decks panel
-The Library SHALL offer a "Manage decks" panel listing every deck as an indented tree, each subdeck under its parent, archived decks included, with its card count and due count (both including its subdecks), and Rename, New subdeck, Move to…, a state control and Delete actions for each. The delete dialog's subdeck count SHALL cover archived subdecks.
+The Library SHALL offer a "Manage decks" panel listing every deck as an indented tree, each subdeck under its parent, archived decks included, with its card count and due count (both including its subdecks), and Rename, New subdeck, Move to…, a state control and Delete actions for each. The delete dialog's subdeck count SHALL cover archived subdecks, and when any of them are effectively archived the dialog SHALL say how many.
 
 #### Scenario: Open panel
 - **WHEN** the user clicks "Manage decks" in the Library
@@ -79,6 +79,14 @@ The Library SHALL offer a "Manage decks" panel listing every deck as an indented
 #### Scenario: Delete dialog counts archived subdecks
 - **WHEN** "A" has an active subdeck and an archived subdeck and the user clicks Delete on "A"
 - **THEN** the dialog says "A" has 2 subdecks
+
+#### Scenario: Delete dialog names archived subdecks
+- **WHEN** "A" has 3 subdecks, 2 of them archived, and the user clicks Delete on "A"
+- **THEN** the dialog says its 3 subdecks include 2 archived subdecks
+
+#### Scenario: No archived subdecks
+- **WHEN** none of "A"'s subdecks are archived and the user clicks Delete on "A"
+- **THEN** the dialog does not mention archived subdecks
 
 ### Requirement: Searchable deck picker
 Every place the user chooses decks SHALL use one deck picker component. The picker SHALL open a dropdown with a search box that filters decks case-insensitively: by name, or by full path when the search text contains "/". It SHALL support single-select and multi-select modes; multi-select shows chosen decks as removable chips. It SHALL show each deck's due count where the caller asks for it.
@@ -165,6 +173,10 @@ A deck's card count and due count SHALL include the cards of all its subdecks, a
 #### Scenario: Archived deck's due count
 - **WHEN** "Physics" is archived and has due cards
 - **THEN** its due count is 0
+
+#### Scenario: Active parent counts an archived subdeck's cards
+- **WHEN** active "A" has no cards of its own and its archived subdeck "B" holds 3 cards
+- **THEN** "A"'s card count includes those 3 cards
 
 ### Requirement: Upgrade keeps decks top-level
 Upgrading a database created before nested decks SHALL make every existing deck top-level, keeping its name and cards unchanged.

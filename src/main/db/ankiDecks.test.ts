@@ -157,18 +157,37 @@ describe('nested_anki_decks migration (9)', () => {
     expect([deckOf(db, 'c1'), deckOf(db, 'c2')]).toEqual(['f1', 'f1'])
   })
 
-  it('repoints other tables that reference a merged deck', () => {
+  it('changes only decks and cards.deck_id, leaving other tables alone', () => {
     const db = before()
-    db.exec('CREATE TABLE exam_decks (exam_id TEXT NOT NULL, deck_id TEXT NOT NULL REFERENCES decks(id), PRIMARY KEY (exam_id, deck_id))')
+    db.exec('CREATE TABLE deck_notes (deck_id TEXT NOT NULL, note TEXT NOT NULL)')
     deck(db, 'bio', 'Biology')
     deck(db, 'cells', 'Cells', 'bio')
     deck(db, 'flat', 'Biology::Cells')
-    db.exec("INSERT INTO exam_decks VALUES ('e1', 'cells'), ('e1', 'flat'), ('e2', 'flat')")
+    cardWithHistory(db, 'c1', 'flat')
+    db.exec("INSERT INTO deck_notes VALUES ('cells', 'kept'), ('flat', 'also kept')")
+    db.prepare("INSERT INTO exam_sessions (id, decks_json, size, started_at) VALUES ('e1', '[\"flat\"]', 1, ?)").run(T)
+    const was = history(db)
     run9(db)
-    expect(db.prepare('SELECT * FROM exam_decks ORDER BY exam_id').all()).toEqual([
-      { exam_id: 'e1', deck_id: 'cells' },
-      { exam_id: 'e2', deck_id: 'cells' }
+    expect(getDeck(db, 'flat')).toBeUndefined()
+    expect(deckOf(db, 'c1')).toBe('cells')
+    expect(history(db)).toEqual(was)
+    expect(db.prepare('SELECT * FROM deck_notes ORDER BY deck_id').all()).toEqual([
+      { deck_id: 'cells', note: 'kept' },
+      { deck_id: 'flat', note: 'also kept' }
     ])
+    expect(db.prepare('SELECT decks_json FROM exam_sessions').get()).toEqual({ decks_json: '["flat"]' })
+  })
+
+  it('merges a flat "Ratio::" into its sibling "Ratio"', () => {
+    const db = before()
+    deck(db, 'ratio', 'Ratio')
+    deck(db, 'flat', 'Ratio::')
+    cardWithHistory(db, 'r1', 'ratio')
+    cardWithHistory(db, 'r2', 'flat')
+    run9(db)
+    expect(paths(db)).toEqual(['Ratio'])
+    expect(getDeck(db, 'flat')).toBeUndefined()
+    expect([deckOf(db, 'r1'), deckOf(db, 'r2')]).toEqual(['ratio', 'ratio'])
   })
 
   it('runs straight after migration 5, before 7, 8 and 10, and the rest still apply', () => {

@@ -124,6 +124,17 @@ describe('deck states', () => {
     })
   })
 
+  it('an active parent’s card total includes an archived subdeck’s cards', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    for (let i = 0; i < 3; i++) dueCard(repo, b.id)
+    repo.setDeckState(b.id, 'archived')
+    const stats = repo.deckStats(at)
+    expect(stats[a.id]).toEqual({ cards: 3, due: 0 })
+    expect(stats[b.id]).toEqual({ cards: 3, due: 0 })
+  })
+
   it('study selections: empty means active decks; selected decks keep same-state subdecks', () => {
     const repo = memoryRepo()
     const bio = repo.createDeck('Biology')

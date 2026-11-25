@@ -293,6 +293,7 @@ function ManageDecks() {
     return m
   }, [decks])
   const paths = useMemo(() => new Map(rows.map((r) => [r.deck.id, r.path])), [rows])
+  const archived = useMemo(() => new Set((decks ?? []).filter(isArchived).map((d) => d.id)), [decks])
   return (
     <Panel title="Manage decks">
       {decks && decks.length === 0 && <p className="muted">No decks yet. Create one from the deck picker below or on Write cards.</p>}
@@ -318,6 +319,7 @@ function ManageDecks() {
                   parentPath={r.deck.parent_id ? (paths.get(r.deck.parent_id) ?? null) : null}
                   stats={stats[r.deck.id]}
                   subdecks={subdecks.length}
+                  archivedSubdecks={subdecks.filter((id) => archived.has(id)).length}
                   ownCards={ownCards}
                   otherDecks={otherDecks}
                   notTargets={subtree}
@@ -340,6 +342,7 @@ function DeckRow({
   parentPath,
   stats,
   subdecks,
+  archivedSubdecks,
   ownCards,
   otherDecks,
   notTargets,
@@ -352,6 +355,8 @@ function DeckRow({
   stats?: { cards: number; due: number }
   /** Number of direct subdecks. */
   subdecks: number
+  /** How many of those direct subdecks are effectively archived. */
+  archivedSubdecks: number
   /** Cards in this deck itself, not in its subdecks. */
   ownCards: number
   /** Decks outside this deck's subtree (possible targets for its cards). */
@@ -495,7 +500,7 @@ function DeckRow({
                   ) : (
                     <>“{path}” has no cards of its own.</>
                   )}
-                  {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath)}</>}
+                  {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath, archivedSubdecks)}</>}
                 </>
               }
               confirmLabel={
