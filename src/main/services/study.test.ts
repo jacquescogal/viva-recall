@@ -316,4 +316,33 @@ describe('StudyService deck states', () => {
     repo.setDeckState(c.id, 'archived')
     expect(qs(study.due([b.id]))).toEqual(['b'])
   })
+
+  it('a deck archived mid-session refuses manual and self ratings, recording nothing', () => {
+    const { repo, study, add } = seed()
+    const phys = repo.createDeck('Physics')
+    const mech = repo.createDeck('Mechanics', phys.id)
+    const card = add(mech.id, 'f = ma?')
+    const before = repo.getFsrsState(card.id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(() => study.manualRate(card.id, 3, 1_000)).toThrow(/archived/)
+    expect(() => study.selfRate(card.id, null, 3, 1_000)).toThrow(/archived/)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+    expect(repo.getFsrsState(card.id)).toEqual(before)
+    // Unarchived, the same card can be rated again.
+    repo.setDeckState(phys.id, 'active')
+    expect(study.manualRate(card.id, 3, 1_000).rating).toBe(3)
+  })
+
+  it('the Easy upgrade is refused once the deck is archived; the Good rating stays', () => {
+    const { repo, study, add } = seed()
+    const phys = repo.createDeck('Physics')
+    const card = add(phys.id, 'g?')
+    const good = study.manualRate(card.id, 3, 1_000)
+    const state = repo.getFsrsState(card.id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(() => study.upgradeEasy(good.id)).toThrow(/archived/)
+    expect(repo.getReviewLog(good.id)!.superseded_by).toBeNull()
+    expect(repo.listReviewLog(card.id)).toHaveLength(1)
+    expect(repo.getFsrsState(card.id)).toEqual(state)
+  })
 })
