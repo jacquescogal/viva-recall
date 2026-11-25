@@ -2835,18 +2835,18 @@
         "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
         "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t021-short-deck-paths",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
       "branch": "foreman/T-021",
-      "head": "34d9e292e572e944053fd9709d4a8038148a12fd",
-      "base_synced_at": "7feec9044613e2d0aec931eb8c9a1d5d20bc60a7",
+      "head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
+      "base_synced_at": "f8bf97f04d6e279cedf5afd93dd9df137c36c771",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -2908,6 +2908,31 @@
           "at": "2026-11-25T12:32Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -3153,18 +3178,18 @@
         "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
         "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t026-mcq-option-generation",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-026",
       "branch": "foreman/T-026",
-      "head": "fa1bd97b65fde0150e27aa15bcec0132c2fa34f7",
-      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
+      "head": "9e99006385980e393575fb1790fce6ab975c3ccd",
+      "base_synced_at": "ee9e9a4fdaa56c501444a924593a622cdbb6cbc0",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3194,6 +3219,26 @@
           "at": "2026-11-25T12:30Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -3281,21 +3326,28 @@
         "Given the user picked Dark, when the app restarts, then it opens in dark with no light flash",
         "Given the control at the sidebar bottom, then it shows the current choice and is keyboard-accessible"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-005",
       "change": "t028-theme-toggle",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-028",
       "branch": "foreman/T-028",
-      "head": "aa6fac0423ee5b60070d18d6f73290e6091098dd",
-      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "ad19560d2beb318bc5c932a9b5b1ebb79fe3432e",
+      "base_synced_at": "f8bf97f04d6e279cedf5afd93dd9df137c36c771",
+      "merge_commit": "cc57fc409f843c8ac1e9eb155da8b130e48580fd",
+      "approved": true,
+      "approved_head": "cdbac11767e2760d9fae42fb3d19e4a2e06dbb42",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-028-r1.md",
+          "verdict": "APPROVED",
+          "head": "cdbac11767e2760d9fae42fb3d19e4a2e06dbb42",
+          "at": "2026-11-25T12:34Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3322,6 +3374,46 @@
           "at": "2026-11-25T12:14Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
