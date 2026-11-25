@@ -673,18 +673,18 @@
         "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
         "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-003",
       "change": "t005-anki-nested-decks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-005",
       "branch": "foreman/T-005",
-      "head": "458de17d8295f87e01ac9d4e8c79d813517ed618",
-      "base_synced_at": "e5e4cb18347b0ef1703e6072d10c692134d1f60c",
+      "head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
+      "base_synced_at": "5e2c4c51e286ad2ce6973acbff7f4d9599fd74ed",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -714,6 +714,26 @@
           "at": "2026-11-25T01:51Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:54Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
