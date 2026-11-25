@@ -1556,14 +1556,14 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-003",
       "change": "t012-exam-service",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
       "branch": "foreman/T-012",
-      "head": "cb6a839e05e0f25515e20deadbf24b51185f325f",
-      "base_synced_at": "ab409b36aae8c1f735ad7728d43ece04e647c531",
+      "head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
+      "base_synced_at": "9cc52e47a2a15b6f8033f7b7bb72e762945d81b9",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1622,6 +1622,22 @@
           "at": "2026-11-25T01:47Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "syncing_base",
+          "to": "in_review",
+          "note": "base merge e8359ce touched only .foreman/board.json; verified code unchanged since cb6a839 PASS"
         }
       ]
     },
