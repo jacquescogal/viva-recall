@@ -4,6 +4,7 @@ import { shortPath } from '@shared/deckTree'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import type { ImportDefaults } from '../deckPane'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -11,17 +12,20 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 /** Library panel: pick a CSV or Anki plain-text file, check the preview, then import as manual or for generation. */
 export function ImportPanel({
   cardsVersion,
+  defaults = { fallbackDeckId: null, includeArchived: false },
   onClose,
   onImported
 }: {
   cardsVersion: number
+  /** Starting choices (see importDefaults): the deck for cards without one, and whether archived decks are listed. */
+  defaults?: ImportDefaults
   onClose: () => void
   onImported: (result: ImportResult, mode: ImportMode) => void
 }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [overrides, setOverrides] = useState<{ mapping?: ImportMapping; hasHeader?: boolean }>({})
-  const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(null)
+  const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(defaults.fallbackDeckId)
   const options = { ...overrides, fallbackDeckId }
 
   // Re-planned on every option change and whenever cards change, so duplicate counts stay current.
@@ -64,7 +68,7 @@ export function ImportPanel({
       <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
       {fileError && <div className="notice bad">{fileError}</div>}
       {file && <ErrorNotice error={preview.error} />}
-      {file && plan && <Preview plan={plan} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
+      {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
       {file && plan && (
         <>
           <div className="row" style={{ marginTop: 12 }}>
@@ -112,12 +116,14 @@ function ColumnSelect({ label, value, columns, optional, onChange }: { label: st
 
 function Preview({
   plan,
+  includeArchived,
   fallbackDeckId,
   setFallbackDeckId,
   setColumn,
   setHasHeader
 }: {
   plan: ImportPlan
+  includeArchived?: boolean
   fallbackDeckId: string | null
   setFallbackDeckId: (id: string | null) => void
   setColumn: (role: keyof ImportMapping, value: number | null) => void
@@ -149,7 +155,7 @@ function Preview({
       {showFallback && (
         <div className="toolbar">
           <span className="small">{plan.mapping.deck === null ? 'Deck for these cards:' : 'Deck for rows without one:'}</span>
-          <DeckPicker mode="single" value={fallbackDeckId} onChange={setFallbackDeckId} create placeholder="Choose or create a deck…" />
+          <DeckPicker mode="single" value={fallbackDeckId} onChange={setFallbackDeckId} includeArchived={includeArchived} create placeholder="Choose or create a deck…" />
         </div>
       )}
 

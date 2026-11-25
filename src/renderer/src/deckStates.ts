@@ -31,7 +31,7 @@ export function badgeText(b: StateBadge, full = false): string {
 }
 
 /**
- * The state control for a deck in Manage decks: an own-archived deck offers only Unarchive (back to active);
+ * The state control for the Library's current deck (in the content pane header): an own-archived deck offers only Unarchive (back to active);
  * any other deck a choice between Active, Inactive and Archive.
  */
 export function stateControl(deck: Deck): { kind: 'unarchive' } | { kind: 'choose'; options: { value: DeckState; label: string }[] } {
