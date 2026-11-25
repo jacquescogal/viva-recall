@@ -2835,18 +2835,18 @@
         "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
         "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-005",
       "change": "t021-short-deck-paths",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
       "branch": "foreman/T-021",
-      "head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
-      "base_synced_at": "f8bf97f04d6e279cedf5afd93dd9df137c36c771",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "b00311fa337b11c223a4bbbc435fb93174a94ca4",
+      "base_synced_at": "f8969b829379c6ed8943b93f69a6346163232a20",
+      "merge_commit": "7078f9df429660150c0cc172612814f825e3066a",
+      "approved": true,
+      "approved_head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
+      "verify_iterations": 3,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -2855,6 +2855,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "34d9e292e572e944053fd9709d4a8038148a12fd",
           "at": "2026-11-25T12:32Z"
+        },
+        {
+          "path": ".foreman/reviews/T-021-r2.md",
+          "verdict": "APPROVED",
+          "head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
+          "at": "2026-11-25T12:35Z"
         }
       ],
       "blocked_reason": null,
@@ -2933,6 +2939,26 @@
           "at": "2026-11-25T12:33Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
