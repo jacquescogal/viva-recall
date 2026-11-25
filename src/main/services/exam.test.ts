@@ -212,6 +212,15 @@ describe('ExamService answers', () => {
     expect((await exams.answer(exam.id, 0, RIGHT, 1_000)).kind).toBe('recorded')
   })
 
+  it('refuses a multiple-choice answer that is not one of the options, with an exam message', async () => {
+    const { exams, deck, mcq } = setup()
+    mcq()
+    const exam = await exams.start([deck.id], 1)
+    await expect(exams.answer(exam.id, 0, 'Pluto', 1_000)).rejects.toThrow('That isn’t one of this question’s options.')
+    expect(exams.get(exam.id).answered).toBe(0)
+    expect((await exams.answer(exam.id, 0, ' jupiter ', 1_000)).kind).toBe('recorded')
+  })
+
   it('rejects answers to a finished exam and unknown positions', async () => {
     const { exams, deck, free } = setup()
     free()
@@ -261,7 +270,52 @@ describe('ExamService finishing and the time limit', () => {
       ['wrong', null],
       ['wrong', null]
     ])
-    await expect(exams.answer(exam.id, 2, RIGHT, 1_000)).rejects.toThrow(/finished/)
+    // A further answer to the exam finished at its deadline gets time_up too, and changes nothing.
+    const again = await exams.answer(exam.id, 2, RIGHT, 1_000)
+    if (again.kind !== 'time_up') throw new Error(again.kind)
+    expect(again.exam).toEqual(r.exam)
+  })
+
+  it('an answer to an exam lazily finished at its deadline gets time_up, not an error', async () => {
+    const { exams, deck, free, setNow } = setup()
+    free()
+    const exam = await exams.start([deck.id], 1, 60_000)
+    setNow(new Date(T0.getTime() + 2 * 60_000))
+    exams.list() // finishes it at the deadline
+    const r = await exams.answer(exam.id, 0, RIGHT, 1_000)
+    expect(r.kind).toBe('time_up')
+    if (r.kind === 'time_up') expect(r.exam).toMatchObject({ finished_at: exam.deadline, score: 0 })
+  })
+
+  it('an exam the learner ended early still refuses answers with an error', async () => {
+    const { exams, deck, free } = setup()
+    free()
+    const exam = await exams.start([deck.id], 1, 60_000)
+    exams.finish(exam.id)
+    await expect(exams.answer(exam.id, 0, RIGHT, 1_000)).rejects.toThrow(/finished/)
+  })
+
+  it('records a timely answer whose marking outlasts a deadline finish, and rescores', async () => {
+    const good = new KeywordMarker(rules)
+    let during: (() => void) | null = null
+    // The marker takes two seconds: the deadline passes and the renderer finishes the exam meanwhile.
+    const slow = { ...good, kind: 'jev', modelVersion: async () => 'fake-1', noul: async (st: any, ch: any) => { during?.(); return good.noul(st, ch) } } as Marker
+    const { exams, deck, free, setNow } = setup({ marker: () => slow })
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    const exam = await exams.start([deck.id], 2, 60_000)
+    setNow(new Date(T0.getTime() + 59_000))
+    during = () => {
+      setNow(new Date(T0.getTime() + 61_000))
+      expect(exams.finish(exam.id)).toMatchObject({ finished_at: exam.deadline, score: 0 })
+    }
+    expect(await exams.answer(exam.id, 0, RIGHT, 1_000)).toEqual({ kind: 'recorded', answered: 1, size: 2 })
+    const done = exams.get(exam.id)
+    expect(done).toMatchObject({ finished_at: exam.deadline, score: 1, answered: 1 })
+    expect(done.results!.map((x) => [x.verdict, x.reason === 'not answered'])).toEqual([
+      ['correct', false],
+      ['wrong', true]
+    ])
   })
 
   it('an expired running exam is finished when it is next read', async () => {

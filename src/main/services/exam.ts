@@ -66,7 +66,11 @@ export class ExamService {
   async answer(examId: string, position: number, answer: string, thinkMs: number | null = null): Promise<ExamAnswerReply> {
     const arrived = this.now()
     const session = this.session(examId)
-    if (session.finished_at) throw new Error('This exam is finished')
+    if (session.finished_at) {
+      // Finished at its deadline (lazily, or by another late answer): this answer is late too.
+      if (finishedAtDeadline(session)) return { kind: 'time_up', exam: this.get(examId) }
+      throw new Error('This exam is finished')
+    }
     if (this.expired(session, arrived)) {
       this.repo.finishExam(examId, deadlineOf(session)!, NOT_ANSWERED)
       return { kind: 'time_up', exam: this.get(examId) }
@@ -77,6 +81,9 @@ export class ExamService {
 
     let marked: { verdict: Verdict; reason: string; answer: string }
     if (q.kind === 'mcq') {
+      // Options are snapshotted when the exam starts, so an unknown option is never a card edit.
+      const norm = (t: string) => t.trim().toLowerCase()
+      if (!q.mcq!.options.some((o) => norm(o) === norm(answer))) throw new Error('That isn’t one of this question’s options.')
       const m = markChoice(q.mcq!, answer)
       marked = { verdict: m.verdict, reason: m.reason, answer: q.mcq!.options[m.chosen] }
     } else {
@@ -92,14 +99,17 @@ export class ExamService {
         throw e
       }
     }
-    const ok = this.repo.recordExamAnswer(examId, position, {
-      ...marked,
-      answer_ms: thinkMs === null ? null : Math.round(thinkMs),
-      answered_at: arrived.toISOString()
-    })
-    if (!ok) {
-      if (this.session(examId).finished_at) throw new Error('This exam is finished')
-      throw new Error('This question is already answered')
+    const write = { ...marked, answer_ms: thinkMs === null ? null : Math.round(thinkMs), answered_at: arrived.toISOString() }
+    if (!this.repo.recordExamAnswer(examId, position, write)) {
+      const now = this.session(examId)
+      if (now.finished_at) {
+        // The deadline passed while this answer was being marked, and something finished the exam. The
+        // answer arrived in time (checked above), so it still counts.
+        if (!finishedAtDeadline(now)) throw new Error('This exam is finished')
+        if (!this.repo.recordExamAnswerAfterFinish(examId, position, write)) throw new Error('This question is already answered')
+      } else {
+        throw new Error('This question is already answered')
+      }
     }
     const answered = this.repo.examAnswers(examId).filter((a) => a.answered_at).length
     return { kind: 'recorded', answered, size: session.size }
@@ -165,6 +175,12 @@ export class ExamService {
 
 function deadlineOf(s: ExamSessionRow): string | null {
   return s.time_limit_ms === null ? null : new Date(Date.parse(s.started_at) + s.time_limit_ms).toISOString()
+}
+
+/** True when a finished exam ended at its deadline rather than being ended early by the learner. */
+function finishedAtDeadline(s: ExamSessionRow): boolean {
+  const d = deadlineOf(s)
+  return d !== null && s.finished_at === d
 }
 
 function toQuestion(r: ExamAnswerRow): ExamQuestion {
