@@ -2990,18 +2990,18 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
       "branch": "foreman/T-022",
-      "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
-      "base_synced_at": "71e5229619bc24e618239f7acbeeb3a988adfd9e",
+      "head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
+      "base_synced_at": "540ea5a6be91f3f8ef68b69df666dc5b2b59bf66",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -3063,6 +3063,31 @@
           "at": "2026-11-25T12:48Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:49Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
