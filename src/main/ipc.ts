@@ -68,7 +68,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
-    'cards:list': (deckId) => ctx.repo.listCards(deckId),
+    'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),
     'cards:get': (cardId) => ctx.repo.getCard(cardId) ?? null,
     'cards:create': (deckId, q, a) => ctx.cards.create(deckId, q, a),
     'cards:createMcq': (deckId, q, options) => ctx.cards.createMcq(deckId, q, options),

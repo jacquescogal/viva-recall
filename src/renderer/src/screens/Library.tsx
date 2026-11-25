@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { deckPaths, deckTree, descendantIds, subdeckDeleteNote } from '@shared/deckTree'
-import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
+import type { Card, Deck, DeckState, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ConfirmPanel, ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
-import { EMPTY_FILTERS, filterCards, flagged, type LibraryFilters } from '../libraryFilter'
+import { archivedNote, archivedPaths, badgeText, isArchived, stateBadge, stateControl } from '../deckStates'
+import { EMPTY_FILTERS, filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
 import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
 import { ImportPanel } from './ImportPanel'
 
@@ -13,7 +14,20 @@ export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
 
 type RowSelection = { selected: Selection; onChange: (s: Selection) => void }
 
-export function CardTable({ cards, nav, deckNames, selection }: { cards: Card[]; nav: Nav; deckNames?: Map<string, string>; selection?: RowSelection }) {
+export function CardTable({
+  cards,
+  nav,
+  deckNames,
+  selection,
+  archivedDecks
+}: {
+  cards: Card[]
+  nav: Nav
+  deckNames?: Map<string, string>
+  selection?: RowSelection
+  /** Ids of effectively archived decks, tagged "archived" in the deck column. */
+  archivedDecks?: ReadonlySet<string>
+}) {
   if (!cards.length) return <p className="muted">No cards.</p>
   const ids = cards.map((c) => c.id)
   return (
@@ -52,7 +66,12 @@ export function CardTable({ cards, nav, deckNames, selection }: { cards: Card[];
                 </div>
               )}
             </td>
-            {deckNames && <td className="muted">{deckNames.get(c.deck_id) ?? ''}</td>}
+            {deckNames && (
+              <td className="muted">
+                {deckNames.get(c.deck_id) ?? ''}
+                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">archived</span>}
+              </td>
+            )}
             <td>
               <StatusBadge status={c.status} manual={c.manual_marking} />
             </td>
@@ -84,14 +103,18 @@ export function LibraryScreen({
   setFilters: (f: LibraryFilters) => void
   flash?: string
 }) {
-  const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
-  const { decks } = useDecks()
+  // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
+  const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
+  const { decks } = useDecks({ includeArchived: true })
   const [panel, setPanel] = useState<'none' | 'import' | 'manage'>('none')
   const toggle = (p: 'import' | 'manage') => setPanel(panel === p ? 'none' : p)
   const deckNames = useMemo(() => deckPaths(decks ?? []), [decks])
   const set = (patch: Partial<LibraryFilters>) => setFilters({ ...filters, ...patch })
 
-  const all = cards.data ?? []
+  const archivedDecks = useMemo(() => new Set((decks ?? []).filter(isArchived).map((d) => d.id)), [decks])
+  // Until decks load, which cards are archived is unknown: show none rather than flash hidden ones.
+  const fetched = decks ? (cards.data ?? []) : []
+  const all = visibleCards(fetched, decks ?? [], filters.showArchived)
   const inDecks = filterCards(all, { ...filters, q: '', attentionOnly: false }, decks ?? [])
   const attention = inDecks.filter(flagged).length
   const shown = filterCards(all, filters, decks ?? [])
@@ -126,10 +149,14 @@ export function LibraryScreen({
 
   const onImported = (res: ImportResult, mode: ImportMode) => {
     setPanel('none')
-    setFilters({ deckIds: res.deckIds, q: '', attentionOnly: false })
+    // Cards imported into an archived deck would otherwise be hidden: show archived decks and say why.
+    const archived = archivedPaths(res.deckIds, decks ?? [])
+    setFilters({ deckIds: res.deckIds, q: '', attentionOnly: false, showArchived: filters.showArchived || archived.length > 0 })
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
-    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'} · ${what}` })
+    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'} · ${what}${archivedNote(archived)}` })
   }
+  const setShowArchived = (showArchived: boolean) =>
+    set(showArchived ? { showArchived } : { showArchived, deckIds: filters.deckIds.filter((id) => !archivedDecks.has(id)) })
 
   return (
     <div>
@@ -162,7 +189,7 @@ export function LibraryScreen({
       {panel === 'import' && <ImportPanel cardsVersion={cardsVersion} onClose={() => setPanel('none')} onImported={onImported} />}
 
       <div className="toolbar">
-        <DeckPicker mode="multi" value={filters.deckIds} onChange={(deckIds) => set({ deckIds })} create showDue />
+        <DeckPicker mode="multi" value={filters.deckIds} onChange={(deckIds) => set({ deckIds })} create showDue includeArchived={filters.showArchived} />
         <input
           className="grow"
           type="search"
@@ -173,6 +200,10 @@ export function LibraryScreen({
         <label className="inline">
           <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
           Needs attention only
+        </label>
+        <label className="inline">
+          <input type="checkbox" checked={filters.showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Show archived
         </label>
         <span className="row selection-actions">
           {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
@@ -213,7 +244,8 @@ export function LibraryScreen({
       <Panel title={filtering ? `Cards · ${shown.length} of ${all.length}` : `Cards · ${all.length}`}>
         <ErrorNotice error={cards.error} />
         {cards.data &&
-          (!all.length ? (
+          decks &&
+          (!fetched.length ? (
             <div className="row">
               <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
               <button className="btn small" onClick={() => nav({ name: 'author' })}>
@@ -223,8 +255,21 @@ export function LibraryScreen({
                 Import
               </button>
             </div>
+          ) : !all.length ? (
+            <div className="row">
+              <span className="muted">Every card is in an archived deck.</span>
+              <button className="btn small" onClick={() => setShowArchived(true)}>
+                Show archived
+              </button>
+            </div>
           ) : shown.length || !filtering ? (
-            <CardTable cards={shown} nav={nav} deckNames={deckNames} selection={{ selected: selection, onChange: setSelection }} />
+            <CardTable
+              cards={shown}
+              nav={nav}
+              deckNames={deckNames}
+              archivedDecks={archivedDecks}
+              selection={{ selected: selection, onChange: setSelection }}
+            />
           ) : (
             <div className="row">
               <span className="muted">No cards match.</span>
@@ -239,7 +284,8 @@ export function LibraryScreen({
 }
 
 function ManageDecks() {
-  const { decks, stats } = useDecks()
+  // Archived decks are listed too, so counts, the delete dialog and name clashes cover them.
+  const { decks, stats } = useDecks({ includeArchived: true })
   const rows = useMemo(() => deckTree(decks ?? []), [decks])
   const children = useMemo(() => {
     const m = new Map<string, string[]>()
@@ -259,6 +305,10 @@ function ManageDecks() {
               const ownCards = (stats[r.deck.id]?.cards ?? 0) - subdecks.reduce((n, id) => n + (stats[id]?.cards ?? 0), 0)
               // A deck can't move into itself or any of its subdecks, nor send its cards there when deleted.
               const subtree = [...descendantIds(decks, r.deck.id)]
+              const inSubtree = new Set(subtree)
+              // Move targets come from a picker, which hides archived decks.
+              const otherDecks = decks.filter((d) => !inSubtree.has(d.id) && !isArchived(d)).length
+              const badge = stateBadge(r.deck, decks)
               return (
                 <DeckRow
                   key={r.deck.id}
@@ -269,8 +319,9 @@ function ManageDecks() {
                   stats={stats[r.deck.id]}
                   subdecks={subdecks.length}
                   ownCards={ownCards}
-                  otherDecks={decks.length - subtree.length}
+                  otherDecks={otherDecks}
                   notTargets={subtree}
+                  badge={badge ? { text: badgeText(badge), state: badge.state } : null}
                 />
               )
             })}
@@ -291,7 +342,8 @@ function DeckRow({
   subdecks,
   ownCards,
   otherDecks,
-  notTargets
+  notTargets,
+  badge
 }: {
   deck: Deck
   depth: number
@@ -305,6 +357,8 @@ function DeckRow({
   /** Decks outside this deck's subtree (possible targets for its cards). */
   otherDecks: number
   notTargets: string[]
+  /** State badge for an effectively inactive or archived deck. */
+  badge: { text: string; state: Exclude<DeckState, 'active'> } | null
 }) {
   const [mode, setMode] = useState<RowMode>('view')
   const [name, setName] = useState(deck.name)
@@ -329,6 +383,10 @@ function DeckRow({
     await call('decks:move', deck.id, target)
     setMode('view')
   })
+  const setState = useAction(async (state: DeckState) => {
+    await call('decks:setState', deck.id, state)
+  })
+  const control = stateControl(deck)
   const del = useAction(async () => {
     if (!cards && !subdecks) await call('decks:delete', deck.id, undefined)
     else if (deleteMode === 'move') await call('decks:delete', deck.id, ownCards > 0 ? { mode: 'move', to: moveTo! } : { mode: 'move' })
@@ -376,7 +434,9 @@ function DeckRow({
           ) : (
             <b title={path}>{deck.name}</b>
           )}
+          {badge && <span className={`badge state ${badge.state}`}>{badge.text}</span>}
         </div>
+        <ErrorNotice error={setState.error} />
         <ErrorNotice error={rename.error} />
 
         {mode === 'subdeck' && (
@@ -497,6 +557,26 @@ function DeckRow({
       <td style={{ width: 280, textAlign: 'right' }}>
         {mode === 'view' && (
           <span className="row deck-actions">
+            {control.kind === 'unarchive' ? (
+              <button className="btn small" disabled={setState.busy} onClick={() => setState.run('active')}>
+                Unarchive
+              </button>
+            ) : (
+              <label className="deck-state-control small">
+                <select
+                  value={deck.state}
+                  disabled={setState.busy}
+                  onChange={(e) => setState.run(e.target.value as DeckState)}
+                  aria-label={`State of ${path}`}
+                >
+                  {control.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button className="btn small" onClick={() => open('rename')}>
               Rename
             </button>
