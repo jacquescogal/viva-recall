@@ -160,6 +160,13 @@ pre { white-space: pre-wrap; margin: 0; }
 .picker-row.create { color: var(--accent); }
 .picker-row.muted { cursor: default; }
 .picker-row.top-level { font-style: italic; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+/* Deck states: inactive decks are dimmed (still selectable); archived ones are marked when listed. */
+.picker-row.deck-inactive > .grow, .chip.deck-inactive { opacity: 0.6; }
+.picker-row.deck-archived > .grow, .chip.deck-archived { opacity: 0.6; font-style: italic; }
+.badge.state { font-size: 11px; padding: 0 6px; color: var(--muted); }
+.badge.state.archived { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.deck-state-control { display: inline-flex; align-items: center; gap: 6px; }
+.deck-state-control select { font-size: 12px; padding: 2px 4px; }
 
 /* Manage decks tree */
 .deck-tree-name { display: flex; align-items: center; gap: 6px; padding-left: calc(var(--depth, 0) * var(--tree-indent)); }
