@@ -3,9 +3,23 @@
   "counters": {
     "R": 7,
     "T": 18,
-    "S": 2
+    "S": 3
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-003",
+    "status": "running",
+    "goal": "Deck-state controls (with archived-subdeck safety), exam mode, Anki :: nested import/export, MCQ CSV",
+    "tasks": [
+      "T-015",
+      "T-012",
+      "T-005",
+      "T-009",
+      "T-013"
+    ],
+    "created": "2026-11-25T01:37Z",
+    "approved": "2026-11-25T01:37Z",
+    "started": "2026-11-25T01:37Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -659,8 +673,8 @@
         "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
         "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-003",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -679,6 +693,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
         }
       ]
     },
@@ -1178,8 +1198,8 @@
         "Given a row whose answer matches none of its options, when it is previewed, then it is counted as invalid with its row number",
         "Given a file with no options column, when it is imported, then behaviour is unchanged from today"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-003",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -1198,6 +1218,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
         }
       ]
     },
@@ -1463,8 +1489,8 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-003",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -1483,6 +1509,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
         }
       ]
     },
@@ -1512,8 +1544,8 @@
         "Given a time limit, when it reaches zero, then the exam ends and results are shown",
         "Given a past exam in the list, when it is opened, then its saved results are shown"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-003",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -1532,6 +1564,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
         }
       ]
     },
@@ -1661,7 +1699,7 @@
       "requirement": "R-005",
       "title": "Deck state controls in Manage decks, pickers and Library",
       "description": "Manage decks gets a state control per deck (Active / Inactive / Archive, and Unarchive) and badges inactive and inherited states. The Library gets a 'Show archived' toggle that persists with the other filters. Pickers dim inactive decks and hide archived ones. [From T-014 review, MUST: (1) Manage decks must list with includeArchived \u2014 otherwise the delete dialog's subdeck count omits archived subdecks while delete_cards still deletes their cards and history, and a name clash with a hidden archived sibling is unexplained; (2) add the archived-deck guard to manualRate/selfRate/upgradeEasy (Scheduler.apply/override or a shared helper) with a test, since this task makes mid-session archiving possible. SHOULD: (3) importing into an archived deck shows an empty Library afterwards \u2014 surface that it's archived or offer to unarchive.]",
-      "priority": 3,
+      "priority": 1,
       "estimate": "M",
       "depends_on": [
         "T-014",
@@ -1683,8 +1721,8 @@
         "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
         "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-003",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -1703,6 +1741,12 @@
         {
           "at": "2026-11-24T13:01Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
         }
       ]
     },
