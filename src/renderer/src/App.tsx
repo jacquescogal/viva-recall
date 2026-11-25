@@ -7,6 +7,7 @@ import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
 import { CalibrationScreen } from './screens/Calibration'
 import { CardDetail } from './screens/CardDetail'
+import { ExamScreen } from './screens/Exam'
 import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './screens/Library'
 import { SetupScreen } from './screens/Setup'
 import { StudyScreen } from './screens/Study'
@@ -16,6 +17,7 @@ export type Route =
   | { name: 'library'; flash?: string }
   | { name: 'author' }
   | { name: 'study' }
+  | { name: 'exam' }
   | { name: 'calibration' }
   | { name: 'settings' }
   | { name: 'card'; id: string; tab?: string; back?: Route }
@@ -67,6 +69,7 @@ export function App() {
     ['library', 'Library', attention ? `${attention} !` : undefined],
     ['author', 'Write cards'],
     ['study', 'Study'],
+    ['exam', 'Exam'],
     // Jev uses fixed thresholds, so calibration only exists for Laya.
     ...(config.data.marker.kind === 'laya' ? [['calibration', 'Calibration', calibrated ? undefined : 'needed'] as [Route['name'], string, string?]] : []),
     ['settings', 'Settings']
@@ -93,6 +96,7 @@ export function App() {
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
         {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
+        {route.name === 'exam' && <ExamScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
         {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
         {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} back={route.back} nav={setRoute} cardsVersion={cardsVersion} />}

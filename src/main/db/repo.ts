@@ -950,6 +950,29 @@ export class Repo {
       .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position, examId)
     return res.changes === 1
   }
+  /**
+   * Stores an answer for a still-unanswered question of an exam that is already finished, and rescores
+   * it. Only for an answer that arrived in time but was still being marked when the exam finished at its
+   * deadline; the caller checks that. False when the question already has an answer.
+   */
+  recordExamAnswerAfterFinish(
+    examId: string,
+    position: number,
+    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
+  ): boolean {
+    return this.tx(() => {
+      const res = this.db
+        .prepare(
+          `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
+           WHERE exam_id = ? AND position = ? AND answered_at IS NULL`
+        )
+        .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position)
+      if (res.changes !== 1) return false
+      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
+      this.db.prepare('UPDATE exam_sessions SET score = ? WHERE id = ?').run(n, examId)
+      return true
+    })
+  }
   /** Marks unanswered questions wrong and scores the exam (correct answers). No-op when already finished. */
   finishExam(examId: string, finishedAt: string, unansweredReason: string): void {
     this.tx(() => {
