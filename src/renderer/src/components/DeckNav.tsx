@@ -29,8 +29,8 @@ export function DeckNav({
 }) {
   return (
     <nav className="deck-nav" aria-label="Decks">
-      <ul role="tree" aria-label="Decks">
-        <li role="treeitem" aria-selected={current === null}>
+      <ul>
+        <li>
           <div className={`deck-nav-row root ${current === null ? 'current' : ''}`}>
             <span className="deck-nav-toggle" aria-hidden />
             <button className="deck-nav-name" onClick={() => onSelect(null)} aria-current={current === null ? 'true' : undefined}>
@@ -43,7 +43,7 @@ export function DeckNav({
           const badge = stateBadge(r.deck, decks)
           const selected = current === r.deck.id
           return (
-            <li key={r.deck.id} role="treeitem" aria-selected={selected} aria-expanded={r.hasChildren ? r.expanded : undefined} aria-level={r.depth + 1}>
+            <li key={r.deck.id}>
               <div
                 className={`deck-nav-row ${selected ? 'current' : ''} ${badge ? `deck-${badge.state}` : ''}`}
                 style={{ '--depth': r.depth } as React.CSSProperties}
@@ -52,7 +52,8 @@ export function DeckNav({
                   <button
                     className="deck-nav-toggle"
                     onClick={() => onToggle(r.deck.id)}
-                    aria-label={`${r.expanded ? 'Collapse' : 'Expand'} ${r.path}`}
+                    aria-expanded={r.expanded}
+                    aria-label={`Subdecks of ${r.path}`}
                     title={r.expanded ? 'Collapse' : 'Expand'}
                   >
                     {r.expanded ? '▾' : '▸'}
