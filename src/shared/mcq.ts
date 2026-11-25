@@ -2,6 +2,8 @@ import type { McqOptionInput, McqOptions } from './types'
 
 export const MCQ_MIN_OPTIONS = 2
 export const MCQ_MAX_OPTIONS = 8
+/** Options the editor offers (and option generation fills); CSV import still allows MCQ_MAX_OPTIONS. */
+export const MCQ_AUTHORING_MAX_OPTIONS = 4
 
 export type McqValidation =
   | { ok: true; value: { question: string; mcq: McqOptions } }

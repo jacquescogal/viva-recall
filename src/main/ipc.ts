@@ -2,8 +2,9 @@ import { writeFile } from 'node:fs/promises'
 import { BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
-import type { AppConfig } from '@shared/types'
+import type { AppConfig, McqGeneratedOptions } from '@shared/types'
 import type { AppContext } from './context'
+import { generateMcqOptions } from './services/mcqOptions'
 
 type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
 
@@ -73,6 +74,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'cards:create': (deckId, q, a) => ctx.cards.create(deckId, q, a),
     'cards:createMcq': (deckId, q, options) => ctx.cards.createMcq(deckId, q, options),
     'cards:editMcq': (cardId, q, options) => ctx.cards.editMcq(cardId, q, options),
+    'mcq:generateOptions': (request): Promise<McqGeneratedOptions> => generateMcqOptions(ctx.llm('generator'), request),
     'cards:regenerate': (cardId) => ctx.cards.regenerate(cardId),
     'cards:editText': (cardId, q, a, keep) => ctx.cards.editText(cardId, q, a, keep),
     'cards:setManual': (cardId, manual) => ctx.cards.setManual(cardId, manual),

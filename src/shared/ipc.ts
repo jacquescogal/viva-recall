@@ -19,6 +19,15 @@ const importOptions = z.object({
 
 const mcqOptions = z.array(z.object({ text: z.string().max(2000), correct: z.boolean() })).max(50)
 
+const optionText = z.string().max(2000)
+/** Option generation for the editor; the 4-option total and blank/repeat rules are checked in main so errors are readable. */
+const mcqGenerateRequest = z.object({
+  question: optionText,
+  answer: optionText.nullable().optional(),
+  wrong: z.array(optionText).max(4),
+  slots: z.number().int().min(1).max(4)
+})
+
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
   baseUrl: z.string(),
@@ -77,6 +86,8 @@ export const CHANNELS = {
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
   'cards:createMcq': z.tuple([id, z.string(), mcqOptions]),
   'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),
+  // Suggests the answer (if missing) and wrong options for a draft; returns McqGeneratedOptions, saves nothing.
+  'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
