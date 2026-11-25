@@ -82,6 +82,31 @@ describe('deck states', () => {
     expect(repo.getFsrsState(hidden.id)!.due_at).toBe('2026-01-05T00:00:00.000Z')
   })
 
+  it('the unfiltered card list includes archived decks’ cards when asked', () => {
+    const repo = memoryRepo()
+    const bio = repo.createDeck('Biology')
+    const phys = repo.createDeck('Physics')
+    const keep = dueCard(repo, bio.id)
+    const archived = dueCard(repo, repo.createDeck('Mechanics', phys.id).id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(repo.listCards(undefined, { includeArchived: true }).map((c) => c.id).sort()).toEqual([keep.id, archived.id].sort())
+    expect(repo.listCards(undefined, { includeArchived: false }).map((c) => c.id)).toEqual([keep.id])
+  })
+
+  it('a name clash with an archived deck says it is archived', () => {
+    const repo = memoryRepo()
+    const phys = repo.createDeck('Physics')
+    const chem = repo.createDeck('Chemistry')
+    repo.createDeck('Mechanics', phys.id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(() => repo.createDeck(' physics ')).toThrow('A deck named “Physics” already exists (archived)')
+    expect(() => repo.renameDeck(chem.id, 'PHYSICS')).toThrow(/“Physics” already exists \(archived\)/)
+    // Inherited: Mechanics is archived through Physics.
+    expect(() => repo.createDeck('mechanics', phys.id)).toThrow('A deck named “Mechanics” already exists in Physics (archived)')
+    // A clash with an active deck keeps the plain message.
+    expect(() => repo.createDeck('chemistry')).toThrow(/^A deck named “Chemistry” already exists$/)
+  })
+
   it('due counts roll up only subdecks sharing the deck’s effective state; archived decks show none', () => {
     const repo = memoryRepo()
     const a = repo.createDeck('A')

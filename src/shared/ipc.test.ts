@@ -60,4 +60,11 @@ describe('deck state channel validation', () => {
     expect(CHANNELS['decks:setState'].safeParse(['d1', 'paused']).success).toBe(false)
     expect(CHANNELS['decks:setState'].safeParse(['', 'active']).success).toBe(false)
   })
+
+  it('cards:list takes an optional deck id and an optional includeArchived option', () => {
+    expect(CHANNELS['cards:list'].safeParse([undefined]).success).toBe(true)
+    expect(CHANNELS['cards:list'].safeParse(['d1']).success).toBe(true)
+    expect(CHANNELS['cards:list'].safeParse([undefined, { includeArchived: true }]).success).toBe(true)
+    expect(CHANNELS['cards:list'].safeParse([undefined, { includeArchived: 1 }]).success).toBe(false)
+  })
 })
