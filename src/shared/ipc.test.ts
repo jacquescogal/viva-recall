@@ -53,6 +53,22 @@ describe('multiple-choice channel validation', () => {
   })
 })
 
+describe('multiple-choice option generation channel validation', () => {
+  it('takes one request with a question, optional answer, wrong options and 1 to 4 slots', () => {
+    const ch = CHANNELS['mcq:generateOptions']
+    expect(ch.safeParse([{ question: 'Which planet is largest?', answer: 'Jupiter', wrong: ['Mars'], slots: 2 }]).success).toBe(true)
+    expect(ch.safeParse([{ question: 'Which planet is largest?', wrong: [], slots: 2 }]).success).toBe(true)
+    expect(ch.safeParse([{ question: 'Q', answer: null, wrong: [], slots: 1 }]).success).toBe(true)
+    expect(ch.safeParse([{ question: 'Q', wrong: [], slots: 0 }]).success).toBe(false)
+    expect(ch.safeParse([{ question: 'Q', wrong: [], slots: 5 }]).success).toBe(false)
+    expect(ch.safeParse([{ question: 'Q', wrong: [], slots: 1.5 }]).success).toBe(false)
+    expect(ch.safeParse([{ question: 'Q', wrong: ['a', 'b', 'c', 'd', 'e'], slots: 1 }]).success).toBe(false)
+    expect(ch.safeParse([{ question: 'Q', wrong: [1], slots: 1 }]).success).toBe(false)
+    expect(ch.safeParse([{ question: 'Q', slots: 1 }]).success).toBe(false)
+    expect(ch.safeParse([]).success).toBe(false)
+  })
+})
+
 describe('deck state channel validation', () => {
   it('list takes no arguments or an includeArchived option; setState takes a deck id and a known state', () => {
     expect(CHANNELS['decks:list'].safeParse([]).success).toBe(true)
