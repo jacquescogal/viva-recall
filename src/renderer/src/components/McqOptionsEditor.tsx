@@ -1,6 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { mcqUnclearReason } from '@shared/mcq'
+import type { QuestionReworkContext } from '@shared/types'
 import { call } from '../api'
-import { addOption, applyGenerated, canAdd, canRemove, enterInOption, generateRequest, removeOption, setOptionText, type McqDraft } from '../mcqDraft'
+import {
+  addOption,
+  applyGeneratedIfCurrent,
+  canAdd,
+  canRemove,
+  enterInOption,
+  generateRequest,
+  removeOption,
+  reworkContext,
+  setOptionText,
+  type McqDraft
+} from '../mcqDraft'
 import { isHeldEnter, keyAction } from './keyboard'
 import { ErrorNotice, useAction } from './ui'
 
@@ -10,16 +23,35 @@ export type McqOptionsEditorHandle = { focus: (index: number) => void }
  * The option list of a multiple-choice card: the Answer row on top (the correct option), then the
  * wrong options with remove buttons, plus Add option and Generate (fills the empty rows with the
  * generator agent). Enter moves through the rows (see `enterInOption`); `onSubmit`, when given, is
- * called when Enter should submit the card.
+ * called when Enter should submit the card. While Generate is busy the screen is told through
+ * `onBusyChange` so it can lock its question and submit; an unclear-question decline offers
+ * "Fix with assistant" through `onFixQuestion`.
  */
 export const McqOptionsEditor = forwardRef<
   McqOptionsEditorHandle,
-  { question: string; draft: McqDraft; onChange: (d: McqDraft) => void; valid: boolean; onSubmit?: () => void }
->(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit }, ref) {
+  {
+    question: string
+    draft: McqDraft
+    onChange: (d: McqDraft) => void
+    valid: boolean
+    onSubmit?: () => void
+    /** Called when Generate starts or stops (and with false on unmount). */
+    onBusyChange?: (busy: boolean) => void
+    /** Opens the question rework chat for an unclear-question decline. */
+    onFixQuestion?: (context: QuestionReworkContext) => void
+    /** True while that chat is open. */
+    fixing?: boolean
+  }
+>(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing }, ref) {
   const inputs = useRef(new Map<number, HTMLInputElement>())
   const [focusId, setFocusId] = useState<number | null>(null)
   const latest = useRef(draft)
   latest.current = draft
+  const latestQuestion = useRef(question)
+  latestQuestion.current = question
+  const mounted = useRef(true)
+  const busyChanged = useRef(onBusyChange)
+  busyChanged.current = onBusyChange
 
   const focusIndex = (i: number) => {
     const o = draft.options[i]
@@ -35,13 +67,32 @@ export const McqOptionsEditor = forwardRef<
   }, [focusId, draft])
 
   const request = generateRequest(question, draft)
-  // Rows are locked while generating, so the result fills exactly the rows that were empty.
+  // Rows (and the screen's question and submit) are locked while generating; a result that no longer
+  // fits the current draft (replaced, or its question changed) is dropped.
   const generate = useAction(async () => {
-    if (!request) return
-    const result = await call('mcq:generateOptions', request)
-    onChange(applyGenerated(latest.current, result))
+    const sent = request
+    if (!sent) return
+    const result = await call('mcq:generateOptions', sent)
+    const next = applyGeneratedIfCurrent(sent, latestQuestion.current, latest.current, result)
+    if (next && mounted.current) onChange(next)
   })
   const busy = generate.busy
+
+  useEffect(() => {
+    busyChanged.current?.(busy)
+  }, [busy])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      busyChanged.current?.(false)
+    }
+  }, [])
+  // A generation error is about the question it was asked for; editing the question clears it.
+  useEffect(() => {
+    if (generate.error) generate.setError(undefined)
+  }, [question]) // eslint-disable-line react-hooks/exhaustive-deps
+  const unclear = mcqUnclearReason(generate.error)
 
   const edit = (d: McqDraft) => {
     if (generate.error) generate.setError(undefined)
@@ -110,7 +161,16 @@ export const McqOptionsEditor = forwardRef<
           {busy ? 'Generating…' : 'Generate'}
         </button>
       </div>
-      <ErrorNotice error={generate.error} />
+      {unclear !== null && onFixQuestion ? (
+        <div className="notice bad spread">
+          <span>{(generate.error as Error).message}</span>
+          <button type="button" className="btn primary small" disabled={fixing} onClick={() => onFixQuestion(reworkContext(question, draft, unclear))}>
+            {fixing ? 'Assistant open' : 'Fix with assistant'}
+          </button>
+        </div>
+      ) : (
+        <ErrorNotice error={generate.error} />
+      )}
     </div>
   )
 })

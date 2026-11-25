@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import type { CardStatus, RegressionResult, RepairOption, RepairSession } from '@shared/types'
+import type { CardStatus, ChatMessage, QuestionReworkContext, RegressionResult, RepairOption, RepairSession } from '@shared/types'
 import { call } from '../api'
 import { ErrorNotice, Formatted, useAction } from '../components/ui'
 import { CheckDiff } from './Appeal'
@@ -130,6 +130,118 @@ export function RepairChat({
         >
           <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question or describe what you want…" />
           <button className="btn" type="submit" disabled={busy || !text.trim()}>
+            Send
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+/**
+ * "Fix with assistant" for a multiple-choice draft whose question the generator declined as unclear.
+ * Same pane and look as RepairChat, but it works on the unsaved draft: the transcript lives here (it is
+ * discarded on close) and the only options are reworded questions, handed back with `onAccept`.
+ */
+export function QuestionReworkChat({
+  context,
+  onAccept,
+  onClose
+}: {
+  context: QuestionReworkContext
+  /** Called with the reworded question the user chose; the screen puts it in the draft. */
+  onAccept: (question: string) => void
+  onClose: () => void
+}) {
+  const [transcript, setTranscript] = useState<ChatMessage[]>([])
+  const [options, setOptions] = useState<RepairOption[] | null>(null)
+  const [text, setText] = useState('')
+  const chatRef = useRef<HTMLDivElement>(null)
+  const turn = useAction(async (sofar: ChatMessage[]) => {
+    const r = await call('repair:reworkQuestion', context, sofar)
+    setTranscript(r.transcript)
+    setOptions(r.options)
+    return true
+  })
+  useEffect(() => {
+    turn.run([])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    chatRef.current?.scrollTo(0, chatRef.current.scrollHeight)
+  }, [transcript.length, turn.busy])
+
+  const send = async () => {
+    const t = text.trim()
+    if (!t || turn.busy) return
+    const before = transcript
+    setText('')
+    setTranscript([...before, { role: 'user', content: t }])
+    // On failure, put the message back in the box so the transcript never has an unanswered turn.
+    if (!(await turn.run([...before, { role: 'user', content: t }]))) {
+      setTranscript(before)
+      setText(t)
+    }
+  }
+
+  const messages = transcript.filter((m) => !m.content.startsWith('[system]'))
+  const started = transcript.length > 0
+
+  return (
+    <div className="repair">
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>Fix with assistant</h3>
+        <button className="btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <div className="chat" ref={chatRef}>
+        {messages.map((m, i) => (
+          <div key={i} className={`msg ${m.role}`}>
+            {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
+          </div>
+        ))}
+        {turn.busy && <div className="msg assistant muted">{started ? 'Thinking…' : 'Looking at this question…'}</div>}
+      </div>
+      <ErrorNotice error={turn.error} />
+
+      {options && !turn.busy && (
+        <div className="col repair-options">
+          {options.map((o, i) => (
+            <div key={i} className="check">
+              <div className="spread">
+                <b>{o.label}</b>
+                <button className="btn primary small" onClick={() => o.new_question && onAccept(o.new_question)}>
+                  Use this question
+                </button>
+              </div>
+              <p className="small">
+                <Formatted text={o.explanation} />
+              </p>
+              <p className="small">
+                <b>New question:</b> {o.new_question}
+              </p>
+              <p className="small muted">Replaces the question in your draft; your options stay as they are and nothing is saved</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!started && !!turn.error && !turn.busy && (
+        <button className="btn small" onClick={() => turn.run([])}>
+          Try again
+        </button>
+      )}
+      {started && (
+        <form
+          className="row"
+          style={{ marginTop: 10 }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            send()
+          }}
+        >
+          <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say what the question should ask…" />
+          <button className="btn" type="submit" disabled={turn.busy || !text.trim()}>
             Send
           </button>
         </form>

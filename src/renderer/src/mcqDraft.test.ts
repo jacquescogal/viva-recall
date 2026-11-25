@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addOption,
   applyGenerated,
+  applyGeneratedIfCurrent,
   canAdd,
   canRemove,
   draftChanged,
@@ -11,6 +12,7 @@ import {
   generateRequest,
   newDraft,
   removeOption,
+  reworkContext,
   setOptionText,
   toInputs,
   type McqDraft
@@ -134,3 +136,47 @@ describe('mcqDraft', () => {
     })
   })
 })
+
+describe('late generation results', () => {
+  const q = 'Which planet is largest?'
+  const result = { answer: 'Jupiter', wrong: ['Saturn'] }
+
+  it('fills the draft it was requested for', () => {
+    const d = fill(['', 'Mars', ''])
+    const sent = generateRequest(q, d)!
+    expect(texts(applyGeneratedIfCurrent(sent, q, d, result)!)).toEqual(['Jupiter', 'Mars', 'Saturn'])
+  })
+
+  it('is dropped when the draft was replaced by a new empty one (Write cards after submit)', () => {
+    const sent = generateRequest(q, fill(['Jupiter', 'Mars', '']))!
+    expect(applyGeneratedIfCurrent(sent, '', newDraft(3), result)).toBeNull()
+    // Same question kept but rows replaced: still not the draft that was sent.
+    expect(applyGeneratedIfCurrent(sent, q, newDraft(3), result)).toBeNull()
+  })
+
+  it('is dropped when the question or rows changed while generating', () => {
+    const d = fill(['', 'Mars', ''])
+    const sent = generateRequest(q, d)!
+    expect(applyGeneratedIfCurrent(sent, 'Which planet is smallest?', d, result)).toBeNull()
+    expect(applyGeneratedIfCurrent(sent, q, setOptionText(d, 2, 'Venus'), result)).toBeNull()
+  })
+
+  it('is dropped when a saved card was reloaded with every row filled (card detail after save)', () => {
+    const d = fill(['Jupiter', 'Mars', ''])
+    const sent = generateRequest(q, d)!
+    expect(applyGeneratedIfCurrent(sent, q, fill(['Jupiter', 'Mars']), result)).toBeNull()
+  })
+})
+
+describe('reworkContext', () => {
+  it('sends the trimmed question, the filled answer and wrong options, and the reason', () => {
+    expect(reworkContext(' When did it end? ', fill(['', ' 1918 ', '']), 'Which war?')).toEqual({
+      question: 'When did it end?',
+      answer: null,
+      wrong: ['1918'],
+      reason: 'Which war?'
+    })
+    expect(reworkContext('Q?', fill(['A', 'B']), 'r').answer).toBe('A')
+  })
+})
+
