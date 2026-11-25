@@ -8,7 +8,7 @@ import { DeckHeader, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
 import { commonAncestor, currentDeck, expandTo, importedInto, navRows, subtreeCounts, toggleExpanded } from '../deckNav'
-import { afterCreate, afterDelete, afterMove, type PaneSelection } from '../deckPane'
+import { afterCreate, afterDelete, afterMove, importDefaults, type PaneSelection } from '../deckPane'
 import { archivedNote, archivedPaths, isArchived } from '../deckStates'
 import { EMPTY_FILTERS, filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
 import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
@@ -231,8 +231,7 @@ export function LibraryScreen({
         {panel === 'import' && (
           <ImportPanel
             cardsVersion={cardsVersion}
-            defaultDeckId={current}
-            includeArchived={filters.showArchived}
+            defaults={importDefaults(current, filters.showArchived)}
             onClose={() => setPanel('none')}
             onImported={onImported}
           />

@@ -116,10 +116,10 @@ export function DeckHeader({
       <ErrorNotice error={setState.error} />
 
       {!deck && form === 'newdeck' && <CreateForm parent={null} onCreated={onCreated} onCancel={close} />}
-      {deck && facts && form === 'subdeck' && <CreateForm parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />}
-      {deck && facts && form === 'rename' && <RenameForm deck={deck} path={facts.path} onDone={close} />}
-      {deck && facts && form === 'move' && <MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />}
-      {deck && facts && form === 'delete' && <DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />}
+      {deck && facts && form === 'subdeck' && <CreateForm key={deck.id} parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />}
+      {deck && facts && form === 'rename' && <RenameForm key={deck.id} deck={deck} path={facts.path} onDone={close} />}
+      {deck && facts && form === 'move' && <MoveForm key={deck.id} deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />}
+      {deck && facts && form === 'delete' && <DeleteDialog key={deck.id} deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />}
     </div>
   )
 }

@@ -29,8 +29,9 @@ Deck IPC calls emit `cardsChanged`, so `useDecks` reloads by itself.
   counts, the action buttons and the open form. Which form is open (`rename | subdeck | move | delete | newdeck`) is
   lifted into `Library.tsx` together with `import`, so a single `panel` state keeps them one at a time. The header takes
   `actions` children so Library can put Import/Export next to the deck actions.
-- **Import**: `ImportPanel` gets `defaultDeckId` (initial fallback deck) and `includeArchived` (so the picker keeps an
-  archived current deck instead of dropping it as unknown).
+- **Import**: `importDefaults(currentDeckId, showArchived)` in `deckPane.ts` gives `ImportPanel` its starting
+  `fallbackDeckId` (the current deck) and `includeArchived` (so the picker keeps an archived current deck instead of
+  dropping it as unknown). It is tested together with the import plan, which assigns that deck to cards that name none.
 - Selecting another deck resets an open deck form, but leaves the import panel open.
 
 ## Risks / Trade-offs

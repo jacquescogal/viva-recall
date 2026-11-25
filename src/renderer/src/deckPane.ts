@@ -88,3 +88,16 @@ export function afterDelete(decks: Deck[], expanded: readonly string[], deckId: 
   const removed = mode === 'delete_cards' ? descendantIds(decks, deckId) : new Set([deckId])
   return { deckId: parent, expanded: expanded.filter((id) => !removed.has(id)) }
 }
+
+/** What the import panel starts with when opened from the Library. */
+export interface ImportDefaults {
+  /** The deck for cards that name none: the current deck, or null (nothing preselected) for All decks. */
+  fallbackDeckId: string | null
+  /** Let the import's deck picker list archived decks, so an archived current deck is kept rather than dropped. */
+  includeArchived: boolean
+}
+
+/** The import panel's starting choices for the Library's current deck (null for All decks). */
+export function importDefaults(currentDeckId: string | null, showArchived: boolean): ImportDefaults {
+  return { fallbackDeckId: currentDeckId, includeArchived: showArchived }
+}

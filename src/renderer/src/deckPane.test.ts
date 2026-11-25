@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { subdeckDeleteNote } from '@shared/deckTree'
 import type { Deck } from '@shared/types'
 import { navRows } from './deckNav'
-import { afterCreate, afterDelete, afterMove, deckFacts, paneTitle } from './deckPane'
+import { parseDelimited } from '../../main/import/delimited'
+import { buildPlan } from '../../main/import/plan'
+import { afterCreate, afterDelete, afterMove, deckFacts, importDefaults, paneTitle } from './deckPane'
 
 const deck = (id: string, name: string, parent_id: string | null = null, state: Deck['state'] = 'active', effective_state = state): Deck =>
   ({ id, name, parent_id, created_at: '', state, effective_state }) as Deck
@@ -108,5 +110,28 @@ describe('afterDelete', () => {
 
   it('deleting a top-level deck selects All decks', () => {
     expect(afterDelete(decks, ['a'], 'c', 'move')).toEqual({ deckId: null, expanded: ['a'] })
+  })
+})
+
+describe('importDefaults', () => {
+  it('with B current, the import preview defaults to deck B', () => {
+    const d = importDefaults('b', false)
+    expect(d).toEqual({ fallbackDeckId: 'b', includeArchived: false })
+    // The preview assigns that deck to cards that name none, so nothing more needs choosing.
+    const existing = { decks: decks.map((x) => ({ id: x.id, name: x.name, parent_id: x.parent_id })), questions: [] }
+    const p = buildPlan(parseDelimited('What is ATP?,Energy currency\n'), { fallbackDeckId: d.fallbackDeckId }, existing)
+    expect(p.needsFallback).toBe(false)
+    expect(p.cards[0]).toMatchObject({ deckId: 'b', deckName: 'A / B' })
+  })
+
+  it('with All decks current, nothing is preselected and the preview asks for a deck', () => {
+    const d = importDefaults(null, false)
+    expect(d.fallbackDeckId).toBeNull()
+    const p = buildPlan(parseDelimited('What is ATP?,Energy currency\n'), { fallbackDeckId: d.fallbackDeckId }, { decks: [], questions: [] })
+    expect(p.needsFallback).toBe(true)
+  })
+
+  it('lists archived decks in the import picker while Show archived is on', () => {
+    expect(importDefaults('b2', true)).toEqual({ fallbackDeckId: 'b2', includeArchived: true })
   })
 })
