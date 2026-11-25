@@ -1556,14 +1556,14 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-003",
       "change": "t012-exam-service",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
       "branch": "foreman/T-012",
-      "head": "cb6a839e05e0f25515e20deadbf24b51185f325f",
-      "base_synced_at": "ab409b36aae8c1f735ad7728d43ece04e647c531",
+      "head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
+      "base_synced_at": "9cc52e47a2a15b6f8033f7b7bb72e762945d81b9",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1622,6 +1622,22 @@
           "at": "2026-11-25T01:47Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "syncing_base",
+          "to": "in_review",
+          "note": "base merge e8359ce touched only .foreman/board.json; verified code unchanged since cb6a839 PASS"
         }
       ]
     },
@@ -1828,21 +1844,28 @@
         "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
         "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-003",
       "change": "t015-deck-state-controls",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-015",
       "branch": "foreman/T-015",
-      "head": "34dcf442c8f3a2273de8748b2a73486296bff0fe",
-      "base_synced_at": "81740a56ae99c63562a1fba61db0aef860ec7966",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "8d3cf8c1e4237a18e3266de8cd843259b3ccca5d",
+      "base_synced_at": "bab417a48e8557a48b27d819b957824546fc4133",
+      "merge_commit": "56ee3c436e013b53b717b7164fe9b4aabb6a15a5",
+      "approved": true,
+      "approved_head": "34dcf442c8f3a2273de8748b2a73486296bff0fe",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-015-r1.md",
+          "verdict": "APPROVED",
+          "head": "34dcf442c8f3a2273de8748b2a73486296bff0fe",
+          "at": "2026-11-25T01:49Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1889,6 +1912,26 @@
           "at": "2026-11-25T01:47Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

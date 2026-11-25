@@ -3,6 +3,7 @@ import { EVENTS } from '@shared/ipc'
 import { canCreateTopLevel, deckOptions, deckTree, normaliseDeckQuery } from '@shared/deckTree'
 import type { Deck } from '@shared/types'
 import { call, on } from '../api'
+import { pickerMark } from '../deckStates'
 
 type Common = {
   /** Offer "Create deck “…”" when the search matches no deck name. */
@@ -14,6 +15,8 @@ type Common = {
   placeholder?: string
   /** Start with the list open (when the picker is shown in response to a click). */
   autoOpen?: boolean
+  /** Also list effectively archived decks (marked "archived"); they are hidden by default. */
+  includeArchived?: boolean
 }
 type Single = Common & {
   mode: 'single'
@@ -24,15 +27,19 @@ type Single = Common & {
 }
 type Multi = Common & { mode: 'multi'; value: string[]; onChange: (ids: string[]) => void; allLabel?: string }
 
-/** Loads decks and their stats, reloading whenever cards or decks change. */
-export function useDecks() {
+/**
+ * Loads decks and their stats, reloading whenever cards or decks change (including deck states).
+ * Effectively archived decks are left out unless `includeArchived`.
+ */
+export function useDecks(opts: { includeArchived?: boolean } = {}) {
+  const includeArchived = !!opts.includeArchived
   const [decks, setDecks] = useState<Deck[] | null>(null)
   const [stats, setStats] = useState<Record<string, { cards: number; due: number }>>({})
   const [n, setN] = useState(0)
   useEffect(() => on(EVENTS.cardsChanged, () => setN((x) => x + 1)), [])
   useEffect(() => {
     let live = true
-    Promise.all([call('decks:list'), call('decks:stats')]).then(([d, s]) => {
+    Promise.all([call('decks:list', { includeArchived }), call('decks:stats')]).then(([d, s]) => {
       if (!live) return
       setDecks(d)
       setStats(s)
@@ -40,7 +47,7 @@ export function useDecks() {
     return () => {
       live = false
     }
-  }, [n])
+  }, [n, includeArchived])
   return { decks, stats, reload: () => setN((x) => x + 1) }
 }
 
@@ -51,7 +58,7 @@ const TOP_LEVEL = 'Top level'
  * Browsing shows the deck tree indented; searching matches names (or full paths, when the text has "/") and labels rows by path.
  */
 export function DeckPicker(props: Single | Multi) {
-  const { decks, stats } = useDecks()
+  const { decks, stats } = useDecks({ includeArchived: props.includeArchived })
   const [open, setOpen] = useState(!!props.autoOpen)
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
@@ -164,12 +171,18 @@ export function DeckPicker(props: Single | Multi) {
     <div className="picker" ref={root}>
       <button type="button" className={`picker-button ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open}>
         {label !== null ? (
-          <span className={props.mode === 'single' && !props.value && !props.topLevel ? 'muted' : ''}>{label}</span>
+          <span className={props.mode === 'single' && !props.value && !props.topLevel ? 'muted' : ''}>
+            {label}
+            {props.mode === 'single' && props.value && byId.get(props.value) && pickerMark(byId.get(props.value)!) === 'archived' && (
+              <span className="badge state">archived</span>
+            )}
+          </span>
         ) : (
           <span className="chips">
             {selected.map((id) => (
-              <span key={id} className="chip">
+              <span key={id} className={`chip ${byId.get(id) && pickerMark(byId.get(id)!) ? `deck-${pickerMark(byId.get(id)!)}` : ''}`}>
                 {paths.get(id) ?? '…'}
+                {byId.get(id) && pickerMark(byId.get(id)!) === 'archived' && <span className="badge state">archived</span>}
                 <span
                   role="button"
                   aria-label={`Remove ${paths.get(id) ?? 'deck'}`}
@@ -214,6 +227,7 @@ export function DeckPicker(props: Single | Multi) {
             )}
             {shown.map(({ deck: d, indent, label: text, path }, j) => {
               const i = top + j
+              const mark = pickerMark(d)
               return (
                 <div
                   key={d.id}
@@ -222,7 +236,7 @@ export function DeckPicker(props: Single | Multi) {
                   aria-label={path}
                   aria-level={indent + 1}
                   title={path}
-                  className={`picker-row ${i === hi ? 'hi' : ''} ${selected.includes(d.id) ? 'on' : ''}`}
+                  className={`picker-row ${i === hi ? 'hi' : ''} ${selected.includes(d.id) ? 'on' : ''} ${mark ? `deck-${mark}` : ''}`}
                   style={indent ? { paddingLeft: `calc(8px + ${indent} * var(--tree-indent))` } : undefined}
                   onMouseEnter={() => setHi(i)}
                   onMouseDown={(e) => e.preventDefault()}
@@ -230,6 +244,7 @@ export function DeckPicker(props: Single | Multi) {
                 >
                   {props.mode === 'multi' && <input type="checkbox" readOnly checked={selected.includes(d.id)} tabIndex={-1} />}
                   <span className="grow">{text}</span>
+                  {mark && <span className="badge state">{mark}</span>}
                   {props.showDue && stats[d.id]?.due ? <span className="badge info">{stats[d.id].due} due</span> : null}
                 </div>
               )

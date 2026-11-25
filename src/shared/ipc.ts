@@ -70,7 +70,8 @@ export const CHANNELS = {
   ]),
   'decks:stats': z.tuple([]),
 
-  'cards:list': z.tuple([id.optional()]),
+  // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
+  'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
   'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.

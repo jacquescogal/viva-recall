@@ -32,7 +32,7 @@ export function toggleAllShown(sel: Selection, shownIds: readonly string[]): Sel
 
 /** A stable key for the filters; the selection is cleared whenever it changes. */
 export function filtersKey(f: LibraryFilters): string {
-  return JSON.stringify([[...f.deckIds].sort(), f.q, f.attentionOnly])
+  return JSON.stringify([[...f.deckIds].sort(), f.q, f.attentionOnly, !!f.showArchived])
 }
 
 /** Flash after a move, naming the deck by its full path. */

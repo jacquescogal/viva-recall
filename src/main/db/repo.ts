@@ -100,12 +100,13 @@ export interface ExamAnswerRow extends ExamQuestionInput {
 export type DeckDeleteMode = { mode: 'move'; to?: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
-  /** `parent` is the parent deck's path, or undefined for a top-level clash. */
+  /** `parent` is the parent deck's path, or undefined for a top-level clash; `archived` when the existing deck is effectively archived (so hidden from most lists). */
   constructor(
     readonly existing: string,
-    readonly parent?: string
+    readonly parent?: string,
+    readonly archived = false
   ) {
-    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}`)
+    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}${archived ? ' (archived)' : ''}`)
   }
 }
 
@@ -123,9 +124,9 @@ export class Repo {
     const n = name.trim()
     if (!n) throw new Error('Deck name can’t be blank')
     const clash = this.db
-      .prepare("SELECT name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
-      .get(parentId ?? '', n, exceptId ?? null) as { name: string } | undefined
-    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId))
+      .prepare("SELECT id, name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
+      .get(parentId ?? '', n, exceptId ?? null) as { id: string; name: string } | undefined
+    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId), this.getDeck(clash.id)?.effective_state === 'archived')
     return n
   }
   private parentLabel(parentId: string | null): string | undefined {
@@ -359,11 +360,16 @@ export class Repo {
     const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
     return r ? this.card(r) : undefined
   }
-  /** A deck's cards, or with no deck every card outside effectively archived decks; newest first. */
-  listCards(deckId?: string): Card[] {
+  /**
+   * A deck's cards, or with no deck every card outside effectively archived decks (every card at all with
+   * `includeArchived`); newest first.
+   */
+  listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
       ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
-      : this.db
+      : opts.includeArchived
+        ? this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+        : this.db
           .prepare(
             `WITH RECURSIVE ${EFFECTIVE_CTE}
              SELECT c.* FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
