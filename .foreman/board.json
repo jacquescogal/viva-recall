@@ -5,18 +5,7 @@
     "T": 20,
     "S": 4
   },
-  "sprint": {
-    "id": "S-004",
-    "status": "running",
-    "goal": "Review follow-ups: deck deletion regression guards, migration 9 tidy-up, exam screen polish",
-    "tasks": [
-      "T-019",
-      "T-020"
-    ],
-    "created": "2026-11-25T02:06Z",
-    "approved": "2026-11-25T02:06Z",
-    "started": "2026-11-25T02:06Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -102,6 +91,28 @@
           "T-005",
           "T-009",
           "T-013"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-004",
+      "status": "done",
+      "goal": "Review follow-ups: deck deletion regression guards, migration 9 tidy-up, exam screen polish",
+      "tasks": [
+        "T-019",
+        "T-020"
+      ],
+      "created": "2026-11-25T02:06Z",
+      "approved": "2026-11-25T02:06Z",
+      "started": "2026-11-25T02:06Z",
+      "closed": "2026-11-25T02:12Z",
+      "summary": {
+        "done": [
+          "T-019",
+          "T-020"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -2516,21 +2527,28 @@
         "Given a deck with 2 archived subdecks, when its delete dialog opens, then it says the subdeck count includes 2 archived subdecks",
         "Given migration 9, when it merges a flat deck, then only cards.deck_id and decks rows change (no generic table discovery), and the migration list and comments describe ids 8, 9 and 10 correctly"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-004",
       "change": "t019-deck-delete-hardening",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-019",
       "branch": "foreman/T-019",
-      "head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
-      "base_synced_at": "a2753cec4811b40dc181db6925783f5fe705b24d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "719585b0af03db18a9a5cea3c02be612cfa243a9",
+      "base_synced_at": "19982746c25975cba69f56b08813b20609895d2f",
+      "merge_commit": "fe91131287e5a58a7cfd94ab8431e863d14ca3a7",
+      "approved": true,
+      "approved_head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-019-r1.md",
+          "verdict": "APPROVED",
+          "head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
+          "at": "2026-11-25T02:12Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -2577,6 +2595,26 @@
           "at": "2026-11-25T02:11Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
