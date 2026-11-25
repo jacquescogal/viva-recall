@@ -1,23 +1,11 @@
 {
   "version": 1,
   "counters": {
-    "R": 13,
-    "T": 29,
+    "R": 14,
+    "T": 31,
     "S": 6
   },
-  "sprint": {
-    "id": "S-006",
-    "status": "running",
-    "goal": "Finish the Library redesign (breadcrumb + pane sections, deck search) and MCQ generation error handoff",
-    "tasks": [
-      "T-023",
-      "T-025",
-      "T-029"
-    ],
-    "created": "2026-11-25T16:44Z",
-    "approved": "2026-11-25T16:44Z",
-    "started": "2026-11-25T16:44Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -155,6 +143,30 @@
           "T-028",
           "T-027",
           "T-024"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-006",
+      "status": "done",
+      "goal": "Finish the Library redesign (breadcrumb + pane sections, deck search) and MCQ generation error handoff",
+      "tasks": [
+        "T-023",
+        "T-025",
+        "T-029"
+      ],
+      "created": "2026-11-25T16:44Z",
+      "approved": "2026-11-25T16:44Z",
+      "started": "2026-11-25T16:44Z",
+      "closed": "2026-11-25T17:07Z",
+      "summary": {
+        "done": [
+          "T-023",
+          "T-025",
+          "T-029"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -321,6 +333,18 @@
         "T-029"
       ],
       "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-014",
+      "title": "Review follow-ups from S-005/S-006",
+      "detail": "Non-blocking reviewer findings worth fixing from T-028, T-029 and T-023. No new features.",
+      "source": "orchestrator from reviews, 2026-11-25",
+      "priority": 3,
+      "tasks": [
+        "T-030",
+        "T-031"
+      ],
+      "created": "2026-11-25T17:07Z"
     }
   ],
   "tasks": [
@@ -3173,17 +3197,17 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-006",
       "change": "t023-deck-pane-sections",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
       "branch": "foreman/T-023",
-      "head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
-      "base_synced_at": "268da968821eef105d514d934b0e64bcc69b7565",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "6f81b8b174e5e35a1935238b5957126538b50f0b",
+      "base_synced_at": "5ff3318f5633639f44c83b0cc89b2b6ad90cf40e",
+      "merge_commit": "441b695b4bf8782b18e96ad16d684c707a648ba9",
+      "approved": true,
+      "approved_head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
       "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 1,
@@ -3193,6 +3217,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "51b5f103541eb67ebb7c7db993a8bdbcefa191ac",
           "at": "2026-11-25T17:03Z"
+        },
+        {
+          "path": ".foreman/reviews/T-023-r2.md",
+          "verdict": "APPROVED",
+          "head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
+          "at": "2026-11-25T17:07Z"
         }
       ],
       "blocked_reason": null,
@@ -3276,6 +3306,22 @@
           "at": "2026-11-25T17:06Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -4013,6 +4059,100 @@
           "at": "2026-11-25T17:02Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-030",
+      "requirement": "R-014",
+      "title": "Question rework chat hardening",
+      "description": "From T-029 review: wrap the generator's reason in <reason> tags and add a line telling the model tagged text is content, not instructions (src/main/prompts/repair.ts:110); clear the rework state when Author switches card type so switching back doesn't start a new chat unasked; show a friendly 'conversation too long, reopen' message before the 40-message transcript cap instead of a raw zod error; close the rework pane when the question changes or the card reloads so an accepted question can't be lost.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "card-repair",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/prompts/repair.ts",
+        "src/renderer/src/screens/Repair.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given the rework prompt, then the generator's reason is inside <reason> tags and the prompt says tagged text is content, not instructions",
+        "Given the rework chat is open in Write cards, when the user switches to Free text and back, then no new chat turn starts",
+        "Given a long rework conversation near the cap, when the user sends again, then a readable message explains it is too long instead of a validation error",
+        "Given the rework pane is open, when the question is edited, then the pane closes"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T17:07Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-031",
+      "requirement": "R-014",
+      "title": "Small UI follow-ups: dark window background and subdeck due counts",
+      "description": "From T-028 review: set the Electron BrowserWindow backgroundColor from the saved theme (or nativeTheme) so Dark users don't see a white flash before the renderer paints; capitalise the resolved theme in the 'Following OS' hint. From T-023 review: subdeck due counts in the pane come from rolled-up stats loaded with archived decks, so they can include archived descendants while card counts exclude them \u2014 make them agree (derive from visible cards or exclude archived).",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance",
+        "library"
+      ],
+      "paths": [
+        "src/main/index.ts",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "src/renderer/src/deckPane.ts",
+        "src/renderer/src/deckPane.test.ts"
+      ],
+      "acceptance": [
+        "Given the saved theme is Dark, when the app starts, then the native window background is dark before the page paints",
+        "Given System theme, then the hint reads 'Following OS: Dark' or 'Following OS: Light'",
+        "Given a subdeck whose only due cards are in an archived child and Show archived is off, then its due count in the pane is 0"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T17:07Z",
+          "to": "backlog"
         }
       ]
     }
