@@ -61,3 +61,23 @@ describe('deck state channel validation', () => {
     expect(CHANNELS['decks:setState'].safeParse(['', 'active']).success).toBe(false)
   })
 })
+
+describe('exam channel validation', () => {
+  it('start takes deck ids, a positive size and a time limit in ms or null', () => {
+    expect(CHANNELS['exam:start'].safeParse([[], 10, null]).success).toBe(true)
+    expect(CHANNELS['exam:start'].safeParse([['d1'], 10, 5 * 60_000]).success).toBe(true)
+    expect(CHANNELS['exam:start'].safeParse([['d1'], 0, null]).success).toBe(false)
+    expect(CHANNELS['exam:start'].safeParse([['d1'], 2.5, null]).success).toBe(false)
+    expect(CHANNELS['exam:start'].safeParse([['d1'], 10, 0]).success).toBe(false)
+    expect(CHANNELS['exam:start'].safeParse([['d1'], 10]).success).toBe(false)
+  })
+
+  it('answer takes an exam id, a position, the answer and the thinking time', () => {
+    expect(CHANNELS['exam:answer'].safeParse(['e1', 0, 'Jupiter', 1200]).success).toBe(true)
+    expect(CHANNELS['exam:answer'].safeParse(['e1', -1, 'Jupiter', 1200]).success).toBe(false)
+    expect(CHANNELS['exam:answer'].safeParse(['e1', 0, 'Jupiter']).success).toBe(false)
+    expect(CHANNELS['exam:finish'].safeParse(['e1']).success).toBe(true)
+    expect(CHANNELS['exam:get'].safeParse(['']).success).toBe(false)
+    expect(CHANNELS['exam:list'].safeParse([]).success).toBe(true)
+  })
+})

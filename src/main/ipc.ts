@@ -116,6 +116,12 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
     'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
 
+    'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
+    'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),
+    'exam:finish': (examId) => ctx.exams.finish(examId),
+    'exam:list': () => ctx.exams.list(),
+    'exam:get': (examId) => ctx.exams.get(examId),
+
     'history:marks': (cardId) => ctx.repo.listMarks(cardId),
     'history:appeals': (cardId) => ctx.repo.listAppealsForCard(cardId),
     'history:log': (cardId) => ctx.repo.listReviewLog(cardId, true),
