@@ -1556,21 +1556,28 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-003",
       "change": "t012-exam-service",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
       "branch": "foreman/T-012",
-      "head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
-      "base_synced_at": "9cc52e47a2a15b6f8033f7b7bb72e762945d81b9",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "f10e1c7c0b4027c9184f56d6ba458e5cd0d9ecb9",
+      "base_synced_at": "488a97bdb1b219f51c808daffa83880f96f8d3e7",
+      "merge_commit": "0fdabd3848902af75b2456a8fd4930dafc9d4429",
+      "approved": true,
+      "approved_head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
       "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-012-r1.md",
+          "verdict": "APPROVED",
+          "head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
+          "at": "2026-11-25T01:50Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1638,6 +1645,22 @@
           "from": "syncing_base",
           "to": "in_review",
           "note": "base merge e8359ce touched only .foreman/board.json; verified code unchanged since cb6a839 PASS"
+        },
+        {
+          "at": "2026-11-25T01:50Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "clean base merge (T-015); orchestrator re-ran npm test 443 pass, typecheck clean, 16/16 strict; verify budget spent on board-only merges"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -1645,7 +1668,7 @@
       "id": "T-013",
       "requirement": "R-004",
       "title": "Exam setup, run and results screens",
-      "description": "Add an Exam entry point. Setup: deck picker, number of questions, optional time limit. Run: 'question N of M', a countdown when there is a limit, Enter submits, MCQ options when relevant, no verdict shown. Results: score and each question's answer against the key, with verdict and reason. Add a past-exams list that opens saved results. Reuse the Study keyboard conventions.",
+      "description": "Add an Exam entry point. Setup: deck picker, number of questions, optional time limit. Run: 'question N of M', a countdown when there is a limit, Enter submits, MCQ options when relevant, no verdict shown. Results: score and each question's answer against the key, with verdict and reason. Add a past-exams list that opens saved results. Reuse the Study keyboard conventions. [From T-012 review: (1) at countdown zero, await any in-flight exam:answer before calling exam:finish/get, or a timely free-text answer still being marked is lost \u2014 or fix in the service by accepting writes with answered_at <= deadline after a deadline finish (preferred, with a test); (2) an answer to an exam already lazily finished throws 'This exam is finished' rather than returning time_up \u2014 handle both, or make the service return time_up; (3) start can fail on an uncalibrated marker only if a free-text card is sampled \u2014 reflect in setup copy or check the pool; (4) mcq invalid-option message is misleading for exams; (5) ExamSummary is unused \u2014 consider a summary list for the past-exams screen.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
