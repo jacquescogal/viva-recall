@@ -3173,18 +3173,18 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-006",
       "change": "t023-deck-pane-sections",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
       "branch": "foreman/T-023",
-      "head": "51b5f103541eb67ebb7c7db993a8bdbcefa191ac",
-      "base_synced_at": "4e3802b90cdfe6433d2c0f49158b3b18424a09bb",
+      "head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
+      "base_synced_at": "268da968821eef105d514d934b0e64bcc69b7565",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 1,
       "reviews": [
@@ -3251,6 +3251,31 @@
           "at": "2026-11-25T17:03Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:06Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:06Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
