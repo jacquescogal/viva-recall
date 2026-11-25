@@ -5,21 +5,7 @@
     "T": 20,
     "S": 3
   },
-  "sprint": {
-    "id": "S-003",
-    "status": "running",
-    "goal": "Deck-state controls (with archived-subdeck safety), exam mode, Anki :: nested import/export, MCQ CSV",
-    "tasks": [
-      "T-015",
-      "T-012",
-      "T-005",
-      "T-009",
-      "T-013"
-    ],
-    "created": "2026-11-25T01:37Z",
-    "approved": "2026-11-25T01:37Z",
-    "started": "2026-11-25T01:37Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -77,6 +63,34 @@
           "T-008",
           "T-011",
           "T-014"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-003",
+      "status": "done",
+      "goal": "Deck-state controls (with archived-subdeck safety), exam mode, Anki :: nested import/export, MCQ CSV",
+      "tasks": [
+        "T-015",
+        "T-012",
+        "T-005",
+        "T-009",
+        "T-013"
+      ],
+      "created": "2026-11-25T01:37Z",
+      "approved": "2026-11-25T01:37Z",
+      "started": "2026-11-25T01:37Z",
+      "closed": "2026-11-25T02:06Z",
+      "summary": {
+        "done": [
+          "T-015",
+          "T-012",
+          "T-005",
+          "T-009",
+          "T-013"
         ],
         "returned_to_backlog": [],
         "blocked": [],
