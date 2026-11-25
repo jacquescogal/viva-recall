@@ -191,13 +191,13 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
       </label>
       <label style={{ marginTop: 10, maxWidth: 240 }}>
         Default multiple-choice options
-        <input
-          type="number"
-          min={2}
-          max={4}
-          value={cfg.mcqDefaultOptions}
-          onChange={(e) => setCfg({ ...cfg, mcqDefaultOptions: Math.max(2, Math.min(4, Number(e.target.value) || 2)) })}
-        />
+        <select value={cfg.mcqDefaultOptions} onChange={(e) => setCfg({ ...cfg, mcqDefaultOptions: Number(e.target.value) })}>
+          {[2, 3, 4].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
         <span className="small muted">Rows a new multiple-choice card starts with, the answer included.</span>
       </label>
     </Panel>
