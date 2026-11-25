@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { shortPath, subdeckDeleteNote } from '@shared/deckTree'
 import type { Deck, DeckState } from '@shared/types'
 import { call } from '../api'
-import { deckFacts, paneTitle, type DeckFacts } from '../deckPane'
+import { breadcrumb, deckFacts, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
 import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
 import { ConfirmPanel, ErrorNotice, useAction } from './ui'
@@ -13,9 +13,9 @@ export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck'
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /**
- * The Library content pane's header: the current deck's title, state badge and counts, and its management actions
+ * The Library content pane's header: the current deck's breadcrumb, state badge and counts, and its management actions
  * (or New deck for All decks). Which form is open is kept by the caller, so it can share one slot with other panels.
- * `children` are extra header actions (e.g. Import / Export); a later breadcrumb can replace the title.
+ * `children` are extra header actions (e.g. Import / Export).
  */
 export function DeckHeader({
   deckId,
@@ -26,6 +26,7 @@ export function DeckHeader({
   onCreated,
   onMoved,
   onDeleted,
+  onNavigate,
   children
 }: {
   /** The current deck, or null for All decks. */
@@ -39,11 +40,13 @@ export function DeckHeader({
   onCreated: (deck: Deck) => void
   onMoved: (deck: Deck) => void
   onDeleted: (deckId: string, mode: 'move' | 'delete_cards') => void
+  /** A breadcrumb ancestor was clicked: make it the current deck. */
+  onNavigate: (deckId: string) => void
   children?: ReactNode
 }) {
   const deck = deckId ? decks.find((d) => d.id === deckId) : undefined
   const facts = deck ? deckFacts(decks, stats, deck.id) : null
-  const title = paneTitle(facts)
+  const crumbs = deck ? breadcrumb(decks, deck.id) : null
   const badge = deck ? stateBadge(deck, decks) : null
   const setState = useAction(async (state: DeckState) => {
     if (deck) await call('decks:setState', deck.id, state)
@@ -55,7 +58,7 @@ export function DeckHeader({
     <div className="deck-header">
       <div className="spread">
         <div className="deck-header-title">
-          <h1 title={title.title}>{title.text}</h1>
+          {crumbs ? <BreadcrumbTitle crumbs={crumbs} onNavigate={onNavigate} /> : <h1>All decks</h1>}
           {badge && (
             <span className={`badge state ${badge.state}`} title={badgeText(badge, true)}>
               {badgeText(badge)}
@@ -121,6 +124,95 @@ export function DeckHeader({
       {deck && facts && form === 'move' && <MoveForm key={deck.id} deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />}
       {deck && facts && form === 'delete' && <DeleteDialog key={deck.id} deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />}
     </div>
+  )
+}
+
+/** The deck's path as the pane title, e.g. "… / B / C / D": ancestors are links, the full path is the tooltip. */
+function BreadcrumbTitle({ crumbs, onNavigate }: { crumbs: Breadcrumb; onNavigate: (deckId: string) => void }) {
+  return (
+    <h1 className="breadcrumb" title={crumbs.path}>
+      {crumbs.truncated && (
+        <>
+          <span className="crumb-more">…</span>
+          <span className="crumb-sep"> / </span>
+        </>
+      )}
+      {crumbs.crumbs.map((c, i) => (
+        <Fragment key={c.id}>
+          {i > 0 && <span className="crumb-sep"> / </span>}
+          {c.current ? (
+            <span aria-current="page">{c.name}</span>
+          ) : (
+            <button type="button" className="link crumb" onClick={() => onNavigate(c.id)}>
+              {c.name}
+            </button>
+          )}
+        </Fragment>
+      ))}
+    </h1>
+  )
+}
+
+/**
+ * The pane's Subdecks list (for All decks, its Decks list): each deck with its card and due counts and state badge;
+ * clicking one makes it current. `empty` is shown when there are none, beside its create control.
+ */
+export function SubdeckList({
+  rows,
+  decks,
+  onOpen,
+  empty
+}: {
+  rows: SubdeckRow[]
+  /** Every deck, for inherited state badges. */
+  decks: Deck[]
+  onOpen: (deckId: string) => void
+  empty: { text: string; action: string; onAction: () => void }
+}) {
+  if (!rows.length)
+    return (
+      <div className="row">
+        <span className="muted">{empty.text}</span>
+        <button className="btn small" onClick={empty.onAction}>
+          {empty.action}
+        </button>
+      </div>
+    )
+  return (
+    <table className="subdeck-list">
+      <thead>
+        <tr>
+          <th>Deck</th>
+          <th className="num">Cards</th>
+          <th className="num">Due</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          const badge = stateBadge(r.deck, decks)
+          return (
+            <tr key={r.deck.id} className={`clickable${badge ? ` deck-${badge.state}` : ''}`} onClick={() => onOpen(r.deck.id)}>
+              <td title={r.path}>
+                {/* The row is clickable; the button gives keyboard users the same action. */}
+                <button type="button" className="link subdeck-name" onClick={(e) => {
+                    e.stopPropagation()
+                    onOpen(r.deck.id)
+                  }}>
+                  {r.deck.name}
+                </button>
+                {badge && (
+                  <span className={`badge state ${badge.state}`} title={badgeText(badge, true)}>
+                    {badgeText(badge)}
+                  </span>
+                )}
+              </td>
+              <td className="num">{r.cards}</td>
+              <td className="num">{r.due || ''}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 

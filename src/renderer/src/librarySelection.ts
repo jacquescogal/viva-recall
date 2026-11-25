@@ -26,9 +26,15 @@ export function selectAllState(sel: Selection, shownIds: readonly string[]): 'no
   return n === 0 ? 'none' : n === shownIds.length ? 'all' : 'some'
 }
 
-/** Header checkbox: selects every shown card, or clears the selection when all of them are already selected. */
+/**
+ * A table's header checkbox: selects every card that table shows, or unselects them when all of them already are.
+ * Cards selected in another table (the pane's other card section) stay selected.
+ */
 export function toggleAllShown(sel: Selection, shownIds: readonly string[]): Selection {
-  return selectAllState(sel, shownIds) === 'all' ? NO_SELECTION : new Set(shownIds)
+  const next = new Set(sel)
+  if (selectAllState(sel, shownIds) === 'all') for (const id of shownIds) next.delete(id)
+  else for (const id of shownIds) next.add(id)
+  return next
 }
 
 /** A stable key for the filters; the selection is cleared whenever it changes. */

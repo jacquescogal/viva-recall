@@ -1,10 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { subdeckDeleteNote } from '@shared/deckTree'
-import type { Deck } from '@shared/types'
-import { navRows } from './deckNav'
+import { shortPath } from '@shared/deckTree'
+import type { Card, Deck } from '@shared/types'
+import { navRows, subtreeCounts } from './deckNav'
+import { EMPTY_FILTERS, filterCards, visibleCards, type LibraryFilters } from './libraryFilter'
+import { movedMessage, NO_SELECTION, selectedShown, toggleAllShown, toggleId } from './librarySelection'
 import { parseDelimited } from '../../main/import/delimited'
 import { buildPlan } from '../../main/import/plan'
-import { afterCreate, afterDelete, afterMove, deckFacts, importDefaults, paneTitle } from './deckPane'
+import {
+  afterCreate,
+  afterDelete,
+  afterMove,
+  breadcrumb,
+  breadcrumbText,
+  clearSearch,
+  deckFacts,
+  importDefaults,
+  navigateTo,
+  paneSections,
+  relativeDeckNames,
+  searching,
+  sectionCount,
+  sectionEmpty,
+  subdeckRows,
+  syncFallback
+} from './deckPane'
 
 const deck = (id: string, name: string, parent_id: string | null = null, state: Deck['state'] = 'active', effective_state = state): Deck =>
   ({ id, name, parent_id, created_at: '', state, effective_state }) as Deck
@@ -46,18 +66,163 @@ describe('deckFacts', () => {
   it('unknown deck', () => expect(deckFacts(decks, stats, 'gone')).toBeNull())
 })
 
-describe('paneTitle', () => {
-  it('All decks, or the shortened path with the full one as tooltip', () => {
-    expect(paneTitle(null)).toEqual({ text: 'All decks' })
-    expect(paneTitle(deckFacts(decks, stats, 'b'))).toEqual({ text: 'A / B', title: 'A / B' })
-    const deep = [deck('w', 'W'), deck('x', 'X', 'w'), deck('y', 'Y', 'x'), deck('z', 'Z', 'y')]
-    expect(paneTitle(deckFacts(deep, {}, 'z'))).toEqual({ text: '… / X / Y / Z', title: 'W / X / Y / Z' })
+describe('breadcrumb', () => {
+  const deep = [deck('w', 'W'), deck('x', 'X', 'w'), deck('y', 'Y', 'x'), deck('z', 'Z', 'y')]
+
+  it('A / B / C / D reads "… / B / C / D", with the ancestors as links and the full path as tooltip', () => {
+    const b = breadcrumb(deep, 'z')!
+    expect(breadcrumbText(b)).toBe('… / X / Y / Z')
+    expect(b.path).toBe('W / X / Y / Z')
+    expect(b.truncated).toBe(true)
+    expect(b.crumbs.map((c) => [c.id, c.current])).toEqual([
+      ['x', false],
+      ['y', false],
+      ['z', true]
+    ])
+  })
+
+  it('clicking an ancestor ("X") makes it current and lists it in the panel', () => {
+    const next = navigateTo(deep, [], 'x')
+    expect(next.deckId).toBe('x')
+    expect(names(navRows(deep, next.expanded, false))).toEqual(['W', '-X'])
+    expect(breadcrumbText(breadcrumb(deep, next.deckId)!)).toBe('W / X')
+  })
+
+  it('a top-level deck has no links; All decks and unknown decks have no breadcrumb', () => {
+    expect(breadcrumb(decks, 'a')).toEqual({ crumbs: [{ id: 'a', name: 'A', current: true }], truncated: false, path: 'A' })
+    expect(breadcrumbText(breadcrumb(decks, 'b')!)).toBe('A / B')
+    expect(breadcrumb(decks, null)).toBeNull()
+    expect(breadcrumb(decks, 'gone')).toBeNull()
   })
 
   it('a renamed deck shows its new name', () => {
     const renamed = decks.map((d) => (d.id === 'b' ? { ...d, name: 'Bee' } : d))
-    expect(paneTitle(deckFacts(renamed, stats, 'b')).text).toBe('A / Bee')
+    expect(breadcrumbText(breadcrumb(renamed, 'b')!)).toBe('A / Bee')
     expect(names(navRows(renamed, ['a'], false))).toEqual(['A', '-Bee', 'C'])
+  })
+})
+
+// The acceptance example: A has subdeck B; 2 cards directly in A and 3 in B; one of each mentions "orbit".
+const card = (id: string, deck_id: string, question = id, status: Card['status'] = 'ready') => ({ id, deck_id, question, answer: '', status }) as Card
+const ab = [deck('a', 'A'), deck('b', 'B', 'a'), deck('c', 'C')]
+const abCards = [card('a1', 'a', 'orbit of Mars'), card('a2', 'a'), card('b1', 'b', 'low orbit'), card('b2', 'b'), card('b3', 'b')]
+/** What the Library does: the visible cards, those in the current deck, and those shown under all filters. */
+const pane = (f: LibraryFilters, cards = abCards, ds = ab) => {
+  const all = visibleCards(cards, ds, f.showArchived)
+  const inDeck = filterCards(all, { ...f, q: '', attentionOnly: false }, ds)
+  const shown = filterCards(all, f, ds)
+  return { all, shown, ...paneSections(shown, inDeck, f.deckId) }
+}
+
+describe('paneSections', () => {
+  it('A selected: Subdecks lists B, In this deck 2 cards, In subdecks 3 cards with deck "B"', () => {
+    const p = pane({ ...EMPTY_FILTERS, deckId: 'a' })
+    const rows = subdeckRows(ab, 'a', false, subtreeCounts(p.all, ab), {})
+    expect(rows.map((r) => [r.deck.name, r.cards])).toEqual([['B', 3]])
+    expect(p.own.map((c) => c.id)).toEqual(['a1', 'a2'])
+    expect(p.sub.map((c) => c.id)).toEqual(['b1', 'b2', 'b3'])
+    const labels = relativeDeckNames(ab, 'a')
+    expect(p.sub.map((c) => labels.get(c.deck_id))).toEqual(['B', 'B', 'B'])
+    expect([sectionCount(rows.length, rows.length, false), sectionCount(p.own.length, p.ownTotal, false), sectionCount(p.sub.length, p.subTotal, false)]).toEqual(['1', '2', '3'])
+    // Export covers both sections.
+    expect(p.shown).toHaveLength(5)
+  })
+
+  it('searching "orbit" filters both card sections and their counts', () => {
+    const f = { ...EMPTY_FILTERS, deckId: 'a', q: 'orbit' }
+    const p = pane(f)
+    expect(searching(f)).toBe(true)
+    expect(p.own.map((c) => c.id)).toEqual(['a1'])
+    expect(p.sub.map((c) => c.id)).toEqual(['b1'])
+    expect(sectionCount(p.own.length, p.ownTotal, true)).toBe('1 of 2')
+    expect(sectionCount(p.sub.length, p.subTotal, true)).toBe('1 of 3')
+    expect(p.shown).toHaveLength(2)
+  })
+
+  it('the attention filter applies to both sections', () => {
+    const cards = [card('a1', 'a', 'x', 'failed'), card('a2', 'a'), card('b1', 'b', 'y', 'needs_attention'), card('b2', 'b')]
+    const p = pane({ ...EMPTY_FILTERS, deckId: 'a', attentionOnly: true }, cards)
+    expect([p.own.map((c) => c.id), p.sub.map((c) => c.id)]).toEqual([['a1'], ['b1']])
+  })
+
+  it('a deck without subdecks: Subdecks and In subdecks are empty', () => {
+    const p = pane({ ...EMPTY_FILTERS, deckId: 'b' })
+    expect(subdeckRows(ab, 'b', false, subtreeCounts(p.all, ab), {})).toEqual([])
+    expect(p.sub).toEqual([])
+    expect(sectionEmpty('sub', p.sub.length, p.subTotal)).toEqual({ text: 'No cards in subdecks.', offerClear: false })
+    expect(sectionEmpty('own', p.own.length, p.ownTotal)).toBeNull()
+  })
+
+  it('an empty deck shows the empty-deck state, never "No cards match" with a clear control', () => {
+    const p = pane({ ...EMPTY_FILTERS, deckId: 'c', q: 'orbit' })
+    expect(sectionEmpty('own', p.own.length, p.ownTotal)).toEqual({ text: 'No cards in this deck.', offerClear: false })
+    expect(sectionEmpty('sub', p.sub.length, p.subTotal)).toEqual({ text: 'No cards in subdecks.', offerClear: false })
+  })
+
+  it('cards hidden by the search say "No cards match"; Clear search keeps the deck', () => {
+    const f: LibraryFilters = { ...EMPTY_FILTERS, deckId: 'a', q: 'zzz', attentionOnly: true, showArchived: true }
+    const p = pane(f)
+    expect(sectionEmpty('own', p.own.length, p.ownTotal)).toEqual({ text: 'No cards match.', offerClear: true })
+    expect(clearSearch(f)).toEqual({ deckId: 'a', q: '', attentionOnly: false, showArchived: true })
+  })
+
+  it('All decks: Decks lists the top-level decks, Cards every card with its full deck path, no In this deck', () => {
+    const p = pane(EMPTY_FILTERS)
+    expect(subdeckRows(ab, null, false, subtreeCounts(p.all, ab), {}).map((r) => [r.deck.name, r.cards])).toEqual([
+      ['A', 5],
+      ['C', 0]
+    ])
+    expect(p.own).toEqual([])
+    expect(p.ownTotal).toBe(0)
+    expect(p.sub).toHaveLength(5)
+    expect(relativeDeckNames(ab, null).get('b')).toBe('A / B')
+  })
+
+  it('cards selected across both sections all move, and the flash counts them', () => {
+    const p = pane({ ...EMPTY_FILTERS, deckId: 'a' })
+    // Tick a1 under In this deck, then b2 and b3 under In subdecks.
+    const sel = ['a1', 'b2', 'b3'].reduce(toggleId, NO_SELECTION)
+    expect(toggleAllShown(sel, p.own.map((c) => c.id)).has('b2')).toBe(true)
+    const ids = selectedShown(sel, p.shown.map((c) => c.id))
+    expect(ids).toEqual(['a1', 'b2', 'b3'])
+    expect(movedMessage(ids.length, 'C')).toBe('Moved 3 cards to C')
+  })
+})
+
+describe('subdeckRows', () => {
+  it('direct subdecks by name with card and due counts; archived ones only with Show archived', () => {
+    const counts = new Map([
+      ['b1', 3],
+      ['b2', 4]
+    ])
+    const rows = subdeckRows(decks, 'b', false, counts, stats)
+    expect(rows.map((r) => [r.deck.id, r.path, r.cards, r.due])).toEqual([['b1', 'A / B / B1', 3, 1]])
+    expect(subdeckRows(decks, 'b', true, counts, stats).map((r) => r.deck.id)).toEqual(['b1', 'b2'])
+    // Only direct children: B1 is not listed under A.
+    expect(subdeckRows(decks, 'a', true, counts, stats).map((r) => r.deck.id)).toEqual(['b'])
+  })
+})
+
+describe('relativeDeckNames', () => {
+  it('paths relative to the current deck, shortened in the column, full in the tooltip', () => {
+    const deep = [deck('a', 'A'), deck('b', 'B', 'a'), deck('c', 'C', 'b'), deck('d', 'D', 'c'), deck('e', 'E', 'd'), deck('z', 'Z')]
+    const rel = relativeDeckNames(deep, 'a')
+    expect(rel.get('b')).toBe('B')
+    expect(rel.get('e')).toBe('B / C / D / E')
+    expect(shortPath(rel.get('e')!)).toBe('… / C / D / E')
+    // Only the deck's subdecks.
+    expect(rel.has('a')).toBe(false)
+    expect(rel.has('z')).toBe(false)
+  })
+})
+
+describe('syncFallback', () => {
+  it('the import panel follows the current deck until a file is picked', () => {
+    // Opened with B current, then C selected before choosing a file.
+    expect(syncFallback('b', 'c', false)).toBe('c')
+    expect(syncFallback('b', null, false)).toBeNull()
+    // After a file is picked the user's choice is kept.
+    expect(syncFallback('b', 'c', true)).toBe('b')
   })
 })
 
@@ -86,7 +251,7 @@ describe('afterMove', () => {
     expect(next.expanded).toEqual(['a', 'c'])
     const after = decks.map((d) => (d.id === 'b' ? moved : d))
     expect(names(navRows(after, next.expanded, false))).toEqual(['A', 'C', '-B'])
-    expect(paneTitle(deckFacts(after, stats, 'b')).text).toBe('C / B')
+    expect(breadcrumbText(breadcrumb(after, 'b')!)).toBe('C / B')
   })
 
   it('moved to the top level', () => {
