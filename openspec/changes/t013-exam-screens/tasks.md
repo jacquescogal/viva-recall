@@ -7,14 +7,14 @@
 
 ## 2. Renderer logic
 
-- [ ] 2.1 Add `src/renderer/src/exam.ts` (`parseExamSetup`, `remainingMs`, `formatCountdown`, `nextUnanswered`, `replyAction`) with unit tests in `exam.test.ts`
+- [x] 2.1 Add `src/renderer/src/exam.ts` (`parseExamSetup`, `remainingMs`, `formatCountdown`, `nextUnanswered`, `replyAction`) with unit tests in `exam.test.ts`
 
 ## 3. Screens
 
-- [ ] 3.1 `ExamResults.tsx`: results view (score, date, decks, per-question answer/key/verdict/reason) and past-exams list; verified by `npm run typecheck`
-- [ ] 3.2 `Exam.tsx`: setup (deck picker, size, time limit, calibration notice), run (Question N of M, countdown, free text/MCQ with Study keys, no verdict, marker error retry/skip, end early), countdown-zero finish waiting for in-flight answers, results, resume; verified by `npm run typecheck`
-- [ ] 3.3 Add the Exam route and nav item in `App.tsx` and the styles; verified by `npm run typecheck`
+- [x] 3.1 `ExamResults.tsx`: results view (score, date, decks, per-question answer/key/verdict/reason) and past-exams list; verified by `npm run typecheck`
+- [x] 3.2 `Exam.tsx`: setup (deck picker, size, time limit, calibration notice), run (Question N of M, countdown, free text/MCQ with Study keys, no verdict, marker error retry/skip, end early), countdown-zero finish waiting for in-flight answers, results, resume; verified by `npm run typecheck`
+- [x] 3.3 Add the Exam route and nav item in `App.tsx` and the styles; verified by `npm run typecheck`
 
 ## 4. Verification
 
-- [ ] 4.1 Run `npm test`, `npm run typecheck` and `openspec validate t013-exam-screens --strict` (and all specs strict), and fix any failures
+- [x] 4.1 Run `npm test`, `npm run typecheck` and `openspec validate t013-exam-screens --strict` (and all specs strict), and fix any failures

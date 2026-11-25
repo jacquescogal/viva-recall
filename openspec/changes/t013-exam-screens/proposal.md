@@ -25,7 +25,7 @@ The exam service (T-012) can start, mark, finish and save practice exams, but th
 
 ### Modified Capabilities
 
-- `exam-mode`: adds the exam screens (setup, run, results, past exams, keyboard use) and changes the time-limit rules for answers being marked at the deadline and answers to an exam already finished at its deadline.
+- `exam-mode`: adds the exam screens (setup, run, countdown, results, past exams, keyboard use), answers marked across the deadline, and an option check for multiple-choice exam answers. It also modifies "Finishing and scoring", so that a timely answer still being marked at a deadline finish is accepted.
 
 ## Impact
 

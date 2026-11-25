@@ -254,3 +254,16 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .select-col { width: 28px; }
 .selection-actions { margin-left: auto; }
 .card-action-panel { margin: 8px 0; }
+
+/* Exam mode */
+.exam-setup { align-items: flex-end; margin-bottom: 8px; }
+.exam-setup input[type='number'] { width: 120px; }
+.exam-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.exam-clock { font-family: var(--mono); font-size: 14px; padding: 2px 10px; }
+.exam-score { font-size: 18px; margin-left: 6px; }
+.exam-results { padding-left: 20px; margin: 10px 0 0; }
+.exam-results li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.exam-results .exam-q { font-weight: 500; }
+.exam-results dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 13px; }
+.exam-results dt { color: var(--muted); }
+.exam-results dd { margin: 0; }
