@@ -1747,18 +1747,18 @@
         "Given a time limit, when it reaches zero, then the exam ends and results are shown",
         "Given a past exam in the list, when it is opened, then its saved results are shown"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-003",
       "change": "t013-exam-screens",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-013",
       "branch": "foreman/T-013",
-      "head": null,
+      "head": "0c623d4d900677b405b1548a5ba9500db041447e",
       "base_synced_at": "2282d561061415d52c25c1d7c23c10a3820e50e1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1778,6 +1778,16 @@
           "at": "2026-11-25T01:51Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:57Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:57Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
