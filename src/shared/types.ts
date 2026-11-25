@@ -153,6 +153,24 @@ export interface RepairOption {
   check_set?: CheckSet
 }
 
+/** The unsaved multiple-choice draft a question rework chat is about (repair:reworkQuestion). */
+export interface QuestionReworkContext {
+  question: string
+  /** The draft's answer row, or null when it is empty. */
+  answer: string | null
+  /** The draft's filled wrong options. */
+  wrong: string[]
+  /** Why the generator declined the question. */
+  reason: string
+}
+
+/** One question rework turn: the whole transcript (hidden `[system]` turns included) and the rewordings offered. */
+export interface QuestionReworkTurn {
+  transcript: ChatMessage[]
+  /** Only `rewrite_question` options, each with `new_question`; null when the reply offered none. */
+  options: RepairOption[] | null
+}
+
 export interface RepairSession {
   id: string
   card_id: string

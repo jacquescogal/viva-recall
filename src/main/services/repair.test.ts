@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { CHANNELS } from '@shared/ipc'
 import type { CheckSet } from '@shared/checkSet'
 import { Scheduler } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
-import { REPAIR_KICKOFF } from '../prompts/repair'
+import { QUESTION_REWORK_KICKOFF, REPAIR_KICKOFF } from '../prompts/repair'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { CardService } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
-import { parseOptions, RepairService } from './repair'
+import { parseOptions, parseRewriteOptions, RepairService, reworkQuestionTurn } from './repair'
+import type { AppContext } from '../context'
+import { buildHandlers } from '../ipc'
 
 const block = (options: object[]) => 'Here is the problem.\n```options\n' + JSON.stringify({ options }) + '\n```'
 const rules = { kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }
@@ -157,3 +160,92 @@ describe('RepairService', () => {
     expect(repo.getCard(card.id)!.status).toBe('ready')
   })
 })
+
+describe('question rework chat', () => {
+  const draft = { question: 'When did it end?', answer: null, wrong: ['1918'], reason: 'It is not clear which war the question means.' }
+  const rewrite = { label: 'Name the war', explanation: 'Says which war.', action: 'rewrite_question', new_question: 'When did the Cold War end?' }
+
+  const scripted = (outputs: string[]) => {
+    const calls: { system: string; messages: { role: string; content: string }[] }[] = []
+    const llm: LlmClient = {
+      chat: async (messages, o) => {
+        calls.push({ system: o.system, messages: [...messages] })
+        return outputs.shift() ?? 'ok'
+      }
+    }
+    return { llm, calls }
+  }
+
+  it('keeps only rewrite_question options and drops new_answer', () => {
+    const r = parseRewriteOptions(block([{ ...rewrite, new_answer: '1991' }, { label: 'Manual', explanation: 'x', action: 'manual_marking' }]))
+    expect(r.options).toEqual([{ label: 'Name the war', explanation: 'Says which war.', action: 'rewrite_question', new_question: 'When did the Cold War end?' }])
+    expect(r.errors).toEqual(['"Manual": only rewrite_question options can be offered here, not manual_marking'])
+  })
+
+  it('starts without a user message, with the question, options and reason as context', async () => {
+    const { llm, calls } = scripted([block([rewrite])])
+    const turn = await reworkQuestionTurn(llm, draft, [])
+    expect(calls).toHaveLength(1)
+    expect(calls[0].messages).toEqual([{ role: 'user', content: QUESTION_REWORK_KICKOFF }])
+    expect(calls[0].system).toContain('<question>When did it end?</question>')
+    expect(calls[0].system).toContain('<option>1918</option>')
+    expect(calls[0].system).toContain('It is not clear which war the question means.')
+    expect(calls[0].system).toContain('Answer: (not written yet)')
+    expect(turn.transcript.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(turn.options?.[0].new_question).toBe('When did the Cold War end?')
+  })
+
+  it('sends the whole conversation on a follow-up', async () => {
+    const { llm, calls } = scripted([block([rewrite])])
+    const prior = [
+      { role: 'user' as const, content: QUESTION_REWORK_KICKOFF },
+      { role: 'assistant' as const, content: 'Which war do you mean?' },
+      { role: 'user' as const, content: "it's about the Cold War" }
+    ]
+    const turn = await reworkQuestionTurn(llm, draft, prior)
+    expect(calls[0].messages).toEqual(prior)
+    expect(turn.transcript).toHaveLength(4)
+    expect(turn.options).toHaveLength(1)
+  })
+
+  it('asks the assistant to correct non-rewrite options, at most twice', async () => {
+    const bad = block([{ label: 'Manual', explanation: 'x', action: 'manual_marking' }])
+    const fixed = scripted([block([rewrite, { label: 'Manual', explanation: 'x', action: 'manual_marking' }]), block([rewrite])])
+    const t1 = await reworkQuestionTurn(fixed.llm, draft, [])
+    expect(fixed.calls).toHaveLength(2)
+    expect(fixed.calls[1].messages.at(-1)!.content).toMatch(/only rewrite_question options/)
+    expect(t1.options).toHaveLength(1)
+
+    const stuck = scripted([bad, bad, bad, bad])
+    const t2 = await reworkQuestionTurn(stuck.llm, draft, [])
+    expect(stuck.calls).toHaveLength(3)
+    expect(t2.options).toBeNull()
+    expect(t2.transcript.at(-1)!.role).toBe('assistant')
+  })
+
+  it('bounds the IPC payload and refuses a blank question', () => {
+    const ch = CHANNELS['repair:reworkQuestion']
+    expect(ch.safeParse([draft, []]).success).toBe(true)
+    expect(ch.safeParse([{ ...draft, question: '  ' }, []]).success).toBe(false)
+    expect(ch.safeParse([draft, Array.from({ length: 41 }, () => ({ role: 'user', content: 'x' }))]).success).toBe(false)
+  })
+
+  it('refuses a transcript that does not end with the user', async () => {
+    const { llm } = scripted([])
+    await expect(reworkQuestionTurn(llm, draft, [{ role: 'assistant', content: 'hi' }])).rejects.toThrow()
+  })
+
+  it('runs on the appeal agent over IPC and stores nothing', async () => {
+    const repo = memoryRepo()
+    const deck = repo.createDeck('History')
+    const appeal = scripted([block([rewrite])])
+    const generator = scripted([])
+    const ctx = { repo, llm: (agent: string) => (agent === 'appeal' ? appeal.llm : generator.llm) } as unknown as AppContext
+    const turn = await buildHandlers(ctx, () => undefined)['repair:reworkQuestion'](draft, [])
+    expect(turn.options?.[0].new_question).toBe('When did the Cold War end?')
+    expect(appeal.calls).toHaveLength(1)
+    expect(generator.calls).toHaveLength(0)
+    expect(repo.listCards(deck.id)).toHaveLength(0)
+  })
+})
+

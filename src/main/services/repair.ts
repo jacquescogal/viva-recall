@@ -1,9 +1,18 @@
 import { z } from 'zod'
 import { validateCheckSet } from '@shared/checkSet'
-import { REPAIR_ACTIONS, type Card, type RegressionResult, type RepairOption, type RepairSession } from '@shared/types'
+import {
+  REPAIR_ACTIONS,
+  type Card,
+  type ChatMessage,
+  type QuestionReworkContext,
+  type QuestionReworkTurn,
+  type RegressionResult,
+  type RepairOption,
+  type RepairSession
+} from '@shared/types'
 import type { Repo } from '../db/repo'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
-import { optionsFeedback, REPAIR_KICKOFF, repairContext } from '../prompts/repair'
+import { optionsFeedback, QUESTION_REWORK_KICKOFF, questionReworkContext, REPAIR_KICKOFF, repairContext } from '../prompts/repair'
 import type { CardService } from './cards'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
@@ -51,6 +60,45 @@ export function parseOptions(text: string, hasCheckSet: boolean): { options: Rep
   })
   if (!list.length) errors.push('options block has no options')
   return { options: options.length ? options : null, errors }
+}
+
+/**
+ * Parses a question rework reply: only `rewrite_question` options are kept, without `new_answer`
+ * (the draft's answer and options are the learner's). Other actions are reported as errors.
+ */
+export function parseRewriteOptions(text: string): { options: RepairOption[] | null; errors: string[] } {
+  const parsed = parseOptions(text, false)
+  const errors = [...parsed.errors]
+  const options: RepairOption[] = []
+  for (const o of parsed.options ?? []) {
+    if (o.action !== 'rewrite_question') {
+      errors.push(`"${o.label}": only rewrite_question options can be offered here, not ${o.action}`)
+      continue
+    }
+    options.push({ label: o.label, explanation: o.explanation, action: o.action, new_question: o.new_question })
+  }
+  return { options: options.length ? options : null, errors }
+}
+
+/**
+ * One turn of the question rework chat for an unsaved multiple-choice draft whose question the
+ * generator declined. `transcript` is the conversation so far, held by the renderer, ending with the
+ * user's new message; an empty one starts the chat with a hidden kickoff. Nothing is stored.
+ */
+export async function reworkQuestionTurn(llm: LlmClient, context: QuestionReworkContext, transcript: ChatMessage[]): Promise<QuestionReworkTurn> {
+  const messages: ChatMessage[] = transcript.length ? [...transcript] : [{ role: 'user', content: QUESTION_REWORK_KICKOFF }]
+  if (messages[messages.length - 1].role !== 'user') throw new Error('Write a message to send')
+  const system = questionReworkContext(context)
+  let options: RepairOption[] | null = null
+  for (let attempt = 0; attempt <= MAX_OPTION_RETRIES; attempt++) {
+    const reply = await llm.chat(messages, { system })
+    messages.push({ role: 'assistant', content: reply })
+    const parsed = parseRewriteOptions(reply)
+    options = parsed.options
+    if (!parsed.errors.length || attempt === MAX_OPTION_RETRIES) break
+    messages.push({ role: 'user', content: optionsFeedback(parsed.errors) })
+  }
+  return { transcript: messages, options }
 }
 
 export type ApplyResult =

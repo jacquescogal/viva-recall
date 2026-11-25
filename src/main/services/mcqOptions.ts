@@ -1,4 +1,4 @@
-import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_OPTION_MAX_CHARS } from '@shared/mcq'
+import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_OPTION_MAX_CHARS, MCQ_UNCLEAR_CODE, mcqUnclearMessage } from '@shared/mcq'
 import type { ChatMessage, McqGeneratedOptions, McqGenerateRequest } from '@shared/types'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from '../prompts/mcqOptions'
@@ -8,8 +8,10 @@ export class McqGenerationError extends Error {}
 
 /** The generator declined: the question is too unclear to answer or write alternatives for. */
 export class McqUnclearQuestionError extends McqGenerationError {
+  /** Sent to the renderer on IpcError.code so it can offer the question rework chat. */
+  readonly code = MCQ_UNCLEAR_CODE
   constructor(readonly reason: string) {
-    super(`This question is too unclear to suggest options: ${reason}`)
+    super(mcqUnclearMessage(reason))
   }
 }
 

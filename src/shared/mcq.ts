@@ -41,3 +41,19 @@ export function validateMcq(question: string, options: McqOptionInput[]): McqVal
   if (errors.length) return { ok: false, errors }
   return { ok: true, value: { question: q, mcq: { options: texts, correct: correct[0] } } }
 }
+
+/** Stable error code for an option-generation decline: the question is too unclear (sent on IpcError.code). */
+export const MCQ_UNCLEAR_CODE = 'mcq_unclear_question'
+const MCQ_UNCLEAR_PREFIX = 'This question is too unclear to suggest options: '
+
+/** The readable message for an unclear-question decline. */
+export const mcqUnclearMessage = (reason: string) => MCQ_UNCLEAR_PREFIX + reason
+
+/** The generator's reason when `error` is an unclear-question decline (by its code), otherwise null. */
+export function mcqUnclearReason(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null
+  const e = error as { code?: unknown; message?: unknown }
+  if (e.code !== MCQ_UNCLEAR_CODE) return null
+  const message = typeof e.message === 'string' ? e.message : ''
+  return message.startsWith(MCQ_UNCLEAR_PREFIX) ? message.slice(MCQ_UNCLEAR_PREFIX.length) : message
+}

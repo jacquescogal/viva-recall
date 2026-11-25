@@ -5,6 +5,7 @@ import { validateCheckSet } from '@shared/checkSet'
 import type { AppConfig, McqGeneratedOptions } from '@shared/types'
 import type { AppContext } from './context'
 import { generateMcqOptions } from './services/mcqOptions'
+import { reworkQuestionTurn } from './services/repair'
 
 type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
 
@@ -145,8 +146,16 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
 
     'repair:open': (cardId) => ctx.repair.open(cardId),
     'repair:send': (sessionId, text) => ctx.repair.send(sessionId, text),
-    'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway })
+    'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway }),
+    'repair:reworkQuestion': (context, transcript) => reworkQuestionTurn(ctx.llm('appeal'), context, transcript)
   } satisfies Handlers
+}
+
+/** Serialises a thrown error for the renderer, keeping a string `code` when the error has one. */
+export function toIpcError(e: unknown): IpcError {
+  const message = e instanceof Error ? e.message : String(e)
+  const code = e && typeof e === 'object' && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : undefined
+  return code ? { __ipcError: true, message, code } : { __ipcError: true, message }
 }
 
 /** Registers every channel; payloads are zod-validated and errors are returned as values. */
@@ -161,7 +170,7 @@ export function registerIpc(ctx: AppContext, sender: () => WebContents | undefin
       try {
         return await (handlers[channel] as (...a: unknown[]) => unknown)(...(parsed.data as unknown[]))
       } catch (e) {
-        return { __ipcError: true, message: (e as Error).message } satisfies IpcError
+        return toIpcError(e)
       }
     })
   }

@@ -1,6 +1,6 @@
 /** Pure state for the multiple-choice option list editor (Write cards and Card detail). */
 import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_MIN_OPTIONS, validateMcq } from '@shared/mcq'
-import type { McqGeneratedOptions, McqGenerateRequest, McqOptionInput, McqOptions } from '@shared/types'
+import type { McqGeneratedOptions, McqGenerateRequest, McqOptionInput, McqOptions, QuestionReworkContext } from '@shared/types'
 
 export type McqOptionDraft = { id: number; text: string }
 
@@ -120,4 +120,27 @@ export function enterInOption(d: McqDraft, index: number, valid: boolean): Enter
     if (canAdd(d)) return 'add'
   }
   return valid ? 'submit' : 'none'
+}
+
+const sameRequest = (a: McqGenerateRequest | null, b: McqGenerateRequest) =>
+  !!a &&
+  a.question === b.question &&
+  (a.answer ?? null) === (b.answer ?? null) &&
+  a.slots === b.slots &&
+  a.wrong.length === b.wrong.length &&
+  a.wrong.every((w, i) => w === b.wrong[i])
+
+/**
+ * Applies a generation result only to the draft it was requested for: when the current question and
+ * draft would no longer send `sent` (the question changed, rows changed, or the draft was replaced,
+ * e.g. by a new empty one after submit), the late result is dropped and null is returned.
+ */
+export function applyGeneratedIfCurrent(sent: McqGenerateRequest, question: string, d: McqDraft, g: McqGeneratedOptions): McqDraft | null {
+  return sameRequest(generateRequest(question, d), sent) ? applyGenerated(d, g) : null
+}
+
+/** What the question rework chat gets about the draft: its question, filled answer and wrong options, and the reason. */
+export function reworkContext(question: string, d: McqDraft, reason: string): QuestionReworkContext {
+  const answer = answerOf(d).trim()
+  return { question: question.trim(), answer: answer || null, wrong: d.options.slice(1).flatMap((o) => (o.text.trim() ? [o.text.trim()] : [])), reason }
 }

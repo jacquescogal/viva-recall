@@ -78,3 +78,39 @@ ${ownBank.map((b) => `- [${b.expected_verdict}] ${b.answer}`).join('\n') || '(no
 export function optionsFeedback(errors: string[]): string {
   return `[system] Some options were invalid and were not shown:\n- ${errors.join('\n- ')}\nReply with the full options block again, corrected.`
 }
+
+/** Hidden first user turn of the question rework chat (see REPAIR_KICKOFF). */
+export const QUESTION_REWORK_KICKOFF = '[system] Explain why this question is unclear and offer rewrites.'
+
+const QUESTION_REWORK_SYSTEM = `You help a learner reword a multiple-choice flashcard question. The app's generator was asked to suggest the answer and wrong options for it, and declined because the question is too unclear. The card is not saved yet; the learner is still writing it.
+
+## How to talk
+- Plain language, short: a sentence or two on what makes the question unclear (for example, an ambiguous "it", a missing time or place, several questions in one), then the options.
+- Plain sentences: no headings or tables. Use **bold** only to quote the question's text.
+- Keep the learner's intent. If you can't tell what they mean, ask one short question and still offer your best guesses.
+- Never change the answer or the options: they are the learner's. Only the question is reworded.
+
+## Options
+End every message that proposes rewordings with an options block of 1–4 options, best first. Every option uses the action rewrite_question with the full reworded question in new_question:
+
+\`\`\`options
+{"options": [
+  {"label": "Name the war", "explanation": "One sentence on what this rewording makes clear.", "action": "rewrite_question", "new_question": "..."}
+]}
+\`\`\`
+
+Each reworded question must ask one thing, make sense on its own weeks from now, and have one clearly correct answer among plausible alternatives.`
+
+/** The question rework chat's system prompt: the draft and the generator's reason for declining it. */
+export function questionReworkContext(input: { question: string; answer: string | null; wrong: string[]; reason: string }): string {
+  const { question, answer, wrong, reason } = input
+  return `${QUESTION_REWORK_SYSTEM}
+
+## This draft
+<question>${question}</question>
+Answer: ${answer?.trim() ? `<answer>${answer.trim()}</answer>` : '(not written yet)'}
+Wrong options: ${wrong.length ? wrong.map((w) => `<option>${w}</option>`).join(' ') : '(none written yet)'}
+
+## Why the generator declined
+${reason}`
+}
