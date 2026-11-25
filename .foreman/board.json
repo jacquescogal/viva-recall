@@ -2835,18 +2835,18 @@
         "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
         "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t021-short-deck-paths",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
       "branch": "foreman/T-021",
-      "head": "09d1193d121b846ed622cf410bec1e9df2560738",
-      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
+      "head": "34d9e292e572e944053fd9709d4a8038148a12fd",
+      "base_synced_at": "7feec9044613e2d0aec931eb8c9a1d5d20bc60a7",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2876,6 +2876,26 @@
           "at": "2026-11-25T12:13Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -3121,13 +3141,13 @@
         "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
         "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-005",
       "change": "t026-mcq-option-generation",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-026",
       "branch": "foreman/T-026",
-      "head": null,
+      "head": "fa1bd97b65fde0150e27aa15bcec0132c2fa34f7",
       "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
@@ -3152,6 +3172,11 @@
           "at": "2026-11-25T12:09Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "proposing",
+          "to": "applying"
         }
       ]
     },
