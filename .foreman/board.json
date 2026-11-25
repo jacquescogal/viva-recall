@@ -3892,21 +3892,28 @@
         "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
         "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-006",
       "change": "t029-mcq-unclear-to-repair",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-029",
       "branch": "foreman/T-029",
-      "head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
-      "base_synced_at": "e20a3288e509550356d022ceb7bbe347e568782e",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "b91772b63196cc2102740db0e076a462022ffc70",
+      "base_synced_at": "93f2657366eceba2188570de304761363912e11a",
+      "merge_commit": "08f48523ebc6eba4fec75fd47d2aeee1de35d6ad",
+      "approved": true,
+      "approved_head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-029-r1.md",
+          "verdict": "APPROVED",
+          "head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
+          "at": "2026-11-25T17:02Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3953,6 +3960,22 @@
           "at": "2026-11-25T17:00Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }
