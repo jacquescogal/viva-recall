@@ -7,7 +7,7 @@ import { DeckNav } from '../components/DeckNav'
 import { DeckHeader, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
-import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, subtreeCounts, toggleExpanded } from '../deckNav'
+import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, selectFromSearch, subtreeCounts, toggleExpanded } from '../deckNav'
 import { afterCreate, afterDelete, afterMove, importDefaults, type PaneSelection } from '../deckPane'
 import { archivedNote, archivedPaths, isArchived } from '../deckStates'
 import { EMPTY_FILTERS, filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
@@ -201,7 +201,11 @@ export function LibraryScreen({
         counts={counts}
         total={all.length}
         current={current}
-        onSelect={(deckId) => set({ deckId })}
+        onSelect={(deckId) => {
+          set({ deckId })
+          // A deck picked from search results stays listed once the search is cleared.
+          if (deckId && deckQuery.trim()) setExpanded(selectFromSearch(decks ?? [], expanded, deckId, true))
+        }}
         onToggle={(id) => setExpanded(toggleExpanded(expanded, id))}
         query={deckQuery}
         onQuery={setDeckQuery}

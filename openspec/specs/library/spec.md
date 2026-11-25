@@ -273,9 +273,14 @@ In the panel's search box, Arrow Down and Arrow Up SHALL move a highlight throug
 - **THEN** "Planets", the first match, becomes the current deck and the content pane lists its cards
 
 ### Requirement: Clearing the deck search
-Escape in the panel's search box SHALL clear the search. Searching SHALL NOT change which decks are expanded: once the search is cleared, the panel SHALL list the tree with the expand/collapse state it had before.
+Escape in the panel's search box SHALL clear the search. Searching alone SHALL NOT change which decks are expanded: once the search is cleared, the panel SHALL list the tree with the expand/collapse state it had before, except that selecting a deck from the results SHALL expand that deck's ancestors so it stays listed.
 
 #### Scenario: Escape restores the earlier expansion
 - **GIVEN** "A" was collapsed before the user searched for "plan"
 - **WHEN** the user presses Escape in the search box
 - **THEN** the search box is empty and the panel lists the tree with "A" collapsed again
+
+#### Scenario: A deck selected from the results stays listed
+- **GIVEN** "A" (containing "B", which contains "Planets") was collapsed before the user searched for "plan"
+- **WHEN** the user selects "Planets" from the results and clears the search
+- **THEN** "A" and "B" are expanded so "Planets" is listed, and other decks keep their earlier state

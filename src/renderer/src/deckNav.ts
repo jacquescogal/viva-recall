@@ -84,7 +84,18 @@ export function enterTarget(rows: readonly NavRow[], highlighted: string | null)
 export function nameHighlight(name: string, query: string): [string, string, string] {
   const q = normaliseDeckQuery(query)
   const at = q && !q.includes('/') ? name.toLowerCase().indexOf(q) : -1
-  return at < 0 ? ['', name, ''] : [name.slice(0, at), name.slice(at, at + q.length), name.slice(at + q.length)]
+  // Lower-casing can change a name's length (e.g. "İ"), so the index only holds when the slice really is the match.
+  if (at < 0 || name.slice(at, at + q.length).toLowerCase() !== q) return ['', name, '']
+  return [name.slice(0, at), name.slice(at, at + q.length), name.slice(at + q.length)]
+}
+
+/**
+ * The remembered expansion after the user selects `deckId` in the panel: while searching, the deck's ancestors are
+ * expanded too (not the deck itself), so it is still listed once the search is cleared; otherwise, or for All decks
+ * (null), unchanged.
+ */
+export function selectFromSearch(decks: Deck[], expanded: readonly string[], deckId: string | null, searching: boolean): string[] {
+  return searching && deckId ? expandTo(decks, expanded, deckId) : [...expanded]
 }
 
 /** Expands a collapsed deck or collapses an expanded one. */

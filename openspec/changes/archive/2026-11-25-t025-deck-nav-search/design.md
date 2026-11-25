@@ -32,5 +32,6 @@ of buttons since the T-022 review).
 
 ## Risks / Trade-offs
 
-- [Selecting a deck while searching, then clearing, may leave the current deck inside a collapsed branch] → acceptable:
-  the acceptance criteria require restoring the earlier expansion; the current deck stays shown in the content pane.
+- [Selecting a deck while searching, then clearing, could leave the current deck inside a collapsed branch] → selecting
+  from the results expands the deck's ancestors (`selectFromSearch`, ancestors only, like the other selection paths);
+  every other deck keeps its earlier state.

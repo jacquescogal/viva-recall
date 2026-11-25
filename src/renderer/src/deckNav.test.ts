@@ -11,6 +11,7 @@ import {
   nameHighlight,
   navRows,
   searchRows,
+  selectFromSearch,
   subtreeCounts,
   toggleExpanded
 } from './deckNav'
@@ -168,11 +169,22 @@ describe('deck search in the panel', () => {
     expect(names(searchRows(arch, 'plan', true))).toEqual(['A', '-Bplan'])
   })
 
-  it('searching ignores and keeps the remembered expansion; clearing restores it', () => {
-    const expanded: string[] = []
+  it('search results do not depend on the remembered expansion, which still lists the tree as before', () => {
     expect(names(searchRows(lib, 'plan', false))).toEqual(['A', '-B', '--Planets'])
-    expect(expanded).toEqual([])
-    expect(names(navRows(lib, expanded, false))).toEqual(['A', 'C'])
+    expect(names(navRows(lib, [], false))).toEqual(['A', 'C'])
+    expect(names(navRows(lib, ['a'], false))).toEqual(['A', '-B', 'C'])
+  })
+
+  it('selecting Planets from the results expands its ancestors so it is listed after clearing; others keep their state', () => {
+    const withD = [...lib, deck('d', 'D', 'c'), deck('e', 'E'), deck('f', 'F', 'e')]
+    const expanded = selectFromSearch(withD, ['e'], 'p', true)
+    expect(expanded).toEqual(['e', 'a', 'b'])
+    expect(names(navRows(withD, expanded, false))).toEqual(['A', '-B', '--Planets', 'C', 'E', '-F'])
+  })
+
+  it('selecting without a search, or All decks, leaves the expansion alone', () => {
+    expect(selectFromSearch(lib, ['c'], 'p', false)).toEqual(['c'])
+    expect(selectFromSearch(lib, ['c'], null, true)).toEqual(['c'])
   })
 
   it('Down then Enter selects the first match', () => {
@@ -204,5 +216,7 @@ describe('deck search in the panel', () => {
     expect(nameHighlight('Planets', 'plan')).toEqual(['', 'Plan', 'ets'])
     expect(nameHighlight('Solar planets', ' PLAN ')).toEqual(['Solar ', 'plan', 'ets'])
     expect(nameHighlight('B', 'a / b')).toEqual(['', 'B', ''])
+    // "İ" lower-cases to two characters, so the index found in the lower-cased name is off: highlight the whole name.
+    expect(nameHighlight('İstanbul', 'stan')).toEqual(['', 'İstanbul', ''])
   })
 })
