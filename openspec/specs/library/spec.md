@@ -38,7 +38,7 @@ The search box SHALL filter cards whose question or answer contains every whites
 
 #### Scenario: No matches
 - **WHEN** no card matches the filters
-- **THEN** the table shows "No cards match" with a control to clear the filters
+- **THEN** the table shows "No cards match" with a control to clear the search
 
 #### Scenario: Clearing keeps the current deck
 - **WHEN** "A" is the current deck, the search "zzz" matches none of its cards and the user clears the search
