@@ -1,0 +1,319 @@
+import { useState, type ReactNode } from 'react'
+import { shortPath, subdeckDeleteNote } from '@shared/deckTree'
+import type { Deck, DeckState } from '@shared/types'
+import { call } from '../api'
+import { deckFacts, paneTitle, type DeckFacts } from '../deckPane'
+import { badgeText, stateBadge, stateControl } from '../deckStates'
+import { DeckPicker } from './DeckPicker'
+import { ConfirmPanel, ErrorNotice, useAction } from './ui'
+
+/** The deck action form open in the pane header ("newdeck" is All decks' only one). */
+export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck'
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/**
+ * The Library content pane's header: the current deck's title, state badge and counts, and its management actions
+ * (or New deck for All decks). Which form is open is kept by the caller, so it can share one slot with other panels.
+ * `children` are extra header actions (e.g. Import / Export); a later breadcrumb can replace the title.
+ */
+export function DeckHeader({
+  deckId,
+  decks,
+  stats,
+  form,
+  setForm,
+  onCreated,
+  onMoved,
+  onDeleted,
+  children
+}: {
+  /** The current deck, or null for All decks. */
+  deckId: string | null
+  /** Every deck, archived ones included, so counts, the delete dialog and name clashes cover them. */
+  decks: Deck[]
+  /** Rolled-up per-deck counts. */
+  stats: Record<string, { cards: number; due: number } | undefined>
+  form: DeckForm | null
+  setForm: (f: DeckForm | null) => void
+  onCreated: (deck: Deck) => void
+  onMoved: (deck: Deck) => void
+  onDeleted: (deckId: string, mode: 'move' | 'delete_cards') => void
+  children?: ReactNode
+}) {
+  const deck = deckId ? decks.find((d) => d.id === deckId) : undefined
+  const facts = deck ? deckFacts(decks, stats, deck.id) : null
+  const title = paneTitle(facts)
+  const badge = deck ? stateBadge(deck, decks) : null
+  const setState = useAction(async (state: DeckState) => {
+    if (deck) await call('decks:setState', deck.id, state)
+  })
+  const control = deck ? stateControl(deck) : null
+  const close = () => setForm(null)
+
+  return (
+    <div className="deck-header">
+      <div className="spread">
+        <div className="deck-header-title">
+          <h1 title={title.title}>{title.text}</h1>
+          {badge && (
+            <span className={`badge state ${badge.state}`} title={badgeText(badge, true)}>
+              {badgeText(badge)}
+            </span>
+          )}
+          {facts && (
+            <span className="muted small">
+              {plural(facts.cards, 'card')}
+              {facts.due ? ` · ${facts.due} due` : ''}
+            </span>
+          )}
+        </div>
+        <div className="row deck-actions">
+          {deck && control && (
+            <>
+              {control.kind === 'unarchive' ? (
+                <button className="btn small" disabled={setState.busy} onClick={() => setState.run('active')}>
+                  Unarchive
+                </button>
+              ) : (
+                <label className="deck-state-control small">
+                  <select
+                    value={deck.state}
+                    disabled={setState.busy}
+                    onChange={(e) => setState.run(e.target.value as DeckState)}
+                    aria-label={`State of ${facts?.path ?? deck.name}`}
+                  >
+                    {control.options.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button className="btn small" onClick={() => setForm('rename')}>
+                Rename
+              </button>
+              <button className="btn small" onClick={() => setForm('subdeck')}>
+                New subdeck
+              </button>
+              <button className="btn small" onClick={() => setForm('move')}>
+                Move to…
+              </button>
+              <button className="btn small danger" onClick={() => setForm('delete')}>
+                Delete
+              </button>
+            </>
+          )}
+          {!deck && (
+            <button className="btn small" onClick={() => setForm('newdeck')}>
+              New deck
+            </button>
+          )}
+          {children}
+        </div>
+      </div>
+      <ErrorNotice error={setState.error} />
+
+      {!deck && form === 'newdeck' && <CreateForm parent={null} onCreated={onCreated} onCancel={close} />}
+      {deck && facts && form === 'subdeck' && <CreateForm parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />}
+      {deck && facts && form === 'rename' && <RenameForm deck={deck} path={facts.path} onDone={close} />}
+      {deck && facts && form === 'move' && <MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />}
+      {deck && facts && form === 'delete' && <DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />}
+    </div>
+  )
+}
+
+/** New deck (top level) or New subdeck (under `parent`). */
+function CreateForm({ parent, onCreated, onCancel }: { parent: { id: string; path: string } | null; onCreated: (d: Deck) => void; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const create = useAction(async () => onCreated(await call('decks:create', name.trim(), parent?.id ?? null)))
+  return (
+    <>
+      <form
+        className="row deck-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim() && !create.busy) create.run()
+        }}
+      >
+        <span className="small" title={parent?.path}>
+          {parent ? `New subdeck in “${shortPath(parent.path)}”:` : 'New top-level deck:'}
+        </span>
+        <input
+          className="grow"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+          placeholder={parent ? 'Subdeck name' : 'Deck name'}
+          aria-label={parent ? `New subdeck name in ${parent.path}` : 'New deck name'}
+        />
+        <button className="btn small primary" type="submit" disabled={create.busy || !name.trim()}>
+          Create
+        </button>
+        <button className="btn small" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </form>
+      <ErrorNotice error={create.error} />
+    </>
+  )
+}
+
+function RenameForm({ deck, path, onDone }: { deck: Deck; path: string; onDone: () => void }) {
+  const [name, setName] = useState(deck.name)
+  const rename = useAction(async () => {
+    await call('decks:rename', deck.id, name)
+    onDone()
+  })
+  return (
+    <>
+      <form
+        className="row deck-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim() && !rename.busy) rename.run()
+        }}
+      >
+        <span className="small" title={path}>
+          Rename “{shortPath(path)}” to
+        </span>
+        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-label={`New name for ${path}`} />
+        <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
+          Save
+        </button>
+        <button className="btn small" type="button" onClick={onDone}>
+          Cancel
+        </button>
+      </form>
+      <ErrorNotice error={rename.error} />
+    </>
+  )
+}
+
+function MoveForm({ deck, facts, onMoved, onCancel }: { deck: Deck; facts: DeckFacts; onMoved: (d: Deck) => void; onCancel: () => void }) {
+  const [target, setTarget] = useState<string | null>(deck.parent_id)
+  const move = useAction(async () => onMoved(await call('decks:move', deck.id, target)))
+  return (
+    <>
+      <form
+        className="row deck-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (target !== deck.parent_id && !move.busy) move.run()
+        }}
+      >
+        <span className="small" title={facts.path}>
+          Move “{shortPath(facts.path)}” to
+        </span>
+        {/* A deck can't move into itself or any of its subdecks. */}
+        <DeckPicker mode="single" topLevel value={target} onChange={setTarget} exclude={facts.notTargets} />
+        <button className="btn small primary" type="submit" disabled={move.busy || target === deck.parent_id}>
+          Move
+        </button>
+        <button className="btn small" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </form>
+      <ErrorNotice error={move.error} />
+    </>
+  )
+}
+
+function DeleteDialog({
+  deck,
+  facts,
+  onDeleted,
+  onCancel
+}: {
+  deck: Deck
+  facts: DeckFacts
+  onDeleted: (deckId: string, mode: 'move' | 'delete_cards') => void
+  onCancel: () => void
+}) {
+  const { cards, ownCards, subdecks, archivedSubdecks, otherDecks, notTargets, path, parentPath } = facts
+  // "Move" needs a target only for the deck's own cards; with none, it just lifts the subdecks.
+  const canMove = ownCards > 0 ? otherDecks > 0 : subdecks > 0
+  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(canMove ? 'move' : 'delete_cards')
+  const [moveTo, setMoveTo] = useState<string | null>(null)
+  const empty = cards === 0 && subdecks === 0
+  const del = useAction(async () => {
+    if (empty) await call('decks:delete', deck.id, undefined)
+    else if (deleteMode === 'move') await call('decks:delete', deck.id, ownCards > 0 ? { mode: 'move', to: moveTo! } : { mode: 'move' })
+    else await call('decks:delete', deck.id, { mode: 'delete_cards' })
+    onDeleted(deck.id, empty ? 'move' : deleteMode)
+  })
+  const name = shortPath(path)
+
+  return (
+    <>
+      {empty ? (
+        <ConfirmPanel message={`Delete the empty deck “${name}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={onCancel} />
+      ) : (
+        <ConfirmPanel
+          message={
+            <>
+              {ownCards > 0 ? (
+                <>
+                  “{name}” has {ownCards} card{ownCards > 1 ? 's' : ''}. What should happen to {ownCards > 1 ? 'them' : 'it'}?
+                </>
+              ) : (
+                <>“{name}” has no cards of its own.</>
+              )}
+              {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath && shortPath(parentPath), archivedSubdecks)}</>}
+            </>
+          }
+          confirmLabel={
+            deleteMode === 'move'
+              ? ownCards > 0
+                ? 'Move and delete deck'
+                : 'Move subdecks up and delete deck'
+              : `Delete deck${subdecks ? ', subdecks' : ''} and ${cards} card${cards === 1 ? '' : 's'}`
+          }
+          typeToConfirm={deleteMode === 'delete_cards' ? deck.name : undefined}
+          disabled={deleteMode === 'move' && ownCards > 0 && !moveTo}
+          busy={del.busy}
+          onConfirm={() => del.run()}
+          onCancel={onCancel}
+        >
+          <div className="col">
+            {canMove &&
+              (ownCards > 0 ? (
+                <div className="row">
+                  <label className="inline">
+                    <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
+                    Move the cards to
+                  </label>
+                  <DeckPicker
+                    mode="single"
+                    value={moveTo}
+                    onChange={(id) => {
+                      setMoveTo(id)
+                      setDeleteMode('move')
+                    }}
+                    exclude={notTargets}
+                    placeholder="Choose a deck"
+                  />
+                  <span className="small">
+                    then delete the deck{subdecks ? ' and move its subdecks up a level' : ''} (default; history and schedules are kept)
+                  </span>
+                </div>
+              ) : (
+                <label className="inline">
+                  <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
+                  Move the subdecks up a level, then delete the deck (default)
+                </label>
+              ))}
+            <label className="inline">
+              <input type="radio" checked={deleteMode === 'delete_cards'} onChange={() => setDeleteMode('delete_cards')} />
+              {subdecks
+                ? 'Delete the deck, all its subdecks and their cards, including their marks, appeals and review history'
+                : 'Delete the deck and its cards, including their marks, appeals and review history'}
+            </label>
+          </div>
+        </ConfirmPanel>
+      )}
+      <ErrorNotice error={del.error} />
+    </>
+  )
+}
