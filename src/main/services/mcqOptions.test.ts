@@ -109,6 +109,17 @@ describe('generateMcqOptions', () => {
     }
   })
 
+  it('retries when a generated option or answer is longer than 2000 characters', async () => {
+    const long = 'x'.repeat(2001)
+    const llm = scripted([JSON.stringify({ wrong: [long, 'Neptune'] }), JSON.stringify({ wrong: ['Saturn', 'Neptune'] })])
+    expect(await generateMcqOptions(llm, planets)).toEqual({ answer: 'Jupiter', wrong: ['Saturn', 'Neptune'] })
+    expect(llm.calls[1].messages[2].content).toContain('longer than 2000 characters')
+
+    const answer = scripted([JSON.stringify({ answer: long, wrong: ['B'] }), JSON.stringify({ answer: long, wrong: ['B'] })])
+    await expect(generateMcqOptions(answer, { question: 'Q?', wrong: [], slots: 2 })).rejects.toThrow(/at most 2000 characters/)
+    expect(answer.calls).toHaveLength(2)
+  })
+
   it('allows filling up to exactly 4 options', async () => {
     const llm = scripted([JSON.stringify({ wrong: ['C'] })])
     expect(await generateMcqOptions(llm, { question: 'Q?', answer: 'A', wrong: ['B', 'D'], slots: 1 })).toEqual({ answer: 'A', wrong: ['C'] })
