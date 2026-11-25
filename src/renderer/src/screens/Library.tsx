@@ -7,7 +7,7 @@ import { DeckNav } from '../components/DeckNav'
 import { DeckHeader, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
-import { commonAncestor, currentDeck, expandTo, importedInto, navRows, subtreeCounts, toggleExpanded } from '../deckNav'
+import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, selectFromSearch, subtreeCounts, toggleExpanded } from '../deckNav'
 import { afterCreate, afterDelete, afterMove, importDefaults, type PaneSelection } from '../deckPane'
 import { archivedNote, archivedPaths, isArchived } from '../deckStates'
 import { EMPTY_FILTERS, filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
@@ -132,7 +132,12 @@ export function LibraryScreen({
   const attention = inDeck.filter(flagged).length
   const shown = filterCards(all, applied, decks ?? [])
   const filtering = current !== null || !!filters.q.trim() || filters.attentionOnly
-  const rows = useMemo(() => navRows(decks ?? [], expanded, filters.showArchived), [decks, expanded, filters.showArchived])
+  // The panel's deck search shows its results instead of the tree, leaving `expanded` as it was.
+  const [deckQuery, setDeckQuery] = useState('')
+  const rows = useMemo(
+    () => (deckQuery.trim() ? searchRows(decks ?? [], deckQuery, filters.showArchived) : navRows(decks ?? [], expanded, filters.showArchived)),
+    [decks, expanded, filters.showArchived, deckQuery]
+  )
   const counts = subtreeCounts(all, decks ?? [])
   // A deck action form belongs to the deck it was opened on; the import panel stays open.
   useEffect(() => setPanel((p) => (p === 'import' ? p : 'none')), [current])
@@ -196,8 +201,14 @@ export function LibraryScreen({
         counts={counts}
         total={all.length}
         current={current}
-        onSelect={(deckId) => set({ deckId })}
+        onSelect={(deckId) => {
+          set({ deckId })
+          // A deck picked from search results stays listed once the search is cleared.
+          if (deckId && deckQuery.trim()) setExpanded(selectFromSearch(decks ?? [], expanded, deckId, true))
+        }}
         onToggle={(id) => setExpanded(toggleExpanded(expanded, id))}
+        query={deckQuery}
+        onQuery={setDeckQuery}
       />
       <div className="library-pane">
         <DeckHeader
