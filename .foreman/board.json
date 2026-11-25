@@ -3867,18 +3867,18 @@
         "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
         "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-006",
       "change": "t029-mcq-unclear-to-repair",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-029",
       "branch": "foreman/T-029",
-      "head": null,
+      "head": "444e98240157bf22eb9e2853dbec5ad296043c9a",
       "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3898,6 +3898,16 @@
           "at": "2026-11-25T16:45Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }
