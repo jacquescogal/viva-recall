@@ -3,9 +3,20 @@
   "counters": {
     "R": 14,
     "T": 31,
-    "S": 6
+    "S": 7
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-007",
+    "status": "running",
+    "goal": "Review follow-ups: rework chat hardening, dark window background, subdeck due counts",
+    "tasks": [
+      "T-030",
+      "T-031"
+    ],
+    "created": "2026-11-25T17:19Z",
+    "approved": "2026-11-25T17:19Z",
+    "started": "2026-11-25T17:19Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -4087,8 +4098,8 @@
         "Given a long rework conversation near the cap, when the user sends again, then a readable message explains it is too long instead of a validation error",
         "Given the rework pane is open, when the question is edited, then the pane closes"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-007",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -4107,6 +4118,12 @@
         {
           "at": "2026-11-25T17:07Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T17:19Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-007"
         }
       ]
     },
@@ -4133,8 +4150,8 @@
         "Given System theme, then the hint reads 'Following OS: Dark' or 'Following OS: Light'",
         "Given a subdeck whose only due cards are in an archived child and Show archived is off, then its due count in the pane is 0"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-007",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -4153,6 +4170,12 @@
         {
           "at": "2026-11-25T17:07Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T17:19Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-007"
         }
       ]
     }
