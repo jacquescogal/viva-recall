@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change t012-exam-service. Update Purpose after archive.
+Exam mode: practice exams that sample a set number of random ready cards from the chosen decks, due or not, with an optional overall time limit. Answers are marked the same way as in study, but verdicts stay hidden until the exam ends, and taking an exam never changes marks, the FSRS schedule or the review log. Finished exams are saved with their score and each question's verdict and reason, so they can be reviewed later.
 
 ## Requirements
 

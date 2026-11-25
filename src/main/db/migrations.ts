@@ -275,7 +275,7 @@ CREATE TABLE exam_answers (
 `
   },
   {
-    // Ids 8–9 are reserved for other features; the runner applies by id, so the gap is fine.
+    // Id 8 is exams; 9 is reserved for another feature. The runner applies by id, so gaps and order are fine.
     id: 10,
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.
