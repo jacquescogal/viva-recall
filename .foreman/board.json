@@ -1198,18 +1198,18 @@
         "Given a row whose answer matches none of its options, when it is previewed, then it is counted as invalid with its row number",
         "Given a file with no options column, when it is imported, then behaviour is unchanged from today"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-003",
-      "change": null,
+      "change": "t009-mcq-csv",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-009",
+      "branch": "foreman/T-009",
+      "head": "033055562308504b12cf9860ae0d7630d17639bb",
+      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1224,6 +1224,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -1489,14 +1504,14 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-003",
-      "change": null,
+      "change": "t012-exam-service",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
+      "branch": "foreman/T-012",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1515,6 +1530,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -1721,14 +1741,14 @@
         "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
         "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-003",
-      "change": null,
+      "change": "t015-deck-state-controls",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-015",
+      "branch": "foreman/T-015",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -1747,6 +1767,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
