@@ -2990,7 +2990,7 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "in_review",
+      "state": "applying",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
@@ -3001,10 +3001,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 2,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-022-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
+          "at": "2026-11-25T12:48Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3051,6 +3058,11 @@
           "at": "2026-11-25T12:45Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:48Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
