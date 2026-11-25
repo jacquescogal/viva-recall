@@ -2574,18 +2574,18 @@
         "Given exam:finish fails at countdown zero, when the error shows, then a retry action finishes the exam and shows results",
         "Given exam.ts, when it checks an MCQ answer, then it uses a helper exported from domain/mcq.ts (no duplicated norm)"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-004",
       "change": "t020-exam-polish",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-020",
       "branch": "foreman/T-020",
-      "head": null,
+      "head": "55fc1bd2f66eb60432870bbfb6767628f6c7292b",
       "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2605,6 +2605,16 @@
           "at": "2026-11-25T02:06Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T02:09Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T02:09Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }
