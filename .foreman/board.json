@@ -2990,18 +2990,18 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
       "branch": "foreman/T-022",
-      "head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
-      "base_synced_at": "540ea5a6be91f3f8ef68b69df666dc5b2b59bf66",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "48877e960bb3d45e0840d2013fb84efcc962f7bc",
+      "base_synced_at": "305a16a5384aa75fdf61ff22ec64fd3785e652a5",
+      "merge_commit": "033109cc142038a356f5a8eecd71148fb762dfe7",
+      "approved": true,
+      "approved_head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
+      "verify_iterations": 3,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -3010,6 +3010,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
           "at": "2026-11-25T12:48Z"
+        },
+        {
+          "path": ".foreman/reviews/T-022-r2.md",
+          "verdict": "APPROVED",
+          "head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
+          "at": "2026-11-25T12:51Z"
         }
       ],
       "blocked_reason": null,
@@ -3088,6 +3094,26 @@
           "at": "2026-11-25T12:50Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -3095,7 +3121,7 @@
       "id": "T-023",
       "requirement": "R-010",
       "title": "Deck content pane: breadcrumb and Subdecks / In this deck / In subdecks sections",
-      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module.",
+      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module. [From T-022 review: when the current deck has no cards, show an empty-deck state instead of 'No cards match' + Clear filters (which also resets the deck); consider a narrow-window rule for the .library grid.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
