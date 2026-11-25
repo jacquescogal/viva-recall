@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 
 export type Migration = { id: number; name: string; sql?: string; run?: (db: Database.Database) => void }
@@ -38,6 +39,68 @@ function relaxMarkRefs(db: Database.Database): void {
   db.exec('DROP TABLE marks')
   db.exec('ALTER TABLE marks_new RENAME TO marks')
   for (const ix of indexes) db.exec(ix.sql)
+}
+
+/**
+ * Turns decks named like Anki paths ("A::B::C") into nested decks. Each is resolved from its own parent:
+ * levels are trimmed (empty ones dropped) and matched by the per-parent name rule, missing ones created. A deck
+ * whose place is free is moved and renamed in place (keeping id, state, subdecks and cards); otherwise it is
+ * merged into the deck already there. Uses only columns that exist by migration 5; card rows change only in deck_id.
+ */
+function nestAnkiDecks(db: Database.Database): void {
+  type Row = { id: string; name: string; created_at: string; parent_id: string | null }
+  const getDeck = db.prepare('SELECT id, name, created_at, parent_id FROM decks WHERE id = ?')
+  const child = db.prepare("SELECT id FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(trim(?)) AND id IS NOT ?")
+  const childrenOf = db.prepare('SELECT id, name FROM decks WHERE parent_id = ? ORDER BY created_at, id')
+  const insert = db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (?, ?, ?, ?)')
+  const place = db.prepare('UPDATE decks SET name = ?, parent_id = ? WHERE id = ?')
+  const reparent = db.prepare('UPDATE decks SET parent_id = ? WHERE id = ?')
+  const moveCards = db.prepare('UPDATE cards SET deck_id = ? WHERE deck_id = ?')
+  const del = db.prepare('DELETE FROM decks WHERE id = ?')
+  // Other tables pointing at decks (e.g. exams, when that migration has run) follow a merged deck.
+  const refs = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('decks', 'cards')").all() as { name: string }[])
+    .flatMap((t) =>
+      (db.prepare(`PRAGMA foreign_key_list("${t.name}")`).all() as { table: string; from: string }[])
+        .filter((fk) => fk.table === 'decks')
+        .map((fk) => ({ table: t.name, col: fk.from }))
+    )
+  const findChild = (parentId: string | null, name: string, exceptId: string | null = null) =>
+    (child.get(parentId ?? '', name, exceptId) as { id: string } | undefined)?.id
+
+  const merge = (src: string, dst: string): void => {
+    moveCards.run(dst, src)
+    for (const r of refs) {
+      db.prepare(`UPDATE OR IGNORE "${r.table}" SET "${r.col}" = ? WHERE "${r.col}" = ?`).run(dst, src)
+      db.prepare(`DELETE FROM "${r.table}" WHERE "${r.col}" = ?`).run(src)
+    }
+    for (const c of childrenOf.all(src) as { id: string; name: string }[]) {
+      const same = findChild(dst, c.name, c.id)
+      if (same) merge(c.id, same)
+      else reparent.run(dst, c.id)
+    }
+    del.run(src)
+  }
+
+  const flat = (db.prepare("SELECT id FROM decks WHERE name LIKE '%::%' ORDER BY created_at, id").all() as { id: string }[]).map((r) => r.id)
+  for (const deckId of flat) {
+    const deck = getDeck.get(deckId) as Row | undefined
+    if (!deck) continue // merged away as a subdeck of an earlier one
+    const levels = deck.name.split('::').map((l) => l.trim()).filter(Boolean)
+    if (!levels.length) continue
+    let parentId = deck.parent_id
+    for (const level of levels.slice(0, -1)) {
+      let next = findChild(parentId, level)
+      if (!next) {
+        next = randomUUID()
+        insert.run(next, level, deck.created_at, parentId)
+      }
+      parentId = next
+    }
+    const last = levels[levels.length - 1]
+    const existing = findChild(parentId, last, deck.id)
+    if (existing) merge(deck.id, existing)
+    else place.run(last, parentId, deck.id)
+  }
 }
 
 /** Numbered migrations. Append only; never edit a shipped migration. */
@@ -280,5 +343,11 @@ CREATE TABLE exam_answers (
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.
     run: relaxMarkRefs
+  },
+  {
+    id: 9,
+    name: 'nested_anki_decks',
+    // Flat decks imported before nesting, named "A::B", become "B" under "A" (merged if that deck exists).
+    run: nestAnkiDecks
   }
 ]

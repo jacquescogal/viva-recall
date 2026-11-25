@@ -32,8 +32,8 @@ describe('buildPlan: mapping', () => {
     expect(p.mapping).toEqual({ question: 2, answer: 3, deck: 1 })
     expect(p.columns[0].metadata).toBe(true)
     expect(p.columns[3].example).toBe('Energy currency')
-    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology::Cells' })
-    expect(p.newDecks).toEqual(['Biology::Cells'])
+    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology / Cells' })
+    expect(p.newDecks).toEqual(['Biology', 'Biology / Cells'])
   })
 })
 
@@ -46,10 +46,54 @@ describe('buildPlan: decks', () => {
     expect(p.cards[0]).toMatchObject({ deckId: 'd1', deckName: 'Biology' })
   })
 
-  it('keeps Anki sub-deck paths whole and lists each new deck once', () => {
-    const p = plan('deck,question,answer\nBiology::Cells,Q1,A one\nbiology::cells,Q2,A two\n', {}, bio)
-    expect(p.newDecks).toEqual(['Biology::Cells'])
-    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology::Cells', 'Biology::Cells'])
+  it('lists every new level of an Anki path by its full path, parents first, once each', () => {
+    const p = plan('deck,question,answer\nBiology::Cells,Q1,A one\nbiology :: cells,Q2,A two\nBiology::Cells::Organelles,Q3,A three\n')
+    expect(p.newDecks).toEqual(['Biology', 'Biology / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology / Cells', 'Biology / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards[0]).toMatchObject({ deckId: null, newDeck: { parentId: null, names: ['Biology', 'Cells'] } })
+    expect(p.cards[1].newDeck).toEqual({ parentId: null, names: ['Biology', 'Cells'] })
+  })
+
+  it('creates only the missing levels under an existing parent', () => {
+    const p = plan('deck,question,answer\nbiology :: Cells,Q1,A one\n', {}, bio)
+    expect(p.newDecks).toEqual(['Biology / Cells'])
+    expect(p.cards[0]).toMatchObject({ deckId: null, deckName: 'Biology / Cells', newDeck: { parentId: 'd1', names: ['Cells'] } })
+  })
+
+  it('matches each level among the previous level’s subdecks only', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Biology', parent_id: null },
+        { id: 'd2', name: 'Cells', parent_id: 'd1' },
+        { id: 'd3', name: 'Cells', parent_id: null },
+        { id: 'd4', name: 'Chemistry', parent_id: null }
+      ],
+      questions: []
+    }
+    const p = plan('deck,question,answer\nBIOLOGY::cells,Q1,A one\nCells,Q2,A two\nChemistry::Cells,Q3,A three\nBiology::Cells::Organelles,Q4,A four\n', {}, existing)
+    expect(p.cards.map((c) => c.deckId)).toEqual(['d2', 'd3', null, null])
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology / Cells', 'Cells', 'Chemistry / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards[3].newDeck).toEqual({ parentId: 'd2', names: ['Organelles'] })
+    expect(p.newDecks).toEqual(['Chemistry / Cells', 'Biology / Cells / Organelles'])
+  })
+
+  it('ignores empty levels, and treats a path of only separators as blank', () => {
+    const p = plan('deck,question,answer\n::Biology:: ::Cells::,Q1,A one\n:: ,Q2,A two\n', { fallbackDeckId: 'd1' }, bio)
+    expect(p.cards[0]).toMatchObject({ deckName: 'Biology / Cells', newDeck: { parentId: 'd1', names: ['Cells'] } })
+    expect(p.cards[1]).toMatchObject({ deckId: 'd1', deckName: 'Biology' })
+  })
+
+  it('skips a duplicate of a card already in an existing nested deck', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Biology' },
+        { id: 'd2', name: 'Cells', parent_id: 'd1' }
+      ],
+      questions: [{ deck_id: 'd2', question: 'What is ATP?' }]
+    }
+    const p = plan('deck,question,answer\nBiology::Cells,What is ATP?,Energy\nCells,What is ATP?,Energy\n', {}, existing)
+    expect(p.skipped.duplicate).toBe(1)
+    expect(p.cards[0]).toMatchObject({ deckName: 'Cells', newDeck: { parentId: null, names: ['Cells'] } })
   })
 
   it('sends rows without a deck to the fallback deck', () => {

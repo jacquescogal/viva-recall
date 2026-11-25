@@ -5,7 +5,7 @@ import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
-import { buildPlan, deckKey, type FullPlan } from '../import/plan'
+import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, type FullPlan } from '../import/plan'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
@@ -98,12 +98,24 @@ export class CardService {
     this.repo.tx(() => {
       const plan = this.planImport(parsed, options)
       if (plan.needsFallback) throw new Error('Choose a deck for rows without one')
+      // New levels by their parent and path key, so each is created once, nested under the level above.
       const newDecks = new Map<string, string>()
       for (const c of plan.cards) {
-        let deckId = c.deckId ?? newDecks.get(deckKey(c.deckName))
+        let deckId = c.deckId
         if (!deckId) {
-          deckId = this.repo.createDeck(c.deckName).id
-          newDecks.set(deckKey(c.deckName), deckId)
+          if (!c.newDeck) throw new Error('Choose a deck for rows without one')
+          let parentId = c.newDeck.parentId
+          let key = parentId ?? ''
+          for (const name of c.newDeck.names) {
+            key += `\u0000${deckKey(name)}`
+            let levelId = newDecks.get(key)
+            if (!levelId) {
+              levelId = this.repo.createDeck(name, parentId).id
+              newDecks.set(key, levelId)
+            }
+            parentId = levelId
+          }
+          deckId = parentId!
         }
         if (c.mcq) {
           const card = this.repo.createMcqCard(deckId, c.question, c.mcq)
@@ -124,9 +136,9 @@ export class CardService {
     return { imported: created.length, deckIds: [...deckIds] }
   }
 
-  /** CSV of the given cards, in the given order; ids of deleted cards are ignored. */
+  /** CSV of the given cards, in the given order, with each deck as its `::` path; ids of deleted cards are ignored. */
   exportCsv(cardIds: string[]): { csv: string; count: number } {
-    const deckNames = new Map(this.repo.listDecks({ includeArchived: true }).map((d) => [d.id, d.name]))
+    const deckNames = deckPathMap(this.repo.listDecks({ includeArchived: true }), ANKI_PATH_SEP)
     const cards = cardIds.flatMap((id) => {
       const c = this.repo.getCard(id)
       if (!c) return []
