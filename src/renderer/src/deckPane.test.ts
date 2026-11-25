@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { subdeckDeleteNote } from '@shared/deckTree'
-import { shortPath } from '@shared/deckTree'
+import { shortPath, subdeckDeleteNote } from '@shared/deckTree'
 import type { Card, Deck } from '@shared/types'
 import { navRows, subtreeCounts } from './deckNav'
 import { EMPTY_FILTERS, filterCards, visibleCards, type LibraryFilters } from './libraryFilter'
