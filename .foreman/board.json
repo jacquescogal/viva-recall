@@ -2604,21 +2604,28 @@
         "Given exam:finish fails at countdown zero, when the error shows, then a retry action finishes the exam and shows results",
         "Given exam.ts, when it checks an MCQ answer, then it uses a helper exported from domain/mcq.ts (no duplicated norm)"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-004",
       "change": "t020-exam-polish",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-020",
       "branch": "foreman/T-020",
-      "head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
-      "base_synced_at": "4f4a7a22d6854ed835618f0c06f04732baff2eeb",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "6acef3e3536f02c599f3c0e5069df40d2f7de191",
+      "base_synced_at": "a5a70ae81606b761216be37a8d5aec7d5a6a2f6c",
+      "merge_commit": "f98a9516e26549f79b52894f37cbf9002e559196",
+      "approved": true,
+      "approved_head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-020-r1.md",
+          "verdict": "APPROVED",
+          "head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
+          "at": "2026-11-25T02:11Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -2665,6 +2672,26 @@
           "at": "2026-11-25T02:10Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }
