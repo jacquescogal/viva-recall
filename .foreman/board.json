@@ -3239,18 +3239,18 @@
         "Given the user picked Dark, when the app restarts, then it opens in dark with no light flash",
         "Given the control at the sidebar bottom, then it shows the current choice and is keyboard-accessible"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-005",
       "change": "t028-theme-toggle",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-028",
       "branch": "foreman/T-028",
-      "head": null,
+      "head": "aa6fac0423ee5b60070d18d6f73290e6091098dd",
       "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3270,6 +3270,16 @@
           "at": "2026-11-25T12:09Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:14Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:14Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
