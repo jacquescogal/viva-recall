@@ -1556,18 +1556,18 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-003",
       "change": "t012-exam-service",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
       "branch": "foreman/T-012",
-      "head": "aa30a8f0b1167d2e4fbf35ff5fb709b923f449a9",
-      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
+      "head": "da0fbe149939900f6694f593db2afa6817cca5e3",
+      "base_synced_at": "ab409b36aae8c1f735ad7728d43ece04e647c531",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1597,6 +1597,26 @@
           "at": "2026-11-25T01:44Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:46Z",
+          "from": "reverifying",
+          "to": "applying"
         }
       ]
     },
