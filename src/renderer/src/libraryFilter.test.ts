@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deckPaths } from '@shared/deckTree'
 import type { Card, Deck } from '@shared/types'
-import { EMPTY_FILTERS, filterCards, filterDecks, visibleCards } from './libraryFilter'
+import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
 
 const card = (id: string, deck_id: string, question: string, answer: string, status: Card['status'] = 'ready'): Card =>
   ({ id, deck_id, question, answer, status, status_reason: null, manual_marking: false, active_check_set_id: null, created_at: '', updated_at: '' }) as Card
@@ -71,9 +71,5 @@ describe('Show archived', () => {
   it('on: every card is listed', () => expect(ids(filterCards(cs, { ...EMPTY_FILTERS, showArchived: true }, decks))).toEqual(['p1', 'm1', 'c1', 'b1']))
   it('on, with Physics selected: its own and its subdeck’s cards', () =>
     expect(ids(filterCards(cs, { ...EMPTY_FILTERS, showArchived: true, deckIds: ['phys'] }, decks))).toEqual(['p1', 'm1']))
-  it('the deck filter offers archived decks only when on', () => {
-    expect(filterDecks(decks, false).map((d) => d.id)).toEqual(['chem', 'bio'])
-    expect(filterDecks(decks, true)).toHaveLength(4)
-  })
   it('visibleCards ignores decks without states', () => expect(ids(visibleCards(cs, [], false))).toEqual(['p1', 'm1', 'c1', 'b1']))
 })

@@ -109,4 +109,14 @@ describe('subdeckDeleteNote', () => {
       'With “Move”, its 1 subdeck moves up a level (into “Space / Solar System”); with “Delete”, it is deleted with all its cards.'
     )
   })
+
+  it('says how many of the subdecks are archived, when any are', () => {
+    expect(subdeckDeleteNote(3, null, 2)).toBe(
+      'With “Move”, its 3 subdecks, including 2 archived subdecks, move up a level (to the top level); with “Delete”, they are deleted with all their cards.'
+    )
+    expect(subdeckDeleteNote(1, null, 1)).toBe(
+      'With “Move”, its 1 subdeck, including 1 archived subdeck, moves up a level (to the top level); with “Delete”, it is deleted with all its cards.'
+    )
+    expect(subdeckDeleteNote(2, null, 0)).not.toContain('archived')
+  })
 })

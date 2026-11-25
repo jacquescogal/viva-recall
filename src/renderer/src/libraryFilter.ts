@@ -17,11 +17,6 @@ export function visibleCards(cards: Card[], decks: Deck[], showArchived: boolean
   return archived.size ? cards.filter((c) => !archived.has(c.deck_id)) : cards
 }
 
-/** The decks the Library's deck filter offers: effectively archived ones only with `showArchived`. */
-export function filterDecks(decks: Deck[], showArchived: boolean): Deck[] {
-  return showArchived ? decks : decks.filter((d) => d.effective_state !== 'archived')
-}
-
 /**
  * Applies the Library filters: archived decks' cards only with `showArchived`, any selected deck or one of its
  * subdecks (none = all), every search term in question or answer, attention only. `decks` is the full deck
