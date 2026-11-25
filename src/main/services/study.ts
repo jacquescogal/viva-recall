@@ -42,7 +42,7 @@ export class StudyService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     if (card.status !== 'ready') throw new Error('card is not ready for study')
-    if (this.repo.getDeck(card.deck_id)?.effective_state === 'archived') throw new Error('this card’s deck is archived')
+    this.assertStudyable(card.deck_id)
     if (card.kind === 'mcq') return this.submitChoice(card.id, card.mcq!, answer, thinkMs)
     if (card.manual_marking) return { kind: 'manual', answerKey: card.answer }
     try {
@@ -78,12 +78,25 @@ export class StudyService {
     return { kind: 'choice', mark, verdict: m.verdict, log, chosen: mcq.options[m.chosen], correct: mcq.options[m.correct] }
   }
 
+  /** Cards in an effectively archived deck can't be rated in any way (their deck may be archived mid-session). */
+  private assertStudyable(deckId: string): void {
+    if (this.repo.getDeck(deckId)?.effective_state === 'archived') throw new Error('this card’s deck is archived')
+  }
+  private assertCardStudyable(cardId: string): void {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    this.assertStudyable(card.deck_id)
+  }
+
   /** One-tap Easy after a correct verdict: replaces the Good rating. */
   upgradeEasy(logId: string): ReviewLogRow {
+    const log = this.repo.getReviewLog(logId)
+    if (log) this.assertCardStudyable(log.card_id)
     return this.scheduler.override(logId, 4, 'auto')
   }
 
   manualRate(cardId: string, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
+    this.assertCardStudyable(cardId)
     return this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs)
   }
 
@@ -92,6 +105,7 @@ export class StudyService {
    * answer's duration (time spent choosing the rating is not counted); otherwise `thinkMs` is used.
    */
   selfRate(cardId: string, markId: string | null, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
+    this.assertCardStudyable(cardId)
     let answerMs = thinkMs
     if (markId) {
       const existing = this.repo.findReviewLogByMark(markId)

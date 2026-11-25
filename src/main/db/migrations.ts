@@ -302,7 +302,43 @@ ALTER TABLE decks ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state I
 `
   },
   {
-    // Ids 8–9 are reserved for other features; the runner applies by id, so the gap is fine.
+    id: 8,
+    name: 'exams',
+    // Exam answers never go into marks/review_log. Each question snapshots its card so results outlive edits and
+    // deletion: card_id and check_set_id deliberately have no foreign keys. decks_json is [{id, name}] as selected.
+    sql: `
+CREATE TABLE exam_sessions (
+  id TEXT PRIMARY KEY,
+  decks_json TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  time_limit_ms INTEGER,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  score INTEGER
+);
+CREATE INDEX exam_sessions_started ON exam_sessions(started_at);
+
+CREATE TABLE exam_answers (
+  exam_id TEXT NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('free','mcq')),
+  question TEXT NOT NULL,
+  answer_key TEXT NOT NULL,
+  check_set_id TEXT,
+  mcq_json TEXT,
+  choices_json TEXT,
+  answer TEXT,
+  verdict TEXT CHECK (verdict IN ('correct','wrong','unsure')),
+  reason TEXT,
+  answer_ms INTEGER,
+  answered_at TEXT,
+  PRIMARY KEY (exam_id, position)
+);
+`
+  },
+  {
+    // Id 8 is exams; 9 is reserved for another feature. The runner applies by id, so gaps and order are fine.
     id: 10,
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.

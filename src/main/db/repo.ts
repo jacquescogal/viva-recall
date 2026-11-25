@@ -8,12 +8,14 @@ import type {
   BankSource,
   CalibrationReport,
   Card,
+  CardKind,
   CardStatus,
   ChatMessage,
   CheckResult,
   CheckSetRow,
   Deck,
   DeckState,
+  ExamDeck,
   FixType,
   Grade,
   MarkerKind,
@@ -60,16 +62,51 @@ const EFFECTIVE_CTE = `
     SELECT d.id, coalesce((SELECT max(w.rank) FROM eff_walk w WHERE w.id = d.id), ${rank('d.state')}) FROM decks d
   )`
 
+/** One exam question as stored when the exam starts (a snapshot of the card). */
+export interface ExamQuestionInput {
+  card_id: string
+  kind: CardKind
+  question: string
+  /** Free text: the card's answer; multiple choice: the correct option's text. */
+  answer_key: string
+  /** Free text only: the check set active at the start, which marks the answer. */
+  check_set_id: string | null
+  mcq: McqOptions | null
+  /** Multiple choice only: the display order for this exam. */
+  choices: string[] | null
+}
+
+export interface ExamSessionRow {
+  id: string
+  decks: ExamDeck[]
+  size: number
+  time_limit_ms: number | null
+  started_at: string
+  finished_at: string | null
+  score: number | null
+}
+
+export interface ExamAnswerRow extends ExamQuestionInput {
+  exam_id: string
+  position: number
+  answer: string | null
+  verdict: Verdict | null
+  reason: string | null
+  answer_ms: number | null
+  answered_at: string | null
+}
+
 /** `to` is required for `move` only when the deck has cards of its own. */
 export type DeckDeleteMode = { mode: 'move'; to?: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
-  /** `parent` is the parent deck's path, or undefined for a top-level clash. */
+  /** `parent` is the parent deck's path, or undefined for a top-level clash; `archived` when the existing deck is effectively archived (so hidden from most lists). */
   constructor(
     readonly existing: string,
-    readonly parent?: string
+    readonly parent?: string,
+    readonly archived = false
   ) {
-    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}`)
+    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}${archived ? ' (archived)' : ''}`)
   }
 }
 
@@ -87,9 +124,9 @@ export class Repo {
     const n = name.trim()
     if (!n) throw new Error('Deck name can’t be blank')
     const clash = this.db
-      .prepare("SELECT name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
-      .get(parentId ?? '', n, exceptId ?? null) as { name: string } | undefined
-    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId))
+      .prepare("SELECT id, name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
+      .get(parentId ?? '', n, exceptId ?? null) as { id: string; name: string } | undefined
+    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId), this.getDeck(clash.id)?.effective_state === 'archived')
     return n
   }
   private parentLabel(parentId: string | null): string | undefined {
@@ -323,11 +360,16 @@ export class Repo {
     const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
     return r ? this.card(r) : undefined
   }
-  /** A deck's cards, or with no deck every card outside effectively archived decks; newest first. */
-  listCards(deckId?: string): Card[] {
+  /**
+   * A deck's cards, or with no deck every card outside effectively archived decks (every card at all with
+   * `includeArchived`); newest first.
+   */
+  listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
       ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
-      : this.db
+      : opts.includeArchived
+        ? this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+        : this.db
           .prepare(
             `WITH RECURSIVE ${EFFECTIVE_CTE}
              SELECT c.* FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
@@ -825,6 +867,98 @@ export class Repo {
   }
   closeRepairSession(sessionId: string, action: RepairAction): void {
     this.db.prepare('UPDATE repair_sessions SET applied_action = ?, closed_at = ? WHERE id = ?').run(action, now(), sessionId)
+  }
+
+  // ---------- exams ----------
+  /**
+   * Cards an exam may ask, due or not: ready, and either multiple choice or free text that is marked
+   * automatically and has an active check set.
+   */
+  examCandidates(deckIds: string[]): Card[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    return this.db
+      .prepare(
+        `SELECT * FROM cards WHERE status = 'ready' AND deck_id IN (${placeholders})
+           AND (kind = 'mcq' OR (manual_marking = 0 AND active_check_set_id IS NOT NULL))
+         ORDER BY created_at, id`
+      )
+      .all(...deckIds)
+      .map((r) => this.card(r))
+  }
+  createExam(input: { decks: ExamDeck[]; time_limit_ms: number | null; started_at: string; questions: ExamQuestionInput[] }): string {
+    const examId = id()
+    this.tx(() => {
+      this.db
+        .prepare('INSERT INTO exam_sessions (id, decks_json, size, time_limit_ms, started_at) VALUES (?, ?, ?, ?, ?)')
+        .run(examId, JSON.stringify(input.decks), input.questions.length, input.time_limit_ms, input.started_at)
+      const ins = this.db.prepare(
+        `INSERT INTO exam_answers (exam_id, position, card_id, kind, question, answer_key, check_set_id, mcq_json, choices_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      input.questions.forEach((q, i) =>
+        ins.run(
+          examId,
+          i,
+          q.card_id,
+          q.kind,
+          q.question,
+          q.answer_key,
+          q.check_set_id,
+          q.mcq ? JSON.stringify(q.mcq) : null,
+          q.choices ? JSON.stringify(q.choices) : null
+        )
+      )
+    })
+    return examId
+  }
+  private examSession({ decks_json, ...r }: any): ExamSessionRow {
+    return { ...r, decks: JSON.parse(decks_json) }
+  }
+  getExamSession(examId: string): ExamSessionRow | undefined {
+    const r = this.db.prepare('SELECT * FROM exam_sessions WHERE id = ?').get(examId)
+    return r ? this.examSession(r) : undefined
+  }
+  /** Newest first. */
+  listExamSessions(): ExamSessionRow[] {
+    return this.db
+      .prepare('SELECT * FROM exam_sessions ORDER BY started_at DESC, rowid DESC')
+      .all()
+      .map((r) => this.examSession(r))
+  }
+  examAnswers(examId: string): ExamAnswerRow[] {
+    return this.db
+      .prepare('SELECT * FROM exam_answers WHERE exam_id = ? ORDER BY position')
+      .all(examId)
+      .map(({ mcq_json, choices_json, ...r }: any) => ({ ...r, mcq: mcq_json ? JSON.parse(mcq_json) : null, choices: choices_json ? JSON.parse(choices_json) : null }))
+  }
+  /**
+   * Stores an answer only if the question is unanswered and the exam is still running; false otherwise
+   * (so a double submit or a finish during marking can't overwrite anything).
+   */
+  recordExamAnswer(
+    examId: string,
+    position: number,
+    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
+  ): boolean {
+    const res = this.db
+      .prepare(
+        `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
+         WHERE exam_id = ? AND position = ? AND answered_at IS NULL
+           AND (SELECT finished_at FROM exam_sessions WHERE id = ?) IS NULL`
+      )
+      .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position, examId)
+    return res.changes === 1
+  }
+  /** Marks unanswered questions wrong and scores the exam (correct answers). No-op when already finished. */
+  finishExam(examId: string, finishedAt: string, unansweredReason: string): void {
+    this.tx(() => {
+      const s = this.getExamSession(examId)
+      if (!s || s.finished_at) return
+      this.db.prepare("UPDATE exam_answers SET verdict = 'wrong', reason = ? WHERE exam_id = ? AND answered_at IS NULL").run(unansweredReason, examId)
+      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
+      this.db.prepare('UPDATE exam_sessions SET finished_at = ?, score = ? WHERE id = ?').run(finishedAt, n, examId)
+    })
   }
 
   // ---------- generation jobs ----------

@@ -70,7 +70,8 @@ export const CHANNELS = {
   ]),
   'decks:stats': z.tuple([]),
 
-  'cards:list': z.tuple([id.optional()]),
+  // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
+  'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
   'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
@@ -109,6 +110,14 @@ export const CHANNELS = {
   'study:stats': z.tuple([z.array(id), tz]),
   'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz]),
   'study:dueNext': z.tuple([z.array(id), tz]),
+
+  // Deck ids (empty = every active deck), number of questions, then an overall time limit in ms or null.
+  'exam:start': z.tuple([z.array(id), z.number().int().min(1).max(1000), z.number().int().min(1000).max(24 * 3_600_000).nullable()]),
+  // Exam id, 0-based question position, the answer (option text for multiple choice), thinkMs.
+  'exam:answer': z.tuple([id, z.number().int().min(0), z.string(), ms]),
+  'exam:finish': z.tuple([id]),
+  'exam:list': z.tuple([]),
+  'exam:get': z.tuple([id]),
 
   'history:marks': z.tuple([id]),
   'history:appeals': z.tuple([id]),
