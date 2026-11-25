@@ -2516,18 +2516,18 @@
         "Given a deck with 2 archived subdecks, when its delete dialog opens, then it says the subdeck count includes 2 archived subdecks",
         "Given migration 9, when it merges a flat deck, then only cards.deck_id and decks rows change (no generic table discovery), and the migration list and comments describe ids 8, 9 and 10 correctly"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-004",
       "change": "t019-deck-delete-hardening",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-019",
       "branch": "foreman/T-019",
-      "head": "d3022f770b94ed5c4a6f3325b41c0088e0b0d489",
-      "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
+      "head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
+      "base_synced_at": "a2753cec4811b40dc181db6925783f5fe705b24d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2557,6 +2557,26 @@
           "at": "2026-11-25T02:10Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -2584,18 +2604,18 @@
         "Given exam:finish fails at countdown zero, when the error shows, then a retry action finishes the exam and shows results",
         "Given exam.ts, when it checks an MCQ answer, then it uses a helper exported from domain/mcq.ts (no duplicated norm)"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-004",
       "change": "t020-exam-polish",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-020",
       "branch": "foreman/T-020",
-      "head": "55fc1bd2f66eb60432870bbfb6767628f6c7292b",
-      "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
+      "head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
+      "base_synced_at": "4f4a7a22d6854ed835618f0c06f04732baff2eeb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2625,6 +2645,26 @@
           "at": "2026-11-25T02:09Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     }
