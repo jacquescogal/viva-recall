@@ -1,0 +1,4160 @@
+{
+  "version": 1,
+  "counters": {
+    "R": 14,
+    "T": 31,
+    "S": 6
+  },
+  "sprint": null,
+  "sprints": [
+    {
+      "id": "S-001",
+      "status": "done",
+      "goal": "Deck hierarchy, MCQ and move/duplicate foundations, plus a seeded Solar System starter deck",
+      "tasks": [
+        "T-001",
+        "T-006",
+        "T-010",
+        "T-016",
+        "T-004",
+        "T-017"
+      ],
+      "created": "2026-11-24T13:04Z",
+      "approved": "2026-11-24T13:04Z",
+      "started": "2026-11-24T13:04Z",
+      "closed": "2026-11-24T13:35Z",
+      "summary": {
+        "done": [
+          "T-001",
+          "T-006",
+          "T-010",
+          "T-016",
+          "T-004",
+          "T-017"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-002",
+      "status": "done",
+      "goal": "Make S-001's foundations usable: subdeck study and deletion, MCQ authoring and study, move/duplicate UI, deck states; specs pass strict validation",
+      "tasks": [
+        "T-018",
+        "T-002",
+        "T-003",
+        "T-007",
+        "T-008",
+        "T-011",
+        "T-014"
+      ],
+      "created": "2026-11-24T13:36Z",
+      "approved": "2026-11-24T13:37Z",
+      "started": "2026-11-24T13:37Z",
+      "closed": "2026-11-25T01:37Z",
+      "summary": {
+        "done": [
+          "T-018",
+          "T-002",
+          "T-003",
+          "T-007",
+          "T-008",
+          "T-011",
+          "T-014"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-003",
+      "status": "done",
+      "goal": "Deck-state controls (with archived-subdeck safety), exam mode, Anki :: nested import/export, MCQ CSV",
+      "tasks": [
+        "T-015",
+        "T-012",
+        "T-005",
+        "T-009",
+        "T-013"
+      ],
+      "created": "2026-11-25T01:37Z",
+      "approved": "2026-11-25T01:37Z",
+      "started": "2026-11-25T01:37Z",
+      "closed": "2026-11-25T02:06Z",
+      "summary": {
+        "done": [
+          "T-015",
+          "T-012",
+          "T-005",
+          "T-009",
+          "T-013"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-004",
+      "status": "done",
+      "goal": "Review follow-ups: deck deletion regression guards, migration 9 tidy-up, exam screen polish",
+      "tasks": [
+        "T-019",
+        "T-020"
+      ],
+      "created": "2026-11-25T02:06Z",
+      "approved": "2026-11-25T02:06Z",
+      "started": "2026-11-25T02:06Z",
+      "closed": "2026-11-25T02:12Z",
+      "summary": {
+        "done": [
+          "T-019",
+          "T-020"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-005",
+      "status": "done",
+      "goal": "Short deck paths, deck navigation panel with in-pane management, MCQ option generation, theme toggle",
+      "tasks": [
+        "T-021",
+        "T-022",
+        "T-026",
+        "T-028",
+        "T-027",
+        "T-024"
+      ],
+      "created": "2026-11-25T12:09Z",
+      "approved": "2026-11-25T12:09Z",
+      "started": "2026-11-25T12:09Z",
+      "closed": "2026-11-25T15:52Z",
+      "summary": {
+        "done": [
+          "T-021",
+          "T-022",
+          "T-026",
+          "T-028",
+          "T-027",
+          "T-024"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-006",
+      "status": "done",
+      "goal": "Finish the Library redesign (breadcrumb + pane sections, deck search) and MCQ generation error handoff",
+      "tasks": [
+        "T-023",
+        "T-025",
+        "T-029"
+      ],
+      "created": "2026-11-25T16:44Z",
+      "approved": "2026-11-25T16:44Z",
+      "started": "2026-11-25T16:44Z",
+      "closed": "2026-11-25T17:07Z",
+      "summary": {
+        "done": [
+          "T-023",
+          "T-025",
+          "T-029"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R-001",
+      "title": "Nested decks",
+      "detail": "Users can put decks inside other decks to any depth (e.g. Solar System > Planets). Deck names are unique among siblings only, and pickers show the full path. Selecting a parent for study, stats, the Library or export includes all its subdecks. Anki 'A::B' deck paths map to nested decks on import and export, and existing flat 'A::B' decks are converted. Non-goal: per-subdeck study settings.",
+      "source": "human, 2026-11-24",
+      "priority": 1,
+      "tasks": [
+        "T-001",
+        "T-002",
+        "T-003",
+        "T-004",
+        "T-005"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-002",
+      "title": "Multiple-choice questions",
+      "detail": "Users can write multiple-choice cards with a question and 2 to 8 options, exactly one of them correct. Options are shuffled each time the card is shown. They are marked deterministically, with no LLM marker and no check generation, and scheduled with FSRS (correct = Good with optional Easy, wrong = Again). MCQ cards are included in CSV export and import through an options column. Non-goals: disputing MCQ marks, generated distractors, multiple correct options.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-006",
+        "T-007",
+        "T-008",
+        "T-009"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-003",
+      "title": "Move and duplicate cards",
+      "detail": "Users can move one or many cards to another deck, keeping all their history, and duplicate a card into any deck. A duplicate copies the active check set and regression bank and gets a fresh schedule with no marks or log. This saves rewriting cards that belong in several decks or need variants. Non-goal: linked or shared cards.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-010",
+        "T-011"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-004",
+      "title": "Exam mode",
+      "detail": "Users can sit a practice exam over chosen decks: a random N cards from the ready cards whether due or not, with an optional overall time limit, answered in a row with no verdicts until the end. Answers are marked by the configured marker (MCQ cards by the deterministic rule) and never touch FSRS state or the review log. Results (score and per-question answer, verdict and reason) are saved and can be reviewed later. Non-goals: appeals from exam results, exam data in study-stats.",
+      "source": "human, 2026-11-24",
+      "priority": 3,
+      "tasks": [
+        "T-012",
+        "T-013"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-005",
+      "title": "Active, inactive and archived decks",
+      "detail": "Users can mark a deck active (the default), inactive or archived. Inactive decks are left out of 'all decks' study, due counts and stats but can be chosen explicitly. Archived decks are hidden from pickers and the Library unless 'Show archived' is on, can't be studied, and keep all their history. A subdeck's effective state is the strictest of its own and its ancestors'. Non-goal: automatic archiving.",
+      "source": "human, 2026-11-24",
+      "priority": 3,
+      "tasks": [
+        "T-014",
+        "T-015"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-006",
+      "title": "Solar System starter deck, seeded on first run",
+      "detail": "Every user gets a ready-to-study Solar System deck tree (Solar System > Planets / Moons / Sun & Small Bodies, about 30 free-text cards), created once automatically. It is marked by the normal marker, using check sets and test answers shipped with the app, so no generation calls are made. A live Jev test proves each card's expected answer and test answers get their expected verdicts at 0.7 / 0.3. If the user deletes the deck it is not recreated. Non-goals: a template gallery, user-made templates, MCQ cards in the template.",
+      "source": "human, 2026-11-24",
+      "priority": 2,
+      "tasks": [
+        "T-016",
+        "T-017"
+      ],
+      "created": "2026-11-24T13:01Z"
+    },
+    {
+      "id": "R-007",
+      "title": "Specs pass strict validation",
+      "detail": "Every spec in openspec/specs passes openspec validate --specs --strict, so future changes aren't blocked by pre-existing long-requirement warnings. Meaning-preserving restructuring only; no behaviour change.",
+      "source": "human, 2026-11-24",
+      "priority": 1,
+      "tasks": [
+        "T-018"
+      ],
+      "created": "2026-11-24T13:36Z"
+    },
+    {
+      "id": "R-008",
+      "title": "Review follow-ups from S-003",
+      "detail": "Non-blocking reviewer findings from T-015, T-005 and T-013 worth fixing: regression guards for deck deletion counts, migration 9 tidy-up, and exam screen polish. No new features.",
+      "source": "orchestrator from reviews, 2026-11-25",
+      "priority": 3,
+      "tasks": [
+        "T-019",
+        "T-020"
+      ],
+      "created": "2026-11-25T02:02Z"
+    },
+    {
+      "id": "R-009",
+      "title": "Show long deck paths as their last 3 levels",
+      "detail": "Nesting depth stays unlimited, but a deck path deeper than 3 levels is displayed as its last 3 levels with a leading ellipsis ('\u2026 / B / C / D') wherever a path is shown: deck picker button, chips and search rows, Library deck column, card page, forecast rows, Manage decks, breadcrumbs and flash messages. The full path stays available as a tooltip (not in flash messages), and search keeps matching the full path. Paths of 3 or fewer levels are unchanged. Non-goal: limiting nesting depth.",
+      "source": "human, 2026-11-25",
+      "priority": 1,
+      "tasks": [
+        "T-021"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-010",
+      "title": "Three-column Library with a deck navigation panel",
+      "detail": "The Library becomes three columns: the app's main sidebar, a deck navigation panel (All decks root + deck tree with expand/collapse + deck-name search), and a content pane for the selected deck. The pane shows a truncated breadcrumb, then Subdecks, In this deck (cards directly in the deck) and In subdecks (cards in descendant decks). Deck management (rename, new subdeck, move, state, delete, import into this deck) moves into the pane, replacing the separate Manage decks panel. The panel's selection replaces the toolbar multi-deck filter. Card search, attention filter, Show archived, selection, bulk move and export keep working in the pane. Non-goals: drag-and-drop, resizable columns, card-text search in the nav panel.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-022",
+        "T-023",
+        "T-024",
+        "T-025"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-011",
+      "title": "Generate multiple-choice options",
+      "detail": "When writing or editing a multiple-choice card, the user gives a question and optionally the answer; the generator LLM fills the empty option slots \u2014 generating the answer too if it is missing. The answer is always the top option while authoring (options are shuffled at study). The editor starts with N option rows (N is a setting, 2-4, default 2); 'Add option' adds rows up to 4; at least 2 filled options are needed to submit. Generation can fail with a readable error (e.g. a question too unclear to answer or produce alternatives for); resolving it through the existing repair chat is a later task. Suggestions only fill the draft; nothing is saved until submit. This reverses R-002's 'no generated distractors' non-goal. Non-goals: generating the question; generating options during CSV import.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-026",
+        "T-027"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-012",
+      "title": "Theme toggle",
+      "detail": "Users can choose Light, Dark or System theme from a control at the bottom of the main app sidebar. System (the default) follows the OS colour scheme, as today. The choice is remembered across restarts and applies immediately. Non-goal: custom themes.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-028"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-013",
+      "title": "MCQ generation follow-up",
+      "detail": "When MCQ option generation fails because a question is unclear, offer to resolve it through the existing repair chat (Fix with assistant) instead of leaving the user stuck.",
+      "source": "human, 2026-11-25",
+      "priority": 3,
+      "tasks": [
+        "T-029"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-014",
+      "title": "Review follow-ups from S-005/S-006",
+      "detail": "Non-blocking reviewer findings worth fixing from T-028, T-029 and T-023. No new features.",
+      "source": "orchestrator from reviews, 2026-11-25",
+      "priority": 3,
+      "tasks": [
+        "T-030",
+        "T-031"
+      ],
+      "created": "2026-11-25T17:07Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-001",
+      "requirement": "R-001",
+      "title": "Deck hierarchy: parent, per-parent unique names, move, roll-up counts",
+      "description": "First split the long 'Delete a deck' and 'Searchable deck picker' requirements in openspec/specs/deck-management so the spec passes strict validation. Migration 5 adds decks.parent_id (nullable, references decks) and replaces decks_name_unique with a unique index on (coalesce(parent_id,''), lower(trim(name))). The repo and IPC can create a deck with a parent and move a deck (rejecting cycles and self-parenting). Add a descendants(deckIds) helper, a deckPath(deckId) that renders 'A / B', and deckStats counts that include subdecks. The name-clash message names the parent.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "openspec/specs/deck-management/spec.md"
+      ],
+      "acceptance": [
+        "Given 'Planets' exists under 'Solar System', when the user creates 'Planets' under 'Exoplanets', then it succeeds; when the user creates ' planets ' under 'Solar System', then it fails with 'A deck named \u201cPlanets\u201d already exists in Solar System'",
+        "Given decks A and B, when B is moved under A, then B.parent_id = A, deckPath(B) = 'A / B', and deckStats(A) includes B's cards and due counts",
+        "Given A > B > C, when the user tries to move A under C, then the move fails with a readable 'can't move a deck inside itself' error and nothing changes",
+        "Given a database at migration 4, when the app upgrades, then every deck is top-level with its name and cards unchanged",
+        "Given the change, when `openspec validate --strict` runs on it and on deck-management, then both pass"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t001-deck-hierarchy",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-001",
+      "branch": "foreman/T-001",
+      "head": "d6ae9d575a6bd113ac4e89da3244f844ba0feada",
+      "base_synced_at": "b310230ea11e0b93c0e5bce73502823acf4f9379",
+      "merge_commit": "8d55afcd2f04884d989b03b26da2b18d8fba0653",
+      "approved": true,
+      "approved_head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-001-r1.md",
+          "verdict": "APPROVED",
+          "head": "2e3ed1cd33dbf0e158e168ffb9e1bc7ad62c287a",
+          "at": "2026-11-24T13:15Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:13Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-002",
+      "requirement": "R-001",
+      "title": "Deleting a deck that has subdecks",
+      "description": "Extend deleteDeck: a deck with subdecks keeps the existing Move cards / Delete cards choice for its own cards. With Move, its direct subdecks move up to the deleted deck's parent (renamed '(2)' on a sibling name clash). With Delete, the whole subtree and all its cards are deleted after the user types the deck name. Everything happens in one transaction. Update the delete dialog to say how many subdecks are affected. [From T-017 review: switch seed.test.ts's deletion test to the real deck-deletion service; the seeded Solar System root has subdecks, so until this lands users can't delete it in one step.]",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/renderer/src/screens/Library.tsx"
+      ],
+      "acceptance": [
+        "Given A > B where A has cards, when A is deleted with 'Move cards' to D, then A's cards are in D, B is top-level with its cards untouched, and A is gone",
+        "Given A > B > C with cards in each, when A is deleted with 'Delete cards' and the typed name matches, then A, B, C and all their cards are removed",
+        "Given A > B and a top-level deck named B, when A is deleted with 'Move cards', then the moved subdeck becomes 'B (2)'",
+        "Given the delete dialog for a deck with 2 subdecks, when it opens, then it says those 2 subdecks will move up a level or be deleted, depending on the choice"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t002-delete-deck-subtree",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-002",
+      "branch": "foreman/T-002",
+      "head": "630fcdff6c51260e81b4663d15b01200f79e2a14",
+      "base_synced_at": "2427cd6df581e6b7b0b06bdc9f822bd4405edfb2",
+      "merge_commit": "5621c014983e865b67a39eec058adf4bf6c29c92",
+      "approved": true,
+      "approved_head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-002-r1.md",
+          "verdict": "APPROVED",
+          "head": "a2b870570d2ffb0304a8be6281fbd2aea0ee8b7d",
+          "at": "2026-11-24T13:47Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-003",
+      "requirement": "R-001",
+      "title": "Selecting a parent deck includes its subdecks in study, stats, Library and export",
+      "description": "Wherever deck ids are selected (due queue, study ahead, stats, forecast, dueNext, Library filter, export of shown cards), expand them with descendants() before querying.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "review-scheduling",
+        "study-stats",
+        "library"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts"
+      ],
+      "acceptance": [
+        "Given A > B with 3 due cards in B and 2 in A, when the user studies with only A selected, then all 5 cards are queued in due order",
+        "Given A > B, when the Library is filtered to A, then cards from A and B are listed and each row shows its deck's full path",
+        "Given A > B, when stats are shown for A, then counted reviews, retention and the forecast include B's cards"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t003-parent-includes-subdecks",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-003",
+      "branch": "foreman/T-003",
+      "head": "34f1f25cf35ab975024c1fd18e0489ac3174d7a2",
+      "base_synced_at": "e3eb9cfdf2e1d4fe97025633e2d77fea239ade99",
+      "merge_commit": "52db3add20a9206aa5a65063c1b24e25f03351d2",
+      "approved": true,
+      "approved_head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-003-r1.md",
+          "verdict": "APPROVED",
+          "head": "58684020841a313a8dc790c9c18fe1462e5c65c5",
+          "at": "2026-11-24T13:54Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:52Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-004",
+      "requirement": "R-001",
+      "title": "Deck tree in the deck picker and Manage decks panel",
+      "description": "The deck picker shows an indented tree, labels chosen decks and chips with the full path, and matches search on the full path. Manage decks shows the tree with roll-up counts and adds 'New subdeck' and 'Move to\u2026' (including Top level). The picker's 'Create deck' creates a top-level deck.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given A > B, when any deck picker opens, then B is indented under A, and searching 'a / b' or 'b' finds it shown as 'A / B'",
+        "Given Manage decks, when the user picks 'Move to\u2026' > 'Top level' on B, then B appears at the root",
+        "Given Manage decks, when the user adds subdeck 'C' under A, then C appears under A with 0 cards",
+        "Given keyboard-only use, when the user arrows through the tree and presses Enter, then the highlighted deck is chosen"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t004-deck-tree-ui",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-004",
+      "branch": "foreman/T-004",
+      "head": "138587010ebb15e5f7654562eccd7204aea3b5ec",
+      "base_synced_at": "2971ef03dbdd2e1a0b660a32be2f4293683c7670",
+      "merge_commit": "c1e2f4eedd0daeca12474acca7c5ecb48b681027",
+      "approved": true,
+      "approved_head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-004-r1.md",
+          "verdict": "APPROVED",
+          "head": "392a17ffe3333d4ca5af5e6e5905e29f34d31f3e",
+          "at": "2026-11-24T13:26Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-005",
+      "requirement": "R-001",
+      "title": "Map Anki :: paths to nested decks on import and export, and convert existing flat decks",
+      "description": "Import resolves 'A::B' to B under A, matching each level by the per-parent name rule and creating missing levels. The preview lists the decks to be created as paths. Export writes the deck column as the '::' path. Migration 9 converts existing flat decks named 'A::B' into nested decks; if the nested deck already exists, the flat deck's cards are merged into it and the flat deck is removed. Overlaps with r2-t4 on card-import-export, plan.ts, csv.ts and cards.ts. [T-009 has merged: CSV export is now deck,question,answer,options; deck resolution (deckKey/newDecks/target in CardService.import) is shared by MCQ and free-text rows; any new export column goes after options. Also fix the 'Import and generate' scenario wording in card-import-export ('283 free-text cards').]",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "card-import-export"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/import/csv.ts",
+        "src/main/import/csv.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/main/ipc.ts"
+      ],
+      "acceptance": [
+        "Given no decks, when a row's deck is 'Biology::Cells', then the preview lists 'Biology' and 'Biology / Cells' as new decks and import creates them nested",
+        "Given 'Biology' exists, when importing 'Biology::Cells', then only 'Cells' is created, under the existing Biology",
+        "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
+        "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
+      ],
+      "state": "done",
+      "sprint": "S-003",
+      "change": "t005-anki-nested-decks",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-005",
+      "branch": "foreman/T-005",
+      "head": "4354a4499ed4d249be6197440bed90630d3e1b7c",
+      "base_synced_at": "2a0b62f22a4c5837658b3b09d5bc80f66be04f48",
+      "merge_commit": "1563b0c1fe4bff86997c42af04f33bd97849f459",
+      "approved": true,
+      "approved_head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-005-r1.md",
+          "verdict": "APPROVED",
+          "head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
+          "at": "2026-11-25T01:56Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:53Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:54Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-006",
+      "requirement": "R-002",
+      "title": "MCQ card type: data model, validation and creation service",
+      "description": "Migration 6 adds cards.kind ('free' | 'mcq', default 'free') and cards.options_json (an array of option strings plus the correct index). Validate: 2 to 8 non-blank options, unique case-insensitively, exactly one correct. MCQ cards skip the generation queue and are saved 'ready' and scheduled. Editing the options keeps the schedule. Add IPC for create and edit. Spec as a new multiple-choice-cards capability so answer-marking and grade-appeals (both fail strict validation) aren't touched.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/generation.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given a question with options [Mars, Venus, Jupiter] and Jupiter correct, when the card is created, then it is kind 'mcq', status 'ready', due immediately, and no generation job exists",
+        "Given one option, two correct options, or duplicate options, when the card is created, then it fails with a readable message and nothing is saved",
+        "Given an existing free-text card, when the app upgrades, then it has kind 'free' and behaves as before"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t006-mcq-card-type",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-006",
+      "branch": "foreman/T-006",
+      "head": "3229bd47342235521ca76116e6483539b644dfce",
+      "base_synced_at": "d7ea8440eb2cfd67f1ead7f8efdf9dd8ef4aae70",
+      "merge_commit": "0f19abed417e0575772cd874b039ed3168867551",
+      "approved": true,
+      "approved_head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+      "verify_iterations": 2,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-006-r1.md",
+          "verdict": "APPROVED",
+          "head": "e5441288b4849a1a418455d89ba19bd57941e21e",
+          "at": "2026-11-24T13:23Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:10Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:12Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-24T13:19Z",
+          "from": "resolving",
+          "to": "blocked",
+          "note": "verify limit hit; 3rd verify was a board-only base sync; human chose reset counters"
+        },
+        {
+          "at": "2026-11-24T13:19Z",
+          "from": "blocked",
+          "to": "verifying",
+          "note": "human chose: reset counters and continue"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:21Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:23Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ],
+      "blocked_from": "resolving"
+    },
+    {
+      "id": "T-007",
+      "requirement": "R-002",
+      "title": "Write and edit MCQ cards in Author and CardDetail",
+      "description": "Add a Free text / Multiple choice switch on Write cards, with an option list editor (add, remove, choose the one correct option via radio) that keeps the Enter-to-advance flow. CardDetail shows and edits the options and hides the checks, regression bank and repair panels for MCQ cards. [From T-006 review: hide the Manual marking toggle for MCQ cards; if this ships well before T-008, add AND c.kind = 'free' to the deckStats due subquery so due counts match study.]",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given Write cards in Multiple choice mode, when the user enters a question, 3 options, marks one correct and submits, then the card is created and the editor clears, keeping the mode and the deck",
+        "Given an MCQ card in CardDetail, when the user edits an option and saves, then the options update and no checks panel is shown",
+        "Given MCQ mode with no correct option chosen, when the user tries to submit, then submitting is disabled with a hint"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t007-mcq-authoring-ui",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-007",
+      "branch": "foreman/T-007",
+      "head": "7514a2df4a2638c1da438e0b7f357c2ae331278d",
+      "base_synced_at": "d6159abde1eb53d63404777c0b4e456408f736b7",
+      "merge_commit": "1ecd2cd3d0599e5a252dce52f05846803b31695e",
+      "approved": true,
+      "approved_head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-007-r1.md",
+          "verdict": "APPROVED",
+          "head": "8dfd9621a67b83e043abd08ebed23c9ab7ca561d",
+          "at": "2026-11-24T13:46Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:43Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-008",
+      "requirement": "R-002",
+      "title": "Study MCQ cards: shuffled options and deterministic marking",
+      "description": "Study shows the options in a fresh random order each time the card is shown, and the user picks with a click or number keys. On submit, the main process compares the choice with the correct option (by option, not by position), records a mark and review-log entry with source 'auto' and the answer time, and maps correct to Good (with the Easy upgrade) and wrong to Again. No marker request is made. The result shows the correct option and no Dispute action. The number keys choose an option before submitting and rate the card after; update keyboard-navigation to say so. [From T-006 review: when lifting the dueCards free-only filter, make deckStats due counts and readySchedules (forecast/maturity) agree with what study presents; consider rejecting setManual for MCQ.]",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/keys.ts",
+        "src/renderer/src/keys.test.ts"
+      ],
+      "acceptance": [
+        "Given a due MCQ card, when the user picks the correct option and submits, then the verdict is 'correct', FSRS gets Good, and no marker request is made",
+        "Given a due MCQ card, when the user picks a wrong option, then the correct option is highlighted, the rating is Again, and Dispute is not shown",
+        "Given the same MCQ card is shown twice across sessions, when it is rendered, then the options are shuffled each time and marking still uses the chosen option's identity",
+        "Given an MCQ card on screen, when the user presses 2 then Enter, then the second displayed option is submitted and the review-log entry has an answer duration"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t008-mcq-study",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-008",
+      "branch": "foreman/T-008",
+      "head": "12680bb30b6158de2729479e10aada24619d632d",
+      "base_synced_at": "99b7bc7c3238cea2ad15385c8c8224e119e41bfc",
+      "merge_commit": "b8e33d03025632a8be7470855ec9880995245ade",
+      "approved": true,
+      "approved_head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
+      "verify_iterations": 2,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-008-r1.md",
+          "verdict": "APPROVED",
+          "head": "bc1a86463749068f57a12a6f99e0d150ac66872b",
+          "at": "2026-11-24T14:08Z"
+        },
+        {
+          "path": ".foreman/reviews/T-008-r2.md",
+          "verdict": "APPROVED",
+          "head": "f36e93e50bc8db5c1a1e99166370e16f3a754c16",
+          "at": "2026-11-24T14:17Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:55Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:57Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:59Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T14:01Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T14:01Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T14:01Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:02Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-24T14:03Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:04Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-24T14:10Z",
+          "from": "resolving",
+          "to": "blocked",
+          "note": "verify limit reached after a RESOLVED merge with T-014 (330df51); tests 391 pass, typecheck clean, 15/15 strict; needs human decision to re-verify"
+        },
+        {
+          "at": "2026-11-24T14:14Z",
+          "from": "blocked",
+          "to": "verifying",
+          "note": "human chose: reset counters, re-verify and re-review after resolved T-014 merge"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:16Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:17Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ],
+      "blocked_from": "resolving"
+    },
+    {
+      "id": "T-009",
+      "requirement": "R-002",
+      "title": "Export and import MCQ cards through an options column",
+      "description": "CSV export adds an 'options' column. For MCQ cards it holds the options separated by newlines inside the quoted cell, and the answer column holds the correct option. Free-text cards leave it empty. Import gains an optional Options column in the column mapping. A row with options becomes an MCQ card ('ready', not queued), and it is invalid (counted under its reason) if the answer doesn't exactly match one option or the options fail MCQ validation. Overlaps with r1-t4 on card-import-export, csv.ts, plan.ts and cards.ts.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-006"
+      ],
+      "capabilities": [
+        "card-import-export",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/import/csv.ts",
+        "src/main/import/csv.test.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/renderer/src/screens/ImportPanel.tsx"
+      ],
+      "acceptance": [
+        "Given an MCQ card with options Mars/Venus/Jupiter and Jupiter correct, when it is exported, then the row's options cell is 'Mars\\nVenus\\nJupiter' and the answer is 'Jupiter'",
+        "Given that exported file, when it is imported into an empty database, then an MCQ card with the same options and correct option is created, 'ready', with no generation job",
+        "Given a row whose answer matches none of its options, when it is previewed, then it is counted as invalid with its row number",
+        "Given a file with no options column, when it is imported, then behaviour is unchanged from today"
+      ],
+      "state": "done",
+      "sprint": "S-003",
+      "change": "t009-mcq-csv",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-009",
+      "branch": "foreman/T-009",
+      "head": "abca5a1270c0dee840c17f406e15f0abcf8bdde0",
+      "base_synced_at": "7649f4cca4c906ac763ed4b025f5fe941b323ee2",
+      "merge_commit": "bf09e870c6cc8b05264ed148c646f8911391a969",
+      "approved": true,
+      "approved_head": "ddc851244e0049a1724c7cab4db6d10590f21103",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-009-r1.md",
+          "verdict": "APPROVED",
+          "head": "ddc851244e0049a1724c7cab4db6d10590f21103",
+          "at": "2026-11-25T01:45Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-010",
+      "requirement": "R-003",
+      "title": "Move and duplicate card APIs",
+      "description": "Add moveCards(cardIds, deckId) in one transaction, keeping check versions, marks, appeals, bank, review log and FSRS state, the same way cards move when their deck is deleted. Add duplicateCard(cardId, deckId), which copies the question, answer, manual flag, status and kind/options (if r2-t1 has merged), copies the active check set as version 1 with its markability data, copies the bank entries, creates a fresh FSRS state (due now), and copies no marks, appeals, repairs or log. Expose both over IPC.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-authoring"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given 3 cards in Chemistry with review history, when they are moved to Biology, then they are in Biology with identical FSRS state, review log and check versions",
+        "Given a ready card with checks and 4 bank entries, when it is duplicated, then the new card is 'ready' with an identical active check set, 4 bank entries, is due now, and has no marks or review log",
+        "Given a move to a nonexistent deck, when moveCards runs, then it fails and no card changes"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t010-move-duplicate-cards",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-010",
+      "branch": "foreman/T-010",
+      "head": "86ea89301bd630a848701882b474aa3715eb3c29",
+      "base_synced_at": "365a711ba63780f8fdb4961f8d219069f24b63ef",
+      "merge_commit": "e4a6d27d643ee0a0016c1317aaed494e95913c83",
+      "approved": true,
+      "approved_head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-010-r1.md",
+          "verdict": "APPROVED",
+          "head": "5798d5e5dc9a3f1da866d058809d1349ef55b24f",
+          "at": "2026-11-24T13:29Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:24Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:26Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:27Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:29Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-011",
+      "requirement": "R-003",
+      "title": "Move and duplicate actions in Library and CardDetail",
+      "description": "Add Library row checkboxes with select-all for the shown cards and a 'Move to\u2026' bulk action using the single-select deck picker, followed by a flash message. CardDetail gets 'Move to\u2026' and 'Duplicate' (with a target deck that defaults to the current one). Duplicate opens the new card. [From T-010 review: reword duplicateCard's 'card not found' error to a user-facing sentence; optionally lighten moveCards' per-id existence check and add a move-to-own-deck test.] [From T-007 review: any new CardDetail tab must be added to TABS/MCQ_TABS and TAB_LABEL or it silently falls back to the first tab; move/duplicate buttons fit next to Delete for both card kinds. Also add a 'Choose a deck' hint in Author MCQ mode when no deck is chosen.]",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-010"
+      ],
+      "capabilities": [
+        "library",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given 4 selected Library rows, when the user chooses 'Move to\u2026' > Biology, then the rows show Biology and the flash reads 'Moved 4 cards to Biology'",
+        "Given a card in CardDetail, when the user clicks Duplicate, then a copy is created in the same deck and opens",
+        "Given no rows are selected, when the toolbar renders, then 'Move to\u2026' is disabled"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t011-move-duplicate-ui",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-011",
+      "branch": "foreman/T-011",
+      "head": "6c9f9fb37fcea739a188bcddc7a144baed2f7807",
+      "base_synced_at": "c491153de1ad0a06e927e330da52c8d92d431487",
+      "merge_commit": "7faaa11192ebc57b1f3f7929748ed7dd5f182df5",
+      "approved": true,
+      "approved_head": "7f35da377933df48bae819db35fffc48363b04fe",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 1,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-011-r1.md",
+          "verdict": "APPROVED",
+          "head": "7f35da377933df48bae819db35fffc48363b04fe",
+          "at": "2026-11-24T14:00Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:48Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:55Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:55Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:56Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-24T13:57Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:57Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:00Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-012",
+      "requirement": "R-004",
+      "title": "Exam session service and storage",
+      "description": "Migration 8 adds exam_sessions (decks, size, time limit, started_at, finished_at, score) and exam_answers (card, answer, verdict, reason, answer_ms). ExamService.start samples N distinct ready cards from the selected decks (using descendants() and the active-state rules once r1-t1 and r5-t1 have merged). answer marks through the marker, or the MCQ rule if r2-t1 has merged, without writing marks, fsrs_cards or review_log. finish scores the exam; unanswered questions count as wrong. Answers after the time limit are rejected and the exam is finished. Add IPC for start, answer, finish, list and get.",
+      "priority": 2,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/main/context.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given 40 ready cards in the chosen decks, when an exam of 10 starts, then 10 distinct cards are sampled and some are not yet due",
+        "Given an exam answer marked wrong, when the exam finishes, then the card's FSRS state, marks and review log are unchanged",
+        "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
+        "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
+      ],
+      "state": "done",
+      "sprint": "S-003",
+      "change": "t012-exam-service",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
+      "branch": "foreman/T-012",
+      "head": "f10e1c7c0b4027c9184f56d6ba458e5cd0d9ecb9",
+      "base_synced_at": "488a97bdb1b219f51c808daffa83880f96f8d3e7",
+      "merge_commit": "0fdabd3848902af75b2456a8fd4930dafc9d4429",
+      "approved": true,
+      "approved_head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-012-r1.md",
+          "verdict": "APPROVED",
+          "head": "e8359ce4649a6bbc3ec046abc69a2a4bad465a4f",
+          "at": "2026-11-25T01:50Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:44Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:46Z",
+          "from": "reverifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:47Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:48Z",
+          "from": "syncing_base",
+          "to": "in_review",
+          "note": "base merge e8359ce touched only .foreman/board.json; verified code unchanged since cb6a839 PASS"
+        },
+        {
+          "at": "2026-11-25T01:50Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "clean base merge (T-015); orchestrator re-ran npm test 443 pass, typecheck clean, 16/16 strict; verify budget spent on board-only merges"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-013",
+      "requirement": "R-004",
+      "title": "Exam setup, run and results screens",
+      "description": "Add an Exam entry point. Setup: deck picker, number of questions, optional time limit. Run: 'question N of M', a countdown when there is a limit, Enter submits, MCQ options when relevant, no verdict shown. Results: score and each question's answer against the key, with verdict and reason. Add a past-exams list that opens saved results. Reuse the Study keyboard conventions. [From T-012 review: (1) at countdown zero, await any in-flight exam:answer before calling exam:finish/get, or a timely free-text answer still being marked is lost \u2014 or fix in the service by accepting writes with answered_at <= deadline after a deadline finish (preferred, with a test); (2) an answer to an exam already lazily finished throws 'This exam is finished' rather than returning time_up \u2014 handle both, or make the service return time_up; (3) start can fail on an uncalibrated marker only if a free-text card is sampled \u2014 reflect in setup copy or check the pool; (4) mcq invalid-option message is misleading for exams; (5) ExamSummary is unused \u2014 consider a summary list for the past-exams screen.]",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-012"
+      ],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given setup, when the user picks decks, 10 questions and no limit and starts, then question 1 of 10 is shown and submitting shows no verdict",
+        "Given the last answer is submitted, when results appear, then the score and each question's verdict, reason and correct answer are listed",
+        "Given a time limit, when it reaches zero, then the exam ends and results are shown",
+        "Given a past exam in the list, when it is opened, then its saved results are shown"
+      ],
+      "state": "done",
+      "sprint": "S-003",
+      "change": "t013-exam-screens",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-013",
+      "branch": "foreman/T-013",
+      "head": "4459107d248dc59c40a5f249dc16fbcff3de2df8",
+      "base_synced_at": "e6e89e3951d4c97c3213b47bb874eea9e6a8d59f",
+      "merge_commit": "3881e37ee4354fb12bc711b8451c9c399777870c",
+      "approved": true,
+      "approved_head": "8e021149d47e41d702ba30c6674d766addea7d34",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-013-r1.md",
+          "verdict": "APPROVED",
+          "head": "8e021149d47e41d702ba30c6674d766addea7d34",
+          "at": "2026-11-25T02:01Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:57Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:57Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-014",
+      "requirement": "R-005",
+      "title": "Deck state model and filtering rules",
+      "description": "Migration 7 adds decks.state ('active' | 'inactive' | 'archived', default 'active') and an API to set it. effectiveState takes the strictest of the deck's ancestors. An empty selection meaning 'all decks' in study, due counts, stats and the Library resolves to effectively active decks only. Explicitly chosen inactive decks are allowed. Effectively archived decks are excluded from study, and listDecks omits them unless includeArchived is set. [From T-003 review: subdeck expansion exists in two places (Repo.descendants in main, descendantIds in src/shared/deckTree.ts used by the Library) \u2014 apply state rules in both or move the Library's expansion into main; 'all decks' is decided in Study.tsx:54 (sends every deck id) \u2014 let main interpret an empty selection or filter there; decide whether selecting an active parent includes inactive/archived subdecks (spec says effective state = strictest ancestor, so archived subdecks are excluded). Also: label StudyStats forecast breakdown rows with full deck paths (StudyStats.tsx:141).]",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-management",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/study.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given Biology active and Chemistry inactive, when the user studies with an empty selection, then only Biology's due cards are queued",
+        "Given Chemistry inactive, when the user explicitly selects it and studies, then its due cards are queued",
+        "Given Physics archived, when decks are listed for a picker, then Physics is absent, and with includeArchived it is present as 'archived'",
+        "Given A archived with child B active, when B's effective state is read, then it is 'archived' and B's cards are not studyable"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t014-deck-states",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-014",
+      "branch": "foreman/T-014",
+      "head": "5cacdbffdb17178371ae9c4deda1fcc625d08312",
+      "base_synced_at": "861c01c1c9d6e6707860de0f8a7caccf6b7e0865",
+      "merge_commit": "5294318bf8acbdd4764b577c3ca19b6b8f96afa0",
+      "approved": true,
+      "approved_head": "30b6780061dfa39b4ef12ad5749164c26239822f",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-014-r1.md",
+          "verdict": "APPROVED",
+          "head": "30b6780061dfa39b4ef12ad5749164c26239822f",
+          "at": "2026-11-24T14:08Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:54Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T14:02Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T14:02Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T14:04Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T14:04Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:04Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:04Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T14:08Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-015",
+      "requirement": "R-005",
+      "title": "Deck state controls in Manage decks, pickers and Library",
+      "description": "Manage decks gets a state control per deck (Active / Inactive / Archive, and Unarchive) and badges inactive and inherited states. The Library gets a 'Show archived' toggle that persists with the other filters. Pickers dim inactive decks and hide archived ones. [From T-014 review, MUST: (1) Manage decks must list with includeArchived \u2014 otherwise the delete dialog's subdeck count omits archived subdecks while delete_cards still deletes their cards and history, and a name clash with a hidden archived sibling is unexplained; (2) add the archived-deck guard to manualRate/selfRate/upgradeEasy (Scheduler.apply/override or a shared helper) with a test, since this task makes mid-session archiving possible. SHOULD: (3) importing into an archived deck shows an empty Library afterwards \u2014 surface that it's archived or offer to unarchive.]",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-014",
+        "T-004"
+      ],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/api.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given Manage decks, when the user archives Physics, then it disappears from the Study and Write pickers and from the Library deck list",
+        "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
+        "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
+      ],
+      "state": "done",
+      "sprint": "S-003",
+      "change": "t015-deck-state-controls",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-015",
+      "branch": "foreman/T-015",
+      "head": "8d3cf8c1e4237a18e3266de8cd843259b3ccca5d",
+      "base_synced_at": "bab417a48e8557a48b27d819b957824546fc4133",
+      "merge_commit": "56ee3c436e013b53b717b7164fe9b4aabb6a15a5",
+      "approved": true,
+      "approved_head": "34dcf442c8f3a2273de8748b2a73486296bff0fe",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-015-r1.md",
+          "verdict": "APPROVED",
+          "head": "34dcf442c8f3a2273de8748b2a73486296bff0fe",
+          "at": "2026-11-25T01:49Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:47Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:47Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:47Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:49Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-016",
+      "requirement": "R-006",
+      "title": "Bundled Solar System content with pre-generated checks, plus validation and live Jev tests",
+      "description": "Write resources/templates/solar-system.json: a format version, the deck tree, and about 30 cards each with question, answer, a check set that passes validateCheckSet (marking-checks schema) and 3 to 5 test answers with expected verdicts (rules from 'Seeded test answers'). Add a typed loader and validator in src/main/templates/. An offline unit test validates every card. A live test (src/main/marker/solarSystem.live.test.ts, describe.skipIf(!TYPESAFE_API_KEY), same pattern as jev.live.test.ts and the proxy setup) runs JevMarker plus decide at DEFAULT_THRESHOLDS on each card's own answer (expect correct) and each test answer (expect its verdict), and reports the failures. Checks may be drafted with the generator prompt but are committed as static JSON.",
+      "priority": 1,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "deck-templates"
+      ],
+      "paths": [
+        "resources/templates/solar-system.json",
+        "src/main/templates/template.ts",
+        "src/main/templates/template.test.ts",
+        "src/main/marker/solarSystem.live.test.ts"
+      ],
+      "acceptance": [
+        "Given the bundled template, when the unit test suite runs offline, then every card's check set passes validateCheckSet and has 3 to 5 test answers including a paraphrase and a misconception",
+        "Given TYPESAFE_API_KEY is set, when `npm test -- solarSystem.live` runs, then every card's expected answer is marked 'correct' by Jev at 0.7 / 0.3 against its bundled checks",
+        "Given TYPESAFE_API_KEY is set, when the live test runs, then every seeded test answer gets its expected verdict, and any mismatch is reported with the card, the answer and the checks that misfired",
+        "Given no TYPESAFE_API_KEY, when `npm test` runs, then the live test is skipped and the suite passes"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t016-solar-system-content",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-016",
+      "branch": "foreman/T-016",
+      "head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+      "base_synced_at": "965dfcf8dd6d0018f05ceebc9fbbfd333b98424f",
+      "merge_commit": "0800008f1af2a39f68d60535297f81884fd8df9d",
+      "approved": true,
+      "approved_head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+      "verify_iterations": 2,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-016-r1.md",
+          "verdict": "APPROVED",
+          "head": "a74e61b752e3fa81b886aa8155c980a3c7250c8c",
+          "at": "2026-11-24T13:20Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:14Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:16Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:18Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:20Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-017",
+      "requirement": "R-006",
+      "title": "Seed the Solar System deck once at startup",
+      "description": "Resolve the template path for dev and packaged builds, the same way fixturesFile() is resolved in src/main/index.ts, and add resources/templates to packaging. At startup (not in the setup wizard, so existing users get it too), TemplateSeeder checks settings 'seeded_templates'. If 'solar-system' is missing, it creates the nested decks and cards in one transaction: each card 'ready' with manual marking off, its check set as version 1 (author 'generator', prompt_version 'template:solar-system@<version>', markability passed), its test answers as 'seeded' bank entries, and a fresh FSRS state. It never enqueues generation. It records the seeding in the same transaction. If a top-level 'Solar System' deck already exists, it skips creation and still records the seeding.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-016",
+        "T-001"
+      ],
+      "capabilities": [
+        "deck-templates"
+      ],
+      "paths": [
+        "src/main/templates/seed.ts",
+        "src/main/templates/seed.test.ts",
+        "src/main/index.ts",
+        "src/main/context.ts",
+        "src/main/db/repo.ts",
+        "package.json",
+        "electron.vite.config.ts"
+      ],
+      "acceptance": [
+        "Given a fresh install, when the app starts, then 'Solar System' with its subdecks exists, every template card is 'ready' with an active check set and seeded bank entries, and no generation job or generator request exists",
+        "Given the deck was seeded and the user deleted it, when the app restarts, then it is not recreated",
+        "Given an existing user with a top-level deck named 'Solar System', when the app first starts with this version, then no deck or card is added and seeding is recorded",
+        "Given a seeded card and Jev configured, when the user studies it and types the expected answer, then it is auto-marked through the normal marker path with no extra setup"
+      ],
+      "state": "done",
+      "sprint": "S-001",
+      "change": "t017-seed-solar-system",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-017",
+      "branch": "foreman/T-017",
+      "head": "842330497c79cc25870d639ed7901fa5a665ddc6",
+      "base_synced_at": "c1f94462ebe3baec48c701dd28fb4da96b3c7be5",
+      "merge_commit": "217420f2c40fd314fa5bd7fd7043618ce4f5a6ba",
+      "approved": true,
+      "approved_head": "53e45a00322ae3d7a82a5f9a8ecf319418c9c1c4",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-017-r1.md",
+          "verdict": "APPROVED",
+          "head": "53e45a00322ae3d7a82a5f9a8ecf319418c9c1c4",
+          "at": "2026-11-24T13:34Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:01Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:04Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-001"
+        },
+        {
+          "at": "2026-11-24T13:25Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:30Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:32Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:32Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:34Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-018",
+      "requirement": "R-007",
+      "title": "Split over-long requirements in answer-marking, card-repair, grade-appeals and marker-calibration",
+      "description": "Split each requirement over 500 characters in openspec/specs/answer-marking, card-repair, grade-appeals and marker-calibration into smaller requirements, moving examples and edge cases into scenarios, the same way T-001 split deck-management. Meaning-preserving only: no behaviour change, no code change. Every new requirement has at least one scenario that matches current behaviour.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "answer-marking",
+        "card-repair",
+        "grade-appeals",
+        "marker-calibration"
+      ],
+      "paths": [
+        "openspec/specs/answer-marking/spec.md",
+        "openspec/specs/card-repair/spec.md",
+        "openspec/specs/grade-appeals/spec.md",
+        "openspec/specs/marker-calibration/spec.md"
+      ],
+      "acceptance": [
+        "Given the change, when openspec validate --specs --strict runs, then all specs pass",
+        "Given each split requirement, when compared with the original, then no behaviour is added, removed or changed (any new scenarios restate existing behaviour)",
+        "Given the diff, then only files under openspec/ change and npm test still passes"
+      ],
+      "state": "done",
+      "sprint": "S-002",
+      "change": "t018-split-long-requirements",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-018",
+      "branch": "foreman/T-018",
+      "head": "75be2c1f66f3f156b9e43429bab50554179cb950",
+      "base_synced_at": "f5e3a5a731577bfd37d64c7bdef7643268589114",
+      "merge_commit": "fa0c050902a4b17a1ed08192a6a660b283504f40",
+      "approved": true,
+      "approved_head": "d9f23ef27d13564523fcfc82f4167d12a4bd3b79",
+      "verify_iterations": 3,
+      "review_rounds": 1,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-018-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "be1303b92ecca4972b54f24c111ac8c5038b364e",
+          "at": "2026-11-24T13:45Z"
+        },
+        {
+          "path": ".foreman/reviews/T-018-r2.md",
+          "verdict": "APPROVED",
+          "head": "d9f23ef27d13564523fcfc82f4167d12a4bd3b79",
+          "at": "2026-11-24T13:47Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-24T13:36Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-002"
+        },
+        {
+          "at": "2026-11-24T13:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:44Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:45Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:46Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-24T13:47Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-019",
+      "requirement": "R-008",
+      "title": "Harden deck deletion counts and migration 9",
+      "description": "From T-015 review: add a repo test that deckStats().cards for an active parent includes an archived subdeck's cards (regression guard for the delete dialog); remove the test-only filterDecks or use it; have the delete dialog say 'including N archived subdecks'. From T-005 review: drop migration 9's generic PRAGMA-discovered repoint-and-delete of other deck-referencing tables (or list tables explicitly), fix the stale '9 is reserved' migration comment and list 9 before 10, add a test pinning that a flat deck named 'Ratio::' merges into sibling 'Ratio'.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "deck-management",
+        "card-import-export"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/db/deckStates.test.ts",
+        "src/main/db/migrations.ts",
+        "src/main/db/ankiDecks.test.ts",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/screens/Library.tsx",
+        "src/shared/deckTree.ts"
+      ],
+      "acceptance": [
+        "Given an active parent with an archived subdeck holding 3 cards, when deckStats runs, then the parent's card total includes those 3 cards (tested)",
+        "Given a deck with 2 archived subdecks, when its delete dialog opens, then it says the subdeck count includes 2 archived subdecks",
+        "Given migration 9, when it merges a flat deck, then only cards.deck_id and decks rows change (no generic table discovery), and the migration list and comments describe ids 8, 9 and 10 correctly"
+      ],
+      "state": "done",
+      "sprint": "S-004",
+      "change": "t019-deck-delete-hardening",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-019",
+      "branch": "foreman/T-019",
+      "head": "719585b0af03db18a9a5cea3c02be612cfa243a9",
+      "base_synced_at": "19982746c25975cba69f56b08813b20609895d2f",
+      "merge_commit": "fe91131287e5a58a7cfd94ab8431e863d14ca3a7",
+      "approved": true,
+      "approved_head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-019-r1.md",
+          "verdict": "APPROVED",
+          "head": "cbe4c21787fa3f43c4684cbb2dda01d82262989b",
+          "at": "2026-11-25T02:12Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T02:02Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-004"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:12Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-020",
+      "requirement": "R-008",
+      "title": "Exam screen polish",
+      "description": "From T-013 review: Enter in the free-text answer box must not submit while the End-exam confirmation is open; retry (or offer a retry button) when exam:finish fails at countdown zero; show the End-exam confirmation as busy while finishing; export norm or an isOption helper from domain/mcq.ts instead of duplicating it in exam.ts; reword the exam-mode 'Answer after finishing' scenario to reflect the time_up reply.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/exam.ts",
+        "src/renderer/src/exam.test.ts",
+        "src/main/services/exam.ts",
+        "src/main/domain/mcq.ts",
+        "openspec/specs/exam-mode/spec.md"
+      ],
+      "acceptance": [
+        "Given the End-exam confirmation is open, when the user presses Enter in the answer box, then no answer is submitted",
+        "Given exam:finish fails at countdown zero, when the error shows, then a retry action finishes the exam and shows results",
+        "Given exam.ts, when it checks an MCQ answer, then it uses a helper exported from domain/mcq.ts (no duplicated norm)"
+      ],
+      "state": "done",
+      "sprint": "S-004",
+      "change": "t020-exam-polish",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-020",
+      "branch": "foreman/T-020",
+      "head": "6acef3e3536f02c599f3c0e5069df40d2f7de191",
+      "base_synced_at": "a5a70ae81606b761216be37a8d5aec7d5a6a2f6c",
+      "merge_commit": "f98a9516e26549f79b52894f37cbf9002e559196",
+      "approved": true,
+      "approved_head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-020-r1.md",
+          "verdict": "APPROVED",
+          "head": "429d9c1cb62c9ea1e8664f8e0216e2c2e8fff27c",
+          "at": "2026-11-25T02:11Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T02:02Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-004"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T02:09Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T02:09Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:11Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-021",
+      "requirement": "R-009",
+      "title": "Truncate displayed deck paths to the last 3 levels",
+      "description": "Add a pure helper in src/shared/deckTree.ts (e.g. shortPath(path, levels = 3)) returning '\u2026 / ' + the last 3 segments when deeper, with unit tests. Use it wherever a deck path is rendered (DeckPicker button/chips/search rows, Library deck column and ManageDecks rows, CardDetail deck badge, StudyStats forecast rows, exam results decks, moved/imported/archived flash helpers) and put the full path in title/aria-label where it is an element. Update deck-management deltas 'Decks shown by full path' and 'Forecast breakdown shows deck paths'.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/shared/deckTree.ts",
+        "src/shared/deckTree.test.ts",
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/librarySelection.ts"
+      ],
+      "acceptance": [
+        "Given 'A / B / C / D', when shortPath is applied, then it returns '\u2026 / B / C / D'; given 'A / B / C' it is unchanged",
+        "Given deck D at A / B / C / D chosen in a multi-select picker, then its chip reads '\u2026 / B / C / D' and hovering shows 'A / B / C / D'",
+        "Given the picker search 'a / b / c', when D is listed, then it still matches (full-path matching) and is labelled '\u2026 / B / C / D'",
+        "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
+        "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t021-short-deck-paths",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
+      "branch": "foreman/T-021",
+      "head": "b00311fa337b11c223a4bbbc435fb93174a94ca4",
+      "base_synced_at": "f8969b829379c6ed8943b93f69a6346163232a20",
+      "merge_commit": "7078f9df429660150c0cc172612814f825e3066a",
+      "approved": true,
+      "approved_head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
+      "verify_iterations": 3,
+      "review_rounds": 1,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-021-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "34d9e292e572e944053fd9709d4a8038148a12fd",
+          "at": "2026-11-25T12:32Z"
+        },
+        {
+          "path": ".foreman/reviews/T-021-r2.md",
+          "verdict": "APPROVED",
+          "head": "c1a77ab9e1ea154e24ee91a90bb593e13e82da67",
+          "at": "2026-11-25T12:35Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:13Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:13Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:33Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-022",
+      "requirement": "R-010",
+      "title": "Deck navigation panel and three-column Library layout",
+      "description": "Split the Library into a deck navigation column and a content pane. New DeckNav component: an 'All decks' root plus the deck tree (deckTree order, expand/collapse, counts and state badges from deckStates.ts, archived decks only when Show archived is on). Selecting an entry sets the current deck, kept in app-level Library state (App.tsx / LibraryFilters) so it survives opening a card and coming back. The selected deck replaces the toolbar multi-deck filter (current deck includes its subdecks). Expand/collapse and selection logic in a pure module with tests. Update library spec deltas (card list, deck filter, persistence, import-shows-decks: open the common ancestor or All decks).",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given decks A (containing B) and C, when the Library opens, then the panel lists All decks, A, C with A expandable to show B, and the pane shows every active card",
+        "Given the user selects A, when the pane updates, then it lists the cards of A and B only",
+        "Given A is selected and expanded, when the user opens a card and goes back, then A is still selected and expanded",
+        "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
+        "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t022-deck-nav-panel",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
+      "branch": "foreman/T-022",
+      "head": "48877e960bb3d45e0840d2013fb84efcc962f7bc",
+      "base_synced_at": "305a16a5384aa75fdf61ff22ec64fd3785e652a5",
+      "merge_commit": "033109cc142038a356f5a8eecd71148fb762dfe7",
+      "approved": true,
+      "approved_head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
+      "verify_iterations": 3,
+      "review_rounds": 1,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-022-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
+          "at": "2026-11-25T12:48Z"
+        },
+        {
+          "path": ".foreman/reviews/T-022-r2.md",
+          "verdict": "APPROVED",
+          "head": "4d0798d0ac9b6d74dcc0cc2a2063adc710269a03",
+          "at": "2026-11-25T12:51Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:48Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:49Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:50Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-023",
+      "requirement": "R-010",
+      "title": "Deck content pane: breadcrumb and Subdecks / In this deck / In subdecks sections",
+      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module. [From T-022 review: when the current deck has no cards, show an empty-deck state instead of 'No cards match' + Clear filters (which also resets the deck); consider a narrow-window rule for the .library grid.] [From T-024 review: render the sections as a sibling of DeckHeader (components/DeckPane.tsx) in library-pane, not inside it; replace paneTitle with the clickable breadcrumb; deckFacts already provides counts/paths. Also: an import panel left open across a deck change keeps its original preselected deck \u2014 re-sync it to the current deck before a file is picked.]",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-021",
+        "T-022"
+      ],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/deckPane.ts",
+        "src/renderer/src/deckPane.test.ts",
+        "src/renderer/src/librarySelection.ts",
+        "src/renderer/src/librarySelection.test.ts"
+      ],
+      "acceptance": [
+        "Given A / B / C / D is selected, then the breadcrumb reads '\u2026 / B / C / D', clicking 'B' selects B, and the tooltip shows the full path",
+        "Given A has subdeck B, 2 cards directly in A and 3 in B, when A is selected, then Subdecks lists B, In this deck lists 2 cards, and In subdecks lists 3 cards with deck 'B'",
+        "Given a deck with no subdecks, when selected, then Subdecks and In subdecks show an empty state",
+        "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
+        "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
+      ],
+      "state": "done",
+      "sprint": "S-006",
+      "change": "t023-deck-pane-sections",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
+      "branch": "foreman/T-023",
+      "head": "6f81b8b174e5e35a1935238b5957126538b50f0b",
+      "base_synced_at": "5ff3318f5633639f44c83b0cc89b2b6ad90cf40e",
+      "merge_commit": "441b695b4bf8782b18e96ad16d684c707a648ba9",
+      "approved": true,
+      "approved_head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
+      "verify_iterations": 2,
+      "review_rounds": 1,
+      "resolve_attempts": 1,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-023-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "51b5f103541eb67ebb7c7db993a8bdbcefa191ac",
+          "at": "2026-11-25T17:03Z"
+        },
+        {
+          "path": ".foreman/reviews/T-023-r2.md",
+          "verdict": "APPROVED",
+          "head": "407ef4788b5baa38c805a5ef23b62afff64a7502",
+          "at": "2026-11-25T17:07Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:01Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:03Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T17:05Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:06Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:06Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T17:07Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-024",
+      "requirement": "R-010",
+      "title": "Manage the selected deck from the content pane",
+      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent). [From T-022 verify: T-022 removed the toolbar deck picker, so 'New deck' on the All decks root is the Library's only way to create a top-level deck \u2014 make sure it's there and tested. Also reword deck-management's remaining 'Library deck filter' references (lines ~315, ~360) to the deck navigation panel, and update the library spec Purpose ('multi-deck filtering' is stale).]",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-022"
+      ],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/renderer/src/deckStates.ts",
+        "src/renderer/src/deckStates.test.ts"
+      ],
+      "acceptance": [
+        "Given B under A is selected, when renamed to 'Bee', then the panel, breadcrumb and card Deck columns show 'Bee' and the per-parent unique-name rule still applies",
+        "Given B is selected, when the user adds subdeck 'X', then X appears under B and becomes selected",
+        "Given B is selected, when moved under C, then the panel shows B under C and B stays selected with breadcrumb 'C / B'",
+        "Given B (with subdecks) is selected, when deleted with Move, then its subdecks move up into A and A becomes selected",
+        "Given B is selected, when the user imports a file, then the import preview defaults to deck B; and the Library no longer offers a Manage decks button"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t024-manage-deck-in-pane",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-024",
+      "branch": "foreman/T-024",
+      "head": "61e73f2161d9ae4ef7e0907403d069e7c8d59d45",
+      "base_synced_at": "5a43921cb23d72abdfd7e4cc3d55439139bd0139",
+      "merge_commit": "312995113c501de4ab456a65fc8acaf5bf119575",
+      "approved": true,
+      "approved_head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
+      "verify_iterations": 2,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-024-r1.md",
+          "verdict": "APPROVED",
+          "head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
+          "at": "2026-11-25T15:52Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T15:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T15:44Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T15:46Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T15:48Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "syncing_base",
+          "to": "in_review",
+          "note": "base merge board/review files only; verified code unchanged since e31c66c PASS"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-025",
+      "requirement": "R-010",
+      "title": "Deck-name search in the deck navigation panel",
+      "description": "Add a search box to the deck navigation panel. While it has text, the tree shows matching decks (matchesDeck: by name, or by full path when the query has '/') together with their ancestors, auto-expanded, matches highlighted. Arrow keys and Enter move through and select shown decks; Escape clears. Clearing restores the previous expand/collapse state. Logic in the pure deckNav module with tests.",
+      "priority": 4,
+      "estimate": "S",
+      "depends_on": [
+        "T-022"
+      ],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts"
+      ],
+      "acceptance": [
+        "Given decks A / B / Planets and C, when the user types 'plan', then the panel shows A, B and Planets (expanded) and not C",
+        "Given the query 'a / b', then B and its ancestors are shown, matching by full path",
+        "Given results are shown, when the user presses Down then Enter, then the first match is selected and its content opens",
+        "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
+        "Given no deck matches 'zzz', then the panel says no decks match"
+      ],
+      "state": "done",
+      "sprint": "S-006",
+      "change": "t025-deck-nav-search",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-025",
+      "branch": "foreman/T-025",
+      "head": "ebc7b75148a30ac95976e4cae73ac8e4fb23312d",
+      "base_synced_at": "64328e0c48266f8f341ba517a2be501fe378f22c",
+      "merge_commit": "9a2e2dca6f58718eb2672deb534b6820a21d260a",
+      "approved": true,
+      "approved_head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
+      "verify_iterations": 2,
+      "review_rounds": 1,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-025-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
+          "at": "2026-11-25T16:53Z"
+        },
+        {
+          "path": ".foreman/reviews/T-025-r2.md",
+          "verdict": "APPROVED",
+          "head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
+          "at": "2026-11-25T16:55Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T16:53Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:54Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-026",
+      "requirement": "R-011",
+      "title": "MCQ option generation service and IPC channel",
+      "description": "Add a prompt (src/main/prompts/mcqOptions.ts with a version constant) and a service generateMcqOptions(llm, {question, answer?, wrong: string[], slots}) using the generator agent. It returns {answer, wrong} where answer is the given answer or a generated one, and wrong fills the remaining slots so total filled options equals answer + existing wrong + generated, never above 4. Validate (non-blank, trimmed, unique ignoring case, none equal to the answer or existing options, exact count) and retry once with a repair message, as generateCheckSet does. The model may decline with a reason when the question is too unclear; surface that as a readable 'unclear question' error. Expose IPC 'mcq:generateOptions' with a zod schema. Unit tests with a fake LlmClient; a live test gated on TYPESAFE_API_KEY (proxy injects credentials; run it with a dummy key).",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/prompts/mcqOptions.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/services/mcqOptions.ts",
+        "src/main/services/mcqOptions.test.ts",
+        "src/main/services/mcqOptions.live.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/ipc.test.ts"
+      ],
+      "acceptance": [
+        "Given question 'Which planet is largest?', answer 'Jupiter', wrong ['Mars'] and 2 slots, when the fake LLM returns ['Saturn','Neptune'], then the service returns answer 'Jupiter' and those two, trimmed",
+        "Given question only and 2 slots, when the LLM returns an answer and one distractor, then the service returns both with the answer separate from the wrong options",
+        "Given the LLM first returns a duplicate of the answer or an existing option, then the service retries once with the errors and returns the valid second reply; invalid twice rejects readably",
+        "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
+        "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t026-mcq-option-generation",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-026",
+      "branch": "foreman/T-026",
+      "head": "31b49c660bc34358090b45147ec934335dc9663d",
+      "base_synced_at": "b85bf4c2ddf321ac2b23eb3647a4eb5d95e1d9e6",
+      "merge_commit": "ab3c9ea8add8b60746f318d433cf6e49de1e2b31",
+      "approved": true,
+      "approved_head": "9e99006385980e393575fb1790fce6ab975c3ccd",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-026-r1.md",
+          "verdict": "APPROVED",
+          "head": "9e99006385980e393575fb1790fce6ab975c3ccd",
+          "at": "2026-11-25T12:34Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:15Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:30Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-027",
+      "requirement": "R-011",
+      "title": "MCQ editor rework: answer on top, configurable rows, Generate",
+      "description": "Rework McqOptionsEditor (used by Author and CardDetail): the top row is always the answer (labelled, no correct-radio); remaining rows are wrong options. The editor starts with N rows where N is a new setting 'Default multiple-choice options' (2-4, default 2) in the app's settings; 'Add option' adds rows up to 4 total, rows can be removed down to 2. A 'Generate' button calls mcq:generateOptions to fill empty rows (including the answer row if empty), with a busy state and inline errors that leave the draft unchanged. Submit requires the answer plus at least one wrong option filled (\u22652 total) and still goes through validateMcq. Existing cards open with their correct option moved to the top row (storage unchanged: correct index recomputed on save). Pure draft logic in mcqDraft.ts with tests. [From T-026 review: add a max-length check on generated options (createMcq caps option text at 2000 chars) so the repair retry catches over-long suggestions; IPC is mcq:generateOptions(McqGenerateRequest) \u2192 McqGeneratedOptions with wrong[] = new options only; blank answer counts as missing.]",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-026"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/components/McqOptionsEditor.tsx",
+        "src/renderer/src/mcqDraft.ts",
+        "src/renderer/src/mcqDraft.test.ts",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/main/db/repo.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given the setting is 3, when Write cards switches to Multiple choice, then the editor shows an Answer row plus 2 option rows; with the default it shows Answer plus 1",
+        "Given a question and an answer and two empty rows, when Generate is pressed, then only the empty rows are filled and the answer stays on top",
+        "Given a question only, when Generate is pressed, then the answer row and the empty rows are filled",
+        "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
+        "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t027-mcq-editor-rework",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-027",
+      "branch": "foreman/T-027",
+      "head": "919a29b5758a8e3b7dde451b9acecb659cd02d4a",
+      "base_synced_at": "03a94882609d8a43827a43e0a860ec375b581151",
+      "merge_commit": "a9c77c3e59c87535b70f163beb8a36687c06a37c",
+      "approved": true,
+      "approved_head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-027-r1.md",
+          "verdict": "APPROVED",
+          "head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+          "at": "2026-11-25T12:47Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:35Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:43Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:46Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-028",
+      "requirement": "R-012",
+      "title": "Light / Dark / System theme toggle at the sidebar bottom",
+      "description": "styles.css today switches colour tokens with @media (prefers-color-scheme: dark). Make the tokens switchable by a data-theme attribute on the root (light, dark) with System falling back to the media query, without duplicating every token by hand where avoidable. Add a three-way control at the bottom of the main sidebar (App.tsx), persisted (settings table via IPC or localStorage \u2014 pick one and justify), applied before first paint to avoid a flash. Put theme resolution logic in a small pure module with tests.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance"
+      ],
+      "paths": [
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/theme.ts",
+        "src/renderer/src/theme.test.ts",
+        "src/renderer/index.html"
+      ],
+      "acceptance": [
+        "Given a fresh install, then the theme is System and follows the OS colour scheme",
+        "Given the user picks Light while the OS is dark, then the app switches to light immediately",
+        "Given the user picked Dark, when the app restarts, then it opens in dark with no light flash",
+        "Given the control at the sidebar bottom, then it shows the current choice and is keyboard-accessible"
+      ],
+      "state": "done",
+      "sprint": "S-005",
+      "change": "t028-theme-toggle",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-028",
+      "branch": "foreman/T-028",
+      "head": "ad19560d2beb318bc5c932a9b5b1ebb79fe3432e",
+      "base_synced_at": "f8bf97f04d6e279cedf5afd93dd9df137c36c771",
+      "merge_commit": "cc57fc409f843c8ac1e9eb155da8b130e48580fd",
+      "approved": true,
+      "approved_head": "cdbac11767e2760d9fae42fb3d19e4a2e06dbb42",
+      "verify_iterations": 3,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-028-r1.md",
+          "verdict": "APPROVED",
+          "head": "cdbac11767e2760d9fae42fb3d19e4a2e06dbb42",
+          "at": "2026-11-25T12:34Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:14Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:14Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:32Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:34Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-029",
+      "requirement": "R-013",
+      "title": "Hand unclear-question generation errors to the repair chat",
+      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it. [From T-026 review: the unclear-question decline reaches the renderer only as a message string \u2014 add a stable code on IpcError or an exported prefix constant so the renderer can detect it reliably.] [From T-027 review: fix the race where Submit/Save and the question box stay enabled while Generate is busy \u2014 a late result can fill the next draft (Author) or re-dirty a saved one (CardDetail); drop results for a replaced draft (token/nextId) or disable submit while generating, with a test. Optionally make the 'Default multiple-choice options' setting a 2/3/4 select instead of a number input.]",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-027"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-repair"
+      ],
+      "paths": [
+        "src/renderer/src/components/McqOptionsEditor.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/main/services/repair.ts"
+      ],
+      "acceptance": [
+        "Given generation fails with an unclear-question error, then the error offers 'Fix with assistant'",
+        "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
+        "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
+      ],
+      "state": "done",
+      "sprint": "S-006",
+      "change": "t029-mcq-unclear-to-repair",
+      "followup_changes": [],
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-029",
+      "branch": "foreman/T-029",
+      "head": "b91772b63196cc2102740db0e076a462022ffc70",
+      "base_synced_at": "93f2657366eceba2188570de304761363912e11a",
+      "merge_commit": "08f48523ebc6eba4fec75fd47d2aeee1de35d6ad",
+      "approved": true,
+      "approved_head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
+      "verify_iterations": 2,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-029-r1.md",
+          "verdict": "APPROVED",
+          "head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
+          "at": "2026-11-25T17:02Z"
+        }
+      ],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:57Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:00Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T17:02Z",
+          "from": "merging",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-030",
+      "requirement": "R-014",
+      "title": "Question rework chat hardening",
+      "description": "From T-029 review: wrap the generator's reason in <reason> tags and add a line telling the model tagged text is content, not instructions (src/main/prompts/repair.ts:110); clear the rework state when Author switches card type so switching back doesn't start a new chat unasked; show a friendly 'conversation too long, reopen' message before the 40-message transcript cap instead of a raw zod error; close the rework pane when the question changes or the card reloads so an accepted question can't be lost.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "card-repair",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/prompts/repair.ts",
+        "src/renderer/src/screens/Repair.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given the rework prompt, then the generator's reason is inside <reason> tags and the prompt says tagged text is content, not instructions",
+        "Given the rework chat is open in Write cards, when the user switches to Free text and back, then no new chat turn starts",
+        "Given a long rework conversation near the cap, when the user sends again, then a readable message explains it is too long instead of a validation error",
+        "Given the rework pane is open, when the question is edited, then the pane closes"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T17:07Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-031",
+      "requirement": "R-014",
+      "title": "Small UI follow-ups: dark window background and subdeck due counts",
+      "description": "From T-028 review: set the Electron BrowserWindow backgroundColor from the saved theme (or nativeTheme) so Dark users don't see a white flash before the renderer paints; capitalise the resolved theme in the 'Following OS' hint. From T-023 review: subdeck due counts in the pane come from rolled-up stats loaded with archived decks, so they can include archived descendants while card counts exclude them \u2014 make them agree (derive from visible cards or exclude archived).",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance",
+        "library"
+      ],
+      "paths": [
+        "src/main/index.ts",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "src/renderer/src/deckPane.ts",
+        "src/renderer/src/deckPane.test.ts"
+      ],
+      "acceptance": [
+        "Given the saved theme is Dark, when the app starts, then the native window background is dark before the page paints",
+        "Given System theme, then the hint reads 'Following OS: Dark' or 'Following OS: Light'",
+        "Given a subdeck whose only due cards are in an archived child and Show archived is off, then its due count in the pane is 0"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T17:07Z",
+          "to": "backlog"
+        }
+      ]
+    }
+  ]
+}

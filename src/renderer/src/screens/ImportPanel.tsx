@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
+import { shortPath } from '@shared/deckTree'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import { syncFallback, type ImportDefaults } from '../deckPane'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -10,17 +12,22 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 /** Library panel: pick a CSV or Anki plain-text file, check the preview, then import as manual or for generation. */
 export function ImportPanel({
   cardsVersion,
+  defaults = { fallbackDeckId: null, includeArchived: false },
   onClose,
   onImported
 }: {
   cardsVersion: number
+  /** Starting choices (see importDefaults): the deck for cards without one, and whether archived decks are listed. */
+  defaults?: ImportDefaults
   onClose: () => void
   onImported: (result: ImportResult, mode: ImportMode) => void
 }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [overrides, setOverrides] = useState<{ mapping?: ImportMapping; hasHeader?: boolean }>({})
-  const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(null)
+  const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(defaults.fallbackDeckId)
+  // Left open across a deck change, the panel follows the current deck until a file is picked.
+  useEffect(() => setFallbackDeckId((chosen) => syncFallback(chosen, defaults.fallbackDeckId, !!file)), [defaults.fallbackDeckId]) // eslint-disable-line react-hooks/exhaustive-deps
   const options = { ...overrides, fallbackDeckId }
 
   // Re-planned on every option change and whenever cards change, so duplicate counts stay current.
@@ -58,12 +65,12 @@ export function ImportPanel({
       }
     >
       <p className="small muted">
-        A CSV with question and answer columns (and optionally a deck column), or an Anki export: File › Export › Notes in Plain Text (.txt).
+        A CSV with question and answer columns (and optionally deck and options columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
       </p>
       <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
       {fileError && <div className="notice bad">{fileError}</div>}
       {file && <ErrorNotice error={preview.error} />}
-      {file && plan && <Preview plan={plan} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
+      {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
       {file && plan && (
         <>
           <div className="row" style={{ marginTop: 12 }}>
@@ -78,7 +85,7 @@ export function ImportPanel({
             )}
           </div>
           <p className="small muted">
-            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card.
+            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
           </p>
           <ErrorNotice error={run.error} />
         </>
@@ -111,12 +118,14 @@ function ColumnSelect({ label, value, columns, optional, onChange }: { label: st
 
 function Preview({
   plan,
+  includeArchived,
   fallbackDeckId,
   setFallbackDeckId,
   setColumn,
   setHasHeader
 }: {
   plan: ImportPlan
+  includeArchived?: boolean
   fallbackDeckId: string | null
   setFallbackDeckId: (id: string | null) => void
   setColumn: (role: keyof ImportMapping, value: number | null) => void
@@ -136,6 +145,7 @@ function Preview({
         <ColumnSelect label="Question" value={plan.mapping.question} columns={plan.columns} onChange={(v) => setColumn('question', v)} />
         <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
         <ColumnSelect label="Deck" value={plan.mapping.deck} columns={plan.columns} optional onChange={(v) => setColumn('deck', v)} />
+        <ColumnSelect label="Options" value={plan.mapping.options ?? null} columns={plan.columns} optional onChange={(v) => setColumn('options', v)} />
         {!plan.anki && (
           <label className="inline">
             <input type="checkbox" checked={plan.hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
@@ -147,7 +157,7 @@ function Preview({
       {showFallback && (
         <div className="toolbar">
           <span className="small">{plan.mapping.deck === null ? 'Deck for these cards:' : 'Deck for rows without one:'}</span>
-          <DeckPicker mode="single" value={fallbackDeckId} onChange={setFallbackDeckId} create placeholder="Choose or create a deck…" />
+          <DeckPicker mode="single" value={fallbackDeckId} onChange={setFallbackDeckId} includeArchived={includeArchived} create placeholder="Choose or create a deck…" />
         </div>
       )}
 
@@ -157,11 +167,21 @@ function Preview({
       </p>
       {plan.invalidLines.length > 0 && (
         <p className="small muted">
-          Invalid rows have an empty question or answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
+          Invalid rows have an empty question or answer, or multiple-choice options that break the option rules or don’t include the answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
           {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
         </p>
       )}
-      {plan.newDecks.length > 0 && <p className="small">New decks: {plan.newDecks.map((d) => `“${d}”`).join(', ')}</p>}
+      {plan.newDecks.length > 0 && (
+        <p className="small">
+          New decks:{' '}
+          {plan.newDecks.map((d, i) => (
+            <span key={d}>
+              {i > 0 && ', '}
+              <span title={d}>“{shortPath(d)}”</span>
+            </span>
+          ))}
+        </p>
+      )}
       {plan.mediaRemoved > 0 && (
         <div className="notice info small">
           {plural(plan.mediaRemoved, 'card')} had images removed: a plain-text export doesn’t include media.
@@ -187,8 +207,24 @@ function Preview({
             {plan.sample.map((c) => (
               <tr key={c.line}>
                 <td style={{ whiteSpace: 'pre-wrap' }}>{c.question}</td>
-                <td style={{ whiteSpace: 'pre-wrap' }}>{c.answer}</td>
-                <td className="muted">{c.deckName || '—'}</td>
+                <td style={{ whiteSpace: 'pre-wrap' }}>
+                  {c.options ? (
+                    <>
+                      <span className="small muted">Multiple choice: </span>
+                      {c.options.map((o, i) => (
+                        <span key={i}>
+                          {i > 0 && ' · '}
+                          {o === c.answer ? <strong>{o}</strong> : o}
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    c.answer
+                  )}
+                </td>
+                <td className="muted" title={c.deckName || undefined}>
+                  {c.deckName ? shortPath(c.deckName) : '—'}
+                </td>
               </tr>
             ))}
           </tbody>

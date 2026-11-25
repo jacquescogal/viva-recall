@@ -62,13 +62,17 @@ export class AppealService {
   open(markId: string): AppealRow {
     const mark = this.repo.getMark(markId)
     if (!mark) throw new Error('mark not found')
+    // Multiple-choice marks are deterministic: there are no checks for an appeal to reconsider.
+    if (!mark.check_set_id || this.repo.getCard(mark.card_id)?.kind === 'mcq') {
+      throw new Error("Multiple-choice marks can't be disputed")
+    }
     return this.repo.createAppeal(markId, mark.check_set_id)
   }
 
   private context(a: AppealRow) {
     const mark = this.repo.getMark(a.mark_id)!
     const card = this.repo.getCard(mark.card_id)!
-    const checkSet = this.repo.getCheckSet(a.old_check_set_id ?? mark.check_set_id)!
+    const checkSet = this.repo.getCheckSet((a.old_check_set_id ?? mark.check_set_id)!)!
     return { mark, card, checkSet }
   }
 

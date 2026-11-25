@@ -106,6 +106,32 @@ describe('StudyService study ahead', () => {
     expect(study.due([bio.id], '2026-11-26', UTC8).map((i) => i.card.question)).toEqual(['overdue', 'tomorrow'])
   })
 
+  it('a parent deck includes its subdecks, now and ahead', () => {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const add = (deckId: string, dueIso: string, q: string) => {
+      const c = repo.createCard(deckId, q, 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, dueIso)
+    }
+    add(b.id, '2026-11-19T00:00:00Z', 'b1')
+    add(a.id, '2026-11-20T00:00:00Z', 'a1')
+    add(b.id, '2026-11-21T00:00:00Z', 'b2')
+    add(a.id, '2026-11-22T00:00:00Z', 'a2')
+    add(b.id, '2026-11-23T01:00:00Z', 'b3')
+    add(b.id, '2026-11-24T02:00:00Z', 'b tomorrow')
+    const q = (ids: string[], ahead?: string) => study.due(ids, ahead, UTC8).map((i) => i.card.question)
+    expect(q([a.id])).toEqual(['b1', 'a1', 'b2', 'a2', 'b3'])
+    expect(q([a.id], '2026-11-24')).toEqual(['b1', 'a1', 'b2', 'a2', 'b3', 'b tomorrow'])
+    expect(q([a.id, b.id])).toEqual(['b1', 'a1', 'b2', 'a2', 'b3'])
+    expect(q([b.id])).toEqual(['b1', 'b2', 'b3'])
+  })
+
   it('refuses a date before today', () => {
     const { study, bio } = seed()
     expect(() => study.due([bio.id], '2026-11-22', UTC8)).toThrow(/today or a later date/)
@@ -125,5 +151,198 @@ describe('StudyService study ahead', () => {
     const log = scheduler.apply(c.id, 3, 'manual', null, early)
     expect((log.state_after as { last_review: string }).last_review).toBe(early.toISOString())
     expect(new Date(repo.getFsrsState(c.id)!.due_at).getTime()).toBeGreaterThan(early.getTime())
+  })
+})
+
+describe('StudyService multiple-choice cards', () => {
+  function mcqSetup(random?: () => number) {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    let markerCalls = 0
+    const marking = new MarkingService(
+      repo,
+      () => {
+        markerCalls++
+        return new KeywordMarker(rules)
+      },
+      async () => undefined // not calibrated: multiple choice must not need it
+    )
+    const study = new StudyService(repo, marking, scheduler, () => new Date(), random)
+    const deck = repo.createDeck('Space')
+    const card = repo.createMcqCard(deck.id, 'Which planet is largest?', { options: ['Mars', 'Venus', 'Jupiter', 'Saturn'], correct: 2 })
+    scheduler.ensureScheduled(card.id)
+    return { repo, study, card, deck, markerCalls: () => markerCalls }
+  }
+
+  it('correct choice: verdict correct, Good, auto log entry with answer time, no marker request', async () => {
+    const { repo, study, card, markerCalls } = mcqSetup()
+    const r = await study.submit(card.id, 'Jupiter', 12_000)
+    if (r.kind !== 'choice') throw new Error(r.kind)
+    expect(r.verdict).toBe('correct')
+    expect(r.log).toMatchObject({ rating: 3, source: 'auto', mark_id: r.mark.id, answer_ms: 12_000 })
+    expect(r.mark).toMatchObject({ check_set_id: null, marker_profile_id: null, learner_answer: 'Jupiter', verdict: 'correct', answer_ms: 12_000, results: {} })
+    expect(markerCalls()).toBe(0)
+    expect(repo.listMarks(card.id)).toHaveLength(1)
+    // The usual Easy upgrade replaces Good.
+    expect(study.upgradeEasy(r.log.id).rating).toBe(4)
+  })
+
+  it('wrong choice: verdict wrong, Again, the correct option is reported', async () => {
+    const { study, card, markerCalls } = mcqSetup()
+    const r = await study.submit(card.id, 'Mars', 4_000)
+    if (r.kind !== 'choice') throw new Error(r.kind)
+    expect(r).toMatchObject({ verdict: 'wrong', chosen: 'Mars', correct: 'Jupiter' })
+    expect(r.log.rating).toBe(1)
+    expect(markerCalls()).toBe(0)
+  })
+
+  it('ignores manual marking', async () => {
+    const { repo, study, card } = mcqSetup()
+    repo.setManualMarking(card.id, true)
+    const r = await study.submit(card.id, 'Jupiter', 1_000)
+    expect(r.kind).toBe('choice')
+  })
+
+  it('shuffles the options afresh for each session and marks by option, not position', async () => {
+    const seq = [0, 0, 0, 0.999, 0.999, 0.999]
+    const { study, card, deck } = mcqSetup(() => seq.shift() ?? 0.5)
+    const first = study.due([deck.id])[0].choices!
+    const second = study.due([deck.id])[0].choices!
+    expect([...first].sort()).toEqual(['Jupiter', 'Mars', 'Saturn', 'Venus'])
+    expect(first).not.toEqual(second)
+    // Option 2 as displayed in each session is a different option; marking follows the option itself.
+    const pick = second[1]
+    const r = await study.submit(card.id, pick, 2_000)
+    if (r.kind !== 'choice') throw new Error()
+    expect(r.chosen).toBe(pick)
+    expect(r.verdict).toBe(pick === 'Jupiter' ? 'correct' : 'wrong')
+  })
+
+  it('pressing 2 then Enter submits the second displayed option with an answer duration', async () => {
+    const { repo, study, card, deck } = mcqSetup(() => 0)
+    const choices = study.due([deck.id])[0].choices!
+    const r = await study.submit(card.id, choices[1], 7_500)
+    if (r.kind !== 'choice') throw new Error()
+    expect(r.chosen).toBe(choices[1])
+    expect(repo.getReviewLog(r.log.id)!.answer_ms).toBe(7_500)
+  })
+
+  it('free-text items carry no choices', () => {
+    const { repo, study, deck } = mcqSetup()
+    const c = repo.createCard(deck.id, 'q', 'a', { status: 'ready', manualMarking: true })
+    new Scheduler(repo).ensureScheduled(c.id)
+    expect(study.due([deck.id]).find((i) => i.card.id === c.id)!.choices).toBeUndefined()
+  })
+
+  it('an option removed mid-session fails readably and records nothing', async () => {
+    const { repo, study, card } = mcqSetup()
+    await expect(study.submit(card.id, 'Pluto', 1_000)).rejects.toThrow(/no longer on this card/)
+    expect(repo.listMarks(card.id)).toHaveLength(0)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+  })
+
+  it('refuses a multiple-choice card whose deck is archived, recording nothing', async () => {
+    const { repo, study, card, deck } = mcqSetup()
+    repo.setDeckState(deck.id, 'archived')
+    await expect(study.submit(card.id, 'Jupiter', 1_000)).rejects.toThrow(/archived/)
+    expect(repo.listMarks(card.id)).toHaveLength(0)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+  })
+})
+
+describe('StudyService deck states', () => {
+  const now = new Date('2026-11-23T04:00:00Z')
+
+  function seed() {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    const add = (deckId: string, q: string) => {
+      const c = repo.createCard(deckId, q, 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, '2026-11-20T00:00:00Z')
+      return c
+    }
+    return { repo, study, add }
+  }
+  const qs = (items: { card: { question: string } }[]) => items.map((i) => i.card.question).sort()
+
+  it('an empty selection queues only effectively active decks', () => {
+    const { repo, study, add } = seed()
+    const bio = repo.createDeck('Biology')
+    const chem = repo.createDeck('Chemistry')
+    add(bio.id, 'bio')
+    add(chem.id, 'chem')
+    repo.setDeckState(chem.id, 'inactive')
+    expect(qs(study.due([]))).toEqual(['bio'])
+  })
+
+  it('an explicitly selected inactive deck is queued', () => {
+    const { repo, study, add } = seed()
+    const chem = repo.createDeck('Chemistry')
+    add(chem.id, 'chem')
+    repo.setDeckState(chem.id, 'inactive')
+    expect(qs(study.due([chem.id]))).toEqual(['chem'])
+  })
+
+  it('archived decks and their subdecks are never studied, even when selected', async () => {
+    const { repo, study, add } = seed()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    add(a.id, 'a')
+    const bc = add(b.id, 'b')
+    repo.setDeckState(a.id, 'archived')
+    expect(repo.getDeck(b.id)!.effective_state).toBe('archived')
+    expect(study.due([])).toEqual([])
+    expect(study.due([a.id, b.id])).toEqual([])
+    expect(study.due([b.id], '2026-11-30')).toEqual([])
+    await expect(study.submit(bc.id, 'x')).rejects.toThrow(/archived/)
+  })
+
+  it('a selected deck brings only subdecks sharing its effective state', () => {
+    const { repo, study, add } = seed()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const c = repo.createDeck('C', b.id)
+    add(a.id, 'a')
+    add(b.id, 'b')
+    add(c.id, 'c')
+    repo.setDeckState(b.id, 'inactive')
+    expect(qs(study.due([a.id]))).toEqual(['a'])
+    expect(qs(study.due([b.id]))).toEqual(['b', 'c'])
+    expect(qs(study.due([a.id, b.id]))).toEqual(['a', 'b', 'c'])
+    repo.setDeckState(c.id, 'archived')
+    expect(qs(study.due([b.id]))).toEqual(['b'])
+  })
+
+  it('a deck archived mid-session refuses manual and self ratings, recording nothing', () => {
+    const { repo, study, add } = seed()
+    const phys = repo.createDeck('Physics')
+    const mech = repo.createDeck('Mechanics', phys.id)
+    const card = add(mech.id, 'f = ma?')
+    const before = repo.getFsrsState(card.id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(() => study.manualRate(card.id, 3, 1_000)).toThrow(/archived/)
+    expect(() => study.selfRate(card.id, null, 3, 1_000)).toThrow(/archived/)
+    expect(repo.listReviewLog(card.id)).toHaveLength(0)
+    expect(repo.getFsrsState(card.id)).toEqual(before)
+    // Unarchived, the same card can be rated again.
+    repo.setDeckState(phys.id, 'active')
+    expect(study.manualRate(card.id, 3, 1_000).rating).toBe(3)
+  })
+
+  it('the Easy upgrade is refused once the deck is archived; the Good rating stays', () => {
+    const { repo, study, add } = seed()
+    const phys = repo.createDeck('Physics')
+    const card = add(phys.id, 'g?')
+    const good = study.manualRate(card.id, 3, 1_000)
+    const state = repo.getFsrsState(card.id)
+    repo.setDeckState(phys.id, 'archived')
+    expect(() => study.upgradeEasy(good.id)).toThrow(/archived/)
+    expect(repo.getReviewLog(good.id)!.superseded_by).toBeNull()
+    expect(repo.listReviewLog(card.id)).toHaveLength(1)
+    expect(repo.getFsrsState(card.id)).toEqual(state)
   })
 })

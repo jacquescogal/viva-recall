@@ -1,0 +1,13 @@
+{
+  "base_branch": "claude/happy-dirac-iutjuz",
+  "setup_command": "npm ci",
+  "test_command": "npm test",
+  "lint_command": "npm run typecheck",
+  "push_after_merge": true,
+  "worktree_dir": ".foreman/worktrees",
+  "max_parallel": 3,
+  "max_verify_iterations": 3,
+  "max_review_rounds": 2,
+  "max_resolve_attempts": 2,
+  "sprint_size": 6
+}

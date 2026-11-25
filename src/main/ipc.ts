@@ -2,8 +2,10 @@ import { writeFile } from 'node:fs/promises'
 import { BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
-import type { AppConfig } from '@shared/types'
+import type { AppConfig, McqGeneratedOptions } from '@shared/types'
 import type { AppContext } from './context'
+import { generateMcqOptions } from './services/mcqOptions'
+import { reworkQuestionTurn } from './services/repair'
 
 type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
 
@@ -60,19 +62,26 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'calibration:accept': (modelVersion, report) => ctx.calibration.accept(ctx.marker().kind, modelVersion, report),
     'calibration:profiles': () => ctx.repo.listMarkerProfiles(),
 
-    'decks:list': () => ctx.repo.listDecks(),
-    'decks:create': (name) => decksChanged(ctx.repo.createDeck(name)),
+    'decks:list': (opts?: { includeArchived?: boolean }) => ctx.repo.listDecks(opts),
+    'decks:setState': (deckId, state) => decksChanged(ctx.repo.setDeckState(deckId, state)),
+    'decks:create': (name, parentId) => decksChanged(ctx.repo.createDeck(name, parentId ?? null)),
+    'decks:move': (deckId, parentId) => decksChanged(ctx.repo.moveDeck(deckId, parentId)),
     'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
-    'cards:list': (deckId) => ctx.repo.listCards(deckId),
+    'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),
     'cards:get': (cardId) => ctx.repo.getCard(cardId) ?? null,
     'cards:create': (deckId, q, a) => ctx.cards.create(deckId, q, a),
+    'cards:createMcq': (deckId, q, options) => ctx.cards.createMcq(deckId, q, options),
+    'cards:editMcq': (cardId, q, options) => ctx.cards.editMcq(cardId, q, options),
+    'mcq:generateOptions': (request): Promise<McqGeneratedOptions> => generateMcqOptions(ctx.llm('generator'), request),
     'cards:regenerate': (cardId) => ctx.cards.regenerate(cardId),
     'cards:editText': (cardId, q, a, keep) => ctx.cards.editText(cardId, q, a, keep),
     'cards:setManual': (cardId, manual) => ctx.cards.setManual(cardId, manual),
     'cards:delete': (cardId) => ctx.repo.deleteCard(cardId),
+    'cards:move': (cardIds, deckId) => ctx.cards.move(cardIds, deckId),
+    'cards:duplicate': (cardId, deckId) => ctx.cards.duplicate(cardId, deckId),
     'cards:since': (since) => ctx.repo.listCardsSince(since),
     'cards:importPreview': (text, options) => ctx.cards.previewImport(text, options),
     'cards:import': (text, options, mode) => ctx.cards.import(text, options, mode),
@@ -110,6 +119,12 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
     'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
 
+    'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
+    'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),
+    'exam:finish': (examId) => ctx.exams.finish(examId),
+    'exam:list': () => ctx.exams.list(),
+    'exam:get': (examId) => ctx.exams.get(examId),
+
     'history:marks': (cardId) => ctx.repo.listMarks(cardId),
     'history:appeals': (cardId) => ctx.repo.listAppealsForCard(cardId),
     'history:log': (cardId) => ctx.repo.listReviewLog(cardId, true),
@@ -131,8 +146,16 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
 
     'repair:open': (cardId) => ctx.repair.open(cardId),
     'repair:send': (sessionId, text) => ctx.repair.send(sessionId, text),
-    'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway })
+    'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway }),
+    'repair:reworkQuestion': (context, transcript) => reworkQuestionTurn(ctx.llm('appeal'), context, transcript)
   } satisfies Handlers
+}
+
+/** Serialises a thrown error for the renderer, keeping a string `code` when the error has one. */
+export function toIpcError(e: unknown): IpcError {
+  const message = e instanceof Error ? e.message : String(e)
+  const code = e && typeof e === 'object' && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : undefined
+  return code ? { __ipcError: true, message, code } : { __ipcError: true, message }
 }
 
 /** Registers every channel; payloads are zod-validated and errors are returned as values. */
@@ -147,7 +170,7 @@ export function registerIpc(ctx: AppContext, sender: () => WebContents | undefin
       try {
         return await (handlers[channel] as (...a: unknown[]) => unknown)(...(parsed.data as unknown[]))
       } catch (e) {
-        return { __ipcError: true, message: (e as Error).message } satisfies IpcError
+        return toIpcError(e)
       }
     })
   }

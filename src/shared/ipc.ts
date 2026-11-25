@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MCQ_OPTION_MAX_CHARS } from './mcq'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -12,10 +13,31 @@ const tz = z.number().int().min(-14 * 60).max(14 * 60)
 const importText = z.string().max(5 * 1024 * 1024)
 const column = z.number().int().min(0).max(1000)
 const importOptions = z.object({
-  mapping: z.object({ question: column, answer: column, deck: column.nullable() }).optional(),
+  mapping: z.object({ question: column, answer: column, deck: column.nullable(), options: column.nullable().optional() }).optional(),
   hasHeader: z.boolean().optional(),
   fallbackDeckId: id.nullable().optional()
 })
+
+const mcqOptions = z.array(z.object({ text: z.string().max(MCQ_OPTION_MAX_CHARS), correct: z.boolean() })).max(50)
+
+const optionText = z.string().max(MCQ_OPTION_MAX_CHARS)
+/** Option generation for the editor; the 4-option total and blank/repeat rules are checked in main so errors are readable. */
+const mcqGenerateRequest = z.object({
+  question: optionText,
+  answer: optionText.nullable().optional(),
+  wrong: z.array(optionText).max(4),
+  slots: z.number().int().min(1).max(4)
+})
+
+/** The unsaved draft and the generator's reason, for the question rework chat. */
+const questionReworkContext = z.object({
+  question: optionText.refine((q) => q.trim().length > 0, 'question is blank'),
+  answer: optionText.nullable(),
+  wrong: z.array(optionText).max(4),
+  reason: z.string().min(1).max(4000)
+})
+/** The chat so far, held by the renderer (the main process stores nothing). */
+const chatTranscript = z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(20000) })).max(40)
 
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
@@ -35,6 +57,8 @@ export const AppConfigSchema = z.object({
   agents: z.object({ generator: agentConfig, appeal: agentConfig }),
   shareAgentConfig: z.boolean(),
   generationConcurrency: z.number().int().min(1).max(8),
+  // Rows (answer included) a new multiple-choice draft starts with.
+  mcqDefaultOptions: z.number().int().min(2).max(4).default(2),
   setupComplete: z.boolean()
 })
 
@@ -53,22 +77,38 @@ export const CHANNELS = {
   'calibration:accept': z.tuple([z.string(), z.any()]),
   'calibration:profiles': z.tuple([]),
 
-  'decks:list': z.tuple([]),
-  'decks:create': z.tuple([z.string().min(1)]),
+  // Effectively archived decks are left out unless includeArchived is set.
+  'decks:list': z.union([z.tuple([]), z.tuple([z.object({ includeArchived: z.boolean().optional() })])]),
+  'decks:setState': z.tuple([id, z.enum(['active', 'inactive', 'archived'])]),
+  // Parent deck id; null or undefined creates a top-level deck.
+  'decks:create': z.tuple([z.string().min(1), id.nullable().optional()]),
+  // Target parent id, or null to move to the top level.
+  'decks:move': z.tuple([id, id.nullable()]),
   'decks:rename': z.tuple([id, z.string().min(1)]),
+  // Move target is optional when the deck has no cards of its own (only its subdecks move up).
   'decks:delete': z.tuple([
     id,
-    z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id }), z.object({ mode: z.literal('delete_cards') })]).optional()
+    z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id.optional() }), z.object({ mode: z.literal('delete_cards') })]).optional()
   ]),
   'decks:stats': z.tuple([]),
 
-  'cards:list': z.tuple([id.optional()]),
+  // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
+  'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
   'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
+  // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
+  'cards:createMcq': z.tuple([id, z.string(), mcqOptions]),
+  'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),
+  // Suggests the answer (if missing) and wrong options for a draft; returns McqGeneratedOptions, saves nothing.
+  'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
+  // Card ids, then the target deck id.
+  'cards:move': z.tuple([z.array(id).min(1).max(50_000), id]),
+  // Source card id, then the deck the copy goes into.
+  'cards:duplicate': z.tuple([id, id]),
   'cards:since': z.tuple([z.string()]),
   'cards:importPreview': z.tuple([importText, importOptions]),
   'cards:import': z.tuple([importText, importOptions, z.enum(['manual', 'generate'])]),
@@ -82,6 +122,7 @@ export const CHANNELS = {
   'checks:run': z.tuple([id, z.unknown(), z.string()]),
   'checks:validate': z.tuple([z.unknown()]),
 
+  // Deck ids: empty means every effectively active deck (also for the study:stats/forecast/dueNext channels).
   // With a local date: study ahead to the end of that day.
   'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
   // thinkMs: question shown → submit, measured in the renderer.
@@ -93,6 +134,14 @@ export const CHANNELS = {
   'study:stats': z.tuple([z.array(id), tz]),
   'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz]),
   'study:dueNext': z.tuple([z.array(id), tz]),
+
+  // Deck ids (empty = every active deck), number of questions, then an overall time limit in ms or null.
+  'exam:start': z.tuple([z.array(id), z.number().int().min(1).max(1000), z.number().int().min(1000).max(24 * 3_600_000).nullable()]),
+  // Exam id, 0-based question position, the answer (option text for multiple choice), thinkMs.
+  'exam:answer': z.tuple([id, z.number().int().min(0), z.string(), ms]),
+  'exam:finish': z.tuple([id]),
+  'exam:list': z.tuple([]),
+  'exam:get': z.tuple([id]),
 
   'history:marks': z.tuple([id]),
   'history:appeals': z.tuple([id]),
@@ -106,7 +155,9 @@ export const CHANNELS = {
 
   'repair:open': z.tuple([id]),
   'repair:send': z.tuple([id, z.string().min(1)]),
-  'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()])
+  'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()]),
+  // One turn of the question rework chat for an unsaved MCQ draft; returns QuestionReworkTurn, stores nothing.
+  'repair:reworkQuestion': z.tuple([questionReworkContext, chatTranscript])
 } as const
 
 export type Channel = keyof typeof CHANNELS
@@ -121,4 +172,6 @@ export const EVENTS = {
 export interface IpcError {
   __ipcError: true
   message: string
+  /** Stable machine-readable code for errors the renderer handles specially (e.g. MCQ_UNCLEAR_CODE). */
+  code?: string
 }

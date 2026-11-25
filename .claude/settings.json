@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(openspec:*)",
+      "Bash(python3 /root/.claude/plugins/cache/foreman/foreman/0.1.0/scripts/board.py:*)",
+      "Bash(npm ci)",
+      "Bash(npm test)",
+      "Bash(npm test:*)",
+      "Bash(npm run typecheck)"
+    ]
+  }
+}

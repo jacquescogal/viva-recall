@@ -1,4 +1,7 @@
-/** Pure keyboard rules shared by the writing, study and dispute screens. */
+/**
+ * Pure keyboard rules shared by the writing, study and dispute screens. In study, number keys choose a
+ * multiple-choice option before submitting (`choiceKey`) and rate the card after (`classifyKey`).
+ */
 
 /** Enter and rating keys are ignored for this long after a study result appears. */
 export const RESULT_GUARD_MS = 300
@@ -48,6 +51,19 @@ export function classifyKey(e: KeyLike, { mac, guardUntil = 0, now = 0 }: KeyOpt
     return guarded ? null : { rate: Number(e.key) as 1 | 2 | 3 | 4 }
   }
   return null
+}
+
+/**
+ * While a multiple-choice card is being answered, digits 1…`count` (up to 8) choose the option shown
+ * at that position: returns its 0-based index, or null for any other key. Unmodified presses only;
+ * held keys and IME composition never choose.
+ */
+export function choiceKey(e: KeyLike, count: number): number | null {
+  if (e.isComposing || e.keyCode === 229 || e.repeat) return null
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return null
+  if (!/^[1-8]$/.test(e.key)) return null
+  const n = Number(e.key)
+  return n <= count ? n - 1 : null
 }
 
 /**

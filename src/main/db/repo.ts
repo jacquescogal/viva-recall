@@ -8,14 +8,18 @@ import type {
   BankSource,
   CalibrationReport,
   Card,
+  CardKind,
   CardStatus,
   ChatMessage,
   CheckResult,
   CheckSetRow,
   Deck,
+  DeckState,
+  ExamDeck,
   FixType,
   Grade,
   MarkerKind,
+  McqOptions,
   MarkerProfile,
   MarkRow,
   RatingSource,
@@ -27,17 +31,82 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
+import { DECK_STATES } from '@shared/types'
 import type { DB } from './connection'
 
 const now = () => new Date().toISOString()
 const id = () => randomUUID()
 const bool = (v: unknown) => v === 1 || v === true
 
-export type DeckDeleteMode = { mode: 'move'; to: string } | { mode: 'delete_cards' }
+/**
+ * Card columns a duplicate copies from its source: everything describing the card itself.
+ * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
+ */
+const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
+
+/** Deck states by strictness: index 0 (active) < 1 (inactive) < 2 (archived). */
+const STATE_RANKS: readonly DeckState[] = ['active', 'inactive', 'archived']
+const ARCHIVED_RANK = 2
+const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
+/**
+ * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
+ * of its own and its ancestors'. Decks with a missing parent count as top-level; decks on a corrupt parent cycle
+ * (unreachable from the top level) fall back to their own state.
+ */
+const EFFECTIVE_CTE = `
+  eff_walk(id, rank) AS (
+    SELECT id, ${rank('state')} FROM decks WHERE parent_id IS NULL OR parent_id NOT IN (SELECT id FROM decks)
+    UNION SELECT d.id, max(w.rank, ${rank('d.state')}) FROM decks d JOIN eff_walk w ON d.parent_id = w.id
+  ),
+  eff(id, rank) AS (
+    SELECT d.id, coalesce((SELECT max(w.rank) FROM eff_walk w WHERE w.id = d.id), ${rank('d.state')}) FROM decks d
+  )`
+
+/** One exam question as stored when the exam starts (a snapshot of the card). */
+export interface ExamQuestionInput {
+  card_id: string
+  kind: CardKind
+  question: string
+  /** Free text: the card's answer; multiple choice: the correct option's text. */
+  answer_key: string
+  /** Free text only: the check set active at the start, which marks the answer. */
+  check_set_id: string | null
+  mcq: McqOptions | null
+  /** Multiple choice only: the display order for this exam. */
+  choices: string[] | null
+}
+
+export interface ExamSessionRow {
+  id: string
+  decks: ExamDeck[]
+  size: number
+  time_limit_ms: number | null
+  started_at: string
+  finished_at: string | null
+  score: number | null
+}
+
+export interface ExamAnswerRow extends ExamQuestionInput {
+  exam_id: string
+  position: number
+  answer: string | null
+  verdict: Verdict | null
+  reason: string | null
+  answer_ms: number | null
+  answered_at: string | null
+}
+
+/** `to` is required for `move` only when the deck has cards of its own. */
+export type DeckDeleteMode = { mode: 'move'; to?: string } | { mode: 'delete_cards' }
 
 export class DeckNameTaken extends Error {
-  constructor(readonly existing: string) {
-    super(`A deck named “${existing}” already exists`)
+  /** `parent` is the parent deck's path, or undefined for a top-level clash; `archived` when the existing deck is effectively archived (so hidden from most lists). */
+  constructor(
+    readonly existing: string,
+    readonly parent?: string,
+    readonly archived = false
+  ) {
+    super(`A deck named “${existing}” already exists${parent ? ` in ${parent}` : ''}${archived ? ' (archived)' : ''}`)
   }
 }
 
@@ -50,68 +119,207 @@ export class Repo {
   }
 
   // ---------- decks ----------
-  private deckName(name: string, exceptId?: string): string {
+  /** Trims and checks a name against the decks under `parentId` (null = top level), ignoring `exceptId`. */
+  private deckName(name: string, parentId: string | null, exceptId?: string): string {
     const n = name.trim()
     if (!n) throw new Error('Deck name can’t be blank')
     const clash = this.db
-      .prepare('SELECT name FROM decks WHERE lower(trim(name)) = lower(?) AND id IS NOT ?')
-      .get(n, exceptId ?? null) as { name: string } | undefined
-    if (clash) throw new DeckNameTaken(clash.name)
+      .prepare("SELECT id, name FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(?) AND id IS NOT ?")
+      .get(parentId ?? '', n, exceptId ?? null) as { id: string; name: string } | undefined
+    if (clash) throw new DeckNameTaken(clash.name, this.parentLabel(parentId), this.getDeck(clash.id)?.effective_state === 'archived')
     return n
   }
-  private uniqueWrite(name: string, fn: () => void): void {
+  private parentLabel(parentId: string | null): string | undefined {
+    return parentId ? this.deckPath(parentId) : undefined
+  }
+  private uniqueWrite(name: string, parentId: string | null, fn: () => void): void {
     try {
       fn()
     } catch (e) {
-      if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') throw new DeckNameTaken(name)
+      if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') throw new DeckNameTaken(name, this.parentLabel(parentId))
       throw e
     }
   }
-  createDeck(name: string): Deck {
-    const d: Deck = { id: id(), name: this.deckName(name), created_at: now() }
-    this.uniqueWrite(d.name, () => this.db.prepare('INSERT INTO decks (id, name, created_at) VALUES (@id, @name, @created_at)').run(d))
-    return d
+  /** Creates a deck at the top level, or under `parentId`. */
+  createDeck(name: string, parentId: string | null = null): Deck {
+    if (parentId && !this.getDeck(parentId)) throw new Error('The parent deck no longer exists')
+    const d = { id: id(), name: this.deckName(name, parentId), created_at: now(), parent_id: parentId }
+    this.uniqueWrite(d.name, parentId, () =>
+      this.db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (@id, @name, @created_at, @parent_id)').run(d)
+    )
+    return this.getDeck(d.id)!
   }
-  listDecks(): Deck[] {
-    return this.db.prepare('SELECT * FROM decks ORDER BY name COLLATE NOCASE').all() as Deck[]
+  private deck(r: any): Deck {
+    const { eff_rank, ...rest } = r
+    return { ...rest, effective_state: STATE_RANKS[eff_rank] ?? rest.state }
   }
-  getDeck(deckId: string): Deck | undefined {
-    return this.db.prepare('SELECT * FROM decks WHERE id = ?').get(deckId) as Deck | undefined
+  /** Decks by name, with their effective states. Effectively archived decks are left out unless `includeArchived`. */
+  listDecks(opts: { includeArchived?: boolean } = {}): Deck[] {
+    const where = opts.includeArchived ? '' : `WHERE e.rank < ${ARCHIVED_RANK}`
+    return this.db
+      .prepare(`WITH RECURSIVE ${EFFECTIVE_CTE} SELECT d.*, e.rank AS eff_rank FROM decks d JOIN eff e ON e.id = d.id ${where} ORDER BY d.name COLLATE NOCASE`)
+      .all()
+      .map((r) => this.deck(r))
   }
-  renameDeck(deckId: string, name: string): Deck {
+  /** Sets a deck's own state; its subdecks keep theirs (their effective states follow). */
+  setDeckState(deckId: string, state: DeckState): Deck {
+    if (!DECK_STATES.includes(state)) throw new Error(`Unknown deck state: ${state}`)
     if (!this.getDeck(deckId)) throw new Error('No such deck')
-    const n = this.deckName(name, deckId)
-    this.uniqueWrite(n, () => this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(n, deckId))
+    this.db.prepare('UPDATE decks SET state = ? WHERE id = ?').run(state, deckId)
     return this.getDeck(deckId)!
   }
   /**
-   * Deletes a deck. A deck with cards needs an explicit mode: move its cards to another deck
-   * (history and schedules untouched), or delete every card with its full history.
+   * The decks a study or statistics selection covers. Empty means every effectively active deck. Otherwise each
+   * selected deck that isn't effectively archived, plus the subdecks sharing its effective state (an active deck
+   * brings its active subdecks, an inactive deck its inactive ones). Unknown ids are dropped.
+   */
+  studyDecks(selected: string[]): string[] {
+    const eff = new Map(this.listDecks({ includeArchived: true }).map((d) => [d.id, d.effective_state]))
+    if (!selected.length) return [...eff].filter(([, s]) => s === 'active').map(([deckId]) => deckId)
+    const out = new Set<string>()
+    for (const deckId of selected) {
+      const s = eff.get(deckId)
+      if (!s || s === 'archived') continue
+      for (const d of this.descendants([deckId])) if (eff.get(d) === s) out.add(d)
+    }
+    return [...out]
+  }
+  /** The top-level deck with this name (trimmed, case-insensitive), if any. */
+  topLevelDeckNamed(name: string): Deck | undefined {
+    const r = this.db
+      .prepare('SELECT id FROM decks WHERE parent_id IS NULL AND lower(trim(name)) = lower(trim(?))')
+      .get(name) as { id: string } | undefined
+    return r ? this.getDeck(r.id) : undefined
+  }
+  getDeck(deckId: string): Deck | undefined {
+    const r = this.db.prepare(`WITH RECURSIVE ${EFFECTIVE_CTE} SELECT d.*, e.rank AS eff_rank FROM decks d JOIN eff e ON e.id = d.id WHERE d.id = ?`).get(deckId)
+    return r ? this.deck(r) : undefined
+  }
+  renameDeck(deckId: string, name: string): Deck {
+    const deck = this.getDeck(deckId)
+    if (!deck) throw new Error('No such deck')
+    const n = this.deckName(name, deck.parent_id, deckId)
+    this.uniqueWrite(n, deck.parent_id, () => this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(n, deckId))
+    return this.getDeck(deckId)!
+  }
+  /** The given decks and every deck below them, each once. Unknown ids are dropped. */
+  descendants(deckIds: string[]): string[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    // UNION (not UNION ALL) also stops on a corrupt cycle.
+    const rows = this.db
+      .prepare(
+        `WITH RECURSIVE sub(id) AS (
+           SELECT id FROM decks WHERE id IN (${placeholders})
+           UNION SELECT d.id FROM decks d JOIN sub ON d.parent_id = sub.id
+         ) SELECT id FROM sub`
+      )
+      .all(...deckIds) as { id: string }[]
+    return rows.map((r) => r.id)
+  }
+  /** Names from the top-level deck down to this one, joined by " / ". */
+  deckPath(deckId: string): string {
+    const names: string[] = []
+    const seen = new Set<string>()
+    for (let d = this.getDeck(deckId); d && !seen.has(d.id); d = d.parent_id ? this.getDeck(d.parent_id) : undefined) {
+      seen.add(d.id)
+      names.unshift(d.name)
+    }
+    return names.join(' / ')
+  }
+  /** Moves a deck (with its subdecks and cards) under `parentId`, or to the top level when null. */
+  moveDeck(deckId: string, parentId: string | null): Deck {
+    return this.tx(() => {
+      const deck = this.getDeck(deckId)
+      if (!deck) throw new Error('No such deck')
+      if (parentId) {
+        if (!this.getDeck(parentId)) throw new Error('The target deck no longer exists')
+        if (this.descendants([deckId]).includes(parentId)) throw new Error('Can’t move a deck inside itself or one of its subdecks')
+      }
+      const n = this.deckName(deck.name, parentId, deckId)
+      this.uniqueWrite(n, parentId, () =>
+        this.db.prepare('UPDATE decks SET parent_id = ?, name = ? WHERE id = ?').run(parentId, n, deckId)
+      )
+      return this.getDeck(deckId)!
+    })
+  }
+  /** A name for a deck moving under `parentId`: its own if free there, else "Name (2)", "Name (3)", … */
+  private freeDeckName(name: string, parentId: string | null, exceptId: string): string {
+    const taken = this.db.prepare("SELECT 1 FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(trim(?)) AND id IS NOT ?")
+    let n = name
+    for (let i = 2; taken.get(parentId ?? '', n, exceptId); i++) n = `${name} (${i})`
+    return n
+  }
+  /**
+   * Deletes a deck. A deck with cards or subdecks needs an explicit mode:
+   * - `move`: its own cards move to `to` (outside its subtree; history and schedules untouched), its direct
+   *   subdecks move up to its parent (renamed "Name (2)", … on a clash), then the deck is deleted.
+   *   `to` may be omitted when the deck has no cards of its own.
+   * - `delete_cards`: the deck, every subdeck at any depth and all their cards (with full history) are deleted.
+   * Runs in one transaction.
    */
   deleteDeck(deckId: string, opts?: DeckDeleteMode): void {
     this.tx(() => {
-      if (!this.getDeck(deckId)) throw new Error('No such deck')
-      const cardIds = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
-      if (cardIds.length) {
-        if (opts?.mode === 'move') {
-          if (opts.to === deckId || !this.getDeck(opts.to)) throw new Error('Choose another existing deck to move the cards to')
+      const deck = this.getDeck(deckId)
+      if (!deck) throw new Error('No such deck')
+      const children = this.db.prepare('SELECT * FROM decks WHERE parent_id = ? ORDER BY name COLLATE NOCASE').all(deckId) as Deck[]
+      const ownCards = (this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').all(deckId) as { id: string }[]).map((r) => r.id)
+      if (!opts && children.length) throw new Error('This deck has subdecks: move its cards and lift its subdecks, or delete them with the deck')
+      if (!opts && ownCards.length) throw new Error('This deck has cards: move them to another deck or delete them with the deck')
+
+      if (opts?.mode === 'delete_cards') {
+        const subtree = this.descendants([deckId])
+        const placeholders = subtree.map(() => '?').join(',')
+        const cardIds = this.db.prepare(`SELECT id FROM cards WHERE deck_id IN (${placeholders})`).all(...subtree) as { id: string }[]
+        for (const c of cardIds) this.deleteCard(c.id)
+        // Deepest first, so no deck ever points at a parent that is already gone.
+        const byDepth = this.db
+          .prepare(
+            `WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM decks WHERE id = ?
+               UNION SELECT d.id, sub.depth + 1 FROM decks d JOIN sub ON d.parent_id = sub.id
+             ) SELECT id FROM sub GROUP BY id ORDER BY max(depth) DESC`
+          )
+          .all(deckId) as { id: string }[]
+        const del = this.db.prepare('DELETE FROM decks WHERE id = ?')
+        for (const d of byDepth) del.run(d.id)
+        return
+      }
+
+      if (opts?.mode === 'move') {
+        if (ownCards.length) {
+          if (!opts.to || !this.getDeck(opts.to)) throw new Error('Choose another existing deck to move the cards to')
+          if (this.descendants([deckId]).includes(opts.to)) throw new Error('Choose another deck, outside the one being deleted and its subdecks')
           this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE deck_id = ?').run(opts.to, now(), deckId)
-        } else if (opts?.mode === 'delete_cards') {
-          for (const c of cardIds) this.deleteCard(c)
-        } else {
-          throw new Error('This deck has cards: move them to another deck or delete them with the deck')
+        }
+        if (children.length) {
+          // Free the deleted deck's own name first, so a subdeck sharing it can take it under the parent.
+          this.db.prepare('UPDATE decks SET name = ? WHERE id = ?').run(deckId, deckId)
+          const lift = this.db.prepare('UPDATE decks SET parent_id = ?, name = ? WHERE id = ?')
+          for (const c of children) lift.run(deck.parent_id, this.freeDeckName(c.name.trim(), deck.parent_id, c.id), c.id)
         }
       }
       this.db.prepare('DELETE FROM decks WHERE id = ?').run(deckId)
     })
   }
+  /**
+   * Card and due counts per deck. Cards include all of the deck's subdecks; due cards only the subdecks sharing the
+   * deck's effective state (what selecting it would study), and none for an effectively archived deck.
+   */
   deckStats(at: string): Record<string, { cards: number; due: number }> {
     const rows = this.db
       .prepare(
-        `SELECT d.id,
-           (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id) AS cards,
-           (SELECT COUNT(*) FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-             WHERE c.deck_id = d.id AND c.status = 'ready' AND f.due_at <= ?) AS due
+        `WITH RECURSIVE ${EFFECTIVE_CTE},
+         tree(root, id) AS (
+           SELECT id, id FROM decks
+           UNION SELECT tree.root, d.id FROM decks d JOIN tree ON d.parent_id = tree.id
+         )
+         SELECT d.id,
+           (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id WHERE t.root = d.id) AS cards,
+           (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id JOIN fsrs_cards f ON f.card_id = c.id
+             JOIN eff te ON te.id = t.id JOIN eff re ON re.id = t.root
+             WHERE t.root = d.id AND te.rank = re.rank AND re.rank < ${ARCHIVED_RANK}
+               AND c.status = 'ready' AND f.due_at <= ?) AS due
          FROM decks d`
       )
       .all(at) as { id: string; cards: number; due: number }[]
@@ -120,7 +328,8 @@ export class Repo {
 
   // ---------- cards ----------
   private card(r: any): Card {
-    return { ...r, manual_marking: bool(r.manual_marking) }
+    const { options_json, ...rest } = r
+    return { ...rest, manual_marking: bool(r.manual_marking), kind: r.kind ?? 'free', mcq: options_json ? JSON.parse(options_json) : null }
   }
   createCard(
     deckId: string,
@@ -151,10 +360,21 @@ export class Repo {
     const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
     return r ? this.card(r) : undefined
   }
-  listCards(deckId?: string): Card[] {
+  /**
+   * A deck's cards, or with no deck every card outside effectively archived decks (every card at all with
+   * `includeArchived`); newest first.
+   */
+  listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
       ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
-      : this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+      : opts.includeArchived
+        ? this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+        : this.db
+          .prepare(
+            `WITH RECURSIVE ${EFFECTIVE_CTE}
+             SELECT c.* FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
+          )
+          .all()
     return rows.map((r) => this.card(r))
   }
   /** Every card's deck and question, for spotting duplicates on import. */
@@ -177,11 +397,91 @@ export class Repo {
       .prepare('UPDATE cards SET question = ?, answer = ?, updated_at = ? WHERE id = ?')
       .run(question, answer, now(), cardId)
   }
+  /** Inserts a multiple-choice card as ready; its answer is the correct option's text. */
+  createMcqCard(deckId: string, question: string, mcq: McqOptions): Card {
+    const t = now()
+    const c = {
+      id: id(),
+      deck_id: deckId,
+      question,
+      answer: mcq.options[mcq.correct],
+      options_json: JSON.stringify(mcq),
+      created_at: t,
+      updated_at: t
+    }
+    this.db
+      .prepare(
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, kind, options_json, created_at, updated_at)
+         VALUES (@id, @deck_id, @question, @answer, 'ready', 0, 'mcq', @options_json, @created_at, @updated_at)`
+      )
+      .run(c)
+    return this.getCard(c.id)!
+  }
+  updateMcqCard(cardId: string, question: string, mcq: McqOptions): void {
+    this.db
+      .prepare(`UPDATE cards SET question = ?, answer = ?, options_json = ?, updated_at = ? WHERE id = ? AND kind = 'mcq'`)
+      .run(question, mcq.options[mcq.correct], JSON.stringify(mcq), now(), cardId)
+  }
   setManualMarking(cardId: string, manual: boolean): void {
     this.db.prepare('UPDATE cards SET manual_marking = ?, updated_at = ? WHERE id = ?').run(manual ? 1 : 0, now(), cardId)
   }
   setActiveCheckSet(cardId: string, checkSetId: string): void {
     this.db.prepare('UPDATE cards SET active_check_set_id = ?, updated_at = ? WHERE id = ?').run(checkSetId, now(), cardId)
+  }
+  /**
+   * Moves cards to another deck in one transaction. History hangs off the card id, so check versions,
+   * marks, appeals, bank, review log and schedule move with it (as when a deck is deleted with `move`).
+   * A missing deck or card fails the whole move.
+   */
+  moveCards(cardIds: string[], deckId: string): void {
+    this.tx(() => {
+      if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
+      const upd = this.db.prepare('UPDATE cards SET deck_id = ?, updated_at = ? WHERE id = ?')
+      const t = now()
+      // An update that touches no row names a missing card; throwing rolls back the ones already moved.
+      for (const c of new Set(cardIds)) if (upd.run(deckId, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
+    })
+  }
+  /**
+   * Copies a card into a deck: its content columns, its active check set as version 1 (with markability),
+   * and its bank entries. No marks, appeals, repairs, review log or schedule are copied.
+   * A card still queued or generating is copied as queued; a multiple-choice card is always copied as ready.
+   */
+  duplicateCard(cardId: string, deckId: string): Card {
+    return this.tx(() => {
+      const src = this.getCard(cardId)
+      if (!src) throw new Error('This card no longer exists, so it can’t be duplicated')
+      if (!this.getDeck(deckId)) throw new Error('The target deck no longer exists')
+      const t = now()
+      const newId = id()
+      const cols = CARD_COPY_COLUMNS.join(', ')
+      this.db
+        .prepare(
+          `INSERT INTO cards (id, deck_id, ${cols}, created_at, updated_at)
+           SELECT ?, ?, ${cols}, ?, ? FROM cards WHERE id = ?`
+        )
+        .run(newId, deckId, t, t, cardId)
+      // Multiple-choice cards have no generation step, so their copies are always ready.
+      this.db.prepare("UPDATE cards SET status = 'ready', status_reason = NULL WHERE id = ? AND kind = 'mcq'").run(newId)
+      this.db.prepare("UPDATE cards SET status = 'queued' WHERE id = ? AND status = 'generating'").run(newId)
+      if (src.active_check_set_id) {
+        const csId = id()
+        this.db
+          .prepare(
+            `INSERT INTO check_sets (id, card_id, parent_id, version, author, fix_type, prompt_version, json,
+               markability_passed, markability_json, saved_anyway, created_at)
+             SELECT ?, ?, NULL, 1, author, fix_type, prompt_version, json,
+               markability_passed, markability_json, saved_anyway, ? FROM check_sets WHERE id = ?`
+          )
+          .run(csId, newId, t, src.active_check_set_id)
+        this.db.prepare('UPDATE cards SET active_check_set_id = ? WHERE id = ?').run(csId, newId)
+      }
+      const bank = this.db.prepare(
+        'INSERT INTO bank_entries (id, card_id, answer, expected_verdict, source, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      )
+      for (const e of this.listBank(cardId)) bank.run(id(), newId, e.answer, e.expected_verdict, e.source, e.created_at)
+      return this.getCard(newId)!
+    })
   }
   deleteCard(cardId: string): void {
     this.tx(() => {
@@ -325,8 +625,8 @@ export class Repo {
   }
   insertMark(m: {
     card_id: string
-    check_set_id: string
-    marker_profile_id: string
+    check_set_id: string | null
+    marker_profile_id: string | null
     learner_answer: string
     results: Record<string, CheckResult>
     verdict: Verdict
@@ -426,6 +726,7 @@ export class Repo {
       .prepare('UPDATE review_log SET state_before_json = ?, state_after_json = ? WHERE id = ?')
       .run(JSON.stringify(before), JSON.stringify(after), logId)
   }
+  /** Due ready cards of every kind. Same filter as `deckStats` due counts and `readySchedules`, so they agree. */
   dueCards(deckIds: string[], at: string): { card: Card; due_at: string }[] {
     if (!deckIds.length) return []
     const placeholders = deckIds.map(() => '?').join(',')
@@ -566,6 +867,121 @@ export class Repo {
   }
   closeRepairSession(sessionId: string, action: RepairAction): void {
     this.db.prepare('UPDATE repair_sessions SET applied_action = ?, closed_at = ? WHERE id = ?').run(action, now(), sessionId)
+  }
+
+  // ---------- exams ----------
+  /**
+   * Cards an exam may ask, due or not: ready, and either multiple choice or free text that is marked
+   * automatically and has an active check set.
+   */
+  examCandidates(deckIds: string[]): Card[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    return this.db
+      .prepare(
+        `SELECT * FROM cards WHERE status = 'ready' AND deck_id IN (${placeholders})
+           AND (kind = 'mcq' OR (manual_marking = 0 AND active_check_set_id IS NOT NULL))
+         ORDER BY created_at, id`
+      )
+      .all(...deckIds)
+      .map((r) => this.card(r))
+  }
+  createExam(input: { decks: ExamDeck[]; time_limit_ms: number | null; started_at: string; questions: ExamQuestionInput[] }): string {
+    const examId = id()
+    this.tx(() => {
+      this.db
+        .prepare('INSERT INTO exam_sessions (id, decks_json, size, time_limit_ms, started_at) VALUES (?, ?, ?, ?, ?)')
+        .run(examId, JSON.stringify(input.decks), input.questions.length, input.time_limit_ms, input.started_at)
+      const ins = this.db.prepare(
+        `INSERT INTO exam_answers (exam_id, position, card_id, kind, question, answer_key, check_set_id, mcq_json, choices_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      input.questions.forEach((q, i) =>
+        ins.run(
+          examId,
+          i,
+          q.card_id,
+          q.kind,
+          q.question,
+          q.answer_key,
+          q.check_set_id,
+          q.mcq ? JSON.stringify(q.mcq) : null,
+          q.choices ? JSON.stringify(q.choices) : null
+        )
+      )
+    })
+    return examId
+  }
+  private examSession({ decks_json, ...r }: any): ExamSessionRow {
+    return { ...r, decks: JSON.parse(decks_json) }
+  }
+  getExamSession(examId: string): ExamSessionRow | undefined {
+    const r = this.db.prepare('SELECT * FROM exam_sessions WHERE id = ?').get(examId)
+    return r ? this.examSession(r) : undefined
+  }
+  /** Newest first. */
+  listExamSessions(): ExamSessionRow[] {
+    return this.db
+      .prepare('SELECT * FROM exam_sessions ORDER BY started_at DESC, rowid DESC')
+      .all()
+      .map((r) => this.examSession(r))
+  }
+  examAnswers(examId: string): ExamAnswerRow[] {
+    return this.db
+      .prepare('SELECT * FROM exam_answers WHERE exam_id = ? ORDER BY position')
+      .all(examId)
+      .map(({ mcq_json, choices_json, ...r }: any) => ({ ...r, mcq: mcq_json ? JSON.parse(mcq_json) : null, choices: choices_json ? JSON.parse(choices_json) : null }))
+  }
+  /**
+   * Stores an answer only if the question is unanswered and the exam is still running; false otherwise
+   * (so a double submit or a finish during marking can't overwrite anything).
+   */
+  recordExamAnswer(
+    examId: string,
+    position: number,
+    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
+  ): boolean {
+    const res = this.db
+      .prepare(
+        `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
+         WHERE exam_id = ? AND position = ? AND answered_at IS NULL
+           AND (SELECT finished_at FROM exam_sessions WHERE id = ?) IS NULL`
+      )
+      .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position, examId)
+    return res.changes === 1
+  }
+  /**
+   * Stores an answer for a still-unanswered question of an exam that is already finished, and rescores
+   * it. Only for an answer that arrived in time but was still being marked when the exam finished at its
+   * deadline; the caller checks that. False when the question already has an answer.
+   */
+  recordExamAnswerAfterFinish(
+    examId: string,
+    position: number,
+    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
+  ): boolean {
+    return this.tx(() => {
+      const res = this.db
+        .prepare(
+          `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
+           WHERE exam_id = ? AND position = ? AND answered_at IS NULL`
+        )
+        .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position)
+      if (res.changes !== 1) return false
+      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
+      this.db.prepare('UPDATE exam_sessions SET score = ? WHERE id = ?').run(n, examId)
+      return true
+    })
+  }
+  /** Marks unanswered questions wrong and scores the exam (correct answers). No-op when already finished. */
+  finishExam(examId: string, finishedAt: string, unansweredReason: string): void {
+    this.tx(() => {
+      const s = this.getExamSession(examId)
+      if (!s || s.finished_at) return
+      this.db.prepare("UPDATE exam_answers SET verdict = 'wrong', reason = ? WHERE exam_id = ? AND answered_at IS NULL").run(unansweredReason, examId)
+      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
+      this.db.prepare('UPDATE exam_sessions SET finished_at = ?, score = ? WHERE id = ?').run(finishedAt, n, examId)
+    })
   }
 
   // ---------- generation jobs ----------

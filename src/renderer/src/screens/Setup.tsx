@@ -189,6 +189,17 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           onChange={(e) => setCfg({ ...cfg, generationConcurrency: Math.max(1, Math.min(8, Number(e.target.value) || 1)) })}
         />
       </label>
+      <label style={{ marginTop: 10, maxWidth: 240 }}>
+        Default multiple-choice options
+        <select value={cfg.mcqDefaultOptions} onChange={(e) => setCfg({ ...cfg, mcqDefaultOptions: Number(e.target.value) })}>
+          {[2, 3, 4].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <span className="small muted">Rows a new multiple-choice card starts with, the answer included.</span>
+      </label>
     </Panel>
   )
 

@@ -77,7 +77,7 @@ A card in `needs_attention` SHALL show a `!` indicator and its reason wherever i
 - **THEN** the card returns to `queued`, and the new checks are saved as a new check version
 
 ### Requirement: Manual marking toggle
-The system SHALL let the user switch any card to manual marking. A manual card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn manual marking off. If the card's current checks have not passed the markability test, turning manual marking off SHALL run that test again.
+The system SHALL let the user switch any free-text card to manual marking. A manual card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn manual marking off. If the card's current checks have not passed the markability test, turning manual marking off SHALL run that test again. Card detail SHALL NOT offer the toggle for multiple-choice cards.
 
 #### Scenario: Resolve by manual marking
 - **WHEN** the user turns on manual marking for a needs-attention card
@@ -86,6 +86,10 @@ The system SHALL let the user switch any card to manual marking. A manual card S
 #### Scenario: Switch back to auto marking
 - **WHEN** the user turns manual marking off on a card whose checks never passed the markability test
 - **THEN** the markability test runs, and the card becomes `ready` or `needs_attention` from the result
+
+#### Scenario: No toggle for multiple-choice cards
+- **WHEN** the user opens a multiple-choice card in Card detail
+- **THEN** no Manual marking toggle is shown
 
 ### Requirement: Editing a ready card's question or answer
 Editing the question or answer of a `ready` card SHALL require regenerating checks, and SHALL keep the card's FSRS schedule unless the user chooses to reset it.
@@ -100,3 +104,77 @@ Deleting a card SHALL require an in-app confirmation that states that the card's
 #### Scenario: Cancel delete
 - **WHEN** the user clicks Delete on a card and then Cancel
 - **THEN** the card and its history remain
+
+### Requirement: Move cards to another deck
+The system SHALL move a set of cards to another existing deck in one transaction. Moved cards SHALL keep their check versions, active check set, marks, appeals, regression bank, review log and schedule unchanged, the same as cards moved when their deck is deleted. If the target deck or any of the cards does not exist, the move SHALL fail and no card SHALL change.
+
+#### Scenario: Move cards with history
+- **WHEN** 3 cards in Chemistry with review history are moved to Biology
+- **THEN** they are in Biology with identical FSRS state, review log and check versions
+
+#### Scenario: Move to a nonexistent deck
+- **WHEN** a move targets a deck that does not exist
+- **THEN** the move fails with a readable error and every card stays in its deck with nothing changed
+
+#### Scenario: Move includes a deleted card
+- **WHEN** a move lists a card that no longer exists alongside existing cards
+- **THEN** the move fails and none of the existing cards change deck
+
+### Requirement: Duplicate a card
+The system SHALL duplicate a card into an existing deck as a new card with the source's question, answer, manual-marking flag, status and other card content. The active check set SHALL be copied as the copy's version 1, with its markability verdict and data, and the bank entries SHALL be copied. The copy SHALL get a fresh schedule due now and SHALL have no marks, appeals, repair sessions or review log.
+
+#### Scenario: Duplicate a ready card
+- **WHEN** a ready card with checks and 4 bank entries is duplicated
+- **THEN** the new card is `ready` with an identical active check set at version 1, has 4 bank entries, is due now, and has no marks or review log
+
+#### Scenario: Source is untouched
+- **WHEN** a card with marks and review history is duplicated
+- **THEN** the source card keeps its deck, check versions, bank, marks, review log and schedule unchanged
+
+#### Scenario: Duplicate a card still generating
+- **WHEN** a card that is `queued` or `generating` is duplicated
+- **THEN** the copy is `queued` and joins the generation queue
+
+#### Scenario: Duplicate a multiple-choice card
+- **WHEN** a multiple-choice card is duplicated
+- **THEN** the copy is a `ready` multiple-choice card with the same question and options, a fresh schedule due now, and it is never put in the generation queue
+
+#### Scenario: Duplicate into a nonexistent deck
+- **WHEN** a card is duplicated into a deck that does not exist
+- **THEN** the duplication fails and no card is created
+
+### Requirement: Card page deck and actions
+The card page SHALL show the card's deck by its full path, and SHALL offer "Move to…" and "Duplicate" beside Delete for both free-text and multiple-choice cards. A failed move or duplicate SHALL show a readable error and change nothing.
+
+#### Scenario: Multiple-choice card
+- **WHEN** the user opens a multiple-choice card
+- **THEN** "Move to…" and "Duplicate" are shown beside Delete
+
+#### Scenario: Duplicate a card that was deleted
+- **WHEN** the card is deleted elsewhere and the user then duplicates it
+- **THEN** a readable sentence says the card no longer exists and no card is created
+
+### Requirement: Move a card from its page
+"Move to…" on the card page SHALL open the single-select deck picker without the card's current deck. Choosing a deck SHALL move the card there, and the page SHALL then show the new deck.
+
+#### Scenario: Move from the card page
+- **WHEN** the user clicks "Move to…" on a card in Biology and chooses Chemistry
+- **THEN** the card is in Chemistry and the page shows Chemistry as its deck
+
+### Requirement: Duplicate a card from its page
+"Duplicate" on the card page SHALL offer a target deck that defaults to the card's current deck. Confirming SHALL create the copy in the target deck and open the copy's page.
+
+#### Scenario: Duplicate into the same deck
+- **WHEN** the user opens a card in Biology, clicks Duplicate and confirms without changing the deck
+- **THEN** a copy of the card is created in Biology and its page opens
+
+#### Scenario: Duplicate into another deck
+- **WHEN** the user clicks Duplicate, chooses Chemistry and confirms
+- **THEN** the copy is created in Chemistry and its page opens, and the original stays in its deck
+
+### Requirement: Explain a missing deck when writing a multiple-choice card
+When the user is writing a multiple-choice card and no deck is chosen, the hint beside Submit SHALL say to choose a deck.
+
+#### Scenario: No deck chosen
+- **WHEN** the user is in multiple-choice mode and no deck is chosen
+- **THEN** Submit is disabled and the hint beside it includes "Choose a deck"

@@ -32,8 +32,8 @@ describe('buildPlan: mapping', () => {
     expect(p.mapping).toEqual({ question: 2, answer: 3, deck: 1 })
     expect(p.columns[0].metadata).toBe(true)
     expect(p.columns[3].example).toBe('Energy currency')
-    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology::Cells' })
-    expect(p.newDecks).toEqual(['Biology::Cells'])
+    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology / Cells' })
+    expect(p.newDecks).toEqual(['Biology', 'Biology / Cells'])
   })
 })
 
@@ -46,10 +46,54 @@ describe('buildPlan: decks', () => {
     expect(p.cards[0]).toMatchObject({ deckId: 'd1', deckName: 'Biology' })
   })
 
-  it('keeps Anki sub-deck paths whole and lists each new deck once', () => {
-    const p = plan('deck,question,answer\nBiology::Cells,Q1,A one\nbiology::cells,Q2,A two\n', {}, bio)
-    expect(p.newDecks).toEqual(['Biology::Cells'])
-    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology::Cells', 'Biology::Cells'])
+  it('lists every new level of an Anki path by its full path, parents first, once each', () => {
+    const p = plan('deck,question,answer\nBiology::Cells,Q1,A one\nbiology :: cells,Q2,A two\nBiology::Cells::Organelles,Q3,A three\n')
+    expect(p.newDecks).toEqual(['Biology', 'Biology / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology / Cells', 'Biology / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards[0]).toMatchObject({ deckId: null, newDeck: { parentId: null, names: ['Biology', 'Cells'] } })
+    expect(p.cards[1].newDeck).toEqual({ parentId: null, names: ['Biology', 'Cells'] })
+  })
+
+  it('creates only the missing levels under an existing parent', () => {
+    const p = plan('deck,question,answer\nbiology :: Cells,Q1,A one\n', {}, bio)
+    expect(p.newDecks).toEqual(['Biology / Cells'])
+    expect(p.cards[0]).toMatchObject({ deckId: null, deckName: 'Biology / Cells', newDeck: { parentId: 'd1', names: ['Cells'] } })
+  })
+
+  it('matches each level among the previous level’s subdecks only', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Biology', parent_id: null },
+        { id: 'd2', name: 'Cells', parent_id: 'd1' },
+        { id: 'd3', name: 'Cells', parent_id: null },
+        { id: 'd4', name: 'Chemistry', parent_id: null }
+      ],
+      questions: []
+    }
+    const p = plan('deck,question,answer\nBIOLOGY::cells,Q1,A one\nCells,Q2,A two\nChemistry::Cells,Q3,A three\nBiology::Cells::Organelles,Q4,A four\n', {}, existing)
+    expect(p.cards.map((c) => c.deckId)).toEqual(['d2', 'd3', null, null])
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Biology / Cells', 'Cells', 'Chemistry / Cells', 'Biology / Cells / Organelles'])
+    expect(p.cards[3].newDeck).toEqual({ parentId: 'd2', names: ['Organelles'] })
+    expect(p.newDecks).toEqual(['Chemistry / Cells', 'Biology / Cells / Organelles'])
+  })
+
+  it('ignores empty levels, and treats a path of only separators as blank', () => {
+    const p = plan('deck,question,answer\n::Biology:: ::Cells::,Q1,A one\n:: ,Q2,A two\n', { fallbackDeckId: 'd1' }, bio)
+    expect(p.cards[0]).toMatchObject({ deckName: 'Biology / Cells', newDeck: { parentId: 'd1', names: ['Cells'] } })
+    expect(p.cards[1]).toMatchObject({ deckId: 'd1', deckName: 'Biology' })
+  })
+
+  it('skips a duplicate of a card already in an existing nested deck', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Biology' },
+        { id: 'd2', name: 'Cells', parent_id: 'd1' }
+      ],
+      questions: [{ deck_id: 'd2', question: 'What is ATP?' }]
+    }
+    const p = plan('deck,question,answer\nBiology::Cells,What is ATP?,Energy\nCells,What is ATP?,Energy\n', {}, existing)
+    expect(p.skipped.duplicate).toBe(1)
+    expect(p.cards[0]).toMatchObject({ deckName: 'Cells', newDeck: { parentId: null, names: ['Cells'] } })
   })
 
   it('sends rows without a deck to the fallback deck', () => {
@@ -118,5 +162,55 @@ describe('buildPlan: skipping', () => {
     expect(() => plan(file)).toThrow('This file has more than 5,000 rows. Split it and import each part.')
     const ok = 'question,answer\n' + Array.from({ length: 5000 }, (_, i) => `Q${i},A${i}`).join('\n')
     expect(plan(ok).toImport).toBe(5000)
+  })
+})
+
+describe('buildPlan: multiple-choice rows', () => {
+  const HEAD = 'deck,question,answer,options\n'
+
+  it('maps an options header and turns rows with options into multiple-choice cards', () => {
+    const p = plan(HEAD + 'Space,Largest planet?,Jupiter,"Mars\nVenus\nJupiter"\nSpace,Why is Mars red?,Iron oxide,\n')
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0, options: 3 })
+    expect(p.toImport).toBe(2)
+    expect(p.cards[0].mcq).toEqual({ options: ['Mars', 'Venus', 'Jupiter'], correct: 2 })
+    expect(p.cards[1].mcq).toBeUndefined()
+    expect(p.sample[0].options).toEqual(['Mars', 'Venus', 'Jupiter'])
+    expect('options' in p.sample[1]).toBe(false)
+    expect(p.shortAnswers).toBe(1)
+  })
+
+  it('trims options and ignores blank lines', () => {
+    const p = plan(HEAD + 'Space,Largest planet?,Jupiter,"  Mars \r\n\n\nVenus\nJupiter  \n"\n')
+    expect(p.cards[0].mcq).toEqual({ options: ['Mars', 'Venus', 'Jupiter'], correct: 2 })
+  })
+
+  it('counts a row whose answer matches none of its options as invalid, with its line number', () => {
+    const p = plan(HEAD + 'Space,Q1,Jupiter,"Mars\nJupiter"\nSpace,Largest planet?,Saturn,"Mars\nVenus\nJupiter"\nSpace,Q3,jupiter,"Mars\nJupiter"\n')
+    expect(p.toImport).toBe(1)
+    expect(p.skipped.invalid).toBe(2)
+    expect(p.invalidLines).toEqual([4, 7])
+  })
+
+  it('counts rows whose options break the option rules as invalid', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `O${i}`).join('\n')
+    const p = plan(HEAD + 'S,One option,Mars,Mars\nS,Repeated,Mars,"Mars\nmars"\nS,Too many,O1,"' + nine + '"\n')
+    expect(p.toImport).toBe(0)
+    expect(p.skipped.invalid).toBe(3)
+    expect(p.invalidLines).toEqual([2, 3, 5])
+  })
+
+  it('lets the user map or unmap the options column', () => {
+    const file = 'q,a,choices\nLargest planet?,Jupiter,"Mars\nJupiter"\n'
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null } }).cards[0].mcq).toBeUndefined()
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null, options: 2 } }).cards[0].mcq).toEqual({ options: ['Mars', 'Jupiter'], correct: 1 })
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null, options: null } }).cards[0].mcq).toBeUndefined()
+  })
+
+  it('leaves files without an options column unchanged', () => {
+    const p = plan('deck,question,answer\nBio,What is ATP?,"Energy\ncurrency"\n')
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0 })
+    expect('options' in p.mapping).toBe(false)
+    expect(p.cards[0].mcq).toBeUndefined()
+    expect(p.sample[0]).toEqual({ line: 2, question: 'What is ATP?', answer: 'Energy\ncurrency', deckName: 'Bio' })
   })
 })

@@ -1,16 +1,22 @@
-import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan } from '@shared/types'
+import { validateMcq } from '@shared/mcq'
+import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan, McqOptions } from '@shared/types'
 import { cleanField, isCloze } from './clean'
 import { ImportFileError, MAX_IMPORT_ROWS, type ParsedFile } from './delimited'
 
 /** What the database already holds, as far as planning an import needs. */
 export interface ExistingCards {
-  decks: { id: string; name: string }[]
+  /** `parent_id` omitted or null: a top-level deck. */
+  decks: { id: string; name: string; parent_id?: string | null }[]
   questions: { deck_id: string; question: string }[]
 }
 
 export interface PlannedCard extends ImportCard {
-  /** Null: goes into a new deck named `deckName`. */
+  /** Null: goes into a new deck, created as `newDeck` says. */
   deckId: string | null
+  /** For a new deck: the deepest existing ancestor (null: top level) and the level names to create below it. */
+  newDeck?: { parentId: string | null; names: string[] }
+  /** Set for a multiple-choice row; the card is saved ready, never queued. */
+  mcq?: McqOptions
 }
 
 export interface FullPlan extends ImportPlan {
@@ -24,6 +30,34 @@ export const questionKey = (q: string): string => q.toLowerCase().replace(/\s+/g
 /** Same rule as the deck-name unique index. */
 export const deckKey = (name: string): string => name.trim().toLowerCase()
 
+/** Separator between levels of an Anki deck path, e.g. "Biology::Cells". */
+export const ANKI_PATH_SEP = '::'
+/** Separator for deck paths shown to the user, as elsewhere in the app. */
+const DISPLAY_PATH_SEP = ' / '
+
+/** The levels of an Anki deck path, trimmed, with empty levels dropped. */
+export const deckLevels = (value: string): string[] =>
+  value
+    .split(ANKI_PATH_SEP)
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+/** Each deck's names from the top-level deck down, joined by `sep`. A missing parent or a cycle ends the path. */
+export function deckPathMap(decks: { id: string; name: string; parent_id?: string | null }[], sep: string): Map<string, string> {
+  const byId = new Map(decks.map((d) => [d.id, d]))
+  const out = new Map<string, string>()
+  for (const d of decks) {
+    const names: string[] = []
+    const seen = new Set<string>()
+    for (let cur: typeof d | undefined = d; cur && !seen.has(cur.id); cur = cur.parent_id ? byId.get(cur.parent_id) : undefined) {
+      seen.add(cur.id)
+      names.unshift(cur.name)
+    }
+    out.set(d.id, names.join(sep))
+  }
+  return out
+}
+
 const QUESTION_NAMES = ['question', 'front']
 const ANSWER_NAMES = ['answer', 'back']
 
@@ -33,7 +67,10 @@ function headerMapping(names: string[]): ImportMapping | null {
   const answer = find(ANSWER_NAMES)
   if (question < 0 || answer < 0) return null
   const deck = find(['deck'])
-  return { question, answer, deck: deck < 0 ? null : deck }
+  const options = find(['options'])
+  const mapping: ImportMapping = { question, answer, deck: deck < 0 ? null : deck }
+  if (options >= 0) mapping.options = options
+  return mapping
 }
 
 /**
@@ -67,14 +104,17 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     example: cleanField(data[0]?.fields[index] ?? '', html).text.slice(0, 80),
     metadata: metaCols.has(index)
   }))
-  const decksByKey = new Map(existing.decks.map((d) => [deckKey(d.name), d]))
+  const childKey = (parentId: string | null, name: string) => `${parentId ?? ''}\u0000${deckKey(name)}`
+  const decksByKey = new Map(existing.decks.map((d) => [childKey(d.parent_id ?? null, d.name), d]))
+  const paths = deckPathMap(existing.decks, DISPLAY_PATH_SEP)
   const fallback = existing.decks.find((d) => d.id === options.fallbackDeckId) ?? null
   const seen = new Set(existing.questions.map((q) => `id:${q.deck_id}\u0000${questionKey(q.question)}`))
 
   const cards: PlannedCard[] = []
   const skipped = { invalid: 0, cloze: 0, duplicate: 0 }
   const invalidLines: number[] = []
-  const newDecks = new Map<string, string>()
+  /** New deck path key -> its level name and display path, in first-seen order, so parents come before subdecks. */
+  const newDecks = new Map<string, { name: string; path: string }>()
   let mediaRemoved = 0
   let shortAnswers = 0
   let needsFallback = false
@@ -88,21 +128,52 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     }
     const q = cleanField(rawQuestion, html)
     const a = cleanField(field(mapping.answer), html)
-    if (!q.text || !a.text) {
+    const o = cleanField(field(mapping.options ?? null), html)
+    let mcq: McqOptions | undefined
+    let valid = Boolean(q.text && a.text)
+    if (valid && o.text) {
+      const texts = o.text.split('\n').map((t) => t.trim()).filter(Boolean)
+      const v = validateMcq(q.text, texts.map((text) => ({ text, correct: text === a.text })))
+      if (v.ok) mcq = v.value.mcq
+      else valid = false
+    }
+    if (!valid) {
       skipped.invalid++
       if (invalidLines.length < INVALID_LINES_SHOWN) invalidLines.push(row.line)
       continue
     }
 
-    const deckValue = cleanField(field(mapping.deck), false).text
-    let target: { key: string; deckId: string | null; deckName: string }
-    if (deckValue) {
-      const found = decksByKey.get(deckKey(deckValue))
-      target = found
-        ? { key: `id:${found.id}`, deckId: found.id, deckName: found.name }
-        : { key: `new:${deckKey(deckValue)}`, deckId: null, deckName: newDecks.get(deckKey(deckValue)) ?? deckValue }
+    const newLevels: [string, { name: string; path: string }][] = []
+    const levels = deckLevels(cleanField(field(mapping.deck), false).text)
+    let target: { key: string; deckId: string | null; deckName: string; newDeck?: PlannedCard['newDeck'] }
+    if (levels.length) {
+      // Walk down existing decks level by level; the first unmatched level and everything below it is new.
+      let parent: { id: string; name: string } | null = null
+      let i = 0
+      for (; i < levels.length; i++) {
+        const found = decksByKey.get(childKey(parent?.id ?? null, levels[i]))
+        if (!found) break
+        parent = found
+      }
+      if (i === levels.length) {
+        target = { key: `id:${parent!.id}`, deckId: parent!.id, deckName: paths.get(parent!.id) ?? parent!.name }
+      } else {
+        const parentId = parent?.id ?? null
+        const names: string[] = []
+        let key = `new:${parentId ?? ''}`
+        let path = parent ? (paths.get(parent.id) ?? parent.name) : ''
+        for (const level of levels.slice(i)) {
+          key += `\u0000${deckKey(level)}`
+          // Keep the first spelling seen for a new level, so every row names it the same way.
+          const known = newDecks.get(key) ?? { name: level, path: path ? path + DISPLAY_PATH_SEP + level : level }
+          names.push(known.name)
+          path = known.path
+          newLevels.push([key, known])
+        }
+        target = { key, deckId: null, deckName: path, newDeck: { parentId, names } }
+      }
     } else if (fallback) {
-      target = { key: `id:${fallback.id}`, deckId: fallback.id, deckName: fallback.name }
+      target = { key: `id:${fallback.id}`, deckId: fallback.id, deckName: paths.get(fallback.id) ?? fallback.name }
     } else {
       needsFallback = true
       target = { key: 'fallback', deckId: null, deckName: '' }
@@ -115,10 +186,14 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     }
     seen.add(dupKey)
 
-    if (target.key.startsWith('new:') && !newDecks.has(deckKey(deckValue))) newDecks.set(deckKey(deckValue), deckValue)
-    if (q.mediaRemoved || a.mediaRemoved) mediaRemoved++
-    if (a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
-    cards.push({ line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId })
+    for (const [key, level] of newLevels) if (!newDecks.has(key)) newDecks.set(key, level)
+    if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
+    // The short-answer warning is about auto-marking, which multiple-choice cards never use.
+    if (!mcq && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
+    const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId }
+    if (target.newDeck) card.newDeck = target.newDeck
+    if (mcq) card.mcq = mcq
+    cards.push(card)
   }
 
   return {
@@ -129,10 +204,16 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     toImport: cards.length,
     skipped,
     invalidLines,
-    newDecks: [...newDecks.values()],
+    newDecks: [...newDecks.values()].map((d) => d.path),
     mediaRemoved,
     shortAnswers,
-    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName }) => ({ line, question, answer, deckName })),
+    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq }) => ({
+      line,
+      question,
+      answer,
+      deckName,
+      ...(mcq ? { options: mcq.options } : {})
+    })),
     needsFallback,
     cards
   }

@@ -1,3 +1,4 @@
+import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_MIN_OPTIONS } from '@shared/mcq'
 import type { AgentConfig, AgentName, AppConfig, MarkerConfig } from '@shared/types'
 import type { Repo } from './db/repo'
 
@@ -23,7 +24,14 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   shareAgentConfig: true,
   generationConcurrency: 2,
+  mcqDefaultOptions: 2,
   setupComplete: false
+}
+
+/** The default-rows setting kept within 2–4; missing or unreadable values fall back to the default. */
+export function clampMcqDefault(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_CONFIG.mcqDefaultOptions
+  return Math.max(MCQ_MIN_OPTIONS, Math.min(MCQ_AUTHORING_MAX_OPTIONS, Math.round(v)))
 }
 
 export function maskKey(key: string | undefined): string | undefined {
@@ -45,7 +53,8 @@ export class ConfigStore {
       ...DEFAULT_CONFIG,
       ...stored,
       marker: { ...DEFAULT_CONFIG.marker, ...stored?.marker },
-      agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents }
+      agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents },
+      mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions)
     }
   }
 

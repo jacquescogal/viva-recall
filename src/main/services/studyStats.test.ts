@@ -92,3 +92,55 @@ describe('StudyStatsService.stats and dueNext', () => {
     expect(svc.dueNext([bio.id, chem.id], UTC8)).toEqual({ tomorrow: 1, week: 8 })
   })
 })
+
+describe('StudyStatsService with subdecks', () => {
+  it('stats, forecast and due next for a parent deck include its subdecks', () => {
+    const repo = memoryRepo()
+    const s = new Scheduler(repo)
+    const svc = new StudyStatsService(repo, () => now)
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const ready = (deckId: string) => {
+      const c = repo.createCard(deckId, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      return c
+    }
+    // A card in B reviewed into the Review state, then reviewed 10 times in the last 30 days.
+    const reviewed = ready(b.id)
+    const t0 = new Date('2026-10-01T00:00:00Z')
+    s.ensureScheduled(reviewed.id, t0)
+    for (const d of [0, 1, 5]) s.apply(reviewed.id, 3, 'manual', null, new Date(t0.getTime() + d * 86_400_000))
+    for (let k = 0; k < 10; k++) s.apply(reviewed.id, 3, 'manual', null, new Date(Date.UTC(2026, 10, 10 + k)))
+    // Due tomorrow in B, and one due today in A.
+    const tomorrow = ready(b.id)
+    s.ensureScheduled(tomorrow.id, now)
+    repo.setFsrsState(tomorrow.id, repo.getFsrsState(tomorrow.id)!.state, '2026-11-24T02:00:00Z')
+    const today = ready(a.id)
+    s.ensureScheduled(today.id, now)
+    repo.setFsrsState(today.id, repo.getFsrsState(today.id)!.state, '2026-11-23T01:00:00Z')
+
+    const st = svc.stats([a.id], UTC8)
+    expect(st.retention.reviews).toBe(10)
+    expect(st.retention.share).toBe(1)
+    expect(st.due).toBe(1)
+    expect(svc.stats([b.id], UTC8).retention.reviews).toBe(10)
+
+    const f = svc.forecast([a.id], '2026-11', UTC8)
+    expect(f.days.find((d) => d.date === '2026-11-24')).toEqual({ date: '2026-11-24', count: 1, byDeck: { [b.id]: 1 } })
+    expect(f.days.find((d) => d.date === '2026-11-23')!.count).toBe(1)
+    expect(svc.dueNext([a.id], UTC8).tomorrow).toBe(1)
+  })
+})
+
+describe('deck states', () => {
+  it('an empty selection covers only active decks; an inactive deck can still be chosen', () => {
+    const { repo, svc, bio, chem } = seed()
+    repo.setDeckState(chem.id, 'inactive')
+    expect(svc.stats([], UTC8)).toEqual(svc.stats([bio.id], UTC8))
+    expect(svc.forecast([], '2026-11', UTC8)).toEqual(svc.forecast([bio.id], '2026-11', UTC8))
+    expect(svc.dueNext([], UTC8)).toEqual(svc.dueNext([bio.id], UTC8))
+    expect(svc.stats([chem.id], UTC8).due).toBe(1)
+    repo.setDeckState(chem.id, 'archived')
+    expect(svc.stats([chem.id], UTC8).due).toBe(0)
+  })
+})

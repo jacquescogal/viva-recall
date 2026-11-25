@@ -9,7 +9,7 @@ import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRec
 import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
-import { RESULT_GUARD_MS } from '../keys'
+import { choiceKey, RESULT_GUARD_MS } from '../keys'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -51,7 +51,8 @@ export function StudyScreen({
 }) {
   const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
-  const deckIds = selected.length ? selected : (decks ?? []).map((d) => d.id)
+  // Empty means all decks; main resolves that to the effectively active ones.
+  const deckIds = selected
   // Ratings don't announce card changes, so returning to the lobby bumps this to refetch its figures.
   const [lobbyVersion, setLobbyVersion] = useState(0)
   const statsVersion = useMemo(() => ({}), [stats, lobbyVersion])
@@ -63,11 +64,15 @@ export function StudyScreen({
   const [aheadTo, setAheadTo] = useState<string | null>(null)
   const [i, setI] = useState(0)
   const [answer, setAnswer] = useState('')
+  /** Multiple choice: index into the item's displayed `choices`. */
+  const [choice, setChoice] = useState<number | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [rated, setRated] = useState(false)
   const [appealId, setAppealId] = useState<string | null>(null)
   const [guardUntil, setGuardUntil] = useState(0)
   const answerRef = useRef<HTMLTextAreaElement>(null)
+  const choicesRef = useRef<HTMLDivElement>(null)
+  const cardPanelRef = useRef<HTMLDivElement>(null)
   // Answer timing: when the current question was shown, and the thinking time sent at submit.
   const shownAt = useRef(0)
   const thinkMs = useRef(0)
@@ -89,17 +94,24 @@ export function StudyScreen({
   })
   const reset = () => {
     setAnswer('')
+    setChoice(null)
     setResult(null)
     setRated(false)
     cur.current = { grade: null, disputed: false, changed: false }
   }
   const item = queue?.[i]
+  const choices = item?.choices
   const next = () => {
     if (item && queue) {
       entries.current.push({
         cardId: item.card.id,
         question: item.card.question,
-        auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
+        auto:
+          result?.kind === 'marked'
+            ? { verdict: result.decision.verdict, subtype: result.decision.subtype }
+            : result?.kind === 'choice'
+              ? { verdict: result.verdict, subtype: null }
+              : null,
         grade: cur.current.grade,
         disputed: cur.current.disputed,
         changedByAppeal: cur.current.changed
@@ -119,11 +131,13 @@ export function StudyScreen({
 
   const submit = useAction(async () => {
     thinkMs.current = Math.max(0, Math.round(performance.now() - shownAt.current))
-    const r = await call('study:submit', item!.card.id, answer, thinkMs.current)
+    // A multiple-choice answer is sent as the chosen option itself, not its displayed position.
+    const sent = choices ? choices[choice!] : answer
+    const r = await call('study:submit', item!.card.id, sent, thinkMs.current)
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
-    setRated(r.kind === 'marked' && !!r.log)
-    if (r.kind === 'marked' && r.log) cur.current.grade = r.log.rating
+    setRated((r.kind === 'marked' && !!r.log) || r.kind === 'choice')
+    if ((r.kind === 'marked' || r.kind === 'choice') && r.log) cur.current.grade = r.log.rating
   })
   const rate = useAction(async (fn: () => Promise<{ rating: Grade }>) => {
     const log = await fn()
@@ -148,7 +162,9 @@ export function StudyScreen({
       ? undefined
       : result.kind === 'manual'
         ? (g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current))
-        : result.kind === 'marker_error'
+        : result.kind === 'choice'
+          ? undefined
+          : result.kind === 'marker_error'
           ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current))
           : result.decision.verdict === 'unsure'
             ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current))
@@ -165,10 +181,27 @@ export function StudyScreen({
     shownAt.current = performance.now()
   }, [queue, i])
 
-  // A fresh answer box for every card.
+  // A fresh answer box (or the option list) for every card.
   useEffect(() => {
-    if (item && !result && !appealId) answerRef.current?.focus()
+    if (item && !result && !appealId) (choices ? choicesRef.current : answerRef.current)?.focus()
   }, [i, item, result, appealId])
+
+  // Multiple choice, before submitting: number keys choose an option and Enter submits the choice.
+  // Once the result shows, the action row takes over and number keys rate again.
+  useKey(!!choices && !result && !appealId, (e) => {
+    const inCard = nothingFocused() || !!cardPanelRef.current?.contains(document.activeElement)
+    if (!inCard) return
+    const k = choiceKey(e, choices!.length)
+    if (k !== null) {
+      e.preventDefault()
+      setChoice(k)
+      return
+    }
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (choice !== null && !submit.busy) submit.run()
+  })
 
   const showSummary = !!session && (!queue || !item)
 
@@ -274,29 +307,78 @@ export function StudyScreen({
           {i + 1} / {queue.length}
         </span>
       </div>
-      <Panel>
+      <div className="panel" ref={cardPanelRef}>
         <div className="question">{item.card.question}</div>
-        <textarea
-          ref={answerRef}
-          style={{ width: '100%', minHeight: 110 }}
-          value={answer}
-          disabled={!!result}
-          onChange={(e) => setAnswer(e.target.value)}
-          onKeyDown={onAnswerKey}
-          placeholder="Answer from memory… (Shift+↵ for a new line)"
-          autoFocus
-        />
+        {choices ? (
+          <div className="mcq-choices" ref={choicesRef} tabIndex={-1} role="radiogroup" aria-label="Options">
+            {choices.map((text, k) => {
+              const outcome =
+                result?.kind === 'choice'
+                  ? text === result.correct
+                    ? ' correct'
+                    : text === result.chosen
+                      ? ' wrong'
+                      : ''
+                  : ''
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={choice === k}
+                  className={`btn mcq-choice${choice === k ? ' chosen' : ''}${outcome}`}
+                  disabled={!!result || submit.busy}
+                  onClick={() => setChoice(k)}
+                >
+                  <Kbd>{k + 1}</Kbd>
+                  {text}
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <textarea
+            ref={answerRef}
+            style={{ width: '100%', minHeight: 110 }}
+            value={answer}
+            disabled={!!result}
+            onChange={(e) => setAnswer(e.target.value)}
+            onKeyDown={onAnswerKey}
+            placeholder="Answer from memory… (Shift+↵ for a new line)"
+            autoFocus
+          />
+        )}
         {!result && (
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn primary" disabled={submit.busy || !answer.trim()} onClick={() => submit.run()}>
+            <button
+              className="btn primary"
+              disabled={submit.busy || (choices ? choice === null : !answer.trim())}
+              onClick={() => submit.run()}
+            >
               {submit.busy ? 'Marking…' : 'Submit'}
               {!submit.busy && <Kbd>↵</Kbd>}
             </button>
-            {item.card.manual_marking && <span className="small muted">Manual marking: you&apos;ll rate yourself.</span>}
+            {choices && <span className="small muted">Press 1–{choices.length} to choose, then ↵</span>}
+            {!choices && item.card.manual_marking && <span className="small muted">Manual marking: you&apos;ll rate yourself.</span>}
           </div>
         )}
         <ErrorNotice error={submit.error} />
-      </Panel>
+      </div>
+
+      {result?.kind === 'choice' && (
+        <Panel title={<VerdictBadge verdict={result.verdict} />}>
+          {result.verdict === 'correct' ? <p>Correct.</p> : <p>The correct option is “{result.correct}”.</p>}
+          <ErrorNotice error={rate.error} />
+          <div className="row action-row" ref={rowRef} tabIndex={-1}>
+            {result.verdict === 'correct' && (
+              <button className="btn" disabled={rate.busy} onClick={() => rate.run(() => call('study:easy', result.log.id)).then(next)}>
+                That was easy
+              </button>
+            )}
+            <NextButton onClick={next} />
+          </div>
+        </Panel>
+      )}
 
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">

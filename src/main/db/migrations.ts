@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 
 export type Migration = { id: number; name: string; sql?: string; run?: (db: Database.Database) => void }
@@ -13,6 +14,82 @@ function dedupeDeckNames(db: Database.Database): void {
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`
     taken.add(name.toLowerCase())
     if (name !== d.name) update.run(name, d.id)
+  }
+}
+
+/**
+ * Rebuilds `marks` with nullable `check_set_id` and `marker_profile_id` (SQLite can't drop NOT NULL in
+ * place). The new table is derived from the current definition, so columns and indexes added by any
+ * other migration are kept whether or not it has run. Only migrations up to 6 are assumed. The runner
+ * turns foreign keys off, so review_log/appeals keep referring to "marks" after the rename.
+ */
+function relaxMarkRefs(db: Database.Database): void {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'marks'").get() as { sql: string }
+  const relaxed = table.sql
+    .replace(/^CREATE TABLE\s+"?marks"?/i, 'CREATE TABLE marks_new')
+    .replace(/(check_set_id\s+TEXT)\s+NOT NULL/i, '$1')
+    .replace(/(marker_profile_id\s+TEXT)\s+NOT NULL/i, '$1')
+  if (/check_set_id\s+TEXT\s+NOT NULL|marker_profile_id\s+TEXT\s+NOT NULL/i.test(relaxed)) throw new Error('marks: could not relax references')
+  const indexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'marks' AND sql IS NOT NULL")
+    .all() as { sql: string }[]
+  const cols = (db.prepare('PRAGMA table_info(marks)').all() as { name: string }[]).map((c) => `"${c.name}"`).join(', ')
+  db.exec(relaxed)
+  db.exec(`INSERT INTO marks_new (${cols}) SELECT ${cols} FROM marks`)
+  db.exec('DROP TABLE marks')
+  db.exec('ALTER TABLE marks_new RENAME TO marks')
+  for (const ix of indexes) db.exec(ix.sql)
+}
+
+/**
+ * Turns decks named like Anki paths ("A::B::C") into nested decks. Each is resolved from its own parent:
+ * levels are trimmed (empty ones dropped) and matched by the per-parent name rule, missing ones created. A deck
+ * whose place is free is moved and renamed in place (keeping id, state, subdecks and cards); otherwise it is
+ * merged into the deck already there. Uses only columns that exist by migration 5. Only decks rows and cards.deck_id
+ * change: no other table has a foreign key to decks (exam sessions keep deck ids as JSON, which is left as is).
+ */
+function nestAnkiDecks(db: Database.Database): void {
+  type Row = { id: string; name: string; created_at: string; parent_id: string | null }
+  const getDeck = db.prepare('SELECT id, name, created_at, parent_id FROM decks WHERE id = ?')
+  const child = db.prepare("SELECT id FROM decks WHERE coalesce(parent_id, '') = ? AND lower(trim(name)) = lower(trim(?)) AND id IS NOT ?")
+  const childrenOf = db.prepare('SELECT id, name FROM decks WHERE parent_id = ? ORDER BY created_at, id')
+  const insert = db.prepare('INSERT INTO decks (id, name, created_at, parent_id) VALUES (?, ?, ?, ?)')
+  const place = db.prepare('UPDATE decks SET name = ?, parent_id = ? WHERE id = ?')
+  const reparent = db.prepare('UPDATE decks SET parent_id = ? WHERE id = ?')
+  const moveCards = db.prepare('UPDATE cards SET deck_id = ? WHERE deck_id = ?')
+  const del = db.prepare('DELETE FROM decks WHERE id = ?')
+  const findChild = (parentId: string | null, name: string, exceptId: string | null = null) =>
+    (child.get(parentId ?? '', name, exceptId) as { id: string } | undefined)?.id
+
+  const merge = (src: string, dst: string): void => {
+    moveCards.run(dst, src)
+    for (const c of childrenOf.all(src) as { id: string; name: string }[]) {
+      const same = findChild(dst, c.name, c.id)
+      if (same) merge(c.id, same)
+      else reparent.run(dst, c.id)
+    }
+    del.run(src)
+  }
+
+  const flat = (db.prepare("SELECT id FROM decks WHERE name LIKE '%::%' ORDER BY created_at, id").all() as { id: string }[]).map((r) => r.id)
+  for (const deckId of flat) {
+    const deck = getDeck.get(deckId) as Row | undefined
+    if (!deck) continue // merged away as a subdeck of an earlier one
+    const levels = deck.name.split('::').map((l) => l.trim()).filter(Boolean)
+    if (!levels.length) continue
+    let parentId = deck.parent_id
+    for (const level of levels.slice(0, -1)) {
+      let next = findChild(parentId, level)
+      if (!next) {
+        next = randomUUID()
+        insert.run(next, level, deck.created_at, parentId)
+      }
+      parentId = next
+    }
+    const last = levels[levels.length - 1]
+    const existing = findChild(parentId, last, deck.id)
+    if (existing) merge(deck.id, existing)
+    else place.run(last, parentId, deck.id)
   }
 }
 
@@ -184,5 +261,84 @@ CREATE INDEX repair_sessions_card ON repair_sessions(card_id, created_at);
 ALTER TABLE marks ADD COLUMN answer_ms INTEGER;
 ALTER TABLE review_log ADD COLUMN answer_ms INTEGER;
 `
+  },
+  {
+    id: 5,
+    name: 'deck_hierarchy',
+    // NULL parent = top-level. Names are unique among siblings; coalesce makes top-level decks siblings
+    // (SQLite treats NULLs as distinct in unique indexes). No ON DELETE: the repo refuses to delete parents.
+    sql: `
+ALTER TABLE decks ADD COLUMN parent_id TEXT REFERENCES decks(id);
+DROP INDEX decks_name_unique;
+CREATE UNIQUE INDEX decks_name_unique_in_parent ON decks(coalesce(parent_id, ''), lower(trim(name)));
+CREATE INDEX decks_parent ON decks(parent_id);
+`
+  },
+  {
+    id: 6,
+    name: 'mcq_cards',
+    // Existing cards become 'free'. options_json is {"options": string[], "correct": number}, NULL for free cards.
+    sql: `
+ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'free' CHECK (kind IN ('free','mcq'));
+ALTER TABLE cards ADD COLUMN options_json TEXT;
+`
+  },
+  {
+    id: 7,
+    name: 'deck_states',
+    // A deck's own state; its effective state (strictest of it and its ancestors) is derived in the repo.
+    sql: `
+ALTER TABLE decks ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','inactive','archived'));
+`
+  },
+  {
+    id: 8,
+    name: 'exams',
+    // Exam answers never go into marks/review_log. Each question snapshots its card so results outlive edits and
+    // deletion: card_id and check_set_id deliberately have no foreign keys. decks_json is [{id, name}] as selected.
+    sql: `
+CREATE TABLE exam_sessions (
+  id TEXT PRIMARY KEY,
+  decks_json TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  time_limit_ms INTEGER,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  score INTEGER
+);
+CREATE INDEX exam_sessions_started ON exam_sessions(started_at);
+
+CREATE TABLE exam_answers (
+  exam_id TEXT NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('free','mcq')),
+  question TEXT NOT NULL,
+  answer_key TEXT NOT NULL,
+  check_set_id TEXT,
+  mcq_json TEXT,
+  choices_json TEXT,
+  answer TEXT,
+  verdict TEXT CHECK (verdict IN ('correct','wrong','unsure')),
+  reason TEXT,
+  answer_ms INTEGER,
+  answered_at TEXT,
+  PRIMARY KEY (exam_id, position)
+);
+`
+  },
+  {
+    // Ids so far: 8 is exams, 9 nests flat Anki decks, 10 relaxes mark references. The runner applies by id, so 9
+    // still runs before 10 on databases that already have 8.
+    id: 9,
+    name: 'nested_anki_decks',
+    // Flat decks imported before nesting, named "A::B", become "B" under "A" (merged if that deck exists).
+    run: nestAnkiDecks
+  },
+  {
+    id: 10,
+    name: 'mcq_marks',
+    // Multiple-choice marks have no check set and no marker profile, so both become nullable.
+    run: relaxMarkRefs
   }
 ]

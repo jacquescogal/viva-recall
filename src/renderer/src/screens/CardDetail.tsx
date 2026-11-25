@@ -1,14 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
+import { deckPaths, shortPath } from '@shared/deckTree'
+import type { CardStatus, CheckSetRow, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
+import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
-import { RepairChat } from './Repair'
+import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
+import { QuestionReworkChat, RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
-type Tab = (typeof TABS)[number]
+/** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
+const MCQ_TABS = ['options', 'history', 'appeals'] as const
+type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number]
 const TAB_LABEL: Record<Tab, string> = {
+  options: 'Options',
   checks: 'Checks',
   run: 'Run checks',
   bank: 'Regression bank',
@@ -36,10 +43,22 @@ export function CardDetail({
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
   const [repairing, setRepairing] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  // Multiple-choice cards: the question rework chat for an unclear-question decline, and where its answer goes.
+  const [rework, setRework] = useState<{ context: QuestionReworkContext; apply: (question: string) => void } | null>(null)
+  // At most one of the move, duplicate and delete panels is open.
+  const [panel, setPanel] = useState<'none' | 'move' | 'duplicate' | 'delete'>('none')
+  const [dupTarget, setDupTarget] = useState<string | null>(null)
+  const { decks } = useDecks()
+  const paths = useMemo(() => deckPaths(decks ?? []), [decks])
   const active = versions.data?.find((v) => v.id === card.data?.active_check_set_id)
 
   useEffect(() => setDraft(null), [active?.id])
+  // Opening another card (e.g. a new copy) reuses this screen, so start it fresh.
+  useEffect(() => {
+    setPanel('none')
+    setRepairing(false)
+    setRework(null)
+  }, [id])
 
   const toggleManual = useAction(async (on: boolean) => {
     await call('cards:setManual', id, on)
@@ -53,13 +72,32 @@ export function CardDetail({
     await call('cards:delete', id)
     nav({ name: 'library' })
   })
+  const move = useAction(async (deckId: string) => {
+    await call('cards:move', [id], deckId)
+    setPanel('none')
+    card.reload()
+  })
+  const duplicate = useAction(async (deckId: string) => {
+    const copy = await call('cards:duplicate', id, deckId)
+    nav({ name: 'card', id: copy.id, back })
+  })
+  const openPanel = (p: typeof panel) => {
+    move.setError(undefined)
+    duplicate.setError(undefined)
+    if (p === 'duplicate') setDupTarget(card.data?.deck_id ?? null)
+    setPanel(p)
+  }
 
   if (card.error) return <ErrorNotice error={card.error} />
   const c = card.data
   if (!c) return null
+  const isMcq = c.kind === 'mcq'
+  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
+  const shown = tabs.includes(tab) ? tab : tabs[0]
+  const reworking = isMcq && shown === 'options' && rework !== null
 
   return (
-    <div className={repairing ? 'with-pane' : undefined}>
+    <div className={repairing || reworking ? 'with-pane' : undefined}>
     <div className="pane-main">
       <button className="btn small" onClick={() => nav(back ?? { name: 'library' })}>
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
@@ -67,28 +105,71 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} />
+        <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
+          {shortPath(paths.get(c.deck_id) ?? '…')}
+        </span>
         {active && <span className="badge">checks v{active.version}</span>}
-        <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
-          <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-          Manual marking (I rate myself)
-        </label>
-        <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
-          Regenerate checks
+        {isMcq ? (
+          <span className="badge">multiple choice</span>
+        ) : (
+          <>
+            <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
+              <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
+              Manual marking (I rate myself)
+            </label>
+            <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
+              Regenerate checks
+            </button>
+          </>
+        )}
+        <button className="btn small" onClick={() => openPanel('move')} disabled={panel === 'move'}>
+          Move to…
         </button>
-        <button className="btn small danger" onClick={() => setConfirmDelete(true)} disabled={confirmDelete}>
+        <button className="btn small" onClick={() => openPanel('duplicate')} disabled={panel === 'duplicate'}>
+          Duplicate
+        </button>
+        <button className="btn small danger" onClick={() => openPanel('delete')} disabled={panel === 'delete'}>
           Delete
         </button>
       </div>
-      {confirmDelete && (
+      {panel === 'move' && (
+        <div className="row card-action-panel">
+          <span className="small">Move this card to</span>
+          <DeckPicker mode="single" value={null} onChange={(d) => d && !move.busy && move.run(d)} exclude={[c.deck_id]} autoOpen />
+          <button className="btn small" onClick={() => setPanel('none')}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {panel === 'duplicate' && (
+        <form
+          className="row card-action-panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (dupTarget && !duplicate.busy) duplicate.run(dupTarget)
+          }}
+        >
+          <span className="small">Duplicate into</span>
+          <DeckPicker mode="single" value={dupTarget} onChange={setDupTarget} />
+          <button className="btn small primary" type="submit" disabled={!dupTarget || duplicate.busy}>
+            Duplicate
+          </button>
+          <button className="btn small" type="button" onClick={() => setPanel('none')}>
+            Cancel
+          </button>
+          <span className="small muted">The copy keeps the checks and starts a fresh schedule.</span>
+        </form>
+      )}
+      {panel === 'delete' && (
         <ConfirmPanel
           message="Delete this card? Its checks, marks, appeals and review history are deleted too. This can't be undone."
           confirmLabel="Delete card"
           busy={del.busy}
           onConfirm={() => del.run()}
-          onCancel={() => setConfirmDelete(false)}
+          onCancel={() => setPanel('none')}
         />
       )}
-      {(c.status === 'needs_attention' || c.status === 'failed') && (
+      {!isMcq && (c.status === 'needs_attention' || c.status === 'failed') && (
         <div className="notice bad spread">
           <span>
             {c.status === 'needs_attention' && <span className="bang">!</span>} {c.status_reason}
@@ -101,18 +182,30 @@ export function CardDetail({
           </button>
         </div>
       )}
-      <ErrorNotice error={toggleManual.error || regenerate.error || del.error} />
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error} />
 
       <div className="tabs">
-        {TABS.map((t) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+        {tabs.map((t) => (
+          <button key={t} className={shown === t ? 'active' : ''} onClick={() => setTab(t)}>
             {TAB_LABEL[t]}
             {t === 'checks' && draft ? ' •' : ''}
           </button>
         ))}
       </div>
 
-      {tab === 'checks' &&
+      {shown === 'options' && (
+        <McqEditCard
+          key={c.updated_at}
+          card={c}
+          onSaved={() => {
+            setRework(null)
+            card.reload()
+          }}
+          onFixQuestion={(context, apply) => setRework({ context, apply })}
+          fixing={reworking}
+        />
+      )}
+      {shown === 'checks' &&
         (active ? (
           <CheckEditor
             cardId={id}
@@ -129,19 +222,31 @@ export function CardDetail({
         ) : (
           <p className="muted">No checks yet.</p>
         ))}
-      {tab === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
-      {tab === 'bank' && <Bank cardId={id} />}
-      {tab === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
-      {tab === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
-      {tab === 'appeals' && <Appeals cardId={id} nav={nav} />}
+      {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
+      {shown === 'bank' && <Bank cardId={id} />}
+      {shown === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
+      {shown === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
+      {shown === 'appeals' && <Appeals cardId={id} nav={nav} />}
     </div>
-      {repairing && (
+      {repairing && !isMcq && (
         <aside className="repair-pane">
           <RepairChat
             cardId={id}
             currentChecks={active?.json}
             onApplied={(label, status) => nav({ name: 'library', flash: appliedMessage(label, status) })}
             onClose={() => setRepairing(false)}
+          />
+        </aside>
+      )}
+      {reworking && (
+        <aside className="repair-pane">
+          <QuestionReworkChat
+            context={rework.context}
+            onAccept={(q) => {
+              rework.apply(q)
+              setRework(null)
+            }}
+            onClose={() => setRework(null)}
           />
         </aside>
       )}
@@ -591,6 +696,58 @@ function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'c
   )
 }
 
+// ---------------- multiple-choice options ----------------
+
+function McqEditCard({
+  card,
+  onSaved,
+  onFixQuestion,
+  fixing
+}: {
+  card: NonNullable<Returns<'cards:get'>>
+  onSaved: () => void
+  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft. */
+  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void) => void
+  fixing: boolean
+}) {
+  const [q, setQ] = useState(card.question)
+  const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
+  // Generate is filling rows: the question and Save are locked so a late result can't land on a saved card.
+  const [generating, setGenerating] = useState(false)
+  const errors = draftErrors(q, draft)
+  const changed = draftChanged(q, draft, card.question, card.mcq)
+  const save = useAction(async () => {
+    await call('cards:editMcq', card.id, q, toInputs(draft))
+    onSaved()
+  })
+  return (
+    <Panel>
+      <div className="col">
+        <label>
+          Question
+          <textarea value={q} disabled={generating} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <McqOptionsEditor
+          question={q}
+          draft={draft}
+          onChange={setDraft}
+          valid={errors.length === 0}
+          onBusyChange={setGenerating}
+          onFixQuestion={(context) => onFixQuestion(context, setQ)}
+          fixing={fixing}
+        />
+        <ErrorNotice error={save.error} />
+        <div className="row">
+          <button className="btn primary" disabled={!changed || errors.length > 0 || save.busy || generating} onClick={() => save.run()}>
+            Save
+          </button>
+          {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
 // ---------------- history ----------------
 
 function History({ cardId, versions, nav }: { cardId: string; versions: CheckSetRow[]; nav: Nav }) {
@@ -635,14 +792,17 @@ function History({ cardId, versions, nav }: { cardId: string; versions: CheckSet
                       {m.overridden && <div className="badge warn">overridden</div>}
                       {m.suspect && <div className="badge warn">suspect: question changed</div>}
                     </td>
-                    <td>v{vnum(m.check_set_id)}</td>
+                    <td>{m.check_set_id ? `v${vnum(m.check_set_id)}` : <span className="muted">—</span>}</td>
                     {ids.map((i) => (
                       <td key={i}>{m.results[i] ? <Prob r={m.results[i]} /> : <span className="muted">—</span>}</td>
                     ))}
                     <td>
-                      <button className="btn small" onClick={() => dispute.run(m.id)}>
-                        Dispute
-                      </button>
+                      {/* Multiple-choice marks (no check set) are deterministic and can't be disputed. */}
+                      {m.check_set_id && (
+                        <button className="btn small" onClick={() => dispute.run(m.id)}>
+                          Dispute
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

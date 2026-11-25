@@ -1,15 +1,36 @@
-import type { Card } from '@shared/types'
+import { descendantIds } from '@shared/deckTree'
+import type { Card, Deck } from '@shared/types'
 
-export type LibraryFilters = { deckIds: string[]; q: string; attentionOnly: boolean }
-export const EMPTY_FILTERS: LibraryFilters = { deckIds: [], q: '', attentionOnly: false }
+/**
+ * `deckId`: the Library's current deck, chosen in the deck navigation panel (null = All decks).
+ * `showArchived`: also list effectively archived decks' cards and those decks in the panel.
+ */
+export type LibraryFilters = { deckId: string | null; q: string; attentionOnly: boolean; showArchived: boolean }
+export const EMPTY_FILTERS: LibraryFilters = { deckId: null, q: '', attentionOnly: false, showArchived: false }
 
 export const flagged = (c: Card) => c.status === 'needs_attention' || c.status === 'failed'
 
-/** Applies the Library filters: any selected deck (none = all), every search term in question or answer, attention only. */
-export function filterCards(cards: Card[], f: LibraryFilters): Card[] {
+/**
+ * The cards the Library can show at all: with `showArchived` off, cards in effectively archived decks are left
+ * out (inactive decks' cards always stay). `decks` should include archived decks.
+ */
+export function visibleCards(cards: Card[], decks: Deck[], showArchived: boolean): Card[] {
+  if (showArchived) return cards
+  const archived = new Set(decks.filter((d) => d.effective_state === 'archived').map((d) => d.id))
+  return archived.size ? cards.filter((c) => !archived.has(c.deck_id)) : cards
+}
+
+/**
+ * Applies the Library filters: archived decks' cards only with `showArchived`, the current deck and its
+ * subdecks (null = all), every search term in question or answer, attention only. `decks` is the full deck
+ * list (archived decks included), used to find subdecks and archived decks.
+ */
+export function filterCards(cards: Card[], f: LibraryFilters, decks: Deck[]): Card[] {
+  cards = visibleCards(cards, decks, !!f.showArchived)
+  const inDeck = f.deckId ? descendantIds(decks, f.deckId) : null
   const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean)
   return cards.filter((c) => {
-    if (f.deckIds.length && !f.deckIds.includes(c.deck_id)) return false
+    if (inDeck && !inDeck.has(c.deck_id)) return false
     if (f.attentionOnly && !flagged(c)) return false
     if (terms.length) {
       const text = `${c.question}\n${c.answer}`.toLowerCase()

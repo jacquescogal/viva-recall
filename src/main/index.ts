@@ -19,6 +19,12 @@ function fixturesFile(): string {
     : join(app.getAppPath(), 'resources', 'fixtures', 'fixtures.json')
 }
 
+function solarSystemTemplateFile(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'templates', 'solar-system.json')
+    : join(app.getAppPath(), 'resources', 'templates', 'solar-system.json')
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1200,
@@ -58,6 +64,7 @@ app.whenReady().then(() => {
   const ctx = new AppContext({
     dbFile: join(app.getPath('userData'), 'study.db'),
     fixturesFile: fixturesFile(),
+    solarSystemTemplateFile: solarSystemTemplateFile(),
     cipher,
     onCardChanged: (id) => win?.webContents.send(EVENTS.cardsChanged, id)
   })

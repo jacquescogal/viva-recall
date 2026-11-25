@@ -1,20 +1,66 @@
-import { useEffect, useState } from 'react'
-import type { Card, Deck, ImportMode, ImportResult } from '@shared/types'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { deckPaths, shortPath } from '@shared/deckTree'
+import type { Card, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
+import { DeckNav } from '../components/DeckNav'
+import { DeckHeader, SubdeckList, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { ConfirmPanel, ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
-import { EMPTY_FILTERS, filterCards, flagged, type LibraryFilters } from '../libraryFilter'
+import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
+import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, selectFromSearch, subtreeCounts, toggleExpanded } from '../deckNav'
+import {
+  afterCreate,
+  afterDelete,
+  afterMove,
+  clearSearch,
+  importDefaults,
+  navigateTo,
+  paneSections,
+  relativeDeckNames,
+  searching,
+  sectionCount,
+  sectionEmpty,
+  subdeckRows,
+  type PaneSelection
+} from '../deckPane'
+import { archivedNote, archivedPaths, isArchived } from '../deckStates'
+import { filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
+import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
 import { ImportPanel } from './ImportPanel'
 
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
 
-export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; deckNames?: Map<string, string> }) {
+type RowSelection = { selected: Selection; onChange: (s: Selection) => void }
+
+export function CardTable({
+  cards,
+  nav,
+  deckNames,
+  deckLabels,
+  selection,
+  archivedDecks
+}: {
+  cards: Card[]
+  nav: Nav
+  /** Full deck paths by id: shows the Deck column, with the full path as each cell's tooltip. */
+  deckNames?: Map<string, string>
+  /** What the Deck column shows instead of the full path (e.g. paths relative to the current deck); shortened like it. */
+  deckLabels?: Map<string, string>
+  selection?: RowSelection
+  /** Ids of effectively archived decks, tagged "archived" in the deck column. */
+  archivedDecks?: ReadonlySet<string>
+}) {
   if (!cards.length) return <p className="muted">No cards.</p>
+  const ids = cards.map((c) => c.id)
   return (
     <table>
       <thead>
         <tr>
+          {selection && (
+            <th className="select-col">
+              <SelectAll state={selectAllState(selection.selected, ids)} onClick={() => selection.onChange(toggleAllShown(selection.selected, ids))} />
+            </th>
+          )}
           <th>Question</th>
           {deckNames && <th style={{ width: 160 }}>Deck</th>}
           <th style={{ width: 150 }}>Status</th>
@@ -23,6 +69,17 @@ export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; 
       <tbody>
         {cards.map((c) => (
           <tr key={c.id} className="clickable" onClick={() => nav({ name: 'card', id: c.id })}>
+            {selection && (
+              // The checkbox cell selects without opening the card.
+              <td className="select-col" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={selection.selected.has(c.id)}
+                  onChange={() => selection.onChange(toggleId(selection.selected, c.id))}
+                  aria-label={`Select “${c.question}”`}
+                />
+              </td>
+            )}
             <td>
               {c.question}
               {c.status_reason && flagged(c) && (
@@ -31,7 +88,12 @@ export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; 
                 </div>
               )}
             </td>
-            {deckNames && <td className="muted">{deckNames.get(c.deck_id) ?? ''}</td>}
+            {deckNames && (
+              <td className="muted" title={deckNames.get(c.deck_id)}>
+                {shortPath(deckLabels?.get(c.deck_id) ?? deckNames.get(c.deck_id) ?? '')}
+                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">archived</span>}
+              </td>
+            )}
             <td>
               <StatusBadge status={c.status} manual={c.manual_marking} />
             </td>
@@ -42,31 +104,151 @@ export function CardTable({ cards, nav, deckNames }: { cards: Card[]; nav: Nav; 
   )
 }
 
+function SelectAll({ state, onClick }: { state: 'none' | 'some' | 'all'; onClick: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = state === 'some'
+  }, [state])
+  return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label="Select all shown cards" />
+}
+
+/** The library has no cards at all: offer writing or importing some. */
+function EmptyLibrary({ nav, onImport }: { nav: Nav; onImport: () => void }) {
+  return (
+    <div className="row">
+      <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
+      <button className="btn small" onClick={() => nav({ name: 'author' })}>
+        Write cards
+      </button>
+      <button className="btn small" onClick={onImport}>
+        Import
+      </button>
+    </div>
+  )
+}
+
+function NoMatch({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="row">
+      <span className="muted">No cards match.</span>
+      <button className="btn small" onClick={onClear}>
+        Clear search
+      </button>
+    </div>
+  )
+}
+
+/** One of the current deck's card sections: its title and count, and its table or empty state. */
+function CardSection({
+  title,
+  kind,
+  cards,
+  total,
+  narrowing,
+  onClear,
+  empty: emptyState,
+  children
+}: {
+  title: string
+  kind: 'own' | 'sub'
+  cards: Card[]
+  /** The section's cards before the search and attention filter. */
+  total: number
+  narrowing: boolean
+  onClear: () => void
+  /** Replaces the section's own empty message (e.g. the empty-library offer). */
+  empty?: ReactNode
+  children: ReactNode
+}) {
+  const empty = sectionEmpty(kind, cards.length, total)
+  return (
+    <Panel title={`${title} · ${sectionCount(cards.length, total, narrowing)}`}>
+      {!empty ? children : empty.offerClear ? <NoMatch onClear={onClear} /> : (emptyState ?? <p className="muted">{empty.text}</p>)}
+    </Panel>
+  )
+}
+
 export function LibraryScreen({
   nav,
   cardsVersion,
   filters,
   setFilters,
+  expanded,
+  setExpanded,
   flash
 }: {
   nav: Nav
   cardsVersion: number
   filters: LibraryFilters
   setFilters: (f: LibraryFilters) => void
+  /** Decks expanded in the deck navigation panel; kept by the caller with the filters. */
+  expanded: string[]
+  setExpanded: (ids: string[]) => void
   flash?: string
 }) {
-  const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
-  const { decks } = useDecks()
-  const [panel, setPanel] = useState<'none' | 'import' | 'manage'>('none')
-  const toggle = (p: 'import' | 'manage') => setPanel(panel === p ? 'none' : p)
-  const deckNames = new Map((decks ?? []).map((d) => [d.id, d.name]))
+  // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
+  const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
+  // Archived decks are loaded too, so the header's counts, delete dialog and name clashes cover them.
+  const { decks, stats } = useDecks({ includeArchived: true })
+  // The header's one inline slot: the import panel or one deck action form.
+  const [panel, setPanel] = useState<'none' | 'import' | DeckForm>('none')
+  const deckNames = useMemo(() => deckPaths(decks ?? []), [decks])
   const set = (patch: Partial<LibraryFilters>) => setFilters({ ...filters, ...patch })
 
-  const all = cards.data ?? []
-  const inDecks = filterCards(all, { ...filters, q: '', attentionOnly: false })
-  const attention = inDecks.filter(flagged).length
-  const shown = filterCards(all, filters)
-  const filtering = filters.deckIds.length > 0 || !!filters.q.trim() || filters.attentionOnly
+  const archivedDecks = useMemo(() => new Set((decks ?? []).filter(isArchived).map((d) => d.id)), [decks])
+  // Until decks load, which cards are archived is unknown: show none rather than flash hidden ones.
+  const fetched = decks ? (cards.data ?? []) : []
+  const all = visibleCards(fetched, decks ?? [], filters.showArchived)
+  // The current deck as used: All decks when it is gone (or, until decks load, unknown); never a hidden archived deck.
+  const current = currentDeck(decks ?? [], filters.deckId, filters.showArchived)
+  const applied: LibraryFilters = { ...filters, deckId: current }
+  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false }, decks ?? [])
+  const attention = inDeck.filter(flagged).length
+  const shown = filterCards(all, applied, decks ?? [])
+  // A search or the attention filter is narrowing the card sections (their counts read "N of M").
+  const narrowing = searching(filters)
+  const sections = paneSections(shown, inDeck, current)
+  const labels = useMemo(() => relativeDeckNames(decks ?? [], current), [decks, current])
+  // The panel's deck search shows its results instead of the tree, leaving `expanded` as it was.
+  const [deckQuery, setDeckQuery] = useState('')
+  const rows = useMemo(
+    () => (deckQuery.trim() ? searchRows(decks ?? [], deckQuery, filters.showArchived) : navRows(decks ?? [], expanded, filters.showArchived)),
+    [decks, expanded, filters.showArchived, deckQuery]
+  )
+  const counts = subtreeCounts(all, decks ?? [])
+  const subRows = subdeckRows(decks ?? [], current, filters.showArchived, counts, stats)
+  // A deck action form belongs to the deck it was opened on; the import panel stays open.
+  useEffect(() => setPanel((p) => (p === 'import' ? p : 'none')), [current])
+  const select = (next: PaneSelection) => {
+    setPanel('none')
+    setFilters({ ...filters, deckId: next.deckId })
+    setExpanded(next.expanded)
+  }
+  // A breadcrumb ancestor or a subdeck: like selecting it in the panel (filters kept, the import panel stays open).
+  // The panel's deck search is cleared, so the tree shows and marks the new current deck.
+  const go = (deckId: string) => {
+    setDeckQuery('')
+    const next = navigateTo(decks ?? [], expanded, deckId)
+    setFilters({ ...filters, deckId: next.deckId })
+    setExpanded(next.expanded)
+  }
+
+  // Only shown cards can be selected; changing a filter starts a fresh selection.
+  const [selection, setSelection] = useState<Selection>(NO_SELECTION)
+  const [picking, setPicking] = useState(false)
+  const selectedIds = selectedShown(selection, shown.map((c) => c.id))
+  const key = filtersKey(applied)
+  useEffect(() => setSelection(NO_SELECTION), [key])
+  useEffect(() => {
+    if (!selectedIds.length) setPicking(false)
+  }, [selectedIds.length])
+
+  const moveCards = useAction(async (deckId: string) => {
+    await call('cards:move', selectedIds, deckId)
+    setSelection(NO_SELECTION)
+    setPicking(false)
+    nav({ name: 'library', flash: movedMessage(selectedIds.length, deckNames.get(deckId) ?? 'the deck') })
+  })
 
   // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
   useEffect(() => {
@@ -78,224 +260,201 @@ export function LibraryScreen({
     if (res.saved) nav({ name: 'library', flash: `Exported ${res.count} card${res.count === 1 ? '' : 's'}` })
   })
 
-  const onImported = (res: ImportResult, mode: ImportMode) => {
+  const onImported = async (res: ImportResult, mode: ImportMode) => {
     setPanel('none')
-    setFilters({ deckIds: res.deckIds, q: '', attentionOnly: false })
+    // The import may have created decks the loaded list doesn't have yet.
+    const fresh = await call('decks:list', { includeArchived: true }).catch(() => decks ?? [])
+    // Cards imported into an archived deck would otherwise be hidden: show archived decks and say why.
+    const archived = archivedPaths(res.deckIds, fresh)
+    const target = commonAncestor(fresh, res.deckIds)
+    setFilters({ deckId: target, q: '', attentionOnly: false, showArchived: filters.showArchived || archived.length > 0 })
+    // Expand down to the target and the target itself, so the decks that received cards are listed.
+    if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
-    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'} · ${what}` })
+    const into = importedInto(res.deckIds, fresh)
+    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${archivedNote(archived)}` })
   }
+  const importTitle = current ? `Import cards; those without a deck go into ${deckNames.get(current) ?? 'this deck'}` : undefined
+  // Turning it off on an archived current deck moves up to its nearest listed ancestor, or All decks.
+  const setShowArchived = (showArchived: boolean) =>
+    set(showArchived ? { showArchived } : { showArchived, deckId: currentDeck(decks ?? [], filters.deckId, false) })
 
   return (
-    <div>
-      <div className="spread">
-        <h1>Library</h1>
-        <div className="row">
-          <button className="btn small" onClick={() => toggle('import')}>
+    <div className="library">
+      <DeckNav
+        rows={rows}
+        decks={decks ?? []}
+        counts={counts}
+        total={all.length}
+        current={current}
+        onSelect={(deckId) => {
+          set({ deckId })
+          // A deck picked from search results stays listed once the search is cleared.
+          if (deckId && deckQuery.trim()) setExpanded(selectFromSearch(decks ?? [], expanded, deckId, true))
+        }}
+        onToggle={(id) => setExpanded(toggleExpanded(expanded, id))}
+        query={deckQuery}
+        onQuery={setDeckQuery}
+      />
+      <div className="library-pane">
+        <DeckHeader
+          deckId={current}
+          decks={decks ?? []}
+          stats={stats}
+          form={panel === 'none' || panel === 'import' ? null : panel}
+          setForm={(f) => setPanel(f ?? 'none')}
+          onCreated={(d) => select(afterCreate(decks ?? [], expanded, d))}
+          onMoved={(d) => select(afterMove(decks ?? [], expanded, d))}
+          onDeleted={(id, mode) => select(afterDelete(decks ?? [], expanded, id, mode))}
+          onNavigate={go}
+        >
+          <button className="btn small" onClick={() => setPanel(panel === 'import' ? 'none' : 'import')} title={importTitle}>
             {panel === 'import' ? 'Close import' : 'Import'}
           </button>
           <button className="btn small" disabled={!shown.length || exportCards.busy} onClick={() => exportCards.run()}>
             Export {shown.length} card{shown.length === 1 ? '' : 's'}…
           </button>
-          <button className="btn small" onClick={() => toggle('manage')}>
-            {panel === 'manage' ? 'Done managing' : 'Manage decks'}
-          </button>
-        </div>
-      </div>
-      <ErrorNotice error={exportCards.error} />
+        </DeckHeader>
+        <ErrorNotice error={exportCards.error || moveCards.error} />
 
-      {flash && (
-        <div className="notice ok spread">
-          <span>{flash}</span>
-          <button className="btn small" onClick={() => nav({ name: 'library' })} aria-label="Dismiss">
-            ×
-          </button>
-        </div>
-      )}
+        {flash && (
+          <div className="notice ok spread">
+            <span>{flash}</span>
+            <button className="btn small" onClick={() => nav({ name: 'library' })} aria-label="Dismiss">
+              ×
+            </button>
+          </div>
+        )}
 
-      {panel === 'manage' && <ManageDecks />}
-      {panel === 'import' && <ImportPanel cardsVersion={cardsVersion} onClose={() => setPanel('none')} onImported={onImported} />}
+        {panel === 'import' && (
+          <ImportPanel
+            cardsVersion={cardsVersion}
+            defaults={importDefaults(current, filters.showArchived)}
+            onClose={() => setPanel('none')}
+            onImported={onImported}
+          />
+        )}
 
-      <div className="toolbar">
-        <DeckPicker mode="multi" value={filters.deckIds} onChange={(deckIds) => set({ deckIds })} create showDue />
-        <input
-          className="grow"
-          type="search"
-          value={filters.q}
-          onChange={(e) => set({ q: e.target.value })}
-          placeholder="Search questions and answers…"
-        />
-        <label className="inline">
-          <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
-          Needs attention only
-        </label>
-      </div>
-
-      {attention > 0 && !filters.attentionOnly && (
-        <div className="notice bad spread">
-          <span>
-            <span className="bang">!</span> {attention} card{attention > 1 ? 's need' : ' needs'} attention and {attention > 1 ? 'are' : 'is'} held out of
-            study until resolved.
+        <div className="toolbar">
+          <input
+            className="grow"
+            type="search"
+            value={filters.q}
+            onChange={(e) => set({ q: e.target.value })}
+            placeholder="Search questions and answers…"
+          />
+          <label className="inline">
+            <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
+            Needs attention only
+          </label>
+          <label className="inline">
+            <input type="checkbox" checked={filters.showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            Show archived
+          </label>
+          <span className="row selection-actions">
+            {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
+            {picking ? (
+              <>
+                <DeckPicker
+                  mode="single"
+                  value={null}
+                  onChange={(id) => id && !moveCards.busy && moveCards.run(id)}
+                  exclude={moveExclude(all, selectedIds)}
+                  placeholder={`Move ${selectedIds.length} to…`}
+                  autoOpen
+                />
+                <button className="btn small" onClick={() => setPicking(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button className="btn small" disabled={!selectedIds.length} onClick={() => setPicking(true)}>
+                Move to…
+              </button>
+            )}
           </span>
-          <button className="btn small" onClick={() => set({ attentionOnly: true })}>
-            Show only these
-          </button>
         </div>
-      )}
 
-      <Panel title={filtering ? `Cards · ${shown.length} of ${all.length}` : `Cards · ${all.length}`}>
+        {attention > 0 && !filters.attentionOnly && (
+          <div className="notice bad spread">
+            <span>
+              <span className="bang">!</span> {attention} card{attention > 1 ? 's need' : ' needs'} attention and {attention > 1 ? 'are' : 'is'} held out of
+              study until resolved.
+            </span>
+            <button className="btn small" onClick={() => set({ attentionOnly: true })}>
+              Show only these
+            </button>
+          </div>
+        )}
+
         <ErrorNotice error={cards.error} />
-        {cards.data &&
-          (!all.length ? (
-            <div className="row">
-              <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
-              <button className="btn small" onClick={() => nav({ name: 'author' })}>
-                Write cards
-              </button>
-              <button className="btn small" onClick={() => setPanel('import')}>
-                Import
-              </button>
-            </div>
-          ) : shown.length || !filtering ? (
-            <CardTable cards={shown} nav={nav} deckNames={deckNames} />
-          ) : (
-            <div className="row">
-              <span className="muted">No cards match.</span>
-              <button className="btn small" onClick={() => setFilters(EMPTY_FILTERS)}>
-                Clear filters
-              </button>
-            </div>
-          ))}
-      </Panel>
-    </div>
-  )
-}
-
-function ManageDecks() {
-  const { decks, stats } = useDecks()
-  return (
-    <Panel title="Manage decks">
-      {decks && decks.length === 0 && <p className="muted">No decks yet. Create one from the deck picker below or on Write cards.</p>}
-      <table>
-        <tbody>
-          {decks?.map((d) => (
-            <DeckRow key={d.id} deck={d} stats={stats[d.id]} others={decks.filter((x) => x.id !== d.id)} />
-          ))}
-        </tbody>
-      </table>
-    </Panel>
-  )
-}
-
-function DeckRow({ deck, stats, others }: { deck: Deck; stats?: { cards: number; due: number }; others: Deck[] }) {
-  const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view')
-  const [name, setName] = useState(deck.name)
-  const [deleteMode, setDeleteMode] = useState<'move' | 'delete_cards'>(others.length ? 'move' : 'delete_cards')
-  const [moveTo, setMoveTo] = useState<string | null>(null)
-  const cards = stats?.cards ?? 0
-
-  const rename = useAction(async () => {
-    await call('decks:rename', deck.id, name)
-    setMode('view')
-  })
-  const del = useAction(async () => {
-    if (!cards) await call('decks:delete', deck.id, undefined)
-    else if (deleteMode === 'move') await call('decks:delete', deck.id, { mode: 'move', to: moveTo! })
-    else await call('decks:delete', deck.id, { mode: 'delete_cards' })
-  })
-
-  return (
-    <tr>
-      <td>
-        {mode === 'rename' ? (
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (name.trim()) rename.run()
-            }}
-          >
-            <input className="grow" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-            <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
-              Save
-            </button>
-            <button
-              className="btn small"
-              type="button"
-              onClick={() => {
-                setMode('view')
-                setName(deck.name)
-                rename.setError(undefined)
-              }}
-            >
-              Cancel
-            </button>
-          </form>
-        ) : (
-          <b>{deck.name}</b>
-        )}
-        <ErrorNotice error={rename.error} />
-        {mode === 'delete' &&
-          (cards === 0 ? (
-            <ConfirmPanel message={`Delete the empty deck “${deck.name}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={() => setMode('view')} />
-          ) : (
-            <ConfirmPanel
-              message={
-                <>
-                  “{deck.name}” has {cards} card{cards > 1 ? 's' : ''}. What should happen to {cards > 1 ? 'them' : 'it'}?
-                </>
+        {/* The deck's sections, below the header: Subdecks, In this deck, In subdecks (Decks and Cards for All decks). */}
+        {decks && (
+          <Panel title={`${current ? 'Subdecks' : 'Decks'} · ${subRows.length}`}>
+            <SubdeckList
+              rows={subRows}
+              decks={decks}
+              onOpen={go}
+              empty={
+                current
+                  ? { text: 'No subdecks.', action: 'New subdeck', onAction: () => setPanel('subdeck') }
+                  : { text: 'No decks yet.', action: 'New deck', onAction: () => setPanel('newdeck') }
               }
-              confirmLabel={deleteMode === 'move' ? 'Move and delete deck' : `Delete deck and ${cards} card${cards > 1 ? 's' : ''}`}
-              typeToConfirm={deleteMode === 'delete_cards' ? deck.name : undefined}
-              disabled={deleteMode === 'move' && !moveTo}
-              busy={del.busy}
-              onConfirm={() => del.run()}
-              onCancel={() => setMode('view')}
-            >
-              <div className="col">
-                {others.length > 0 && (
-                  <div className="row">
-                    <label className="inline">
-                      <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
-                      Move the cards to
-                    </label>
-                    <DeckPicker
-                      mode="single"
-                      value={moveTo}
-                      onChange={(id) => {
-                        setMoveTo(id)
-                        setDeleteMode('move')
-                      }}
-                      exclude={[deck.id]}
-                      placeholder="Choose a deck"
-                    />
-                    <span className="small">then delete the deck (default; history and schedules are kept)</span>
-                  </div>
-                )}
-                <label className="inline">
-                  <input type="radio" checked={deleteMode === 'delete_cards'} onChange={() => setDeleteMode('delete_cards')} />
-                  Delete the deck and its cards, including their marks, appeals and review history
-                </label>
-              </div>
-            </ConfirmPanel>
-          ))}
-        <ErrorNotice error={del.error} />
-      </td>
-      <td className="muted small" style={{ width: 150 }}>
-        {cards} card{cards === 1 ? '' : 's'}
-        {stats?.due ? ` · ${stats.due} due` : ''}
-      </td>
-      <td style={{ width: 160, textAlign: 'right' }}>
-        {mode === 'view' && (
-          <span className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn small" onClick={() => setMode('rename')}>
-              Rename
-            </button>
-            <button className="btn small danger" onClick={() => setMode('delete')}>
-              Delete
-            </button>
-          </span>
+            />
+          </Panel>
         )}
-      </td>
-    </tr>
+
+        {cards.data &&
+          decks &&
+          (current ? (
+            <>
+              <CardSection
+                title="In this deck"
+                kind="own"
+                cards={sections.own}
+                total={sections.ownTotal}
+                narrowing={narrowing}
+                onClear={() => setFilters(clearSearch(filters))}
+                empty={!fetched.length ? <EmptyLibrary nav={nav} onImport={() => setPanel('import')} /> : undefined}
+              >
+                <CardTable cards={sections.own} nav={nav} selection={{ selected: selection, onChange: setSelection }} />
+              </CardSection>
+              <CardSection title="In subdecks" kind="sub" cards={sections.sub} total={sections.subTotal} narrowing={narrowing} onClear={() => setFilters(clearSearch(filters))}>
+                <CardTable
+                  cards={sections.sub}
+                  nav={nav}
+                  deckNames={deckNames}
+                  deckLabels={labels}
+                  archivedDecks={archivedDecks}
+                  selection={{ selected: selection, onChange: setSelection }}
+                />
+              </CardSection>
+            </>
+          ) : (
+            <Panel title={`Cards · ${sectionCount(shown.length, all.length, narrowing)}`}>
+              {!fetched.length ? (
+                <EmptyLibrary nav={nav} onImport={() => setPanel('import')} />
+              ) : !all.length ? (
+                <div className="row">
+                  <span className="muted">Every card is in an archived deck.</span>
+                  <button className="btn small" onClick={() => setShowArchived(true)}>
+                    Show archived
+                  </button>
+                </div>
+              ) : shown.length ? (
+                <CardTable
+                  cards={shown}
+                  nav={nav}
+                  deckNames={deckNames}
+                  archivedDecks={archivedDecks}
+                  selection={{ selected: selection, onChange: setSelection }}
+                />
+              ) : (
+                <NoMatch onClear={() => setFilters(clearSearch(filters))} />
+              )}
+            </Panel>
+          ))}
+      </div>
+    </div>
   )
 }

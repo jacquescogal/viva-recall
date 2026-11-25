@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { call, on } from './api'
 import { useBlockHeldEnter } from './components/keyboard'
+import { ThemeControl } from './components/ThemeControl'
 import { ErrorNotice, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
 import { CalibrationScreen } from './screens/Calibration'
 import { CardDetail } from './screens/CardDetail'
+import { ExamScreen } from './screens/Exam'
 import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './screens/Library'
 import { SetupScreen } from './screens/Setup'
 import { StudyScreen } from './screens/Study'
@@ -16,6 +18,7 @@ export type Route =
   | { name: 'library'; flash?: string }
   | { name: 'author' }
   | { name: 'study' }
+  | { name: 'exam' }
   | { name: 'calibration' }
   | { name: 'settings' }
   | { name: 'card'; id: string; tab?: string; back?: Route }
@@ -35,6 +38,8 @@ export function App() {
   useBlockHeldEnter()
   // Kept here so the Library's filters survive navigating away and back (reset on restart).
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+  // Decks expanded in the Library's deck navigation panel, kept alongside the filters.
+  const [libraryExpanded, setLibraryExpanded] = useState<string[]>([])
   // The last finished study session, so its summary survives opening a missed card.
   const [studySession, setStudySession] = useState<SessionRecord | null>(null)
   const config = useAsync(() => call('config:get'), [])
@@ -67,6 +72,7 @@ export function App() {
     ['library', 'Library', attention ? `${attention} !` : undefined],
     ['author', 'Write cards'],
     ['study', 'Study'],
+    ['exam', 'Exam'],
     // Jev uses fixed thresholds, so calibration only exists for Laya.
     ...(config.data.marker.kind === 'laya' ? [['calibration', 'Calibration', calibrated ? undefined : 'needed'] as [Route['name'], string, string?]] : []),
     ['settings', 'Settings']
@@ -86,13 +92,23 @@ export function App() {
           Marker: {config.data.marker.kind === 'jev' ? `Jev ${config.data.marker.jevModel}` : `Laya ${config.data.marker.layaModel} (local)`}
           {status.data?.error && <span style={{ color: 'var(--bad)' }}> · unreachable</span>}
         </p>
+        <ThemeControl />
       </nav>
       <main className="main">
         {route.name === 'library' && (
-          <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} filters={libraryFilters} setFilters={setLibraryFilters} flash={route.flash} />
+          <LibraryScreen
+            nav={setRoute}
+            cardsVersion={cardsVersion}
+            filters={libraryFilters}
+            setFilters={setLibraryFilters}
+            expanded={libraryExpanded}
+            setExpanded={setLibraryExpanded}
+            flash={route.flash}
+          />
         )}
-        {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}
         {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
+        {route.name === 'exam' && <ExamScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
         {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
         {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} back={route.back} nav={setRoute} cardsVersion={cardsVersion} />}

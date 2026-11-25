@@ -56,10 +56,56 @@ export interface Decision {
   missing: string[][]
 }
 
+/**
+ * active: studied as part of "all decks". inactive: visible and selectable, but left out of "all decks".
+ * archived: hidden from deck lists by default and never studied; keeps its cards and history.
+ */
+export type DeckState = 'active' | 'inactive' | 'archived'
+export const DECK_STATES: readonly DeckState[] = ['active', 'inactive', 'archived']
+
 export interface Deck {
   id: string
   name: string
   created_at: string
+  /** Parent deck id; null for a top-level deck. */
+  parent_id: string | null
+  /** The deck's own state. */
+  state: DeckState
+  /** The strictest of the deck's own state and every ancestor's (archived > inactive > active). */
+  effective_state: DeckState
+}
+
+export type CardKind = 'free' | 'mcq'
+
+/** A multiple-choice card's options in display order and the index of the correct one. */
+export interface McqOptions {
+  options: string[]
+  correct: number
+}
+
+/** One option as submitted by the editor. */
+export interface McqOptionInput {
+  text: string
+  correct: boolean
+}
+
+/** A request to fill a multiple-choice draft's empty option slots with the generator agent (mcq:generateOptions). */
+export interface McqGenerateRequest {
+  question: string
+  /** The correct option, if the user wrote one. Missing or blank: the generator writes it, using one slot. */
+  answer?: string | null
+  /** Wrong options the user already wrote. */
+  wrong: string[]
+  /** Empty option slots to fill; filled options + slots is at most MCQ_AUTHORING_MAX_OPTIONS. */
+  slots: number
+}
+
+/** Suggested options for the draft; nothing is saved. */
+export interface McqGeneratedOptions {
+  /** The user's answer (trimmed) or the generated one. */
+  answer: string
+  /** Only the newly generated wrong options, trimmed, for the empty slots. */
+  wrong: string[]
 }
 
 export interface Card {
@@ -73,6 +119,9 @@ export interface Card {
   active_check_set_id: string | null
   created_at: string
   updated_at: string
+  kind: CardKind
+  /** Set only for kind 'mcq'. */
+  mcq: McqOptions | null
 }
 
 export interface CheckSetRow {
@@ -102,6 +151,24 @@ export interface RepairOption {
   new_answer?: string
   new_question?: string
   check_set?: CheckSet
+}
+
+/** The unsaved multiple-choice draft a question rework chat is about (repair:reworkQuestion). */
+export interface QuestionReworkContext {
+  question: string
+  /** The draft's answer row, or null when it is empty. */
+  answer: string | null
+  /** The draft's filled wrong options. */
+  wrong: string[]
+  /** Why the generator declined the question. */
+  reason: string
+}
+
+/** One question rework turn: the whole transcript (hidden `[system]` turns included) and the rewordings offered. */
+export interface QuestionReworkTurn {
+  transcript: ChatMessage[]
+  /** Only `rewrite_question` options, each with `new_question`; null when the reply offered none. */
+  options: RepairOption[] | null
 }
 
 export interface RepairSession {
@@ -137,8 +204,9 @@ export interface MarkerProfile {
 export interface MarkRow {
   id: string
   card_id: string
-  check_set_id: string
-  marker_profile_id: string
+  /** Null for multiple-choice marks, which are not marked by checks. */
+  check_set_id: string | null
+  marker_profile_id: string | null
   learner_answer: string
   results: Record<string, CheckResult>
   verdict: Verdict
@@ -225,6 +293,8 @@ export interface AppConfig {
   agents: Record<AgentName, AgentConfig>
   shareAgentConfig: boolean
   generationConcurrency: number
+  /** Rows (the answer included) a new multiple-choice draft starts with, 2–4. */
+  mcqDefaultOptions: number
   setupComplete: boolean
 }
 
@@ -276,6 +346,8 @@ export interface ConnectionTestResult {
 export interface StudyItem {
   card: Card
   due_at: string
+  /** Multiple-choice cards only: the option texts in this session's shuffled display order. */
+  choices?: string[]
 }
 
 /** Time per card for estimates; `estimated` means too few timed answers, so a fixed fallback is used. */
@@ -329,6 +401,8 @@ export interface ImportMapping {
   question: number
   answer: number
   deck: number | null
+  /** Multiple-choice options, one per line. Omitted or null: no options column. */
+  options?: number | null
 }
 
 export interface ImportOptions {
@@ -357,6 +431,8 @@ export interface ImportCard {
   question: string
   answer: string
   deckName: string
+  /** Set for a multiple-choice row: its options in order (the answer is the correct one). */
+  options?: string[]
 }
 
 export interface ImportPlan {
@@ -382,3 +458,61 @@ export interface ImportResult {
   imported: number
   deckIds: string[]
 }
+
+// ---------- exams ----------
+
+/** A deck as selected for an exam; `name` is its path when the exam started. */
+export interface ExamDeck {
+  id: string
+  name: string
+}
+
+export interface ExamSummary {
+  id: string
+  /** The decks the user selected; empty means every active deck. */
+  decks: ExamDeck[]
+  /** Number of questions. */
+  size: number
+  time_limit_ms: number | null
+  started_at: string
+  /** started_at + time_limit_ms; null without a time limit. */
+  deadline: string | null
+  finished_at: string | null
+  /** Correct answers; null until finished. */
+  score: number | null
+  answered: number
+}
+
+/** A question as shown during an exam: never carries the verdict or answer key. */
+export interface ExamQuestion {
+  /** 0-based. */
+  position: number
+  card_id: string
+  kind: CardKind
+  question: string
+  /** Multiple choice only: the options in this exam's display order. */
+  choices: string[] | null
+  answered: boolean
+}
+
+export interface ExamResult extends ExamQuestion {
+  /** Null when not answered. */
+  learner_answer: string | null
+  answer_key: string
+  verdict: Verdict
+  reason: string
+  answer_ms: number | null
+}
+
+export interface ExamDetail extends ExamSummary {
+  questions: ExamQuestion[]
+  /** Null while the exam is running, so verdicts stay hidden until the end. */
+  results: ExamResult[] | null
+}
+
+export type ExamAnswerReply =
+  | { kind: 'recorded'; answered: number; size: number }
+  /** The answer arrived after the deadline: it was rejected and the exam is finished. */
+  | { kind: 'time_up'; exam: ExamDetail }
+  /** Marking failed; nothing was recorded, so the question can be answered again. */
+  | { kind: 'marker_error'; message: string }

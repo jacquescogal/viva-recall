@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Card } from '@shared/types'
-import { EMPTY_FILTERS, filterCards } from './libraryFilter'
+import { deckPaths } from '@shared/deckTree'
+import type { Card, Deck } from '@shared/types'
+import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
 
 const card = (id: string, deck_id: string, question: string, answer: string, status: Card['status'] = 'ready'): Card =>
   ({ id, deck_id, question, answer, status, status_reason: null, manual_marking: false, active_check_set_id: null, created_at: '', updated_at: '' }) as Card
@@ -13,13 +14,59 @@ const cards = [
 const ids = (cs: Card[]) => cs.map((c) => c.id)
 
 describe('filterCards', () => {
-  it('no filters shows everything', () => expect(ids(filterCards(cards, EMPTY_FILTERS))).toEqual(['1', '2', '3']))
-  it('any selected deck matches', () => expect(ids(filterCards(cards, { ...EMPTY_FILTERS, deckIds: ['bio', 'econ'] }))).toEqual(['1', '2', '3']))
+  it('no filters shows everything', () => expect(ids(filterCards(cards, EMPTY_FILTERS, []))).toEqual(['1', '2', '3']))
+  it('the current deck limits the cards', () => expect(ids(filterCards(cards, { ...EMPTY_FILTERS, deckId: 'econ' }, []))).toEqual(['1', '2']))
   it('every term must match question or answer, ignoring case', () => {
-    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, q: 'RATE  demand' }))).toEqual(['1'])
-    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, q: 'rate enzyme' }))).toEqual([])
+    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, q: 'RATE  demand' }, []))).toEqual(['1'])
+    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, q: 'rate enzyme' }, []))).toEqual([])
   })
   it('attention only keeps needs_attention and failed', () =>
-    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, attentionOnly: true }))).toEqual(['2', '3']))
-  it('filters combine', () => expect(ids(filterCards(cards, { deckIds: ['econ'], q: '', attentionOnly: true }))).toEqual(['2']))
+    expect(ids(filterCards(cards, { ...EMPTY_FILTERS, attentionOnly: true }, []))).toEqual(['2', '3']))
+  it('filters combine', () => expect(ids(filterCards(cards, { ...EMPTY_FILTERS, deckId: 'econ', attentionOnly: true }, []))).toEqual(['2']))
+})
+
+describe('filterCards with subdecks', () => {
+  const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '' }) as Deck
+  // A > B > C, and an unrelated top-level deck X.
+  const decks = [deck('a', 'A'), deck('b', 'B', 'a'), deck('c', 'C', 'b'), deck('x', 'X')]
+  const nested = [
+    card('a1', 'a', 'qa1', 'ans'),
+    card('b1', 'b', 'qb1', 'ans'),
+    card('b2', 'b', 'qb2', 'ans', 'needs_attention'),
+    card('c1', 'c', 'qc1', 'ans'),
+    card('x1', 'x', 'qx1', 'ans')
+  ]
+
+  it('a parent deck lists its own and every subdeck card, each row with its full path', () => {
+    const shown = filterCards(nested, { ...EMPTY_FILTERS, deckId: 'a' }, decks)
+    expect(ids(shown)).toEqual(['a1', 'b1', 'b2', 'c1'])
+    const paths = deckPaths(decks)
+    expect(shown.map((c) => paths.get(c.deck_id))).toEqual(['A', 'A / B', 'A / B', 'A / B / C'])
+  })
+
+  it('a subdeck lists only itself and below', () =>
+    expect(ids(filterCards(nested, { ...EMPTY_FILTERS, deckId: 'b' }, decks))).toEqual(['b1', 'b2', 'c1']))
+
+  it('combines with the other filters, so export of the shown cards includes subdecks', () =>
+    expect(ids(filterCards(nested, { ...EMPTY_FILTERS, deckId: 'a', attentionOnly: true }, decks))).toEqual(['b2']))
+})
+
+describe('Show archived', () => {
+  const deck = (id: string, name: string, state: Deck['state'], effective_state: Deck['state'], parent_id: string | null = null): Deck =>
+    ({ id, name, parent_id, created_at: '', state, effective_state }) as Deck
+  // Physics (archived) > Mechanics (active, inherits archived); Chemistry inactive; Biology active.
+  const decks = [
+    deck('phys', 'Physics', 'archived', 'archived'),
+    deck('mech', 'Mechanics', 'active', 'archived', 'phys'),
+    deck('chem', 'Chemistry', 'inactive', 'inactive'),
+    deck('bio', 'Biology', 'active', 'active')
+  ]
+  const cs = [card('p1', 'phys', 'qp', 'a'), card('m1', 'mech', 'qm', 'a'), card('c1', 'chem', 'qc', 'a'), card('b1', 'bio', 'qb', 'a')]
+
+  it('off: archived decks’ cards are hidden, inactive decks’ cards stay', () =>
+    expect(ids(filterCards(cs, EMPTY_FILTERS, decks))).toEqual(['c1', 'b1']))
+  it('on: every card is listed', () => expect(ids(filterCards(cs, { ...EMPTY_FILTERS, showArchived: true }, decks))).toEqual(['p1', 'm1', 'c1', 'b1']))
+  it('on, with Physics selected: its own and its subdeck’s cards', () =>
+    expect(ids(filterCards(cs, { ...EMPTY_FILTERS, showArchived: true, deckId: 'phys' }, decks))).toEqual(['p1', 'm1']))
+  it('visibleCards ignores decks without states', () => expect(ids(visibleCards(cs, [], false))).toEqual(['p1', 'm1', 'c1', 'b1']))
 })

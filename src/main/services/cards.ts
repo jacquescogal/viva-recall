@@ -1,10 +1,11 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import type { Card, CheckSetRow, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
+import { validateMcq } from '@shared/mcq'
+import type { Card, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
-import { buildPlan, deckKey, type FullPlan } from '../import/plan'
+import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, type FullPlan } from '../import/plan'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
@@ -30,6 +31,54 @@ export class CardService {
     return this.repo.getCard(card.id)!
   }
 
+  /** Moves cards to another deck, keeping all their history and schedules. */
+  move(cardIds: string[], deckId: string): void {
+    this.repo.moveCards(cardIds, deckId)
+    this.onChange(null)
+  }
+
+  /** Copies a card into a deck with a fresh schedule due now; a copy still awaiting checks is queued. */
+  duplicate(cardId: string, deckId: string): Card {
+    const copy = this.repo.tx(() => {
+      const c = this.repo.duplicateCard(cardId, deckId)
+      if (c.status === 'ready' || this.repo.getFsrsState(cardId)) this.scheduler.ensureScheduled(c.id)
+      return c
+    })
+    if (copy.status === 'queued' && copy.kind !== 'mcq') this.queue.enqueue(copy.id)
+    else this.onChange(copy.id)
+    return this.repo.getCard(copy.id)!
+  }
+
+  /** Multiple-choice cards skip generation: they are saved ready and due now. Nothing is saved if invalid. */
+  createMcq(deckId: string, question: string, options: McqOptionInput[]): Card {
+    const v = validateMcq(question, options)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
+    const card = this.repo.tx(() => {
+      const c = this.repo.createMcqCard(deckId, v.value.question, v.value.mcq)
+      this.scheduler.ensureScheduled(c.id)
+      return c
+    })
+    this.onChange(card.id)
+    return this.repo.getCard(card.id)!
+  }
+
+  /** Replaces a multiple-choice card's question and options; the schedule and history are kept. */
+  editMcq(cardId: string, question: string, options: McqOptionInput[]): Card {
+    const card = this.repo.getCard(cardId)
+    if (!card) throw new Error('card not found')
+    if (card.kind !== 'mcq') throw new Error('This card is not multiple choice')
+    const v = validateMcq(question, options)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    this.repo.updateMcqCard(cardId, v.value.question, v.value.mcq)
+    this.onChange(cardId)
+    return this.repo.getCard(cardId)!
+  }
+
+  private requireFree(cardId: string): void {
+    if (this.repo.getCard(cardId)?.kind === 'mcq') throw new Error('Multiple-choice cards have no generated checks')
+  }
+
   /** The preview of an import: everything but the full card list. */
   previewImport(text: string, options: ImportOptions): ImportPlan {
     const { cards: _cards, ...plan } = this.planImport(parseDelimited(text), options)
@@ -38,53 +87,79 @@ export class CardService {
 
   /**
    * Imports in one transaction, re-planning against current data so cards or decks added since the
-   * preview are respected. Generation is queued only after the commit.
+   * preview are respected. Generation is queued only after the commit. Multiple-choice rows are saved
+   * ready and scheduled in either mode, and never queued.
    */
   import(text: string, options: ImportOptions, mode: ImportMode): ImportResult {
     const parsed = parseDelimited(text)
     const created: string[] = []
+    const toGenerate: string[] = []
     const deckIds = new Set<string>()
     this.repo.tx(() => {
       const plan = this.planImport(parsed, options)
       if (plan.needsFallback) throw new Error('Choose a deck for rows without one')
+      // New levels by their parent and path key, so each is created once, nested under the level above.
       const newDecks = new Map<string, string>()
       for (const c of plan.cards) {
-        let deckId = c.deckId ?? newDecks.get(deckKey(c.deckName))
+        let deckId = c.deckId
         if (!deckId) {
-          deckId = this.repo.createDeck(c.deckName).id
-          newDecks.set(deckKey(c.deckName), deckId)
+          if (!c.newDeck) throw new Error('Choose a deck for rows without one')
+          let parentId = c.newDeck.parentId
+          let key = parentId ?? ''
+          for (const name of c.newDeck.names) {
+            key += `\u0000${deckKey(name)}`
+            let levelId = newDecks.get(key)
+            if (!levelId) {
+              levelId = this.repo.createDeck(name, parentId).id
+              newDecks.set(key, levelId)
+            }
+            parentId = levelId
+          }
+          deckId = parentId!
         }
-        const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
-        if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
-        created.push(card.id)
+        if (c.mcq) {
+          const card = this.repo.createMcqCard(deckId, c.question, c.mcq)
+          this.scheduler.ensureScheduled(card.id)
+          created.push(card.id)
+        } else {
+          const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
+          if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
+          else toGenerate.push(card.id)
+          created.push(card.id)
+        }
         deckIds.add(deckId)
       }
     })
-    if (mode === 'generate') this.queue.enqueueMany(created)
+    // enqueueMany notifies the renderer itself; otherwise notify once for whatever was saved.
+    if (toGenerate.length) this.queue.enqueueMany(toGenerate)
     else if (created.length) this.onChange(null)
     return { imported: created.length, deckIds: [...deckIds] }
   }
 
-  /** CSV of the given cards, in the given order; ids of deleted cards are ignored. */
+  /** CSV of the given cards, in the given order, with each deck as its `::` path; ids of deleted cards are ignored. */
   exportCsv(cardIds: string[]): { csv: string; count: number } {
-    const deckNames = new Map(this.repo.listDecks().map((d) => [d.id, d.name]))
+    const deckNames = deckPathMap(this.repo.listDecks({ includeArchived: true }), ANKI_PATH_SEP)
     const cards = cardIds.flatMap((id) => {
       const c = this.repo.getCard(id)
-      return c ? [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer }] : []
+      if (!c) return []
+      const options = c.kind === 'mcq' && c.mcq ? c.mcq.options : undefined
+      return [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer, options }]
     })
     return { csv: toCsv(cards), count: cards.length }
   }
 
   private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {
-    return buildPlan(parsed, options, { decks: this.repo.listDecks(), questions: this.repo.listQuestions() })
+    return buildPlan(parsed, options, { decks: this.repo.listDecks({ includeArchived: true }), questions: this.repo.listQuestions() })
   }
 
   regenerate(cardId: string): void {
+    this.requireFree(cardId)
     this.queue.enqueue(cardId)
   }
 
   /** Editing question/answer always regenerates checks; the schedule is kept unless reset. */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
+    this.requireFree(cardId)
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
     this.queue.enqueue(cardId)
@@ -102,6 +177,8 @@ export class CardService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     this.repo.setManualMarking(cardId, manual)
+    // Multiple-choice cards have no generated checks, so the toggle never touches status or the queue.
+    if (card.kind === 'mcq') return
     if (manual) {
       if (card.status === 'needs_attention' || card.status === 'ready') {
         this.repo.setCardStatus(cardId, 'ready')

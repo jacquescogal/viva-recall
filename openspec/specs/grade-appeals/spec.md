@@ -7,11 +7,15 @@ Disputing a mark: the appeal chat, its seven outcomes, edits gated by the regres
 ## Requirements
 
 ### Requirement: Dispute any mark
-The system SHALL let the user dispute any auto-marked review, and any `unsure` mark, from the review screen or from mark history. Disputing SHALL open an appeal chat with the appeal agent.
+The system SHALL let the user dispute any auto-marked review, and any `unsure` mark, from the review screen or from mark history. Disputing SHALL open an appeal chat with the appeal agent. Multiple-choice marks are the exception: they are marked by the chosen option, not by checks, and SHALL NOT be disputable.
 
 #### Scenario: Dispute from review screen
 - **WHEN** the user taps Dispute on a `wrong` verdict
 - **THEN** an appeal chat opens for that mark
+
+#### Scenario: Multiple-choice mark
+- **WHEN** the user views a multiple-choice mark on the review screen or in mark history, or an appeal is requested for it
+- **THEN** no Dispute action is offered, the request fails with a message saying multiple-choice marks can't be disputed, and no appeal is created
 
 ### Requirement: Appeal agent context
 The appeal agent SHALL receive the card's question and answer key, the active check set, the learner's answer, every check's probability and band, the verdict and its reason, the card's regression bank, and the card's past appeal outcomes. The agent SHALL treat the card's answer key as the authority on what is correct, not how persuasive the user's argument is.
@@ -21,22 +25,43 @@ The appeal agent SHALL receive the card's question and answer key, the active ch
 - **THEN** the agent explains, quoting the answer key, why the mark stands
 
 ### Requirement: Seven appeal outcomes
-Every appeal SHALL end with exactly one of these outcomes, recorded as its `fix_type`:
-1. `learner_wrong`: the mark stands and nothing changes
-2. `marker_misjudged`: the marker got a clearly written check wrong; this mark is overridden and nothing else changes
-3. `paraphrase_rejected`: a check's `true` criterion is broadened by stating the principle, not by pasting in the learner's wording
-4. `unanticipated_answer`: a new alternative check is added to an existing any-of group, or a new group is added
-5. `confusing_check`: a check is split or rewritten so it judges one thing
-6. `ambiguous_question`: the question is rewritten and earlier marks on the card are flagged suspect
-7. `answer_key_wrong`: the user updates the card's answer, and the checks are regenerated
+Every appeal SHALL end with exactly one of these seven outcomes, recorded as its `fix_type`: `learner_wrong`, `marker_misjudged`, `paraphrase_rejected`, `unanticipated_answer`, `confusing_check`, `ambiguous_question` or `answer_key_wrong`.
+
+#### Scenario: Unsure resolved by appeal
+- **WHEN** an appeal on an `unsure` mark closes with any outcome
+- **THEN** the agent's final verdict (correct or wrong) is turned into an FSRS rating and applied
+
+### Requirement: Outcomes that leave the checks unchanged
+Two outcomes SHALL leave the card and its checks unchanged:
+- `learner_wrong`: the mark stands and nothing changes
+- `marker_misjudged`: the marker got a clearly written check wrong; this mark is overridden and nothing else changes
 
 #### Scenario: Most common outcome
 - **WHEN** the agent concludes the learner was wrong
 - **THEN** the appeal closes as `learner_wrong`, the mark and FSRS state are unchanged, and the explanation is saved with the appeal
 
-#### Scenario: Unsure resolved by appeal
-- **WHEN** an appeal on an `unsure` mark closes with any outcome
-- **THEN** the agent's final verdict (correct or wrong) is turned into an FSRS rating and applied
+#### Scenario: Marker misjudged leaves the checks alone
+- **WHEN** an appeal closes as `marker_misjudged`
+- **THEN** no new check-set version is saved and the card's question and answer are unchanged
+
+### Requirement: Outcomes that edit only the checks
+Three outcomes SHALL change the card's checks and leave its question and answer as they are:
+- `paraphrase_rejected`: a check's `true` criterion is broadened by stating the principle, not by pasting in the learner's wording
+- `unanticipated_answer`: a new alternative check is added to an existing any-of group, or a new group is added
+- `confusing_check`: a check is split or rewritten so it judges one thing
+
+#### Scenario: Confirmed check edit saves a new version
+- **WHEN** the user confirms an `unanticipated_answer` proposal whose check set passes the regression bank
+- **THEN** a new check-set version is saved and recorded on the appeal
+
+### Requirement: Outcomes that change the card's question or answer
+Two outcomes SHALL change the card's question or answer:
+- `ambiguous_question`: the question is rewritten, its checks are revised (see Check edits pass the regression bank), and earlier marks on the card are flagged suspect
+- `answer_key_wrong`: the user updates the card's answer, and the checks are regenerated
+
+#### Scenario: Answer key corrected
+- **WHEN** the user confirms an `answer_key_wrong` proposal with a new answer
+- **THEN** the card's answer is replaced with the new answer and its checks are regenerated
 
 ### Requirement: Structured outcome proposal and user confirmation
 The appeal agent SHALL end the chat with a structured outcome proposal: the `fix_type`, the verdict for this mark, and any proposed check-set changes. Nothing SHALL be applied until the user confirms it. The user SHALL be able to reject the proposal and keep chatting.
