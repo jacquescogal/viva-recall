@@ -1747,21 +1747,28 @@
         "Given a time limit, when it reaches zero, then the exam ends and results are shown",
         "Given a past exam in the list, when it is opened, then its saved results are shown"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-003",
       "change": "t013-exam-screens",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-013",
       "branch": "foreman/T-013",
-      "head": "8e021149d47e41d702ba30c6674d766addea7d34",
-      "base_synced_at": "ac1d12b0ea94ca73c81808fc6edffb2b4990ffb2",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "4459107d248dc59c40a5f249dc16fbcff3de2df8",
+      "base_synced_at": "e6e89e3951d4c97c3213b47bb874eea9e6a8d59f",
+      "merge_commit": "3881e37ee4354fb12bc711b8451c9c399777870c",
+      "approved": true,
+      "approved_head": "8e021149d47e41d702ba30c6674d766addea7d34",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-013-r1.md",
+          "verdict": "APPROVED",
+          "head": "8e021149d47e41d702ba30c6674d766addea7d34",
+          "at": "2026-11-25T02:01Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1808,6 +1815,26 @@
           "at": "2026-11-25T01:59Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T02:01Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
