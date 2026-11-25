@@ -3353,21 +3353,28 @@
         "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
         "Given no deck matches 'zzz', then the panel says no decks match"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-006",
       "change": "t025-deck-nav-search",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-025",
       "branch": "foreman/T-025",
-      "head": "f78e52870c14e54e4737cff2524c1d5381cde998",
-      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
+      "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
+      "base_synced_at": "0ca6b98225795c02d1d5c534b5da41c7a6d4266a",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-025-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
+          "at": "2026-11-25T16:53Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3394,6 +3401,31 @@
           "at": "2026-11-25T16:51Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T16:52Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T16:53Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
