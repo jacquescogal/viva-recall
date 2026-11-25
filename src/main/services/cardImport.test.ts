@@ -178,4 +178,65 @@ describe('CardService import', () => {
     expect(cards.import(file, {}, 'manual').imported).toBe(0)
     expect(repo.listCards()).toHaveLength(0)
   })
+  describe('Anki deck paths', () => {
+    const FILE_PATHS = 'deck,question,answer\nBiology::Cells,What is ATP?,Energy currency\nbiology :: cells,What is DNA?,Genetic material\n'
+    const tree = (repo: ReturnType<typeof memoryRepo>) =>
+      repo
+        .listDecks({ includeArchived: true })
+        .map((d) => repo.deckPath(d.id))
+        .sort()
+
+    it('with no decks, previews both levels as new decks and creates them nested', () => {
+      const { repo, cards } = setup()
+      expect(cards.previewImport(FILE_PATHS, {}).newDecks).toEqual(['Biology', 'Biology / Cells'])
+      const res = cards.import(FILE_PATHS, {}, 'manual')
+      expect(res.imported).toBe(2)
+      const bio = repo.topLevelDeckNamed('Biology')!
+      const cells = repo.listDecks().find((d) => d.parent_id === bio.id)!
+      expect(cells.name).toBe('Cells')
+      expect(tree(repo)).toEqual(['Biology', 'Biology / Cells'])
+      expect(repo.listCards().every((c) => c.deck_id === cells.id)).toBe(true)
+      expect(res.deckIds).toEqual([cells.id])
+    })
+
+    it('creates only the missing level under an existing parent', () => {
+      const { repo, cards } = setup()
+      const bio = repo.createDeck('Biology')
+      expect(cards.previewImport(FILE_PATHS, {}).newDecks).toEqual(['Biology / Cells'])
+      cards.import(FILE_PATHS, {}, 'manual')
+      expect(tree(repo)).toEqual(['Biology', 'Biology / Cells'])
+      expect(repo.listDecks().find((d) => d.name === 'Cells')?.parent_id).toBe(bio.id)
+    })
+
+    it('reuses an archived parent', () => {
+      const { repo, cards } = setup()
+      const bio = repo.createDeck('Biology')
+      repo.setDeckState(bio.id, 'archived')
+      cards.import(FILE_PATHS, {}, 'manual')
+      expect(tree(repo)).toEqual(['Biology', 'Biology / Cells'])
+      expect(repo.listDecks({ includeArchived: true }).find((d) => d.name === 'Cells')?.parent_id).toBe(bio.id)
+    })
+
+    it('creates multiple-choice rows in nested decks too', () => {
+      const { repo, cards } = setup()
+      cards.import('deck,question,answer,options\nSpace::Planets,Largest planet?,Jupiter,"Mars\nJupiter"\n', {}, 'generate')
+      const [card] = repo.listCards()
+      expect(card.kind).toBe('mcq')
+      expect(repo.deckPath(card.deck_id)).toBe('Space / Planets')
+    })
+
+    it('exports a nested card with its :: path and imports it back nested', () => {
+      const source = setup()
+      const bio = source.repo.createDeck('Biology')
+      const cells = source.repo.createDeck('Cells', bio.id)
+      const card = source.repo.createCard(cells.id, 'What is ATP?', 'Energy currency')
+      const { csv } = source.cards.exportCsv([card.id])
+      expect(csv).toBe('\uFEFFdeck,question,answer,options\r\nBiology::Cells,What is ATP?,Energy currency,\r\n')
+
+      const { repo, cards } = setup()
+      cards.import(csv, {}, 'manual')
+      expect(tree(repo)).toEqual(['Biology', 'Biology / Cells'])
+      expect(repo.deckPath(repo.listCards()[0].deck_id)).toBe('Biology / Cells')
+    })
+  })
 })

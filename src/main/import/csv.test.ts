@@ -17,8 +17,8 @@ describe('toCsv', () => {
     }))
     const plan = buildPlan(parseDelimited(toCsv(cards)), {}, { decks: [], questions: [] })
     expect(plan.toImport).toBe(40)
-    expect(plan.newDecks.sort()).toEqual(['Biology::Cells', 'Chemistry'])
-    expect(plan.cards.map((c) => ({ deck: c.deckName, question: c.question, answer: c.answer }))).toEqual(cards)
+    expect(plan.newDecks.sort()).toEqual(['Biology', 'Biology / Cells', 'Chemistry'])
+    expect(plan.cards.map((c) => ({ deck: c.deckName.replace(' / ', '::'), question: c.question, answer: c.answer }))).toEqual(cards)
   })
 
   it('writes multiple-choice options one per line in the options cell', () => {
