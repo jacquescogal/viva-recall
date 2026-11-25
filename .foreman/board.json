@@ -1747,18 +1747,18 @@
         "Given a time limit, when it reaches zero, then the exam ends and results are shown",
         "Given a past exam in the list, when it is opened, then its saved results are shown"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-003",
       "change": "t013-exam-screens",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-013",
       "branch": "foreman/T-013",
-      "head": "0c623d4d900677b405b1548a5ba9500db041447e",
-      "base_synced_at": "2282d561061415d52c25c1d7c23c10a3820e50e1",
+      "head": "8e021149d47e41d702ba30c6674d766addea7d34",
+      "base_synced_at": "ac1d12b0ea94ca73c81808fc6edffb2b4990ffb2",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1788,6 +1788,26 @@
           "at": "2026-11-25T01:57Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:59Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
