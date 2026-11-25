@@ -87,11 +87,13 @@ export class CardService {
 
   /**
    * Imports in one transaction, re-planning against current data so cards or decks added since the
-   * preview are respected. Generation is queued only after the commit.
+   * preview are respected. Generation is queued only after the commit. Multiple-choice rows are saved
+   * ready and scheduled in either mode, and never queued.
    */
   import(text: string, options: ImportOptions, mode: ImportMode): ImportResult {
     const parsed = parseDelimited(text)
     const created: string[] = []
+    const toGenerate: string[] = []
     const deckIds = new Set<string>()
     this.repo.tx(() => {
       const plan = this.planImport(parsed, options)
@@ -103,13 +105,21 @@ export class CardService {
           deckId = this.repo.createDeck(c.deckName).id
           newDecks.set(deckKey(c.deckName), deckId)
         }
-        const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
-        if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
-        created.push(card.id)
+        if (c.mcq) {
+          const card = this.repo.createMcqCard(deckId, c.question, c.mcq)
+          this.scheduler.ensureScheduled(card.id)
+          created.push(card.id)
+        } else {
+          const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
+          if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
+          else toGenerate.push(card.id)
+          created.push(card.id)
+        }
         deckIds.add(deckId)
       }
     })
-    if (mode === 'generate') this.queue.enqueueMany(created)
+    // enqueueMany notifies the renderer itself; otherwise notify once for whatever was saved.
+    if (toGenerate.length) this.queue.enqueueMany(toGenerate)
     else if (created.length) this.onChange(null)
     return { imported: created.length, deckIds: [...deckIds] }
   }
@@ -119,7 +129,9 @@ export class CardService {
     const deckNames = new Map(this.repo.listDecks({ includeArchived: true }).map((d) => [d.id, d.name]))
     const cards = cardIds.flatMap((id) => {
       const c = this.repo.getCard(id)
-      return c ? [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer }] : []
+      if (!c) return []
+      const options = c.kind === 'mcq' && c.mcq ? c.mcq.options : undefined
+      return [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer, options }]
     })
     return { csv: toCsv(cards), count: cards.length }
   }

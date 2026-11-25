@@ -58,7 +58,7 @@ export function ImportPanel({
       }
     >
       <p className="small muted">
-        A CSV with question and answer columns (and optionally a deck column), or an Anki export: File › Export › Notes in Plain Text (.txt).
+        A CSV with question and answer columns (and optionally deck and options columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
       </p>
       <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
       {fileError && <div className="notice bad">{fileError}</div>}
@@ -78,7 +78,7 @@ export function ImportPanel({
             )}
           </div>
           <p className="small muted">
-            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card.
+            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
           </p>
           <ErrorNotice error={run.error} />
         </>
@@ -136,6 +136,7 @@ function Preview({
         <ColumnSelect label="Question" value={plan.mapping.question} columns={plan.columns} onChange={(v) => setColumn('question', v)} />
         <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
         <ColumnSelect label="Deck" value={plan.mapping.deck} columns={plan.columns} optional onChange={(v) => setColumn('deck', v)} />
+        <ColumnSelect label="Options" value={plan.mapping.options ?? null} columns={plan.columns} optional onChange={(v) => setColumn('options', v)} />
         {!plan.anki && (
           <label className="inline">
             <input type="checkbox" checked={plan.hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
@@ -157,7 +158,7 @@ function Preview({
       </p>
       {plan.invalidLines.length > 0 && (
         <p className="small muted">
-          Invalid rows have an empty question or answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
+          Invalid rows have an empty question or answer, or multiple-choice options that break the option rules or don’t include the answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
           {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
         </p>
       )}
@@ -187,7 +188,21 @@ function Preview({
             {plan.sample.map((c) => (
               <tr key={c.line}>
                 <td style={{ whiteSpace: 'pre-wrap' }}>{c.question}</td>
-                <td style={{ whiteSpace: 'pre-wrap' }}>{c.answer}</td>
+                <td style={{ whiteSpace: 'pre-wrap' }}>
+                  {c.options ? (
+                    <>
+                      <span className="small muted">Multiple choice: </span>
+                      {c.options.map((o, i) => (
+                        <span key={i}>
+                          {i > 0 && ' · '}
+                          {o === c.answer ? <strong>{o}</strong> : o}
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    c.answer
+                  )}
+                </td>
                 <td className="muted">{c.deckName || '—'}</td>
               </tr>
             ))}
