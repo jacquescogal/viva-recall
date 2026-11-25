@@ -89,6 +89,25 @@ export interface McqOptionInput {
   correct: boolean
 }
 
+/** A request to fill a multiple-choice draft's empty option slots with the generator agent (mcq:generateOptions). */
+export interface McqGenerateRequest {
+  question: string
+  /** The correct option, if the user wrote one. Missing or blank: the generator writes it, using one slot. */
+  answer?: string | null
+  /** Wrong options the user already wrote. */
+  wrong: string[]
+  /** Empty option slots to fill; filled options + slots is at most MCQ_AUTHORING_MAX_OPTIONS. */
+  slots: number
+}
+
+/** Suggested options for the draft; nothing is saved. */
+export interface McqGeneratedOptions {
+  /** The user's answer (trimmed) or the generated one. */
+  answer: string
+  /** Only the newly generated wrong options, trimmed, for the empty slots. */
+  wrong: string[]
+}
+
 export interface Card {
   id: string
   deck_id: string
