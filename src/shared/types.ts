@@ -419,3 +419,61 @@ export interface ImportResult {
   imported: number
   deckIds: string[]
 }
+
+// ---------- exams ----------
+
+/** A deck as selected for an exam; `name` is its path when the exam started. */
+export interface ExamDeck {
+  id: string
+  name: string
+}
+
+export interface ExamSummary {
+  id: string
+  /** The decks the user selected; empty means every active deck. */
+  decks: ExamDeck[]
+  /** Number of questions. */
+  size: number
+  time_limit_ms: number | null
+  started_at: string
+  /** started_at + time_limit_ms; null without a time limit. */
+  deadline: string | null
+  finished_at: string | null
+  /** Correct answers; null until finished. */
+  score: number | null
+  answered: number
+}
+
+/** A question as shown during an exam: never carries the verdict or answer key. */
+export interface ExamQuestion {
+  /** 0-based. */
+  position: number
+  card_id: string
+  kind: CardKind
+  question: string
+  /** Multiple choice only: the options in this exam's display order. */
+  choices: string[] | null
+  answered: boolean
+}
+
+export interface ExamResult extends ExamQuestion {
+  /** Null when not answered. */
+  learner_answer: string | null
+  answer_key: string
+  verdict: Verdict
+  reason: string
+  answer_ms: number | null
+}
+
+export interface ExamDetail extends ExamSummary {
+  questions: ExamQuestion[]
+  /** Null while the exam is running, so verdicts stay hidden until the end. */
+  results: ExamResult[] | null
+}
+
+export type ExamAnswerReply =
+  | { kind: 'recorded'; answered: number; size: number }
+  /** The answer arrived after the deadline: it was rejected and the exam is finished. */
+  | { kind: 'time_up'; exam: ExamDetail }
+  /** Marking failed; nothing was recorded, so the question can be answered again. */
+  | { kind: 'marker_error'; message: string }
