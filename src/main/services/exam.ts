@@ -1,6 +1,6 @@
 import type { ExamAnswerReply, ExamDeck, ExamDetail, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
 import type { ExamAnswerRow, ExamQuestionInput, ExamSessionRow, Repo } from '../db/repo'
-import { markChoice, shuffleOptions } from '../domain/mcq'
+import { isOption, markChoice, shuffleOptions } from '../domain/mcq'
 import { MarkerError, type Marker } from '../marker/marker'
 import { markWith, thresholdsOf } from './marking'
 
@@ -82,8 +82,7 @@ export class ExamService {
     let marked: { verdict: Verdict; reason: string; answer: string }
     if (q.kind === 'mcq') {
       // Options are snapshotted when the exam starts, so an unknown option is never a card edit.
-      const norm = (t: string) => t.trim().toLowerCase()
-      if (!q.mcq!.options.some((o) => norm(o) === norm(answer))) throw new Error('That isn’t one of this question’s options.')
+      if (!isOption(q.mcq!, answer)) throw new Error('That isn’t one of this question’s options.')
       const m = markChoice(q.mcq!, answer)
       marked = { verdict: m.verdict, reason: m.reason, answer: q.mcq!.options[m.chosen] }
     } else {
