@@ -3141,7 +3141,7 @@
         "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
         "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
       ],
-      "state": "applying",
+      "state": "verifying",
       "sprint": "S-005",
       "change": "t026-mcq-option-generation",
       "followup_changes": [],
@@ -3152,7 +3152,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3177,6 +3177,11 @@
           "at": "2026-11-25T12:15Z",
           "from": "proposing",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:30Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
