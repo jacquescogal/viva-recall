@@ -225,7 +225,9 @@ export function LibraryScreen({
     setExpanded(next.expanded)
   }
   // A breadcrumb ancestor or a subdeck: like selecting it in the panel (filters kept, the import panel stays open).
+  // The panel's deck search is cleared, so the tree shows and marks the new current deck.
   const go = (deckId: string) => {
+    setDeckQuery('')
     const next = navigateTo(decks ?? [], expanded, deckId)
     setFilters({ ...filters, deckId: next.deckId })
     setExpanded(next.expanded)
