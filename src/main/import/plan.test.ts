@@ -120,3 +120,53 @@ describe('buildPlan: skipping', () => {
     expect(plan(ok).toImport).toBe(5000)
   })
 })
+
+describe('buildPlan: multiple-choice rows', () => {
+  const HEAD = 'deck,question,answer,options\n'
+
+  it('maps an options header and turns rows with options into multiple-choice cards', () => {
+    const p = plan(HEAD + 'Space,Largest planet?,Jupiter,"Mars\nVenus\nJupiter"\nSpace,Why is Mars red?,Iron oxide,\n')
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0, options: 3 })
+    expect(p.toImport).toBe(2)
+    expect(p.cards[0].mcq).toEqual({ options: ['Mars', 'Venus', 'Jupiter'], correct: 2 })
+    expect(p.cards[1].mcq).toBeUndefined()
+    expect(p.sample[0].options).toEqual(['Mars', 'Venus', 'Jupiter'])
+    expect('options' in p.sample[1]).toBe(false)
+    expect(p.shortAnswers).toBe(1)
+  })
+
+  it('trims options and ignores blank lines', () => {
+    const p = plan(HEAD + 'Space,Largest planet?,Jupiter,"  Mars \r\n\n\nVenus\nJupiter  \n"\n')
+    expect(p.cards[0].mcq).toEqual({ options: ['Mars', 'Venus', 'Jupiter'], correct: 2 })
+  })
+
+  it('counts a row whose answer matches none of its options as invalid, with its line number', () => {
+    const p = plan(HEAD + 'Space,Q1,Jupiter,"Mars\nJupiter"\nSpace,Largest planet?,Saturn,"Mars\nVenus\nJupiter"\nSpace,Q3,jupiter,"Mars\nJupiter"\n')
+    expect(p.toImport).toBe(1)
+    expect(p.skipped.invalid).toBe(2)
+    expect(p.invalidLines).toEqual([4, 7])
+  })
+
+  it('counts rows whose options break the option rules as invalid', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `O${i}`).join('\n')
+    const p = plan(HEAD + 'S,One option,Mars,Mars\nS,Repeated,Mars,"Mars\nmars"\nS,Too many,O1,"' + nine + '"\n')
+    expect(p.toImport).toBe(0)
+    expect(p.skipped.invalid).toBe(3)
+    expect(p.invalidLines).toEqual([2, 3, 5])
+  })
+
+  it('lets the user map or unmap the options column', () => {
+    const file = 'q,a,choices\nLargest planet?,Jupiter,"Mars\nJupiter"\n'
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null } }).cards[0].mcq).toBeUndefined()
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null, options: 2 } }).cards[0].mcq).toEqual({ options: ['Mars', 'Jupiter'], correct: 1 })
+    expect(plan(file, { hasHeader: true, mapping: { question: 0, answer: 1, deck: null, options: null } }).cards[0].mcq).toBeUndefined()
+  })
+
+  it('leaves files without an options column unchanged', () => {
+    const p = plan('deck,question,answer\nBio,What is ATP?,"Energy\ncurrency"\n')
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0 })
+    expect('options' in p.mapping).toBe(false)
+    expect(p.cards[0].mcq).toBeUndefined()
+    expect(p.sample[0]).toEqual({ line: 2, question: 'What is ATP?', answer: 'Energy\ncurrency', deckName: 'Bio' })
+  })
+})

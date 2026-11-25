@@ -115,6 +115,67 @@ describe('CardService import', () => {
     const [a, b] = repo.listCards().sort((x, y) => x.question.localeCompare(y.question))
     const { csv, count } = cards.exportCsv([b.id, 'gone', a.id])
     expect(count).toBe(2)
-    expect(csv).toBe('\uFEFFdeck,question,answer\r\nBiology,What is DNA?,Genetic material\r\nBiology,What is ATP?,Energy currency of cells\r\n')
+    expect(csv).toBe('\uFEFFdeck,question,answer,options\r\nBiology,What is DNA?,Genetic material,\r\nBiology,What is ATP?,Energy currency of cells,\r\n')
+  })
+
+  const jobs = (repo: ReturnType<typeof memoryRepo>, cardId: string) =>
+    (repo.db.prepare('SELECT COUNT(*) AS n FROM generation_jobs WHERE card_id = ?').get(cardId) as { n: number }).n
+  const options = (texts: string[], correct: string) => texts.map((text) => ({ text, correct: text === correct }))
+
+  it('exports a multiple-choice card with its options and correct answer', () => {
+    const { repo, cards } = setup()
+    const deck = repo.createDeck('Space')
+    const mcq = cards.createMcq(deck.id, 'Which planet is largest?', options(['Mars', 'Venus', 'Jupiter'], 'Jupiter'))
+    const { csv } = cards.exportCsv([mcq.id])
+    expect(csv).toBe('\uFEFFdeck,question,answer,options\r\nSpace,Which planet is largest?,Jupiter,"Mars\nVenus\nJupiter"\r\n')
+  })
+
+  it.each(['manual', 'generate'] as const)('re-imports an exported multiple-choice card into an empty database (%s)', async (mode) => {
+    const source = setup()
+    const deck = source.repo.createDeck('Space')
+    const mcq = source.cards.createMcq(deck.id, 'Which planet is largest?', options(['Mars', 'Venus', 'Jupiter'], 'Jupiter'))
+    const { csv } = source.cards.exportCsv([mcq.id])
+
+    const { repo, cards, llm } = setup()
+    expect(cards.previewImport(csv, {}).toImport).toBe(1)
+    const res = cards.import(csv, {}, mode)
+    expect(res.imported).toBe(1)
+    const [card] = repo.listCards()
+    expect(card).toMatchObject({ kind: 'mcq', status: 'ready', question: 'Which planet is largest?', answer: 'Jupiter', mcq: { options: ['Mars', 'Venus', 'Jupiter'], correct: 2 } })
+    expect(repo.getFsrsState(card.id)).toBeTruthy()
+    expect(jobs(repo, card.id)).toBe(0)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(llm.calls).toBe(0)
+  })
+
+  it('generate import queues only the free-text rows', async () => {
+    const { repo, cards, changes } = setup()
+    const file = 'deck,question,answer,options\nSpace,Largest planet?,Jupiter,"Mars\nJupiter"\nSpace,Why is Mars red?,Iron oxide in the soil,\n'
+    cards.import(file, {}, 'generate')
+    const byQ = new Map(repo.listCards().map((c) => [c.question, c]))
+    const mcq = byQ.get('Largest planet?')!
+    const free = byQ.get('Why is Mars red?')!
+    expect(mcq.status).toBe('ready')
+    expect(jobs(repo, mcq.id)).toBe(0)
+    expect(['queued', 'generating']).toContain(free.status)
+    expect(jobs(repo, free.id)).toBe(1)
+    expect(changes).toContain(null)
+    await drain(repo)
+  })
+
+  it('a generate import of only multiple-choice rows still notifies the renderer', () => {
+    const { cards, changes } = setup()
+    cards.import('deck,question,answer,options\nSpace,Largest planet?,Jupiter,"Mars\nJupiter"\n', {}, 'generate')
+    expect(changes).toEqual([null])
+  })
+
+  it('does not import a row whose answer matches none of its options', () => {
+    const { repo, cards } = setup()
+    const file = 'deck,question,answer,options\nSpace,Largest planet?,Saturn,"Mars\nVenus\nJupiter"\n'
+    const plan = cards.previewImport(file, {})
+    expect(plan.skipped.invalid).toBe(1)
+    expect(plan.invalidLines).toEqual([2])
+    expect(cards.import(file, {}, 'manual').imported).toBe(0)
+    expect(repo.listCards()).toHaveLength(0)
   })
 })

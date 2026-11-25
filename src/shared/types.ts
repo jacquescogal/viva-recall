@@ -362,6 +362,8 @@ export interface ImportMapping {
   question: number
   answer: number
   deck: number | null
+  /** Multiple-choice options, one per line. Omitted or null: no options column. */
+  options?: number | null
 }
 
 export interface ImportOptions {
@@ -390,6 +392,8 @@ export interface ImportCard {
   question: string
   answer: string
   deckName: string
+  /** Set for a multiple-choice row: its options in order (the answer is the correct one). */
+  options?: string[]
 }
 
 export interface ImportPlan {
