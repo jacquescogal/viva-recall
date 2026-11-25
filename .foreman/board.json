@@ -3361,21 +3361,28 @@
         "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
         "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-005",
       "change": "t027-mcq-editor-rework",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-027",
       "branch": "foreman/T-027",
-      "head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
-      "base_synced_at": "71e5229619bc24e618239f7acbeeb3a988adfd9e",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "919a29b5758a8e3b7dde451b9acecb659cd02d4a",
+      "base_synced_at": "03a94882609d8a43827a43e0a860ec375b581151",
+      "merge_commit": "a9c77c3e59c87535b70f163beb8a36687c06a37c",
+      "approved": true,
+      "approved_head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-027-r1.md",
+          "verdict": "APPROVED",
+          "head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+          "at": "2026-11-25T12:47Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3422,6 +3429,26 @@
           "at": "2026-11-25T12:46Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -3544,7 +3571,7 @@
       "id": "T-029",
       "requirement": "R-013",
       "title": "Hand unclear-question generation errors to the repair chat",
-      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it. [From T-026 review: the unclear-question decline reaches the renderer only as a message string \u2014 add a stable code on IpcError or an exported prefix constant so the renderer can detect it reliably.]",
+      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it. [From T-026 review: the unclear-question decline reaches the renderer only as a message string \u2014 add a stable code on IpcError or an exported prefix constant so the renderer can detect it reliably.] [From T-027 review: fix the race where Submit/Save and the question box stay enabled while Generate is busy \u2014 a late result can fill the next draft (Author) or re-dirty a saved one (CardDetail); drop results for a replaced draft (token/nextId) or disable submit while generating, with a test. Optionally make the 'Default multiple-choice options' setting a 2/3/4 select instead of a number input.]",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
