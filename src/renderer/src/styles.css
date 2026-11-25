@@ -267,3 +267,34 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .exam-results dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 13px; }
 .exam-results dt { color: var(--muted); }
 .exam-results dd { margin: 0; }
+
+/* Library: deck navigation panel beside the content pane (the main sidebar stays on the far left). */
+.main:has(> .library) { max-width: none; padding-left: 0; }
+.library { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.library-pane { min-width: 0; max-width: 1100px; }
+.deck-nav {
+  position: sticky; top: 0; height: 100vh; margin: -24px 0; padding: 16px 8px; overflow-y: auto;
+  border-right: 1px solid var(--line); background: var(--bg);
+}
+.deck-nav ul { list-style: none; margin: 0; padding: 0; }
+.deck-nav-row {
+  display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px calc(6px + var(--depth, 0) * var(--tree-indent));
+  border-radius: 6px; color: var(--ink);
+}
+.deck-nav-row:hover { background: var(--info-bg); }
+.deck-nav-row.current { background: var(--info-bg); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.deck-nav-row.root { margin-bottom: 4px; }
+.deck-nav-row.deck-inactive .deck-nav-name { opacity: 0.6; }
+.deck-nav-row.deck-archived .deck-nav-name { opacity: 0.6; font-style: italic; }
+.deck-nav-toggle {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: var(--muted); font-size: 11px; cursor: pointer;
+}
+button.deck-nav-toggle:hover { background: var(--line); color: var(--ink); }
+.deck-nav-name {
+  flex: 1; min-width: 0; padding: 4px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.deck-nav-toggle:focus-visible, .deck-nav-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.deck-nav-count { flex: none; font-size: 12px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.deck-nav .badge.state { flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }

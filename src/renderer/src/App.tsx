@@ -38,6 +38,8 @@ export function App() {
   useBlockHeldEnter()
   // Kept here so the Library's filters survive navigating away and back (reset on restart).
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+  // Decks expanded in the Library's deck navigation panel, kept alongside the filters.
+  const [libraryExpanded, setLibraryExpanded] = useState<string[]>([])
   // The last finished study session, so its summary survives opening a missed card.
   const [studySession, setStudySession] = useState<SessionRecord | null>(null)
   const config = useAsync(() => call('config:get'), [])
@@ -94,7 +96,15 @@ export function App() {
       </nav>
       <main className="main">
         {route.name === 'library' && (
-          <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} filters={libraryFilters} setFilters={setLibraryFilters} flash={route.flash} />
+          <LibraryScreen
+            nav={setRoute}
+            cardsVersion={cardsVersion}
+            filters={libraryFilters}
+            setFilters={setLibraryFilters}
+            expanded={libraryExpanded}
+            setExpanded={setLibraryExpanded}
+            flash={route.flash}
+          />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
         {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
