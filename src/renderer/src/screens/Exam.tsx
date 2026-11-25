@@ -6,7 +6,9 @@ import { DeckPicker } from '../components/DeckPicker'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { ConfirmPanel, ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import {
+  autoFinish,
   countdownWarning,
+  enterSubmits,
   formatCountdown,
   MAX_LIMIT_MINUTES,
   MAX_QUESTIONS,
@@ -124,6 +126,9 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   const [markerError, setMarkerError] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  /** True while `exam:finish` runs; the last failure, if finishing failed. */
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState<{ error: unknown } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const answerRef = useRef<HTMLTextAreaElement>(null)
   const choicesRef = useRef<HTMLDivElement>(null)
@@ -152,13 +157,15 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   const finish = async () => {
     if (ending.current) return
     ending.current = true
-    setError(null)
+    setFinishing(true)
+    setFinishError(null)
     try {
       await inflight.current?.catch(() => {})
       onDone(await call('exam:finish', exam.id))
     } catch (e) {
       ending.current = false
-      setError(e)
+      setFinishing(false)
+      setFinishError({ error: e })
     }
   }
 
@@ -169,7 +176,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     return () => clearInterval(t)
   }, [exam.deadline])
   useEffect(() => {
-    if (left === 0 && !ending.current && !error) void finish()
+    if (autoFinish({ remaining: left, finishing: ending.current, finishFailed: finishError !== null })) void finish()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left === 0])
 
@@ -223,14 +230,15 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
-    void submit()
+    if (enterSubmits({ confirming: confirmEnd, busy, finishing })) void submit()
   })
 
   const onAnswerKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
-    void submit()
+    // Not while the End-exam confirmation is open: Enter there must not record an answer.
+    if (enterSubmits({ confirming: confirmEnd, busy, finishing })) void submit()
   }
 
   const unanswered = answered.filter((a) => !a).length
@@ -288,6 +296,14 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
           </div>
         )}
         <ErrorNotice error={error} />
+        {finishError && (
+          <div className="notice bad">
+            The exam could not be finished: {finishError.error instanceof Error ? finishError.error.message : String(finishError.error)}{' '}
+            <button className="btn small" disabled={finishing} onClick={() => void finish()}>
+              Try again
+            </button>
+          </div>
+        )}
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn primary" disabled={busy || (choices ? choice === null : !answer.trim())} onClick={() => void submit()}>
             {busy ? 'Saving…' : 'Submit'}
@@ -300,7 +316,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
           )}
           {choices && <span className="small muted">Press 1–{choices.length} to choose, then ↵</span>}
           <span className="grow" />
-          <button className="btn" disabled={busy} onClick={() => setConfirmEnd(true)}>
+          <button className="btn" disabled={busy || finishing} onClick={() => setConfirmEnd(true)}>
             End exam
           </button>
         </div>
@@ -312,7 +328,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
                 : 'End the exam now?'
             }
             confirmLabel="End exam"
-            busy={busy}
+            busy={busy || finishing}
             onCancel={() => setConfirmEnd(false)}
             onConfirm={() => void finish()}
           />

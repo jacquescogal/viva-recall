@@ -83,5 +83,18 @@ export function replyAction(reply: ExamAnswerReply, answered: readonly boolean[]
   return next === null ? { kind: 'finish' } : { kind: 'next', position: next }
 }
 
+/**
+ * Whether Enter in the running exam submits the answer: never while the End-exam confirmation is
+ * open, an answer is being saved, or the exam is finishing.
+ */
+export const enterSubmits = (s: { confirming: boolean; busy: boolean; finishing: boolean }): boolean => !s.confirming && !s.busy && !s.finishing
+
+/**
+ * Whether the countdown finishes the exam now: at zero, unless a finish is already running or the
+ * last one failed (then the learner retries, so a lasting failure doesn't loop).
+ */
+export const autoFinish = (s: { remaining: number | null; finishing: boolean; finishFailed: boolean }): boolean =>
+  s.remaining === 0 && !s.finishing && !s.finishFailed
+
 /** "All decks" for an empty selection, otherwise the deck paths. */
 export const deckLabel = (decks: readonly { name: string }[]): string => (decks.length ? decks.map((d) => d.name).join(', ') : 'All decks')
