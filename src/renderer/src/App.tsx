@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { call, on } from './api'
 import { useBlockHeldEnter } from './components/keyboard'
+import { ThemeControl } from './components/ThemeControl'
 import { ErrorNotice, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
@@ -89,6 +90,7 @@ export function App() {
           Marker: {config.data.marker.kind === 'jev' ? `Jev ${config.data.marker.jevModel}` : `Laya ${config.data.marker.layaModel} (local)`}
           {status.data?.error && <span style={{ color: 'var(--bad)' }}> · unreachable</span>}
         </p>
+        <ThemeControl />
       </nav>
       <main className="main">
         {route.name === 'library' && (
