@@ -1,11 +1,26 @@
 {
   "version": 1,
   "counters": {
-    "R": 8,
-    "T": 20,
-    "S": 4
+    "R": 13,
+    "T": 29,
+    "S": 5
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-005",
+    "status": "running",
+    "goal": "Short deck paths, deck navigation panel with in-pane management, MCQ option generation, theme toggle",
+    "tasks": [
+      "T-021",
+      "T-022",
+      "T-026",
+      "T-028",
+      "T-027",
+      "T-024"
+    ],
+    "created": "2026-11-25T12:09Z",
+    "approved": "2026-11-25T12:09Z",
+    "started": "2026-11-25T12:09Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -220,6 +235,65 @@
         "T-020"
       ],
       "created": "2026-11-25T02:02Z"
+    },
+    {
+      "id": "R-009",
+      "title": "Show long deck paths as their last 3 levels",
+      "detail": "Nesting depth stays unlimited, but a deck path deeper than 3 levels is displayed as its last 3 levels with a leading ellipsis ('\u2026 / B / C / D') wherever a path is shown: deck picker button, chips and search rows, Library deck column, card page, forecast rows, Manage decks, breadcrumbs and flash messages. The full path stays available as a tooltip (not in flash messages), and search keeps matching the full path. Paths of 3 or fewer levels are unchanged. Non-goal: limiting nesting depth.",
+      "source": "human, 2026-11-25",
+      "priority": 1,
+      "tasks": [
+        "T-021"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-010",
+      "title": "Three-column Library with a deck navigation panel",
+      "detail": "The Library becomes three columns: the app's main sidebar, a deck navigation panel (All decks root + deck tree with expand/collapse + deck-name search), and a content pane for the selected deck. The pane shows a truncated breadcrumb, then Subdecks, In this deck (cards directly in the deck) and In subdecks (cards in descendant decks). Deck management (rename, new subdeck, move, state, delete, import into this deck) moves into the pane, replacing the separate Manage decks panel. The panel's selection replaces the toolbar multi-deck filter. Card search, attention filter, Show archived, selection, bulk move and export keep working in the pane. Non-goals: drag-and-drop, resizable columns, card-text search in the nav panel.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-022",
+        "T-023",
+        "T-024",
+        "T-025"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-011",
+      "title": "Generate multiple-choice options",
+      "detail": "When writing or editing a multiple-choice card, the user gives a question and optionally the answer; the generator LLM fills the empty option slots \u2014 generating the answer too if it is missing. The answer is always the top option while authoring (options are shuffled at study). The editor starts with N option rows (N is a setting, 2-4, default 2); 'Add option' adds rows up to 4; at least 2 filled options are needed to submit. Generation can fail with a readable error (e.g. a question too unclear to answer or produce alternatives for); resolving it through the existing repair chat is a later task. Suggestions only fill the draft; nothing is saved until submit. This reverses R-002's 'no generated distractors' non-goal. Non-goals: generating the question; generating options during CSV import.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-026",
+        "T-027"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-012",
+      "title": "Theme toggle",
+      "detail": "Users can choose Light, Dark or System theme from a control at the bottom of the main app sidebar. System (the default) follows the OS colour scheme, as today. The choice is remembered across restarts and applies immediately. Non-goal: custom themes.",
+      "source": "human, 2026-11-25",
+      "priority": 2,
+      "tasks": [
+        "T-028"
+      ],
+      "created": "2026-11-25T12:09Z"
+    },
+    {
+      "id": "R-013",
+      "title": "MCQ generation follow-up",
+      "detail": "When MCQ option generation fails because a question is unclear, offer to resolve it through the existing repair chat (Fix with assistant) instead of leaving the user stuck.",
+      "source": "human, 2026-11-25",
+      "priority": 3,
+      "tasks": [
+        "T-029"
+      ],
+      "created": "2026-11-25T12:09Z"
     }
   ],
   "tasks": [
@@ -2730,6 +2804,495 @@
           "at": "2026-11-25T02:11Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-021",
+      "requirement": "R-009",
+      "title": "Truncate displayed deck paths to the last 3 levels",
+      "description": "Add a pure helper in src/shared/deckTree.ts (e.g. shortPath(path, levels = 3)) returning '\u2026 / ' + the last 3 segments when deeper, with unit tests. Use it wherever a deck path is rendered (DeckPicker button/chips/search rows, Library deck column and ManageDecks rows, CardDetail deck badge, StudyStats forecast rows, exam results decks, moved/imported/archived flash helpers) and put the full path in title/aria-label where it is an element. Update deck-management deltas 'Decks shown by full path' and 'Forecast breakdown shows deck paths'.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/shared/deckTree.ts",
+        "src/shared/deckTree.test.ts",
+        "src/renderer/src/components/DeckPicker.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/librarySelection.ts"
+      ],
+      "acceptance": [
+        "Given 'A / B / C / D', when shortPath is applied, then it returns '\u2026 / B / C / D'; given 'A / B / C' it is unchanged",
+        "Given deck D at A / B / C / D chosen in a multi-select picker, then its chip reads '\u2026 / B / C / D' and hovering shows 'A / B / C / D'",
+        "Given the picker search 'a / b / c', when D is listed, then it still matches (full-path matching) and is labelled '\u2026 / B / C / D'",
+        "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
+        "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-022",
+      "requirement": "R-010",
+      "title": "Deck navigation panel and three-column Library layout",
+      "description": "Split the Library into a deck navigation column and a content pane. New DeckNav component: an 'All decks' root plus the deck tree (deckTree order, expand/collapse, counts and state badges from deckStates.ts, archived decks only when Show archived is on). Selecting an entry sets the current deck, kept in app-level Library state (App.tsx / LibraryFilters) so it survives opening a card and coming back. The selected deck replaces the toolbar multi-deck filter (current deck includes its subdecks). Expand/collapse and selection logic in a pure module with tests. Update library spec deltas (card list, deck filter, persistence, import-shows-decks: open the common ancestor or All decks).",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given decks A (containing B) and C, when the Library opens, then the panel lists All decks, A, C with A expandable to show B, and the pane shows every active card",
+        "Given the user selects A, when the pane updates, then it lists the cards of A and B only",
+        "Given A is selected and expanded, when the user opens a card and goes back, then A is still selected and expanded",
+        "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
+        "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-023",
+      "requirement": "R-010",
+      "title": "Deck content pane: breadcrumb and Subdecks / In this deck / In subdecks sections",
+      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-021",
+        "T-022"
+      ],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/deckPane.ts",
+        "src/renderer/src/deckPane.test.ts",
+        "src/renderer/src/librarySelection.ts",
+        "src/renderer/src/librarySelection.test.ts"
+      ],
+      "acceptance": [
+        "Given A / B / C / D is selected, then the breadcrumb reads '\u2026 / B / C / D', clicking 'B' selects B, and the tooltip shows the full path",
+        "Given A has subdeck B, 2 cards directly in A and 3 in B, when A is selected, then Subdecks lists B, In this deck lists 2 cards, and In subdecks lists 3 cards with deck 'B'",
+        "Given a deck with no subdecks, when selected, then Subdecks and In subdecks show an empty state",
+        "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
+        "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-024",
+      "requirement": "R-010",
+      "title": "Manage the selected deck from the content pane",
+      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent).",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-022"
+      ],
+      "capabilities": [
+        "deck-management",
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/renderer/src/deckStates.ts",
+        "src/renderer/src/deckStates.test.ts"
+      ],
+      "acceptance": [
+        "Given B under A is selected, when renamed to 'Bee', then the panel, breadcrumb and card Deck columns show 'Bee' and the per-parent unique-name rule still applies",
+        "Given B is selected, when the user adds subdeck 'X', then X appears under B and becomes selected",
+        "Given B is selected, when moved under C, then the panel shows B under C and B stays selected with breadcrumb 'C / B'",
+        "Given B (with subdecks) is selected, when deleted with Move, then its subdecks move up into A and A becomes selected",
+        "Given B is selected, when the user imports a file, then the import preview defaults to deck B; and the Library no longer offers a Manage decks button"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-025",
+      "requirement": "R-010",
+      "title": "Deck-name search in the deck navigation panel",
+      "description": "Add a search box to the deck navigation panel. While it has text, the tree shows matching decks (matchesDeck: by name, or by full path when the query has '/') together with their ancestors, auto-expanded, matches highlighted. Arrow keys and Enter move through and select shown decks; Escape clears. Clearing restores the previous expand/collapse state. Logic in the pure deckNav module with tests.",
+      "priority": 4,
+      "estimate": "S",
+      "depends_on": [
+        "T-022"
+      ],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts"
+      ],
+      "acceptance": [
+        "Given decks A / B / Planets and C, when the user types 'plan', then the panel shows A, B and Planets (expanded) and not C",
+        "Given the query 'a / b', then B and its ancestors are shown, matching by full path",
+        "Given results are shown, when the user presses Down then Enter, then the first match is selected and its content opens",
+        "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
+        "Given no deck matches 'zzz', then the panel says no decks match"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-026",
+      "requirement": "R-011",
+      "title": "MCQ option generation service and IPC channel",
+      "description": "Add a prompt (src/main/prompts/mcqOptions.ts with a version constant) and a service generateMcqOptions(llm, {question, answer?, wrong: string[], slots}) using the generator agent. It returns {answer, wrong} where answer is the given answer or a generated one, and wrong fills the remaining slots so total filled options equals answer + existing wrong + generated, never above 4. Validate (non-blank, trimmed, unique ignoring case, none equal to the answer or existing options, exact count) and retry once with a repair message, as generateCheckSet does. The model may decline with a reason when the question is too unclear; surface that as a readable 'unclear question' error. Expose IPC 'mcq:generateOptions' with a zod schema. Unit tests with a fake LlmClient; a live test gated on TYPESAFE_API_KEY (proxy injects credentials; run it with a dummy key).",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/main/prompts/mcqOptions.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/services/mcqOptions.ts",
+        "src/main/services/mcqOptions.test.ts",
+        "src/main/services/mcqOptions.live.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/ipc.test.ts"
+      ],
+      "acceptance": [
+        "Given question 'Which planet is largest?', answer 'Jupiter', wrong ['Mars'] and 2 slots, when the fake LLM returns ['Saturn','Neptune'], then the service returns answer 'Jupiter' and those two, trimmed",
+        "Given question only and 2 slots, when the LLM returns an answer and one distractor, then the service returns both with the answer separate from the wrong options",
+        "Given the LLM first returns a duplicate of the answer or an existing option, then the service retries once with the errors and returns the valid second reply; invalid twice rejects readably",
+        "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
+        "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-027",
+      "requirement": "R-011",
+      "title": "MCQ editor rework: answer on top, configurable rows, Generate",
+      "description": "Rework McqOptionsEditor (used by Author and CardDetail): the top row is always the answer (labelled, no correct-radio); remaining rows are wrong options. The editor starts with N rows where N is a new setting 'Default multiple-choice options' (2-4, default 2) in the app's settings; 'Add option' adds rows up to 4 total, rows can be removed down to 2. A 'Generate' button calls mcq:generateOptions to fill empty rows (including the answer row if empty), with a busy state and inline errors that leave the draft unchanged. Submit requires the answer plus at least one wrong option filled (\u22652 total) and still goes through validateMcq. Existing cards open with their correct option moved to the top row (storage unchanged: correct index recomputed on save). Pure draft logic in mcqDraft.ts with tests.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-026"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/renderer/src/components/McqOptionsEditor.tsx",
+        "src/renderer/src/mcqDraft.ts",
+        "src/renderer/src/mcqDraft.test.ts",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/main/db/repo.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts"
+      ],
+      "acceptance": [
+        "Given the setting is 3, when Write cards switches to Multiple choice, then the editor shows an Answer row plus 2 option rows; with the default it shows Answer plus 1",
+        "Given a question and an answer and two empty rows, when Generate is pressed, then only the empty rows are filled and the answer stays on top",
+        "Given a question only, when Generate is pressed, then the answer row and the empty rows are filled",
+        "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
+        "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-028",
+      "requirement": "R-012",
+      "title": "Light / Dark / System theme toggle at the sidebar bottom",
+      "description": "styles.css today switches colour tokens with @media (prefers-color-scheme: dark). Make the tokens switchable by a data-theme attribute on the root (light, dark) with System falling back to the media query, without duplicating every token by hand where avoidable. Add a three-way control at the bottom of the main sidebar (App.tsx), persisted (settings table via IPC or localStorage \u2014 pick one and justify), applied before first paint to avoid a flash. Put theme resolution logic in a small pure module with tests.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance"
+      ],
+      "paths": [
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/theme.ts",
+        "src/renderer/src/theme.test.ts",
+        "src/renderer/index.html"
+      ],
+      "acceptance": [
+        "Given a fresh install, then the theme is System and follows the OS colour scheme",
+        "Given the user picks Light while the OS is dark, then the app switches to light immediately",
+        "Given the user picked Dark, when the app restarts, then it opens in dark with no light flash",
+        "Given the control at the sidebar bottom, then it shows the current choice and is keyboard-accessible"
+      ],
+      "state": "ready",
+      "sprint": "S-005",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-005"
+        }
+      ]
+    },
+    {
+      "id": "T-029",
+      "requirement": "R-013",
+      "title": "Hand unclear-question generation errors to the repair chat",
+      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it.",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-027"
+      ],
+      "capabilities": [
+        "multiple-choice-cards",
+        "card-repair"
+      ],
+      "paths": [
+        "src/renderer/src/components/McqOptionsEditor.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/main/services/repair.ts"
+      ],
+      "acceptance": [
+        "Given generation fails with an unclear-question error, then the error offers 'Fix with assistant'",
+        "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
+        "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-25T12:09Z",
+          "to": "backlog"
         }
       ]
     }
