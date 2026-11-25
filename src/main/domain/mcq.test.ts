@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markChoice, shuffleOptions } from './mcq'
+import { isOption, markChoice, shuffleOptions } from './mcq'
 
 const mcq = { options: ['Mars', 'Venus', 'Jupiter'], correct: 2 }
 
@@ -20,6 +20,15 @@ describe('markChoice', () => {
 
   it('refuses an option the card does not have', () => {
     expect(() => markChoice(mcq, 'Saturn')).toThrow(/no longer on this card/)
+  })
+})
+
+describe('isOption', () => {
+  it('matches an option ignoring case and surrounding spaces', () => {
+    expect(isOption(mcq, 'Venus')).toBe(true)
+    expect(isOption(mcq, ' venus  ')).toBe(true)
+    expect(isOption(mcq, 'Saturn')).toBe(false)
+    expect(isOption(mcq, '')).toBe(false)
   })
 })
 

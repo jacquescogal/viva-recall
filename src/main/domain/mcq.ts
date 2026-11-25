@@ -3,6 +3,12 @@ import type { Grade, McqOptions } from '@shared/types'
 /** Options are unique under this normalisation (see the multiple-choice option rules). */
 const norm = (s: string) => s.trim().toLowerCase()
 
+/** Index of `text` among the options under the option normalisation, or -1. */
+const optionIndex = (options: readonly string[], text: string) => options.findIndex((o) => norm(o) === norm(text))
+
+/** True when `text` is one of the options (trimmed, case-insensitive). */
+export const isOption = (mcq: Pick<McqOptions, 'options'>, text: string): boolean => optionIndex(mcq.options, text) >= 0
+
 export interface ChoiceMark {
   verdict: 'correct' | 'wrong'
   /** Good for a correct choice, Again for a wrong one. */
@@ -19,7 +25,7 @@ export interface ChoiceMark {
  * (e.g. the card was edited after the options were shown).
  */
 export function markChoice(mcq: McqOptions, chosenText: string): ChoiceMark {
-  const chosen = mcq.options.findIndex((o) => norm(o) === norm(chosenText))
+  const chosen = optionIndex(mcq.options, chosenText)
   if (chosen < 0) throw new Error('That option is no longer on this card. It may have been edited; start a new session.')
   const ok = chosen === mcq.correct
   return {

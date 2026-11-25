@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExamDetail } from '@shared/types'
-import { countdownWarning, deckLabel, formatCountdown, nextUnanswered, parseExamSetup, remainingMs, replyAction, resumePosition } from './exam'
+import { autoFinish, countdownWarning, deckLabel, enterSubmits, formatCountdown, nextUnanswered, parseExamSetup, remainingMs, replyAction, resumePosition } from './exam'
 
 describe('parseExamSetup', () => {
   it('takes 10 questions and no limit', () => {
@@ -64,6 +64,35 @@ describe('replyAction', () => {
   it('time up shows the results; a marker error stays on the question', () => {
     expect(replyAction({ kind: 'time_up', exam }, [false], 0)).toEqual({ kind: 'results', exam })
     expect(replyAction({ kind: 'marker_error', message: 'Jev is down' }, [false], 0)).toEqual({ kind: 'error', message: 'Jev is down' })
+  })
+})
+
+describe('enterSubmits', () => {
+  const idle = { confirming: false, busy: false, finishing: false }
+  it('submits when nothing else is going on', () => {
+    expect(enterSubmits(idle)).toBe(true)
+  })
+  it('does not submit while the End-exam confirmation is open', () => {
+    expect(enterSubmits({ ...idle, confirming: true })).toBe(false)
+  })
+  it('does not submit while saving or finishing', () => {
+    expect(enterSubmits({ ...idle, busy: true })).toBe(false)
+    expect(enterSubmits({ ...idle, finishing: true })).toBe(false)
+  })
+})
+
+describe('autoFinish', () => {
+  const zero = { remaining: 0, finishing: false, finishFailed: false }
+  it('finishes at zero', () => {
+    expect(autoFinish(zero)).toBe(true)
+  })
+  it('waits while time is left or there is no limit', () => {
+    expect(autoFinish({ ...zero, remaining: 1 })).toBe(false)
+    expect(autoFinish({ ...zero, remaining: null })).toBe(false)
+  })
+  it('does not start a second finish, nor retry a failed one by itself', () => {
+    expect(autoFinish({ ...zero, finishing: true })).toBe(false)
+    expect(autoFinish({ ...zero, finishFailed: true })).toBe(false)
   })
 })
 
