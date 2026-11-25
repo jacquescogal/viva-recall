@@ -5,23 +5,7 @@
     "T": 18,
     "S": 2
   },
-  "sprint": {
-    "id": "S-002",
-    "status": "running",
-    "goal": "Make S-001's foundations usable: subdeck study and deletion, MCQ authoring and study, move/duplicate UI, deck states; specs pass strict validation",
-    "tasks": [
-      "T-018",
-      "T-002",
-      "T-003",
-      "T-007",
-      "T-008",
-      "T-011",
-      "T-014"
-    ],
-    "created": "2026-11-24T13:36Z",
-    "approved": "2026-11-24T13:37Z",
-    "started": "2026-11-24T13:37Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -47,6 +31,38 @@
           "T-016",
           "T-004",
           "T-017"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-002",
+      "status": "done",
+      "goal": "Make S-001's foundations usable: subdeck study and deletion, MCQ authoring and study, move/duplicate UI, deck states; specs pass strict validation",
+      "tasks": [
+        "T-018",
+        "T-002",
+        "T-003",
+        "T-007",
+        "T-008",
+        "T-011",
+        "T-014"
+      ],
+      "created": "2026-11-24T13:36Z",
+      "approved": "2026-11-24T13:37Z",
+      "started": "2026-11-24T13:37Z",
+      "closed": "2026-11-25T01:37Z",
+      "summary": {
+        "done": [
+          "T-018",
+          "T-002",
+          "T-003",
+          "T-007",
+          "T-008",
+          "T-011",
+          "T-014"
         ],
         "returned_to_backlog": [],
         "blocked": [],
