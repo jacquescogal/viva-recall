@@ -3363,17 +3363,17 @@
         "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
         "Given no deck matches 'zzz', then the panel says no decks match"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-006",
       "change": "t025-deck-nav-search",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-025",
       "branch": "foreman/T-025",
-      "head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
-      "base_synced_at": "d1b7a344fda6bbf1f6e962715e852e733c8a3b89",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "ebc7b75148a30ac95976e4cae73ac8e4fb23312d",
+      "base_synced_at": "64328e0c48266f8f341ba517a2be501fe378f22c",
+      "merge_commit": "9a2e2dca6f58718eb2672deb534b6820a21d260a",
+      "approved": true,
+      "approved_head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
       "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
@@ -3383,6 +3383,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
           "at": "2026-11-25T16:53Z"
+        },
+        {
+          "path": ".foreman/reviews/T-025-r2.md",
+          "verdict": "APPROVED",
+          "head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
+          "at": "2026-11-25T16:55Z"
         }
       ],
       "blocked_reason": null,
@@ -3461,6 +3467,22 @@
           "at": "2026-11-25T16:55Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
