@@ -2835,18 +2835,18 @@
         "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
         "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-005",
       "change": "t021-short-deck-paths",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
       "branch": "foreman/T-021",
-      "head": null,
+      "head": "09d1193d121b846ed622cf410bec1e9df2560738",
       "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2866,6 +2866,16 @@
           "at": "2026-11-25T12:09Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:13Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:13Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
