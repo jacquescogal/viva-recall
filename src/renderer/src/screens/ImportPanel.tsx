@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
+import { shortPath } from '@shared/deckTree'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
@@ -162,7 +163,17 @@ function Preview({
           {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
         </p>
       )}
-      {plan.newDecks.length > 0 && <p className="small">New decks: {plan.newDecks.map((d) => `“${d}”`).join(', ')}</p>}
+      {plan.newDecks.length > 0 && (
+        <p className="small">
+          New decks:{' '}
+          {plan.newDecks.map((d, i) => (
+            <span key={d}>
+              {i > 0 && ', '}
+              <span title={d}>“{shortPath(d)}”</span>
+            </span>
+          ))}
+        </p>
+      )}
       {plan.mediaRemoved > 0 && (
         <div className="notice info small">
           {plural(plan.mediaRemoved, 'card')} had images removed: a plain-text export doesn’t include media.
@@ -203,7 +214,9 @@ function Preview({
                     c.answer
                   )}
                 </td>
-                <td className="muted">{c.deckName || '—'}</td>
+                <td className="muted" title={c.deckName || undefined}>
+                  {c.deckName ? shortPath(c.deckName) : '—'}
+                </td>
               </tr>
             ))}
           </tbody>
