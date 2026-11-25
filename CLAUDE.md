@@ -33,3 +33,30 @@ Examples:
 ## Pushing
 
 - Commit locally as work progresses; **don't push unless asked**.
+
+## Foreman merges
+
+Each Foreman task lands on the base branch as **one** Conventional Commit.
+This overrides the `git merge --no-ff` and per-transition `foreman: ...`
+commits in the Foreman run skill (§4):
+
+- Don't commit `.foreman/` on every state change. Leave board updates
+  uncommitted until the task's merge or the sprint close.
+- Merge a task with a squash, folding in the board update:
+  ```
+  git merge --squash foreman/<ID>
+  board.py task set <ID> merge_commit=pending && board.py task move <ID> done
+  git add -A && git commit -m "<type>(<scope>): <summary>
+
+  <why>
+
+  Foreman: <ID> (<R-id>), OpenSpec: <change>"
+  board.py task set <ID> merge_commit=$(git rev-parse HEAD)
+  ```
+  Then commit the final `merge_commit` id with the next squash or the
+  sprint close, not on its own.
+- Pick `<type>`/`<scope>` from what the task changed, not `foreman(...)`.
+- The squashed branch isn't an ancestor of base, so clean up with
+  `git branch -D foreman/<ID>` after `git worktree remove --force`.
+- Sprint planning, approval and close get a single
+  `chore(foreman): ...` commit each.
