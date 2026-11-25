@@ -2990,18 +2990,18 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
       "branch": "foreman/T-022",
-      "head": "b9ed28ba27eb238994a69fbfcf379734eb33e787",
-      "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
+      "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
+      "base_synced_at": "71e5229619bc24e618239f7acbeeb3a988adfd9e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3031,6 +3031,26 @@
           "at": "2026-11-25T12:42Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -3090,7 +3110,7 @@
       "id": "T-024",
       "requirement": "R-010",
       "title": "Manage the selected deck from the content pane",
-      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent).",
+      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent). [From T-022 verify: T-022 removed the toolbar deck picker, so 'New deck' on the All decks root is the Library's only way to create a top-level deck \u2014 make sure it's there and tested. Also reword deck-management's remaining 'Library deck filter' references (lines ~315, ~360) to the deck navigation panel, and update the library spec Purpose ('multi-deck filtering' is stale).]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -3341,18 +3361,18 @@
         "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
         "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t027-mcq-editor-rework",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-027",
       "branch": "foreman/T-027",
-      "head": "c42494fa287abb9a1c344e0ab7c5bf6e28d4689d",
-      "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
+      "head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+      "base_synced_at": "71e5229619bc24e618239f7acbeeb3a988adfd9e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3382,6 +3402,26 @@
           "at": "2026-11-25T12:43Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:46Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
