@@ -3173,7 +3173,7 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "in_review",
+      "state": "applying",
       "sprint": "S-006",
       "change": "t023-deck-pane-sections",
       "followup_changes": [],
@@ -3184,10 +3184,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 2,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 1,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-023-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "51b5f103541eb67ebb7c7db993a8bdbcefa191ac",
+          "at": "2026-11-25T17:03Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3239,6 +3246,11 @@
           "at": "2026-11-25T17:01Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T17:03Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
