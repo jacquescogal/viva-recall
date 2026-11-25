@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Deck } from '@shared/types'
-import { ancestorIds, commonAncestor, currentDeck, expandTo, importedInto, navRows, subtreeCounts, toggleExpanded } from './deckNav'
+import {
+  ancestorIds,
+  commonAncestor,
+  currentDeck,
+  enterTarget,
+  expandTo,
+  importedInto,
+  moveHighlight,
+  nameHighlight,
+  navRows,
+  searchRows,
+  subtreeCounts,
+  toggleExpanded
+} from './deckNav'
 import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
 
 const deck = (id: string, name: string, parent_id: string | null = null, state: Deck['state'] = 'active', effective_state = state): Deck =>
@@ -115,5 +128,81 @@ describe('after an import', () => {
     expect(importedInto([], lib)).toBe('')
     const deep = [deck('1', 'P'), deck('2', 'Q', '1'), deck('3', 'R', '2'), deck('4', 'S', '3')]
     expect(importedInto(['4'], deep)).toBe(' into … / Q / R / S')
+  })
+})
+
+describe('deck search in the panel', () => {
+  // A > B > Planets, C at the top level.
+  const lib = [...decks, deck('p', 'Planets', 'b')]
+
+  it("'plan' lists Planets with its ancestors A and B expanded, and not C", () => {
+    const rows = searchRows(lib, 'plan', false)
+    expect(names(rows)).toEqual(['A', '-B', '--Planets'])
+    expect(rows.map((r) => [r.expanded, r.match])).toEqual([
+      [true, false],
+      [true, false],
+      [false, true]
+    ])
+  })
+
+  it("'a / b' matches B by full path and lists its ancestor A", () => {
+    const rows = searchRows(decks, 'a / b', false)
+    expect(names(rows)).toEqual(['A', '-B'])
+    expect(rows.map((r) => r.match)).toEqual([false, true])
+    expect(names(searchRows(decks, 'A/B', false))).toEqual(['A', '-B'])
+    // Planets' path "A / B / Planets" contains "a / b" too, as in the deck picker.
+    expect(searchRows(lib, 'a / b', false).map((r) => r.match)).toEqual([false, true, true])
+  })
+
+  it('a name query matches names only, not every subdeck of a matching deck', () => {
+    const rows = searchRows(lib, 'a', false)
+    expect(names(rows)).toEqual(['A', '-B', '--Planets'])
+    expect(rows.map((r) => r.match)).toEqual([true, false, true])
+  })
+
+  it("no deck matches 'zzz'", () => expect(searchRows(lib, 'zzz', false)).toEqual([]))
+
+  it('hidden archived decks are not searched', () => {
+    const arch = [deck('a', 'A'), deck('b', 'Bplan', 'a', 'archived'), deck('c', 'C')]
+    expect(searchRows(arch, 'plan', false)).toEqual([])
+    expect(names(searchRows(arch, 'plan', true))).toEqual(['A', '-Bplan'])
+  })
+
+  it('searching ignores and keeps the remembered expansion; clearing restores it', () => {
+    const expanded: string[] = []
+    expect(names(searchRows(lib, 'plan', false))).toEqual(['A', '-B', '--Planets'])
+    expect(expanded).toEqual([])
+    expect(names(navRows(lib, expanded, false))).toEqual(['A', 'C'])
+  })
+
+  it('Down then Enter selects the first match', () => {
+    const rows = searchRows(lib, 'plan', false)
+    const hi = moveHighlight(rows, null, 1)
+    expect(hi).toBe('p')
+    expect(enterTarget(rows, hi)).toBe('p')
+  })
+
+  it('arrows move through matches only and stop at the ends', () => {
+    const rows = searchRows(lib, 'a', false) // matches A and Planets
+    expect(moveHighlight(rows, 'a', 1)).toBe('p')
+    expect(moveHighlight(rows, 'p', 1)).toBe('p')
+    expect(moveHighlight(rows, 'p', -1)).toBe('a')
+    expect(moveHighlight(rows, 'a', -1)).toBe('a')
+    expect(moveHighlight(rows, null, -1)).toBe('p')
+    expect(moveHighlight(rows, 'b', 1)).toBe('a')
+    expect(moveHighlight([], null, 1)).toBeNull()
+  })
+
+  it('Enter with no (or a stale) highlight selects the first match, or nothing', () => {
+    const rows = searchRows(lib, 'a', false)
+    expect(enterTarget(rows, null)).toBe('a')
+    expect(enterTarget(rows, 'gone')).toBe('a')
+    expect(enterTarget([], null)).toBeNull()
+  })
+
+  it('highlights the matched part of a name; path queries highlight the whole name', () => {
+    expect(nameHighlight('Planets', 'plan')).toEqual(['', 'Plan', 'ets'])
+    expect(nameHighlight('Solar planets', ' PLAN ')).toEqual(['Solar ', 'plan', 'ets'])
+    expect(nameHighlight('B', 'a / b')).toEqual(['', 'B', ''])
   })
 })

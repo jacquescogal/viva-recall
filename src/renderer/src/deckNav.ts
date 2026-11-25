@@ -1,4 +1,4 @@
-import { deckTree, descendantIds, shortPath } from '@shared/deckTree'
+import { deckTree, descendantIds, matchesDeck, normaliseDeckQuery, shortPath } from '@shared/deckTree'
 import type { Card, Deck } from '@shared/types'
 import { isArchived } from './deckStates'
 
@@ -12,6 +12,8 @@ export interface NavRow {
   /** Whether it has subdecks that are listed (so it gets an expand control). */
   hasChildren: boolean
   expanded: boolean
+  /** Set on search results (see `searchRows`): true for a matching deck, false for an ancestor listed for context. */
+  match?: boolean
 }
 
 /**
@@ -35,6 +37,54 @@ export function navRows(decks: Deck[], expanded: readonly string[], showArchived
     if (!isOpen) hiddenBelow = r.depth
   }
   return out
+}
+
+/**
+ * The panel's rows while its search box holds `query`: every listed deck that matches (by name, or by full path when
+ * the query has "/", see `matchesDeck`) and all its ancestors, in tree order, ancestors shown expanded. It ignores the
+ * remembered expansion, so clearing the search brings that back unchanged.
+ */
+export function searchRows(decks: Deck[], query: string, showArchived: boolean): NavRow[] {
+  const listed = showArchived ? decks : decks.filter((d) => !isArchived(d))
+  const rows = deckTree(listed)
+  const matches = new Set(rows.filter((r) => matchesDeck(r, query)).map((r) => r.deck.id))
+  const keep = new Set(matches)
+  for (const id of matches) for (const a of ancestorIds(listed, id)) keep.add(a)
+  const parents = new Set(rows.filter((r) => keep.has(r.deck.id)).map((r) => r.deck.parent_id))
+  return rows
+    .filter((r) => keep.has(r.deck.id))
+    .map((r) => {
+      const hasChildren = parents.has(r.deck.id)
+      return { deck: r.deck, depth: r.depth, path: r.path, hasChildren, expanded: hasChildren, match: matches.has(r.deck.id) }
+    })
+}
+
+/**
+ * The search highlight after an arrow key: the next (`dir` 1) or previous (-1) matching deck, stopping at the ends.
+ * With no highlight (or one no longer among the matches), Down goes to the first match and Up to the last.
+ */
+export function moveHighlight(rows: readonly NavRow[], highlighted: string | null, dir: 1 | -1): string | null {
+  const ids = rows.filter((r) => r.match).map((r) => r.deck.id)
+  if (!ids.length) return null
+  const i = highlighted ? ids.indexOf(highlighted) : -1
+  if (i < 0) return dir === 1 ? ids[0] : ids[ids.length - 1]
+  return ids[Math.max(0, Math.min(ids.length - 1, i + dir))]
+}
+
+/** The deck Enter selects from the search results: the highlighted match, else the first match; null when none. */
+export function enterTarget(rows: readonly NavRow[], highlighted: string | null): string | null {
+  const matches = rows.filter((r) => r.match)
+  return (matches.find((r) => r.deck.id === highlighted) ?? matches[0])?.deck.id ?? null
+}
+
+/**
+ * A matching deck's name split around the part the query matched, for highlighting: [before, match, after]. A path
+ * query (with "/") highlights the whole name, as does a name whose spacing differs from the query.
+ */
+export function nameHighlight(name: string, query: string): [string, string, string] {
+  const q = normaliseDeckQuery(query)
+  const at = q && !q.includes('/') ? name.toLowerCase().indexOf(q) : -1
+  return at < 0 ? ['', name, ''] : [name.slice(0, at), name.slice(at, at + q.length), name.slice(at + q.length)]
 }
 
 /** Expands a collapsed deck or collapses an expanded one. */
