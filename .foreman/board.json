@@ -3197,14 +3197,14 @@
         "Given B (with subdecks) is selected, when deleted with Move, then its subdecks move up into A and A becomes selected",
         "Given B is selected, when the user imports a file, then the import preview defaults to deck B; and the Library no longer offers a Manage decks button"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-005",
-      "change": null,
+      "change": "t024-manage-deck-in-pane",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-024",
+      "branch": "foreman/T-024",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "8450e1c610ce642533db520d7bee03572a995c10",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3223,6 +3223,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:51Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
