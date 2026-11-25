@@ -3353,7 +3353,7 @@
         "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
         "Given no deck matches 'zzz', then the panel says no decks match"
       ],
-      "state": "in_review",
+      "state": "applying",
       "sprint": "S-006",
       "change": "t025-deck-nav-search",
       "followup_changes": [],
@@ -3364,10 +3364,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 2,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-025-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
+          "at": "2026-11-25T16:53Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3414,6 +3421,11 @@
           "at": "2026-11-25T16:52Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T16:53Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
