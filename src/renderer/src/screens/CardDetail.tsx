@@ -687,7 +687,7 @@ function McqEditCard({ card, onSaved }: { card: NonNullable<Returns<'cards:get'>
           Question
           <textarea value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <McqOptionsEditor name={`mcq-correct-${card.id}`} draft={draft} onChange={setDraft} valid={errors.length === 0} />
+        <McqOptionsEditor question={q} draft={draft} onChange={setDraft} valid={errors.length === 0} />
         <ErrorNotice error={save.error} />
         <div className="row">
           <button className="btn primary" disabled={!changed || errors.length > 0 || save.busy} onClick={() => save.run()}>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MCQ_OPTION_MAX_CHARS } from './mcq'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -17,9 +18,9 @@ const importOptions = z.object({
   fallbackDeckId: id.nullable().optional()
 })
 
-const mcqOptions = z.array(z.object({ text: z.string().max(2000), correct: z.boolean() })).max(50)
+const mcqOptions = z.array(z.object({ text: z.string().max(MCQ_OPTION_MAX_CHARS), correct: z.boolean() })).max(50)
 
-const optionText = z.string().max(2000)
+const optionText = z.string().max(MCQ_OPTION_MAX_CHARS)
 /** Option generation for the editor; the 4-option total and blank/repeat rules are checked in main so errors are readable. */
 const mcqGenerateRequest = z.object({
   question: optionText,
@@ -46,6 +47,8 @@ export const AppConfigSchema = z.object({
   agents: z.object({ generator: agentConfig, appeal: agentConfig }),
   shareAgentConfig: z.boolean(),
   generationConcurrency: z.number().int().min(1).max(8),
+  // Rows (answer included) a new multiple-choice draft starts with.
+  mcqDefaultOptions: z.number().int().min(2).max(4).default(2),
   setupComplete: z.boolean()
 })
 

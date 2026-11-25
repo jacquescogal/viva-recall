@@ -275,6 +275,8 @@ export interface AppConfig {
   agents: Record<AgentName, AgentConfig>
   shareAgentConfig: boolean
   generationConcurrency: number
+  /** Rows (the answer included) a new multiple-choice draft starts with, 2–4. */
+  mcqDefaultOptions: number
   setupComplete: boolean
 }
 

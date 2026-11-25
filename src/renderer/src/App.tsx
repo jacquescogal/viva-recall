@@ -96,7 +96,7 @@ export function App() {
         {route.name === 'library' && (
           <LibraryScreen nav={setRoute} cardsVersion={cardsVersion} filters={libraryFilters} setFilters={setLibraryFilters} flash={route.flash} />
         )}
-        {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}
         {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
         {route.name === 'exam' && <ExamScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
