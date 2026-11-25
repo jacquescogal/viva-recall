@@ -2835,14 +2835,14 @@
         "Given a card in D, when the Library row, card page and forecast breakdown are shown, then each shows '\u2026 / B / C / D' with the full path as a tooltip",
         "Given cards are moved into D, when the flash appears, then it names '\u2026 / B / C / D'"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-005",
-      "change": null,
+      "change": "t021-short-deck-paths",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-021",
+      "branch": "foreman/T-021",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -2861,6 +2861,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -3106,14 +3111,14 @@
         "Given the model declines because the question is unclear, then the IPC call rejects with a readable message that says so and nothing is saved",
         "Given TYPESAFE_API_KEY is set, when the live test runs, then a question-only request returns a plausible answer plus distinct wrong options"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-005",
-      "change": null,
+      "change": "t026-mcq-option-generation",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-026",
+      "branch": "foreman/T-026",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3132,6 +3137,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -3219,14 +3229,14 @@
         "Given the user picked Dark, when the app restarts, then it opens in dark with no light flash",
         "Given the control at the sidebar bottom, then it shows the current choice and is keyboard-accessible"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-005",
-      "change": null,
+      "change": "t028-theme-toggle",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-028",
+      "branch": "foreman/T-028",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "478738b7128d044aefbf84f4d5fac7f9a0de34c1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3245,6 +3255,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-005"
+        },
+        {
+          "at": "2026-11-25T12:09Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
