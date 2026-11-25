@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
 import { shortPath } from '@shared/deckTree'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
-import type { ImportDefaults } from '../deckPane'
+import { syncFallback, type ImportDefaults } from '../deckPane'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -26,6 +26,8 @@ export function ImportPanel({
   const [fileError, setFileError] = useState<string | null>(null)
   const [overrides, setOverrides] = useState<{ mapping?: ImportMapping; hasHeader?: boolean }>({})
   const [fallbackDeckId, setFallbackDeckId] = useState<string | null>(defaults.fallbackDeckId)
+  // Left open across a deck change, the panel follows the current deck until a file is picked.
+  useEffect(() => setFallbackDeckId((chosen) => syncFallback(chosen, defaults.fallbackDeckId, !!file)), [defaults.fallbackDeckId]) // eslint-disable-line react-hooks/exhaustive-deps
   const options = { ...overrides, fallbackDeckId }
 
   // Re-planned on every option change and whenever cards change, so duplicate counts stay current.

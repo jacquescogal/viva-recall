@@ -27,6 +27,22 @@ describe('library selection', () => {
     expect(selectedShown(toggleAllShown(some, shown), shown)).toEqual(shown)
   })
 
+  it('select-all in one section keeps the other section\'s selection; clearing it leaves that selection too', () => {
+    const own = ['o1', 'o2']
+    const sub = ['s1', 's2', 's3']
+    const both = [...own, ...sub]
+    // Tick "In this deck"'s header checkbox, then one "In subdecks" row.
+    const sel = toggleId(toggleAllShown(NO_SELECTION, own), 's2')
+    expect(selectedShown(sel, both)).toEqual(['o1', 'o2', 's2'])
+    expect(selectAllState(sel, own)).toBe('all')
+    expect(selectAllState(sel, sub)).toBe('some')
+    // Select all of "In subdecks": "In this deck" stays selected.
+    const all = toggleAllShown(sel, sub)
+    expect(selectedShown(all, both)).toEqual(both)
+    // Clear "In this deck" only.
+    expect(selectedShown(toggleAllShown(all, own), both)).toEqual(sub)
+  })
+
   it('counts only shown cards, so hidden or deleted ids never count', () => {
     const sel = new Set(['a', 'gone'])
     expect(selectedShown(sel, shown)).toEqual(['a'])
