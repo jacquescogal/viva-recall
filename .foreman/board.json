@@ -3,9 +3,21 @@
   "counters": {
     "R": 13,
     "T": 29,
-    "S": 5
+    "S": 6
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-006",
+    "status": "running",
+    "goal": "Finish the Library redesign (breadcrumb + pane sections, deck search) and MCQ generation error handoff",
+    "tasks": [
+      "T-023",
+      "T-025",
+      "T-029"
+    ],
+    "created": "2026-11-25T16:44Z",
+    "approved": "2026-11-25T16:44Z",
+    "started": "2026-11-25T16:44Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -3161,14 +3173,14 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "backlog",
-      "sprint": null,
-      "change": null,
+      "state": "proposing",
+      "sprint": "S-006",
+      "change": "t023-deck-pane-sections",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
+      "branch": "foreman/T-023",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3181,6 +3193,17 @@
         {
           "at": "2026-11-25T12:09Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -3330,18 +3353,18 @@
         "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
         "Given no deck matches 'zzz', then the panel says no decks match"
       ],
-      "state": "backlog",
-      "sprint": null,
-      "change": null,
+      "state": "verifying",
+      "sprint": "S-006",
+      "change": "t025-deck-nav-search",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-025",
+      "branch": "foreman/T-025",
+      "head": "f78e52870c14e54e4737cff2524c1d5381cde998",
+      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3350,6 +3373,27 @@
         {
           "at": "2026-11-25T12:09Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:51Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -3734,14 +3778,14 @@
         "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
         "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
       ],
-      "state": "backlog",
-      "sprint": null,
-      "change": null,
+      "state": "proposing",
+      "sprint": "S-006",
+      "change": "t029-mcq-unclear-to-repair",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-029",
+      "branch": "foreman/T-029",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3754,6 +3798,17 @@
         {
           "at": "2026-11-25T12:09Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T16:44Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-006"
+        },
+        {
+          "at": "2026-11-25T16:45Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     }
