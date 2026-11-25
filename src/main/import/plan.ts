@@ -1,4 +1,5 @@
-import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan } from '@shared/types'
+import { validateMcq } from '@shared/mcq'
+import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan, McqOptions } from '@shared/types'
 import { cleanField, isCloze } from './clean'
 import { ImportFileError, MAX_IMPORT_ROWS, type ParsedFile } from './delimited'
 
@@ -11,6 +12,8 @@ export interface ExistingCards {
 export interface PlannedCard extends ImportCard {
   /** Null: goes into a new deck named `deckName`. */
   deckId: string | null
+  /** Set for a multiple-choice row; the card is saved ready, never queued. */
+  mcq?: McqOptions
 }
 
 export interface FullPlan extends ImportPlan {
@@ -33,7 +36,10 @@ function headerMapping(names: string[]): ImportMapping | null {
   const answer = find(ANSWER_NAMES)
   if (question < 0 || answer < 0) return null
   const deck = find(['deck'])
-  return { question, answer, deck: deck < 0 ? null : deck }
+  const options = find(['options'])
+  const mapping: ImportMapping = { question, answer, deck: deck < 0 ? null : deck }
+  if (options >= 0) mapping.options = options
+  return mapping
 }
 
 /**
@@ -88,7 +94,16 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     }
     const q = cleanField(rawQuestion, html)
     const a = cleanField(field(mapping.answer), html)
-    if (!q.text || !a.text) {
+    const o = cleanField(field(mapping.options ?? null), html)
+    let mcq: McqOptions | undefined
+    let valid = Boolean(q.text && a.text)
+    if (valid && o.text) {
+      const texts = o.text.split('\n').map((t) => t.trim()).filter(Boolean)
+      const v = validateMcq(q.text, texts.map((text) => ({ text, correct: text === a.text })))
+      if (v.ok) mcq = v.value.mcq
+      else valid = false
+    }
+    if (!valid) {
       skipped.invalid++
       if (invalidLines.length < INVALID_LINES_SHOWN) invalidLines.push(row.line)
       continue
@@ -116,9 +131,12 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     seen.add(dupKey)
 
     if (target.key.startsWith('new:') && !newDecks.has(deckKey(deckValue))) newDecks.set(deckKey(deckValue), deckValue)
-    if (q.mediaRemoved || a.mediaRemoved) mediaRemoved++
-    if (a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
-    cards.push({ line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId })
+    if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
+    // The short-answer warning is about auto-marking, which multiple-choice cards never use.
+    if (!mcq && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
+    const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId }
+    if (mcq) card.mcq = mcq
+    cards.push(card)
   }
 
   return {
@@ -132,7 +150,13 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     newDecks: [...newDecks.values()],
     mediaRemoved,
     shortAnswers,
-    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName }) => ({ line, question, answer, deckName })),
+    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq }) => ({
+      line,
+      question,
+      answer,
+      deckName,
+      ...(mcq ? { options: mcq.options } : {})
+    })),
     needsFallback,
     cards
   }

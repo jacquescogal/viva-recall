@@ -648,7 +648,7 @@
       "id": "T-005",
       "requirement": "R-001",
       "title": "Map Anki :: paths to nested decks on import and export, and convert existing flat decks",
-      "description": "Import resolves 'A::B' to B under A, matching each level by the per-parent name rule and creating missing levels. The preview lists the decks to be created as paths. Export writes the deck column as the '::' path. Migration 9 converts existing flat decks named 'A::B' into nested decks; if the nested deck already exists, the flat deck's cards are merged into it and the flat deck is removed. Overlaps with r2-t4 on card-import-export, plan.ts, csv.ts and cards.ts.",
+      "description": "Import resolves 'A::B' to B under A, matching each level by the per-parent name rule and creating missing levels. The preview lists the decks to be created as paths. Export writes the deck column as the '::' path. Migration 9 converts existing flat decks named 'A::B' into nested decks; if the nested deck already exists, the flat deck's cards are merged into it and the flat deck is removed. Overlaps with r2-t4 on card-import-export, plan.ts, csv.ts and cards.ts. [T-009 has merged: CSV export is now deck,question,answer,options; deck resolution (deckKey/newDecks/target in CardService.import) is shared by MCQ and free-text rows; any new export column goes after options. Also fix the 'Import and generate' scenario wording in card-import-export ('283 free-text cards').]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -673,14 +673,14 @@
         "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
         "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-003",
-      "change": null,
+      "change": "t005-anki-nested-decks",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-005",
+      "branch": "foreman/T-005",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "e5e4cb18347b0ef1703e6072d10c692134d1f60c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -699,6 +699,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -1198,21 +1203,28 @@
         "Given a row whose answer matches none of its options, when it is previewed, then it is counted as invalid with its row number",
         "Given a file with no options column, when it is imported, then behaviour is unchanged from today"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-003",
-      "change": null,
+      "change": "t009-mcq-csv",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-009",
+      "branch": "foreman/T-009",
+      "head": "abca5a1270c0dee840c17f406e15f0abcf8bdde0",
+      "base_synced_at": "7649f4cca4c906ac763ed4b025f5fe941b323ee2",
+      "merge_commit": "bf09e870c6cc8b05264ed148c646f8911391a969",
+      "approved": true,
+      "approved_head": "ddc851244e0049a1724c7cab4db6d10590f21103",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-009-r1.md",
+          "verdict": "APPROVED",
+          "head": "ddc851244e0049a1724c7cab4db6d10590f21103",
+          "at": "2026-11-25T01:45Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -1224,6 +1236,61 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:43Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -1489,18 +1556,18 @@
         "Given a 5-minute limit, when an answer arrives after the limit, then it is rejected, the exam is finished, and unanswered questions count as wrong",
         "Given a finished exam, when exams are listed, then it shows the date, decks, score and per-question verdicts and reasons"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-003",
-      "change": null,
+      "change": "t012-exam-service",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-012",
+      "branch": "foreman/T-012",
+      "head": "aa30a8f0b1167d2e4fbf35ff5fb709b923f449a9",
+      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1515,6 +1582,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:44Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -1721,18 +1803,18 @@
         "Given 'Show archived' is on, when Physics is selected in the Library, then its cards are listed and the deck is marked archived",
         "Given an archived deck shown in Manage decks, when the user clicks Unarchive, then it is active and studyable"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-003",
-      "change": null,
+      "change": "t015-deck-state-controls",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-015",
+      "branch": "foreman/T-015",
+      "head": "00d9eae82735e380c9409b3753a1a02558dcbb7c",
+      "base_synced_at": "1ef7baed74002b1b718f02715e39035df75806a6",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -1747,6 +1829,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-003"
+        },
+        {
+          "at": "2026-11-25T01:37Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:45Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

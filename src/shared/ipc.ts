@@ -12,7 +12,7 @@ const tz = z.number().int().min(-14 * 60).max(14 * 60)
 const importText = z.string().max(5 * 1024 * 1024)
 const column = z.number().int().min(0).max(1000)
 const importOptions = z.object({
-  mapping: z.object({ question: column, answer: column, deck: column.nullable() }).optional(),
+  mapping: z.object({ question: column, answer: column, deck: column.nullable(), options: column.nullable().optional() }).optional(),
   hasHeader: z.boolean().optional(),
   fallbackDeckId: id.nullable().optional()
 })
