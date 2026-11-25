@@ -673,18 +673,18 @@
         "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
         "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-003",
       "change": "t005-anki-nested-decks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-005",
       "branch": "foreman/T-005",
-      "head": null,
+      "head": "458de17d8295f87e01ac9d4e8c79d813517ed618",
       "base_synced_at": "e5e4cb18347b0ef1703e6072d10c692134d1f60c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -704,6 +704,16 @@
           "at": "2026-11-25T01:45Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T01:51Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
