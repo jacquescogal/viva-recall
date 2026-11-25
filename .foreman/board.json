@@ -2516,18 +2516,18 @@
         "Given a deck with 2 archived subdecks, when its delete dialog opens, then it says the subdeck count includes 2 archived subdecks",
         "Given migration 9, when it merges a flat deck, then only cards.deck_id and decks rows change (no generic table discovery), and the migration list and comments describe ids 8, 9 and 10 correctly"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-004",
       "change": "t019-deck-delete-hardening",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-019",
       "branch": "foreman/T-019",
-      "head": null,
+      "head": "d3022f770b94ed5c4a6f3325b41c0088e0b0d489",
       "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -2547,6 +2547,16 @@
           "at": "2026-11-25T02:06Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T02:10Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
