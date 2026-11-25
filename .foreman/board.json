@@ -3197,14 +3197,14 @@
         "Given B (with subdecks) is selected, when deleted with Move, then its subdecks move up into A and A becomes selected",
         "Given B is selected, when the user imports a file, then the import preview defaults to deck B; and the Library no longer offers a Manage decks button"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-005",
       "change": "t024-manage-deck-in-pane",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-024",
       "branch": "foreman/T-024",
-      "head": "e31c66c7bc9e85d48dbd5b85aa4d0693de27a87f",
-      "base_synced_at": "8450e1c610ce642533db520d7bee03572a995c10",
+      "head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
+      "base_synced_at": "72e2b3c7230c2aa4803bfb80bf457bde4959d3dd",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -3248,6 +3248,22 @@
           "at": "2026-11-25T15:48Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T15:49Z",
+          "from": "syncing_base",
+          "to": "in_review",
+          "note": "base merge board/review files only; verified code unchanged since e31c66c PASS"
         }
       ]
     },
