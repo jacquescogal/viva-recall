@@ -38,6 +38,7 @@ describe('library selection', () => {
     const base = filtersKey(EMPTY_FILTERS)
     expect(filtersKey({ ...EMPTY_FILTERS, q: 'enzyme' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, attentionOnly: true })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, showArchived: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckIds: ['bio'] })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckIds: ['bio', 'chem'] })).toBe(filtersKey({ ...EMPTY_FILTERS, deckIds: ['chem', 'bio'] }))
     expect(filtersKey({ ...EMPTY_FILTERS })).toBe(base)
