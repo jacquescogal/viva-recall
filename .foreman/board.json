@@ -3,9 +3,20 @@
   "counters": {
     "R": 8,
     "T": 20,
-    "S": 3
+    "S": 4
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-004",
+    "status": "running",
+    "goal": "Review follow-ups: deck deletion regression guards, migration 9 tidy-up, exam screen polish",
+    "tasks": [
+      "T-019",
+      "T-020"
+    ],
+    "created": "2026-11-25T02:06Z",
+    "approved": "2026-11-25T02:06Z",
+    "started": "2026-11-25T02:06Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -2505,14 +2516,14 @@
         "Given a deck with 2 archived subdecks, when its delete dialog opens, then it says the subdeck count includes 2 archived subdecks",
         "Given migration 9, when it merges a flat deck, then only cards.deck_id and decks rows change (no generic table discovery), and the migration list and comments describe ids 8, 9 and 10 correctly"
       ],
-      "state": "backlog",
-      "sprint": null,
-      "change": null,
+      "state": "proposing",
+      "sprint": "S-004",
+      "change": "t019-deck-delete-hardening",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-019",
+      "branch": "foreman/T-019",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -2525,6 +2536,17 @@
         {
           "at": "2026-11-25T02:02Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-004"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -2552,14 +2574,14 @@
         "Given exam:finish fails at countdown zero, when the error shows, then a retry action finishes the exam and shows results",
         "Given exam.ts, when it checks an MCQ answer, then it uses a helper exported from domain/mcq.ts (no duplicated norm)"
       ],
-      "state": "backlog",
-      "sprint": null,
-      "change": null,
+      "state": "proposing",
+      "sprint": "S-004",
+      "change": "t020-exam-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": "/home/user/viva-recall/.foreman/worktrees/T-020",
+      "branch": "foreman/T-020",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "7d90cb8b03cc2cb9ccef712f0f14e659966d5a73",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -2572,6 +2594,17 @@
         {
           "at": "2026-11-25T02:02Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-004"
+        },
+        {
+          "at": "2026-11-25T02:06Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     }
