@@ -2990,18 +2990,18 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
       "branch": "foreman/T-022",
-      "head": null,
+      "head": "b9ed28ba27eb238994a69fbfcf379734eb33e787",
       "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3021,6 +3021,16 @@
           "at": "2026-11-25T12:35Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:42Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -3331,18 +3341,18 @@
         "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
         "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-005",
       "change": "t027-mcq-editor-rework",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-027",
       "branch": "foreman/T-027",
-      "head": null,
+      "head": "c42494fa287abb9a1c344e0ab7c5bf6e28d4689d",
       "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3362,6 +3372,16 @@
           "at": "2026-11-25T12:35Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T12:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T12:43Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
