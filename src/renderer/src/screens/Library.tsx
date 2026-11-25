@@ -167,7 +167,8 @@ export function LibraryScreen({
     const archived = archivedPaths(res.deckIds, fresh)
     const target = commonAncestor(fresh, res.deckIds)
     setFilters({ deckId: target, q: '', attentionOnly: false, showArchived: filters.showArchived || archived.length > 0 })
-    if (target) setExpanded(expandTo(fresh, expanded, target))
+    // Expand down to the target and the target itself, so the decks that received cards are listed.
+    if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
     const into = importedInto(res.deckIds, fresh)
     nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${archivedNote(archived)}` })

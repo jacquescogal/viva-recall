@@ -55,6 +55,7 @@ describe('expand and collapse', () => {
     expect(expandTo(deep, [], 'd')).toEqual(['a', 'b'])
     expect(expandTo(deep, ['a'], 'd')).toEqual(['a', 'b'])
     expect(expandTo(deep, ['c'], 'a')).toEqual(['c'])
+    expect(expandTo(deep, ['c'], 'a', { includeSelf: true })).toEqual(['c', 'a'])
     expect(names(navRows(deep, expandTo(deep, [], 'd'), false))).toEqual(['A', '-B', '--D', 'C'])
   })
   it('ancestorIds stops on a cycle', () => expect(ancestorIds([deck('x', 'X', 'y'), deck('y', 'Y', 'x')], 'x')).toEqual(['y']))
@@ -96,6 +97,14 @@ describe('after an import', () => {
   it('B and C share no deck: All decks', () => expect(commonAncestor(lib, ['b', 'c'])).toBeNull())
   it('sibling subdecks: their parent', () => expect(commonAncestor(lib, ['cells', 'genes'])).toBe('bio'))
   it('one deck: that deck', () => expect(commonAncestor(lib, ['cells'])).toBe('cells'))
+  it('sibling subdecks: their parent is expanded so both are listed', () => {
+    const target = commonAncestor(lib, ['cells', 'genes'])!
+    const expanded = expandTo(lib, [], target, { includeSelf: true })
+    expect(expanded).toEqual(['bio'])
+    expect(names(navRows(lib, expanded, false))).toEqual(['A', 'Biology', '-Cells', '-Genes', 'C'])
+  })
+  it('one subdeck: its parent is expanded and the deck itself, without subdecks, is not', () =>
+    expect(expandTo(lib, [], 'cells', { includeSelf: true })).toEqual(['bio']))
   it('a deck and its subdeck: the deck', () => expect(commonAncestor(lib, ['cells', 'bio'])).toBe('bio'))
   it('nothing or unknown decks: All decks', () => {
     expect(commonAncestor(lib, [])).toBeNull()

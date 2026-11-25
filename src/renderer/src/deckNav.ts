@@ -54,10 +54,15 @@ export function ancestorIds(decks: Deck[], deckId: string): string[] {
   return out
 }
 
-/** `expanded` plus every ancestor of the deck, so the deck is listed in the panel. */
-export function expandTo(decks: Deck[], expanded: readonly string[], deckId: string): string[] {
-  const add = ancestorIds(decks, deckId).filter((id) => !expanded.includes(id))
-  return add.length ? [...expanded, ...add.reverse()] : [...expanded]
+/**
+ * `expanded` plus every ancestor of the deck, so the deck is listed in the panel. With `includeSelf`, the deck itself
+ * is expanded too when it has subdecks, so they are listed below it.
+ */
+export function expandTo(decks: Deck[], expanded: readonly string[], deckId: string, opts: { includeSelf?: boolean } = {}): string[] {
+  const chain = ancestorIds(decks, deckId).reverse()
+  if (opts.includeSelf && decks.some((d) => d.parent_id === deckId && d.id !== deckId)) chain.push(deckId)
+  const add = chain.filter((id) => !expanded.includes(id))
+  return add.length ? [...expanded, ...add] : [...expanded]
 }
 
 /** How many of `cards` each deck's entry covers (its own cards and its subdecks'), by deck id. Decks with none are 0. */
