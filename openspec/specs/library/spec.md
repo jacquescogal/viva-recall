@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Library card list: multi-deck filtering, keyword search, the attention filter, and filters that persist across navigation.
+The Library: a deck navigation panel that sets the current deck (with its subdecks) beside the card list, keyword search, the attention filter, and filters that persist across navigation.
 
 ## Requirements
 
