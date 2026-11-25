@@ -3173,18 +3173,18 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "resolving",
+      "state": "in_review",
       "sprint": "S-006",
       "change": "t023-deck-pane-sections",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
       "branch": "foreman/T-023",
-      "head": "8c5c1a8a9b6e9c77db25e74b58f8d8851db5a204",
-      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
+      "head": "51b5f103541eb67ebb7c7db993a8bdbcefa191ac",
+      "base_synced_at": "4e3802b90cdfe6433d2c0f49158b3b18424a09bb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 1,
       "reviews": [],
@@ -3229,6 +3229,16 @@
           "at": "2026-11-25T16:57Z",
           "from": "syncing_base",
           "to": "resolving"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:01Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
@@ -3882,18 +3892,18 @@
         "Given the user opens it, then the repair chat starts with the question and the model's reason as context",
         "Given the user accepts a reworded question, when they return to the editor, then the new question is in the draft and Generate can be retried"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-006",
       "change": "t029-mcq-unclear-to-repair",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-029",
       "branch": "foreman/T-029",
-      "head": "444e98240157bf22eb9e2853dbec5ad296043c9a",
-      "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
+      "head": "40dbb2f82e770b0f69266a3b52dc5bfe915afc4b",
+      "base_synced_at": "e20a3288e509550356d022ceb7bbe347e568782e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3923,6 +3933,26 @@
           "at": "2026-11-25T16:57Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:59Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T17:00Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     }
