@@ -1,4 +1,4 @@
-import { MCQ_AUTHORING_MAX_OPTIONS } from '@shared/mcq'
+import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_OPTION_MAX_CHARS } from '@shared/mcq'
 import type { ChatMessage, McqGeneratedOptions, McqGenerateRequest } from '@shared/types'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from '../prompts/mcqOptions'
@@ -57,7 +57,10 @@ function checkReply(parsed: unknown, p: Prepared): Checked {
   let answer = p.answer
   if (answer === null) {
     if (typeof o.answer !== 'string' || !o.answer.trim()) errors.push('"answer" must be a non-blank string')
-    else answer = o.answer.trim()
+    else {
+      answer = o.answer.trim()
+      if (answer.length > MCQ_OPTION_MAX_CHARS) errors.push(`the answer must be at most ${MCQ_OPTION_MAX_CHARS} characters`)
+    }
   }
   if (!Array.isArray(o.wrong) || o.wrong.some((w) => typeof w !== 'string')) {
     errors.push('"wrong" must be a list of strings')
@@ -66,6 +69,9 @@ function checkReply(parsed: unknown, p: Prepared): Checked {
   const wrong = (o.wrong as string[]).map((w) => w.trim())
   if (wrong.length !== p.wrongCount) errors.push(`"wrong" must have exactly ${p.wrongCount} option(s), got ${wrong.length}`)
   if (wrong.some((w) => !w)) errors.push('wrong options must not be blank')
+  for (const w of wrong) {
+    if (w.length > MCQ_OPTION_MAX_CHARS) errors.push(`"${w.slice(0, 40)}…" is longer than ${MCQ_OPTION_MAX_CHARS} characters`)
+  }
 
   const existing = new Map(p.wrong.map((w) => [key(w), w]))
   if (answer !== null && existing.has(key(answer))) errors.push(`the answer "${answer}" is already one of the existing wrong options`)

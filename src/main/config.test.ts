@@ -29,6 +29,19 @@ describe('ConfigStore', () => {
     expect(store.agent('appeal')).toEqual({ cfg: expect.objectContaining({ model: 'gemini-2.5-flash' }), key: 'gkey' })
   })
 
+  it('defaults the multiple-choice rows setting to 2 and keeps stored values within 2–4', () => {
+    const repo = memoryRepo()
+    const store = new ConfigStore(repo, fakeCipher)
+    expect(store.get().mcqDefaultOptions).toBe(2)
+    store.save({ ...DEFAULT_CONFIG, mcqDefaultOptions: 3 })
+    expect(store.get().mcqDefaultOptions).toBe(3)
+    const { mcqDefaultOptions: _, ...older } = DEFAULT_CONFIG
+    repo.setSetting('config', older)
+    expect(store.get().mcqDefaultOptions).toBe(2)
+    repo.setSetting('config', { ...DEFAULT_CONFIG, mcqDefaultOptions: 9 })
+    expect(store.get().mcqDefaultOptions).toBe(4)
+  })
+
   it('refuses to store keys when OS encryption is unavailable', () => {
     const store = new ConfigStore(memoryRepo(), { ...fakeCipher, isAvailable: () => false })
     expect(() => store.setKey('marker', 'k')).toThrow(/key storage/)

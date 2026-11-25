@@ -16,14 +16,14 @@ const GROUPS: { title: string; statuses: CardStatus[] }[] = [
   { title: 'Ready', statuses: ['ready'] }
 ]
 
-export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: number }) {
+export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVersion: number; /** Rows a new multiple-choice draft starts with (the setting). */ mcqRows: number }) {
   const [since] = useState(() => new Date().toISOString())
   const { decks } = useDecks()
   const [deckId, setDeckId] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [mode, setMode] = useState<'free' | 'mcq'>('free')
-  const [mcq, setMcq] = useState(newDraft)
+  const [mcq, setMcq] = useState(() => newDraft(mcqRows))
   const [ended, setEnded] = useState(false)
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
@@ -41,7 +41,7 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
   const submit = useAction(async () => {
     if (mode === 'mcq') {
       await call('cards:createMcq', deckId!, question, toInputs(mcq))
-      setMcq(newDraft())
+      setMcq(newDraft(mcqRows))
     } else {
       await call('cards:create', deckId!, question, answer)
       setAnswer('')
@@ -130,7 +130,7 @@ export function AuthorScreen({ nav, cardsVersion }: { nav: Nav; cardsVersion: nu
               ) : (
                 <McqOptionsEditor
                   ref={optionsRef}
-                  name="author-correct"
+                  question={question}
                   draft={mcq}
                   onChange={setMcq}
                   valid={canSubmit}

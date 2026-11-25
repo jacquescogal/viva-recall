@@ -2990,21 +2990,28 @@
         "Given Show archived is off and B is archived, then B is not listed; when on, B appears with an Archived badge",
         "Given an import into B and C, when it finishes, then the pane shows their common ancestor (or All decks) and the flash names both decks"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-005",
       "change": "t022-deck-nav-panel",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-022",
       "branch": "foreman/T-022",
-      "head": "b9ed28ba27eb238994a69fbfcf379734eb33e787",
-      "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
+      "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
+      "base_synced_at": "71e5229619bc24e618239f7acbeeb3a988adfd9e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-022-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "54455aad19cfc41e0a1ea26b81ab8e4205f576a7",
+          "at": "2026-11-25T12:48Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3031,6 +3038,31 @@
           "at": "2026-11-25T12:42Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:48Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
@@ -3090,7 +3122,7 @@
       "id": "T-024",
       "requirement": "R-010",
       "title": "Manage the selected deck from the content pane",
-      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent).",
+      "description": "Move the ManageDecks/DeckRow actions into the pane header for the selected deck: Rename, New subdeck, Move (DeckPicker excluding itself and its descendants), state control (active/inactive/archived, Unarchive), Delete (existing dialog with the subdeck and archived-subdeck note), and Import into this deck (ImportPanel with the deck preselected). Add 'New deck' on the All decks root. After rename/move/create/delete the panel and breadcrumb update; deleting selects the parent. Remove the Manage decks toggle and update deck-management deltas that reference the Manage decks panel (keep every scenario's intent). [From T-022 verify: T-022 removed the toolbar deck picker, so 'New deck' on the All decks root is the Library's only way to create a top-level deck \u2014 make sure it's there and tested. Also reword deck-management's remaining 'Library deck filter' references (lines ~315, ~360) to the deck navigation panel, and update the library spec Purpose ('multi-deck filtering' is stale).]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -3341,21 +3373,28 @@
         "Given 4 rows exist, then 'Add option' is disabled; given fewer than 2 filled options, then submit is disabled with a hint",
         "Given an existing card whose correct option was third, when opened in Card detail, then the correct option is shown in the Answer row, and saving keeps it correct"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-005",
       "change": "t027-mcq-editor-rework",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-027",
       "branch": "foreman/T-027",
-      "head": "c42494fa287abb9a1c344e0ab7c5bf6e28d4689d",
-      "base_synced_at": "0395e6a4d150a27a8b5235c676a013e59bdfdd37",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "919a29b5758a8e3b7dde451b9acecb659cd02d4a",
+      "base_synced_at": "03a94882609d8a43827a43e0a860ec375b581151",
+      "merge_commit": "a9c77c3e59c87535b70f163beb8a36687c06a37c",
+      "approved": true,
+      "approved_head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-027-r1.md",
+          "verdict": "APPROVED",
+          "head": "d5c3868140e951bd2716ee0d8d38c665dedfb65e",
+          "at": "2026-11-25T12:47Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3382,6 +3421,46 @@
           "at": "2026-11-25T12:43Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:45Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:46Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T12:47Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -3504,7 +3583,7 @@
       "id": "T-029",
       "requirement": "R-013",
       "title": "Hand unclear-question generation errors to the repair chat",
-      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it. [From T-026 review: the unclear-question decline reaches the renderer only as a message string \u2014 add a stable code on IpcError or an exported prefix constant so the renderer can detect it reliably.]",
+      "description": "When mcq:generateOptions rejects with the unclear-question error, offer 'Fix with assistant' that opens the existing repair chat with the question and the model's reason as context, so the user can rework the question and retry generation. Decide how this works for a draft that isn't saved yet (e.g. save as draft first, or a lightweight chat on the unsaved text) and document it. [From T-026 review: the unclear-question decline reaches the renderer only as a message string \u2014 add a stable code on IpcError or an exported prefix constant so the renderer can detect it reliably.] [From T-027 review: fix the race where Submit/Save and the question box stay enabled while Generate is busy \u2014 a late result can fill the next draft (Author) or re-dirty a saved one (CardDetail); drop results for a replaced draft (token/nextId) or disable submit while generating, with a test. Optionally make the 'Default multiple-choice options' setting a 2/3/4 select instead of a number input.]",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
