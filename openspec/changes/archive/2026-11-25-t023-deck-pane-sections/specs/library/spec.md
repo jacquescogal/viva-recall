@@ -19,6 +19,10 @@ The Library content pane SHALL show cards in sectioned card tables, each row wit
 - **WHEN** no cards exist
 - **THEN** the table says there are no cards yet and offers Write cards and Import
 
+#### Scenario: Empty library with a deck current
+- **WHEN** no cards exist and the user creates a deck "Biology", which becomes current
+- **THEN** In this deck says there are no cards yet and offers Write cards and Import
+
 ### Requirement: Keyword search
 The search box SHALL filter cards whose question or answer contains every whitespace-separated term in the query, case-insensitively. It SHALL combine with the deck and attention filters. When a card section has cards but none match, it SHALL say "No cards match" and offer to clear the search; clearing SHALL empty the search text and turn off "Needs attention only" while keeping the current deck and "Show archived".
 

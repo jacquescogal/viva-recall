@@ -112,6 +112,21 @@ function SelectAll({ state, onClick }: { state: 'none' | 'some' | 'all'; onClick
   return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label="Select all shown cards" />
 }
 
+/** The library has no cards at all: offer writing or importing some. */
+function EmptyLibrary({ nav, onImport }: { nav: Nav; onImport: () => void }) {
+  return (
+    <div className="row">
+      <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
+      <button className="btn small" onClick={() => nav({ name: 'author' })}>
+        Write cards
+      </button>
+      <button className="btn small" onClick={onImport}>
+        Import
+      </button>
+    </div>
+  )
+}
+
 function NoMatch({ onClear }: { onClear: () => void }) {
   return (
     <div className="row">
@@ -131,6 +146,7 @@ function CardSection({
   total,
   narrowing,
   onClear,
+  empty: emptyState,
   children
 }: {
   title: string
@@ -140,12 +156,14 @@ function CardSection({
   total: number
   narrowing: boolean
   onClear: () => void
+  /** Replaces the section's own empty message (e.g. the empty-library offer). */
+  empty?: ReactNode
   children: ReactNode
 }) {
   const empty = sectionEmpty(kind, cards.length, total)
   return (
     <Panel title={`${title} · ${sectionCount(cards.length, total, narrowing)}`}>
-      {!empty ? children : empty.offerClear ? <NoMatch onClear={onClear} /> : <p className="muted">{empty.text}</p>}
+      {!empty ? children : empty.offerClear ? <NoMatch onClear={onClear} /> : (emptyState ?? <p className="muted">{empty.text}</p>)}
     </Panel>
   )
 }
@@ -388,7 +406,15 @@ export function LibraryScreen({
           decks &&
           (current ? (
             <>
-              <CardSection title="In this deck" kind="own" cards={sections.own} total={sections.ownTotal} narrowing={narrowing} onClear={() => setFilters(clearSearch(filters))}>
+              <CardSection
+                title="In this deck"
+                kind="own"
+                cards={sections.own}
+                total={sections.ownTotal}
+                narrowing={narrowing}
+                onClear={() => setFilters(clearSearch(filters))}
+                empty={!fetched.length ? <EmptyLibrary nav={nav} onImport={() => setPanel('import')} /> : undefined}
+              >
                 <CardTable cards={sections.own} nav={nav} selection={{ selected: selection, onChange: setSelection }} />
               </CardSection>
               <CardSection title="In subdecks" kind="sub" cards={sections.sub} total={sections.subTotal} narrowing={narrowing} onClear={() => setFilters(clearSearch(filters))}>
@@ -405,15 +431,7 @@ export function LibraryScreen({
           ) : (
             <Panel title={`Cards · ${sectionCount(shown.length, all.length, narrowing)}`}>
               {!fetched.length ? (
-                <div className="row">
-                  <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
-                  <button className="btn small" onClick={() => nav({ name: 'author' })}>
-                    Write cards
-                  </button>
-                  <button className="btn small" onClick={() => setPanel('import')}>
-                    Import
-                  </button>
-                </div>
+                <EmptyLibrary nav={nav} onImport={() => setPanel('import')} />
               ) : !all.length ? (
                 <div className="row">
                   <span className="muted">Every card is in an archived deck.</span>
