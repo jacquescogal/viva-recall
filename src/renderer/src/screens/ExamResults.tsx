@@ -1,7 +1,7 @@
 import type { ExamDetail, ExamSummary } from '@shared/types'
 import { Kbd } from '../components/keyboard'
 import { fmtDate, Panel, VerdictBadge } from '../components/ui'
-import { deckLabel } from '../exam'
+import { deckLabel, deckTitle } from '../exam'
 
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
 
@@ -24,7 +24,7 @@ export function ExamResultsView({ exam, onBack }: { exam: ExamDetail; onBack: ()
         }
       >
         <p className="small muted">
-          {fmtDate(exam.started_at)} · {deckLabel(exam.decks)} · {fmtLimit(exam.time_limit_ms)}
+          {fmtDate(exam.started_at)} · <span title={deckTitle(exam.decks)}>{deckLabel(exam.decks)}</span> · {fmtLimit(exam.time_limit_ms)}
         </p>
         <ol className="exam-results">
           {results.map((r) => (
@@ -66,7 +66,7 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
         {exams.map((e) => (
           <tr key={e.id}>
             <td>{fmtDate(e.started_at)}</td>
-            <td>{deckLabel(e.decks)}</td>
+            <td title={deckTitle(e.decks)}>{deckLabel(e.decks)}</td>
             <td>
               {e.finished_at ? (
                 `${e.score ?? 0} / ${e.size}`

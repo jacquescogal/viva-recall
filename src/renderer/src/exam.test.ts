@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExamDetail } from '@shared/types'
-import { autoFinish, countdownWarning, deckLabel, enterSubmits, formatCountdown, nextUnanswered, parseExamSetup, remainingMs, replyAction, resumePosition } from './exam'
+import { autoFinish, countdownWarning, deckLabel, deckTitle, enterSubmits, formatCountdown, nextUnanswered, parseExamSetup, remainingMs, replyAction, resumePosition } from './exam'
 
 describe('parseExamSetup', () => {
   it('takes 10 questions and no limit', () => {
@@ -100,5 +100,10 @@ describe('deckLabel', () => {
   it('names the decks, or all decks', () => {
     expect(deckLabel([])).toBe('All decks')
     expect(deckLabel([{ name: 'Economics' }, { name: 'Physics / Waves' }])).toBe('Economics, Physics / Waves')
+  })
+  it('shortens deep paths, keeping them whole in the title', () => {
+    expect(deckLabel([{ name: 'A / B / C / D' }, { name: 'E' }])).toBe('… / B / C / D, E')
+    expect(deckTitle([{ name: 'A / B / C / D' }, { name: 'E' }])).toBe('A / B / C / D, E')
+    expect(deckTitle([])).toBe('All decks')
   })
 })

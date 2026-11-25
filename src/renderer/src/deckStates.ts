@@ -1,4 +1,4 @@
-import { deckPaths } from '@shared/deckTree'
+import { deckPaths, shortPath } from '@shared/deckTree'
 import type { Deck, DeckState } from '@shared/types'
 
 /** What a deck's state badge shows: its effective state, and the ancestor it comes from when inherited. */
@@ -25,9 +25,9 @@ export function stateBadge(deck: Deck, decks: Deck[]): StateBadge | null {
 
 const LABELS: Record<DeckState, string> = { active: 'Active', inactive: 'Inactive', archived: 'Archived' }
 
-/** "Archived", or "Inactive · from Biology" for an inherited state. */
-export function badgeText(b: StateBadge): string {
-  return b.from ? `${LABELS[b.state]} · from ${b.from}` : LABELS[b.state]
+/** "Archived", or "Inactive · from Biology" for an inherited state, the ancestor's path shortened unless `full`. */
+export function badgeText(b: StateBadge, full = false): string {
+  return b.from ? `${LABELS[b.state]} · from ${full ? b.from : shortPath(b.from)}` : LABELS[b.state]
 }
 
 /**
@@ -60,8 +60,8 @@ export function archivedPaths(deckIds: string[], decks: Deck[]): string[] {
   return deckIds.filter((id) => isArchived(byId.get(id))).map((id) => paths.get(id) ?? '')
 }
 
-/** The import flash's note about archived decks, e.g. " · Physics is archived", or "" when there are none. */
+/** The import flash's note about archived decks, by shortened path, e.g. " · Physics is archived", or "" when there are none. */
 export function archivedNote(paths: string[]): string {
   if (!paths.length) return ''
-  return ` · ${paths.join(', ')} ${paths.length === 1 ? 'is' : 'are'} archived`
+  return ` · ${paths.map((p) => shortPath(p)).join(', ')} ${paths.length === 1 ? 'is' : 'are'} archived`
 }

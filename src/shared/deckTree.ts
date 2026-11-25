@@ -48,6 +48,15 @@ export function deckPaths(decks: Deck[]): Map<string, string> {
   return new Map(deckTree(decks).map((r) => [r.deck.id, r.path]))
 }
 
+/**
+ * A path as displayed: deeper than `levels` levels it becomes "… / " plus its last `levels` levels
+ * ("A / B / C / D" → "… / B / C / D"); shorter paths are returned unchanged. Matching should still use the full path.
+ */
+export function shortPath(path: string, levels = 3): string {
+  const parts = path.split(PATH_SEP)
+  return parts.length > levels ? ['…', ...parts.slice(-levels)].join(PATH_SEP) : path
+}
+
 /** The deck itself and every deck below it, at any depth. */
 export function descendantIds(decks: Deck[], deckId: string): Set<string> {
   const out = new Set<string>([deckId])
@@ -87,20 +96,20 @@ export interface DeckOption {
   deck: Deck
   /** Indent level to show: the tree depth when browsing, 0 when searching. */
   indent: number
-  /** The deck's own name when browsing the tree, its full path when searching. */
+  /** The deck's own name when browsing the tree, its path (shortened, see `shortPath`) when searching. */
   label: string
   path: string
 }
 
 /**
  * The deck picker's list, in display order (which is also the arrow-key order).
- * With no query: the indented tree labelled by name. With a query: the matching decks, flat, labelled by full path.
+ * With no query: the indented tree labelled by name. With a query: the matching decks (matched on the full path), flat, labelled by shortened path.
  */
 export function deckOptions(rows: DeckTreeRow[], query: string, exclude: ReadonlySet<string> = new Set()): DeckOption[] {
   const searching = !!normaliseDeckQuery(query)
   return rows
     .filter((r) => !exclude.has(r.deck.id) && matchesDeck(r, query))
-    .map((r) => ({ deck: r.deck, indent: searching ? 0 : r.depth, label: searching ? r.path : r.deck.name, path: r.path }))
+    .map((r) => ({ deck: r.deck, indent: searching ? 0 : r.depth, label: searching ? shortPath(r.path) : r.deck.name, path: r.path }))
 }
 
 /**

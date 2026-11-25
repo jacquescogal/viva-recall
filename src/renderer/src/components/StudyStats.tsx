@@ -3,7 +3,7 @@ import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
 import { addDays, addMonths, monthOf } from '@shared/dates'
 import { estimateText, fmtDay, fmtMonth, pct, rollingRetention, shade, visibleWeeks } from '../studyStats'
-import { deckPaths } from '@shared/deckTree'
+import { deckPaths, shortPath } from '@shared/deckTree'
 import { ErrorNotice, Panel, useAsync } from './ui'
 
 const tz = () => new Date().getTimezoneOffset()
@@ -229,8 +229,12 @@ export function ForecastCalendar({
             <div className="small muted">
               {Object.entries(sel.byDeck)
                 .sort((a, b) => b[1] - a[1])
-                .map(([id, n]) => `${deckName(id)} ${n}`)
-                .join(' · ')}
+                .map(([id, n], i) => (
+                  <span key={id} title={deckName(id)}>
+                    {i > 0 && ' · '}
+                    {shortPath(deckName(id))} {n}
+                  </span>
+                ))}
             </div>
           ) : null}
           {selected === today ? (
