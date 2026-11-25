@@ -3173,18 +3173,18 @@
         "Given A is selected and the user searches 'orbit', then both card sections are filtered and their counts update",
         "Given cards selected across both sections and Move chosen, when the move completes, then all selected cards move and the selection clears"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-006",
       "change": "t023-deck-pane-sections",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-023",
       "branch": "foreman/T-023",
-      "head": null,
+      "head": "8c5c1a8a9b6e9c77db25e74b58f8d8851db5a204",
       "base_synced_at": "9ac5b7ce90de891f6c0f056d2162daafff11d5bc",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -3204,6 +3204,16 @@
           "at": "2026-11-25T16:45Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -3353,18 +3363,18 @@
         "Given a search is active, when Escape is pressed, then the search clears and the earlier expanded state returns",
         "Given no deck matches 'zzz', then the panel says no decks match"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-006",
       "change": "t025-deck-nav-search",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-025",
       "branch": "foreman/T-025",
-      "head": "d46df2f278a7b7f362988945eed0efa5a4a4cb38",
-      "base_synced_at": "0ca6b98225795c02d1d5c534b5da41c7a6d4266a",
+      "head": "cb01d84b3ca3b6d62a2753bb506bc42f97ca258f",
+      "base_synced_at": "d1b7a344fda6bbf1f6e962715e852e733c8a3b89",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -3426,6 +3436,31 @@
           "at": "2026-11-25T16:53Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-25T16:54Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T16:55Z",
+          "from": "reverifying",
+          "to": "in_review"
         }
       ]
     },
