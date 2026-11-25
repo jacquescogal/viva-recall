@@ -34,13 +34,13 @@ describe('library selection', () => {
     expect(selectAllState(NO_SELECTION, [])).toBe('none')
   })
 
-  it('the filters key changes with any filter but not with deck order', () => {
+  it('the filters key changes with any filter, the current deck included', () => {
     const base = filtersKey(EMPTY_FILTERS)
     expect(filtersKey({ ...EMPTY_FILTERS, q: 'enzyme' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, attentionOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, showArchived: true })).not.toBe(base)
-    expect(filtersKey({ ...EMPTY_FILTERS, deckIds: ['bio'] })).not.toBe(base)
-    expect(filtersKey({ ...EMPTY_FILTERS, deckIds: ['bio', 'chem'] })).toBe(filtersKey({ ...EMPTY_FILTERS, deckIds: ['chem', 'bio'] }))
+    expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(filtersKey({ ...EMPTY_FILTERS, deckId: 'chem' }))
     expect(filtersKey({ ...EMPTY_FILTERS })).toBe(base)
   })
 
