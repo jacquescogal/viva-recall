@@ -1,3 +1,4 @@
+import { shortPath } from '@shared/deckTree'
 import type { ExamAnswerReply, ExamDetail } from '@shared/types'
 
 /** Pure rules behind the exam screens: setup input, countdown and which question comes next. */
@@ -96,5 +97,8 @@ export const enterSubmits = (s: { confirming: boolean; busy: boolean; finishing:
 export const autoFinish = (s: { remaining: number | null; finishing: boolean; finishFailed: boolean }): boolean =>
   s.remaining === 0 && !s.finishing && !s.finishFailed
 
-/** "All decks" for an empty selection, otherwise the deck paths. */
-export const deckLabel = (decks: readonly { name: string }[]): string => (decks.length ? decks.map((d) => d.name).join(', ') : 'All decks')
+/** "All decks" for an empty selection, otherwise the deck paths, each shortened to its last 3 levels when deeper. */
+export const deckLabel = (decks: readonly { name: string }[]): string => (decks.length ? decks.map((d) => shortPath(d.name)).join(', ') : 'All decks')
+
+/** The full deck paths, for a tooltip on `deckLabel`. */
+export const deckTitle = (decks: readonly { name: string }[]): string => (decks.length ? decks.map((d) => d.name).join(', ') : 'All decks')

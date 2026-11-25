@@ -1,3 +1,4 @@
+import { shortPath } from '@shared/deckTree'
 import type { Card } from '@shared/types'
 import type { LibraryFilters } from './libraryFilter'
 
@@ -35,9 +36,9 @@ export function filtersKey(f: LibraryFilters): string {
   return JSON.stringify([[...f.deckIds].sort(), f.q, f.attentionOnly, !!f.showArchived])
 }
 
-/** Flash after a move, naming the deck by its full path. */
+/** Flash after a move, naming the deck by its path (shortened to its last 3 levels when deeper). */
 export function movedMessage(count: number, deckPath: string): string {
-  return `Moved ${count} card${count === 1 ? '' : 's'} to ${deckPath}`
+  return `Moved ${count} card${count === 1 ? '' : 's'} to ${shortPath(deckPath)}`
 }
 
 /** Decks to leave out of the Move picker: the one deck every selected card is already in, if there is one. */

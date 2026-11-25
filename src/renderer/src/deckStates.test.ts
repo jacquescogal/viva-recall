@@ -28,6 +28,10 @@ describe('stateBadge', () => {
     // Waves is itself inactive, but archived through Physics.
     expect(badgeText(stateBadge(get('waves'), decks)!)).toBe('Archived · from Physics')
   })
+  it('shortens a deep ancestor path unless asked for the full one', () => {
+    expect(badgeText({ state: 'archived', from: 'A / B / C / D' })).toBe('Archived · from … / B / C / D')
+    expect(badgeText({ state: 'archived', from: 'A / B / C / D' }, true)).toBe('Archived · from A / B / C / D')
+  })
 })
 
 describe('stateControl', () => {
@@ -57,5 +61,6 @@ describe('archived import note', () => {
     expect(archivedNote([])).toBe('')
     expect(archivedNote(['Physics'])).toBe(' · Physics is archived')
     expect(archivedNote(['Physics', 'Chemistry'])).toBe(' · Physics, Chemistry are archived')
+    expect(archivedNote(['A / B / C / D'])).toBe(' · … / B / C / D is archived')
   })
 })

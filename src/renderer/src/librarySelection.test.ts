@@ -47,6 +47,7 @@ describe('library selection', () => {
   it('names the count and the deck path in the flash', () => {
     expect(movedMessage(4, 'Biology')).toBe('Moved 4 cards to Biology')
     expect(movedMessage(1, 'Biology / Cells')).toBe('Moved 1 card to Biology / Cells')
+    expect(movedMessage(2, 'A / B / C / D')).toBe('Moved 2 cards to … / B / C / D')
   })
 
   it('leaves out the deck when every selected card is already in it', () => {

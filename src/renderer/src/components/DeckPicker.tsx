@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
-import { canCreateTopLevel, deckOptions, deckTree, normaliseDeckQuery } from '@shared/deckTree'
+import { canCreateTopLevel, deckOptions, deckTree, normaliseDeckQuery, shortPath } from '@shared/deckTree'
 import type { Deck } from '@shared/types'
 import { call, on } from '../api'
 import { pickerMark } from '../deckStates'
@@ -162,7 +162,7 @@ export function DeckPicker(props: Single | Multi) {
         ? props.allLabel ?? 'All decks'
         : null
       : props.value
-        ? paths.get(props.value) ?? '…'
+        ? shortPath(paths.get(props.value) ?? '…')
         : props.topLevel
           ? TOP_LEVEL
           : props.placeholder ?? (empty && props.create ? 'Type a name to create a deck' : 'Choose a deck')
@@ -171,7 +171,7 @@ export function DeckPicker(props: Single | Multi) {
     <div className="picker" ref={root}>
       <button type="button" className={`picker-button ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open}>
         {label !== null ? (
-          <span className={props.mode === 'single' && !props.value && !props.topLevel ? 'muted' : ''}>
+          <span className={props.mode === 'single' && !props.value && !props.topLevel ? 'muted' : ''} title={props.mode === 'single' && props.value ? paths.get(props.value) : undefined}>
             {label}
             {props.mode === 'single' && props.value && byId.get(props.value) && pickerMark(byId.get(props.value)!) === 'archived' && (
               <span className="badge state">archived</span>
@@ -180,8 +180,8 @@ export function DeckPicker(props: Single | Multi) {
         ) : (
           <span className="chips">
             {selected.map((id) => (
-              <span key={id} className={`chip ${byId.get(id) && pickerMark(byId.get(id)!) ? `deck-${pickerMark(byId.get(id)!)}` : ''}`}>
-                {paths.get(id) ?? '…'}
+              <span key={id} className={`chip ${byId.get(id) && pickerMark(byId.get(id)!) ? `deck-${pickerMark(byId.get(id)!)}` : ''}`} title={paths.get(id)}>
+                {shortPath(paths.get(id) ?? '…')}
                 {byId.get(id) && pickerMark(byId.get(id)!) === 'archived' && <span className="badge state">archived</span>}
                 <span
                   role="button"

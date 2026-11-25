@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import { deckPaths } from '@shared/deckTree'
+import { deckPaths, shortPath } from '@shared/deckTree'
 import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
@@ -101,8 +101,8 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} />
-        <span className="badge" title="Deck">
-          {paths.get(c.deck_id) ?? '…'}
+        <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
+          {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
         {active && <span className="badge">checks v{active.version}</span>}
         {isMcq ? (

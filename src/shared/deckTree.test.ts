@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery, subdeckDeleteNote } from './deckTree'
+import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery, shortPath, subdeckDeleteNote } from './deckTree'
 import type { Deck } from './types'
 
 const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '', state: 'active', effective_state: 'active' })
@@ -80,8 +80,35 @@ describe('deckOptions', () => {
     expect(deckOptions(rows, 'a / b').map((o) => o.label)).toEqual(['A / B'])
   })
 
+  it('matches a deep deck by its full path but labels it by its last 3 levels', () => {
+    const deep = deckTree([deck('a', 'A'), deck('b', 'B', 'a'), deck('c', 'C', 'b'), deck('d', 'D', 'c')])
+    const found = deckOptions(deep, 'a / b / c').find((o) => o.deck.id === 'd')
+    expect(found?.label).toBe('… / B / C / D')
+    expect(found?.path).toBe('A / B / C / D')
+    expect(deckOptions(deep, 'a / b / c / d').map((o) => o.label)).toEqual(['… / B / C / D'])
+  })
+
   it('drops excluded decks', () => {
     expect(deckOptions(rows, '', new Set(['a', 'b'])).map((o) => o.label)).toEqual(['C'])
+  })
+})
+
+describe('shortPath', () => {
+  it('keeps the last 3 levels of a deeper path behind an ellipsis', () => {
+    expect(shortPath('A / B / C / D')).toBe('… / B / C / D')
+    expect(shortPath('A / B / C / D / E / F')).toBe('… / D / E / F')
+  })
+  it('leaves paths of 3 levels or fewer unchanged', () => {
+    expect(shortPath('A / B / C')).toBe('A / B / C')
+    expect(shortPath('A / B')).toBe('A / B')
+    expect(shortPath('A')).toBe('A')
+    expect(shortPath('')).toBe('')
+  })
+  it('does not split names that contain an unspaced slash', () => {
+    expect(shortPath('A/B / C / D')).toBe('A/B / C / D')
+  })
+  it('takes another level count', () => {
+    expect(shortPath('A / B / C', 2)).toBe('… / B / C')
   })
 })
 

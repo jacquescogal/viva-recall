@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { deckPaths, deckTree, descendantIds, subdeckDeleteNote } from '@shared/deckTree'
+import { deckPaths, deckTree, descendantIds, shortPath, subdeckDeleteNote } from '@shared/deckTree'
 import type { Card, Deck, DeckState, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
@@ -67,8 +67,8 @@ export function CardTable({
               )}
             </td>
             {deckNames && (
-              <td className="muted">
-                {deckNames.get(c.deck_id) ?? ''}
+              <td className="muted" title={deckNames.get(c.deck_id)}>
+                {shortPath(deckNames.get(c.deck_id) ?? '')}
                 {archivedDecks?.has(c.deck_id) && <span className="badge state archived">archived</span>}
               </td>
             )}
@@ -323,7 +323,7 @@ function ManageDecks() {
                   ownCards={ownCards}
                   otherDecks={otherDecks}
                   notTargets={subtree}
-                  badge={badge ? { text: badgeText(badge), state: badge.state } : null}
+                  badge={badge ? { text: badgeText(badge), title: badgeText(badge, true), state: badge.state } : null}
                 />
               )
             })}
@@ -363,7 +363,7 @@ function DeckRow({
   otherDecks: number
   notTargets: string[]
   /** State badge for an effectively inactive or archived deck. */
-  badge: { text: string; state: Exclude<DeckState, 'active'> } | null
+  badge: { text: string; title: string; state: Exclude<DeckState, 'active'> } | null
 }) {
   const [mode, setMode] = useState<RowMode>('view')
   const [name, setName] = useState(deck.name)
@@ -439,7 +439,11 @@ function DeckRow({
           ) : (
             <b title={path}>{deck.name}</b>
           )}
-          {badge && <span className={`badge state ${badge.state}`}>{badge.text}</span>}
+          {badge && (
+            <span className={`badge state ${badge.state}`} title={badge.title}>
+              {badge.text}
+            </span>
+          )}
         </div>
         <ErrorNotice error={setState.error} />
         <ErrorNotice error={rename.error} />
@@ -453,7 +457,9 @@ function DeckRow({
               if (subName.trim()) addSubdeck.run()
             }}
           >
-            <span className="small">New subdeck in “{path}”:</span>
+            <span className="small" title={path}>
+              New subdeck in “{shortPath(path)}”:
+            </span>
             <input className="grow" value={subName} onChange={(e) => setSubName(e.target.value)} autoFocus placeholder="Subdeck name" aria-label={`New subdeck name in ${path}`} />
             <button className="btn small primary" type="submit" disabled={addSubdeck.busy || !subName.trim()}>
               Create
@@ -474,7 +480,9 @@ function DeckRow({
               if (target !== deck.parent_id) move.run()
             }}
           >
-            <span className="small">Move “{path}” to</span>
+            <span className="small" title={path}>
+              Move “{shortPath(path)}” to
+            </span>
             <DeckPicker mode="single" topLevel value={target} onChange={setTarget} exclude={notTargets} />
             <button className="btn small primary" type="submit" disabled={move.busy || target === deck.parent_id}>
               Move
@@ -488,19 +496,19 @@ function DeckRow({
 
         {mode === 'delete' &&
           (cards === 0 && subdecks === 0 ? (
-            <ConfirmPanel message={`Delete the empty deck “${path}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={cancel} />
+            <ConfirmPanel message={`Delete the empty deck “${shortPath(path)}”?`} busy={del.busy} onConfirm={() => del.run()} onCancel={cancel} />
           ) : (
             <ConfirmPanel
               message={
                 <>
                   {ownCards > 0 ? (
                     <>
-                      “{path}” has {ownCards} card{ownCards > 1 ? 's' : ''}. What should happen to {ownCards > 1 ? 'them' : 'it'}?
+                      “{shortPath(path)}” has {ownCards} card{ownCards > 1 ? 's' : ''}. What should happen to {ownCards > 1 ? 'them' : 'it'}?
                     </>
                   ) : (
-                    <>“{path}” has no cards of its own.</>
+                    <>“{shortPath(path)}” has no cards of its own.</>
                   )}
-                  {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath, archivedSubdecks)}</>}
+                  {subdecks > 0 && <> {subdeckDeleteNote(subdecks, parentPath && shortPath(parentPath), archivedSubdecks)}</>}
                 </>
               }
               confirmLabel={
