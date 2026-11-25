@@ -673,21 +673,28 @@
         "Given a card in Biology > Cells, when it is exported, then its deck column reads 'Biology::Cells'",
         "Given a database with a flat deck 'Biology::Cells' holding 5 cards, when migration 9 runs, then 'Cells' exists under 'Biology' holding those 5 cards with their history unchanged"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-003",
       "change": "t005-anki-nested-decks",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-005",
       "branch": "foreman/T-005",
-      "head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
-      "base_synced_at": "5e2c4c51e286ad2ce6973acbff7f4d9599fd74ed",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "4354a4499ed4d249be6197440bed90630d3e1b7c",
+      "base_synced_at": "2a0b62f22a4c5837658b3b09d5bc80f66be04f48",
+      "merge_commit": "1563b0c1fe4bff86997c42af04f33bd97849f459",
+      "approved": true,
+      "approved_head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-005-r1.md",
+          "verdict": "APPROVED",
+          "head": "a2a1aa1c174a1cfd8ef13dbd33a81b7a1ce7fdce",
+          "at": "2026-11-25T01:56Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -734,6 +741,26 @@
           "at": "2026-11-25T01:54Z",
           "from": "reverifying",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-25T01:56Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
