@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Card, CardStatus } from '@shared/types'
+import type { Card, CardStatus, QuestionReworkContext } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
@@ -8,6 +8,7 @@ import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../compo
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { CardTable } from './Library'
+import { QuestionReworkChat } from './Repair'
 
 const GROUPS: { title: string; statuses: CardStatus[] }[] = [
   { title: 'Needs attention', statuses: ['needs_attention'] },
@@ -25,6 +26,10 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [mode, setMode] = useState<'free' | 'mcq'>('free')
   const [mcq, setMcq] = useState(() => newDraft(mcqRows))
   const [ended, setEnded] = useState(false)
+  // Generate is filling the multiple-choice rows: the question, card type and Submit are locked.
+  const [generating, setGenerating] = useState(false)
+  // The question rework chat for an unclear-question decline, on the unsaved draft.
+  const [rework, setRework] = useState<QuestionReworkContext | null>(null)
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -36,12 +41,13 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   }, [decks, deckId])
 
   const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
-  const canSubmit = !!deckId && (mode === 'mcq' ? mcqErrors.length === 0 : !!question.trim() && !!answer.trim())
+  const canSubmit = !generating && !!deckId && (mode === 'mcq' ? mcqErrors.length === 0 : !!question.trim() && !!answer.trim())
 
   const submit = useAction(async () => {
     if (mode === 'mcq') {
       await call('cards:createMcq', deckId!, question, toInputs(mcq))
       setMcq(newDraft(mcqRows))
+      setRework(null)
     } else {
       await call('cards:create', deckId!, question, answer)
       setAnswer('')
@@ -92,8 +98,11 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     else formRef.current?.requestSubmit()
   }
 
+  const reworking = mode === 'mcq' && !ended && rework !== null
+
   return (
-    <div>
+    <div className={reworking ? 'with-pane' : undefined}>
+    <div className="pane-main">
       <h1>Write cards</h1>
       {!ended && (
         <Panel>
@@ -112,15 +121,15 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
               </div>
               <div className="mode-switch" role="radiogroup" aria-label="Card type">
                 <label className="inline">
-                  <input type="radio" name="card-mode" checked={mode === 'free'} onChange={() => setMode('free')} /> Free text
+                  <input type="radio" name="card-mode" checked={mode === 'free'} disabled={generating} onChange={() => setMode('free')} /> Free text
                 </label>
                 <label className="inline">
-                  <input type="radio" name="card-mode" checked={mode === 'mcq'} onChange={() => setMode('mcq')} /> Multiple choice
+                  <input type="radio" name="card-mode" checked={mode === 'mcq'} disabled={generating} onChange={() => setMode('mcq')} /> Multiple choice
                 </label>
               </div>
               <label>
                 Question
-                <textarea ref={qRef} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onQuestionKey} placeholder="Ask one thing, in words that make sense weeks from now." />
+                <textarea ref={qRef} value={question} disabled={generating} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onQuestionKey} placeholder="Ask one thing, in words that make sense weeks from now." />
               </label>
               {mode === 'free' ? (
                 <label>
@@ -135,6 +144,9 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   onChange={setMcq}
                   valid={canSubmit}
                   onSubmit={() => formRef.current?.requestSubmit()}
+                  onBusyChange={setGenerating}
+                  onFixQuestion={setRework}
+                  fixing={reworking}
                 />
               )}
               <ErrorNotice error={submit.error} />
@@ -193,6 +205,20 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
           </Panel>
         )
       })}
+    </div>
+      {reworking && (
+        <aside className="repair-pane">
+          <QuestionReworkChat
+            context={rework}
+            onAccept={(q) => {
+              setQuestion(q)
+              setRework(null)
+              qRef.current?.focus()
+            }}
+            onClose={() => setRework(null)}
+          />
+        </aside>
+      )}
     </div>
   )
 }

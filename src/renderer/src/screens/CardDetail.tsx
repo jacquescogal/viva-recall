@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
-import type { CardStatus, CheckSetRow, RegressionResult } from '@shared/types'
+import type { CardStatus, CheckSetRow, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
-import { RepairChat } from './Repair'
+import { QuestionReworkChat, RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
@@ -43,6 +43,8 @@ export function CardDetail({
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
   const [repairing, setRepairing] = useState(false)
+  // Multiple-choice cards: the question rework chat for an unclear-question decline, and where its answer goes.
+  const [rework, setRework] = useState<{ context: QuestionReworkContext; apply: (question: string) => void } | null>(null)
   // At most one of the move, duplicate and delete panels is open.
   const [panel, setPanel] = useState<'none' | 'move' | 'duplicate' | 'delete'>('none')
   const [dupTarget, setDupTarget] = useState<string | null>(null)
@@ -55,6 +57,7 @@ export function CardDetail({
   useEffect(() => {
     setPanel('none')
     setRepairing(false)
+    setRework(null)
   }, [id])
 
   const toggleManual = useAction(async (on: boolean) => {
@@ -91,9 +94,10 @@ export function CardDetail({
   const isMcq = c.kind === 'mcq'
   const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
   const shown = tabs.includes(tab) ? tab : tabs[0]
+  const reworking = isMcq && shown === 'options' && rework !== null
 
   return (
-    <div className={repairing ? 'with-pane' : undefined}>
+    <div className={repairing || reworking ? 'with-pane' : undefined}>
     <div className="pane-main">
       <button className="btn small" onClick={() => nav(back ?? { name: 'library' })}>
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
@@ -189,7 +193,18 @@ export function CardDetail({
         ))}
       </div>
 
-      {shown === 'options' && <McqEditCard key={c.updated_at} card={c} onSaved={card.reload} />}
+      {shown === 'options' && (
+        <McqEditCard
+          key={c.updated_at}
+          card={c}
+          onSaved={() => {
+            setRework(null)
+            card.reload()
+          }}
+          onFixQuestion={(context, apply) => setRework({ context, apply })}
+          fixing={reworking}
+        />
+      )}
       {shown === 'checks' &&
         (active ? (
           <CheckEditor
@@ -220,6 +235,18 @@ export function CardDetail({
             currentChecks={active?.json}
             onApplied={(label, status) => nav({ name: 'library', flash: appliedMessage(label, status) })}
             onClose={() => setRepairing(false)}
+          />
+        </aside>
+      )}
+      {reworking && (
+        <aside className="repair-pane">
+          <QuestionReworkChat
+            context={rework.context}
+            onAccept={(q) => {
+              rework.apply(q)
+              setRework(null)
+            }}
+            onClose={() => setRework(null)}
           />
         </aside>
       )}
@@ -671,9 +698,22 @@ function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'c
 
 // ---------------- multiple-choice options ----------------
 
-function McqEditCard({ card, onSaved }: { card: NonNullable<Returns<'cards:get'>>; onSaved: () => void }) {
+function McqEditCard({
+  card,
+  onSaved,
+  onFixQuestion,
+  fixing
+}: {
+  card: NonNullable<Returns<'cards:get'>>
+  onSaved: () => void
+  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft. */
+  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void) => void
+  fixing: boolean
+}) {
   const [q, setQ] = useState(card.question)
   const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
+  // Generate is filling rows: the question and Save are locked so a late result can't land on a saved card.
+  const [generating, setGenerating] = useState(false)
   const errors = draftErrors(q, draft)
   const changed = draftChanged(q, draft, card.question, card.mcq)
   const save = useAction(async () => {
@@ -685,12 +725,20 @@ function McqEditCard({ card, onSaved }: { card: NonNullable<Returns<'cards:get'>
       <div className="col">
         <label>
           Question
-          <textarea value={q} onChange={(e) => setQ(e.target.value)} />
+          <textarea value={q} disabled={generating} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <McqOptionsEditor question={q} draft={draft} onChange={setDraft} valid={errors.length === 0} />
+        <McqOptionsEditor
+          question={q}
+          draft={draft}
+          onChange={setDraft}
+          valid={errors.length === 0}
+          onBusyChange={setGenerating}
+          onFixQuestion={(context) => onFixQuestion(context, setQ)}
+          fixing={fixing}
+        />
         <ErrorNotice error={save.error} />
         <div className="row">
-          <button className="btn primary" disabled={!changed || errors.length > 0 || save.busy} onClick={() => save.run()}>
+          <button className="btn primary" disabled={!changed || errors.length > 0 || save.busy || generating} onClick={() => save.run()}>
             Save
           </button>
           {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}

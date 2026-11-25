@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { MCQ_UNCLEAR_CODE, mcqUnclearMessage, mcqUnclearReason } from '@shared/mcq'
 import type { ChatMessage } from '@shared/types'
 import type { AppContext } from '../context'
-import { buildHandlers } from '../ipc'
+import { buildHandlers, toIpcError } from '../ipc'
 import type { ChatOptions, LlmClient } from '../llm/llm'
 import { MCQ_OPTIONS_SYSTEM } from '../prompts/mcqOptions'
 import { memoryRepo } from '../testing/helpers'
@@ -148,3 +149,29 @@ describe('mcq:generateOptions handler', () => {
     expect(repo.listCards(deck.id)).toHaveLength(0)
   })
 })
+
+describe('unclear-question error code', () => {
+  it('reaches the renderer with a stable code and a recoverable reason', async () => {
+    const llm = scripted([JSON.stringify({ unclear: 'It is not clear what "it" refers to.' })])
+    const handlers = buildHandlers({ repo: memoryRepo(), llm: () => llm } as unknown as AppContext, () => undefined)
+    const err = toIpcError(await handlers['mcq:generateOptions']({ question: 'What is it?', wrong: [], slots: 3 }).catch((e) => e))
+    expect(err).toEqual({
+      __ipcError: true,
+      code: MCQ_UNCLEAR_CODE,
+      message: 'This question is too unclear to suggest options: It is not clear what "it" refers to.'
+    })
+    expect(mcqUnclearReason(err)).toBe('It is not clear what "it" refers to.')
+  })
+
+  it('is absent on other generation failures', async () => {
+    const blank = toIpcError(await generateMcqOptions(scripted([]), { question: ' ', wrong: [], slots: 2 }).catch((e) => e))
+    const invalid = toIpcError(await generateMcqOptions(scripted(['{}', '{}']), planets).catch((e) => e))
+    for (const e of [blank, invalid]) {
+      expect(e.code).toBeUndefined()
+      expect(mcqUnclearReason(e)).toBeNull()
+    }
+    expect(mcqUnclearReason(new Error(mcqUnclearMessage('x')))).toBeNull()
+    expect(mcqUnclearReason({ code: MCQ_UNCLEAR_CODE, message: mcqUnclearMessage('Which war?') })).toBe('Which war?')
+  })
+})
+

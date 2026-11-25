@@ -29,6 +29,16 @@ const mcqGenerateRequest = z.object({
   slots: z.number().int().min(1).max(4)
 })
 
+/** The unsaved draft and the generator's reason, for the question rework chat. */
+const questionReworkContext = z.object({
+  question: optionText.refine((q) => q.trim().length > 0, 'question is blank'),
+  answer: optionText.nullable(),
+  wrong: z.array(optionText).max(4),
+  reason: z.string().min(1).max(4000)
+})
+/** The chat so far, held by the renderer (the main process stores nothing). */
+const chatTranscript = z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(20000) })).max(40)
+
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
   baseUrl: z.string(),
@@ -145,7 +155,9 @@ export const CHANNELS = {
 
   'repair:open': z.tuple([id]),
   'repair:send': z.tuple([id, z.string().min(1)]),
-  'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()])
+  'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()]),
+  // One turn of the question rework chat for an unsaved MCQ draft; returns QuestionReworkTurn, stores nothing.
+  'repair:reworkQuestion': z.tuple([questionReworkContext, chatTranscript])
 } as const
 
 export type Channel = keyof typeof CHANNELS
@@ -160,4 +172,6 @@ export const EVENTS = {
 export interface IpcError {
   __ipcError: true
   message: string
+  /** Stable machine-readable code for errors the renderer handles specially (e.g. MCQ_UNCLEAR_CODE). */
+  code?: string
 }
