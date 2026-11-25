@@ -5,22 +5,7 @@
     "T": 29,
     "S": 5
   },
-  "sprint": {
-    "id": "S-005",
-    "status": "running",
-    "goal": "Short deck paths, deck navigation panel with in-pane management, MCQ option generation, theme toggle",
-    "tasks": [
-      "T-021",
-      "T-022",
-      "T-026",
-      "T-028",
-      "T-027",
-      "T-024"
-    ],
-    "created": "2026-11-25T12:09Z",
-    "approved": "2026-11-25T12:09Z",
-    "started": "2026-11-25T12:09Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -128,6 +113,36 @@
         "done": [
           "T-019",
           "T-020"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-005",
+      "status": "done",
+      "goal": "Short deck paths, deck navigation panel with in-pane management, MCQ option generation, theme toggle",
+      "tasks": [
+        "T-021",
+        "T-022",
+        "T-026",
+        "T-028",
+        "T-027",
+        "T-024"
+      ],
+      "created": "2026-11-25T12:09Z",
+      "approved": "2026-11-25T12:09Z",
+      "started": "2026-11-25T12:09Z",
+      "closed": "2026-11-25T15:52Z",
+      "summary": {
+        "done": [
+          "T-021",
+          "T-022",
+          "T-026",
+          "T-028",
+          "T-027",
+          "T-024"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -3121,7 +3136,7 @@
       "id": "T-023",
       "requirement": "R-010",
       "title": "Deck content pane: breadcrumb and Subdecks / In this deck / In subdecks sections",
-      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module. [From T-022 review: when the current deck has no cards, show an empty-deck state instead of 'No cards match' + Clear filters (which also resets the deck); consider a narrow-window rule for the .library grid.]",
+      "description": "In the content pane for a selected deck, show a breadcrumb of the deck path truncated to 3 levels (visible ancestors clickable to navigate up; full path in tooltip). Then three sections: Subdecks (direct children with card/due counts, click to navigate), In this deck (CardTable of cards whose deck_id is the deck), and In subdecks (CardTable of descendant-deck cards, Deck column shows the path relative to the current deck). Each section shows its count and an empty state. Search, attention filter and Show archived apply to both card sections; selection, bulk move and export span the shown cards. Pure section/breadcrumb logic in a tested module. [From T-022 review: when the current deck has no cards, show an empty-deck state instead of 'No cards match' + Clear filters (which also resets the deck); consider a narrow-window rule for the .library grid.] [From T-024 review: render the sections as a sibling of DeckHeader (components/DeckPane.tsx) in library-pane, not inside it; replace paneTitle with the clickable breadcrumb; deckFacts already provides counts/paths. Also: an import panel left open across a deck change keeps its original preselected deck \u2014 re-sync it to the current deck before a file is picked.]",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -3197,21 +3212,28 @@
         "Given B (with subdecks) is selected, when deleted with Move, then its subdecks move up into A and A becomes selected",
         "Given B is selected, when the user imports a file, then the import preview defaults to deck B; and the Library no longer offers a Manage decks button"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-005",
       "change": "t024-manage-deck-in-pane",
       "followup_changes": [],
       "worktree": "/home/user/viva-recall/.foreman/worktrees/T-024",
       "branch": "foreman/T-024",
-      "head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
-      "base_synced_at": "72e2b3c7230c2aa4803bfb80bf457bde4959d3dd",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "61e73f2161d9ae4ef7e0907403d069e7c8d59d45",
+      "base_synced_at": "5a43921cb23d72abdfd7e4cc3d55439139bd0139",
+      "merge_commit": "312995113c501de4ab456a65fc8acaf5bf119575",
+      "approved": true,
+      "approved_head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-024-r1.md",
+          "verdict": "APPROVED",
+          "head": "ebe1b26943572ba2bb53c37857ae50aead0f9179",
+          "at": "2026-11-25T15:52Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -3264,6 +3286,22 @@
           "from": "syncing_base",
           "to": "in_review",
           "note": "base merge board/review files only; verified code unchanged since e31c66c PASS"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "syncing_base",
+          "to": "merging",
+          "note": "base merge board-only; code unchanged since review"
+        },
+        {
+          "at": "2026-11-25T15:52Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
