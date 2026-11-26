@@ -162,38 +162,7 @@ During a study session the Study screen SHALL show a thin progress bar under the
 
 #### Scenario: Themes
 - **WHEN** the app uses the light or the dark theme
-- **THEN** the bar track, fill and popup use theme colour tokens and are legible
-
-### Requirement: Study progress popup
-Hovering the progress bar or focusing it with the keyboard SHALL show a styled popup reading "Card <current> of <total> · <left> left", where `<left>` is the number of cards not yet finished (the session total minus the cards finished), so it includes the current card until its outcome is recorded. The popup SHALL hide when the pointer leaves, when focus moves away, or when Escape is pressed.
-
-#### Scenario: Hover or focus shows the numbers
-- **WHEN** the user hovers or keyboard-focuses the bar on card 3 of a 12-card session with 2 cards finished
-- **THEN** a popup reads "Card 3 of 12 · 10 left"
-- **AND** it disappears when the pointer leaves or the bar loses focus
-
-#### Scenario: Last card finished
-- **WHEN** the last card of a 12-card session has its outcome recorded
-- **THEN** the popup reads "Card 12 of 12 · 0 left"
-
-#### Scenario: Escape hides the popup
-- **WHEN** the popup is showing and the user presses Escape
-- **THEN** the popup hides
-
-### Requirement: Accessible study progress
-The progress bar SHALL expose role `progressbar` with a minimum of 0, a maximum of the session total, a current value of the cards finished, and a value text equal to the popup text. Focusing the bar SHALL NOT change the study keyboard flow: with the bar focused, the keys that act on the current card (choosing a multiple-choice option, submitting, rating) SHALL work as they do with focus in the card. The bar SHALL NOT take focus on its own.
-
-#### Scenario: Screen reader
-- **WHEN** a screen reader reaches the bar on card 3 of 12 with 2 finished
-- **THEN** it exposes role progressbar with min 0, max 12, now 2 and value text "Card 3 of 12 · 10 left"
-
-#### Scenario: Focus stays with the card
-- **WHEN** a new card is shown or a result appears
-- **THEN** focus goes to the answer box, option list or action row as before, not to the bar
-
-#### Scenario: Keys work with the bar focused
-- **WHEN** a multiple-choice card is shown, the user moves focus to the bar and presses 1, then Enter
-- **THEN** option 1 is chosen and the answer is submitted
+- **THEN** the bar track, fill and the text beside the bar use theme colour tokens and are legible
 
 ### Requirement: Retry missed cards in the session
 When a card's outcome in a study session is rating 1 (Again), whether from an auto "wrong" verdict, a manual or self rating, or an appeal resolved to Again, the session SHALL show that card again about 3 cards later: after three more cards, or at the end of the session if fewer remain. The retry SHALL be a normal review, marked, logged and scheduled through the usual rating rules. Study-ahead sessions SHALL retry the same way.
@@ -231,11 +200,11 @@ When a card's outcome in a study session is rating 1 (Again), whether from an au
 - **THEN** it comes back about 3 cards later in the same way
 
 ### Requirement: Retries grow the session total
-Each time a card is put back into the session, the session total SHALL grow by one. The progress bar's maximum, its popup and its value text SHALL use the grown total, and the cards finished SHALL count every finished entry, so the fill MAY step back slightly when a card is put back.
+Each time a card is put back into the session, the session total SHALL grow by one. The progress bar's maximum, the text beside it and its value text SHALL use the grown total, and the cards finished SHALL count every finished entry, so the fill MAY step back slightly when a card is put back.
 
 #### Scenario: Total after a retry
 - **WHEN** card 1 of a 5-card session is marked wrong and the user moves on
-- **THEN** the progress bar's maximum is 6 and the popup reads "Card 2 of 6 · 5 left"
+- **THEN** the progress bar's maximum is 6 and the text beside it reads "Question 2 of 6"
 
 ### Requirement: Retry badge
 A card shown again because it was missed earlier in the session SHALL carry a small "Retry" badge on its card. A card shown for the first time SHALL NOT.
@@ -243,3 +212,33 @@ A card shown again because it was missed earlier in the session SHALL carry a sm
 #### Scenario: Badge on the retry
 - **WHEN** a missed card comes back in the session
 - **THEN** its card shows a "Retry" badge, and first-time cards show none
+
+### Requirement: Study progress text
+The Study progress bar SHALL have the always-visible text "Question <current> of <total>" on its right, where `<current>` is the position of the card shown in the session queue and `<total>` is the session total. Hovering or focusing near the bar SHALL NOT show a popup.
+
+#### Scenario: Text beside the bar
+- **WHEN** a 12-card session is on card 3 with 2 cards finished
+- **THEN** "Question 3 of 12" is shown to the right of the 2/12-filled bar
+
+#### Scenario: No popup on hover
+- **WHEN** the user hovers the bar
+- **THEN** no popup or tooltip appears
+
+### Requirement: Accessible study progress tracker
+The Study progress bar SHALL expose role `progressbar` with a minimum of 0, a maximum of the session total, a current value of the cards finished, and a value text equal to the visible text "Question <current> of <total>". The bar SHALL NOT be focusable and SHALL NOT take focus, so number keys, Enter and rating keys act on the current card as before.
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reaches the bar on card 3 of 12 with 2 finished
+- **THEN** it exposes role progressbar with min 0, max 12, now 2 and value text "Question 3 of 12"
+
+#### Scenario: Focus stays with the card
+- **WHEN** a new card is shown or a result appears
+- **THEN** focus goes to the answer box, option list or action row as before, not to the bar
+
+#### Scenario: Bar is not a tab stop
+- **WHEN** a multiple-choice card is shown with focus on the option list and the user presses Shift+Tab
+- **THEN** focus does not land on the progress bar
+
+#### Scenario: Keyboard flow unchanged
+- **WHEN** a multiple-choice card is shown and the user presses 1, then Enter
+- **THEN** option 1 is chosen and the answer is submitted, and the result's rating and Next keys work as before

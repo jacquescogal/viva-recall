@@ -193,9 +193,7 @@ export function StudyScreen({
   // Multiple choice, before submitting: number keys choose an option and Enter submits the choice.
   // Once the result shows, the action row takes over and number keys rate again.
   useKey(!!choices && !result && !appealId, (e) => {
-    // The progress bar counts as in-card: it is the Shift+Tab stop just before the options.
-    const active = document.activeElement
-    const inCard = nothingFocused() || !!cardPanelRef.current?.contains(active) || !!active?.closest('.session-progress')
+    const inCard = nothingFocused() || !!cardPanelRef.current?.contains(document.activeElement)
     if (!inCard) return
     const k = choiceKey(e, choices!.length)
     if (k !== null) {

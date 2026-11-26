@@ -2,7 +2,7 @@
   "version": 1,
   "counters": {
     "R": 21,
-    "T": 54,
+    "T": 55,
     "S": 14
   },
   "sprint": {
@@ -611,7 +611,8 @@
         "T-051",
         "T-052",
         "T-053",
-        "T-054"
+        "T-054",
+        "T-055"
       ],
       "created": "2026-11-26T15:45Z"
     }
@@ -6692,7 +6693,7 @@
       "branch": "foreman/T-048",
       "head": "0deb7ecde272484c1d351b6864b1abaf88f5b18d",
       "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
-      "merge_commit": "pending",
+      "merge_commit": "83b9155f7379f7c4ab95396b86e32bb010dcd543",
       "approved": true,
       "approved_head": "0deb7ecde272484c1d351b6864b1abaf88f5b18d",
       "verify_iterations": 1,
@@ -6793,7 +6794,7 @@
         "Given a disabled option, then it is visibly disabled and can't be selected",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "resolving",
       "sprint": "S-014",
       "change": "t049-segmented-radios",
       "followup_changes": [],
@@ -6806,7 +6807,7 @@
       "approved_head": null,
       "verify_iterations": 1,
       "review_rounds": 0,
-      "resolve_attempts": 0,
+      "resolve_attempts": 1,
       "reviews": [],
       "blocked_reason": null,
       "history": [
@@ -6834,6 +6835,21 @@
           "at": "2026-11-26T15:56Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:59Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:59Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:59Z",
+          "from": "syncing_base",
+          "to": "resolving"
         }
       ]
     },
@@ -6866,21 +6882,28 @@
         "Given the Study keyboard flow, then number keys, Enter and rating keys work as before",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-014",
       "change": "t050-shared-progress-tracker",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-050",
       "branch": "foreman/T-050",
-      "head": "586c1913ae2f2233e78222ff1e21c3f6100ca512",
-      "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "cf27f65152449107f8dfde18fa9eaf7c7422e8ec",
+      "base_synced_at": "83b9155f7379f7c4ab95396b86e32bb010dcd543",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "cf27f65152449107f8dfde18fa9eaf7c7422e8ec",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-050-r1.md",
+          "verdict": "APPROVED",
+          "head": "cf27f65152449107f8dfde18fa9eaf7c7422e8ec",
+          "at": "2026-11-26T16:00Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6907,6 +6930,37 @@
           "at": "2026-11-26T15:53Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T15:59Z",
+          "from": "reverifying",
+          "to": "in_review",
+          "note": "reverify by orchestrator on merged head cf27f65 (with T-048): 801 tests, typecheck, lint 0 errors, npm run e2e pass"
+        },
+        {
+          "at": "2026-11-26T16:00Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T16:00Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -6933,14 +6987,14 @@
         "Given a later search succeeds, then the failure line is replaced by results or 'No matches'",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-014",
-      "change": null,
+      "change": "t051-card-search-edges",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-051",
+      "branch": "foreman/T-051",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "83b9155f7379f7c4ab95396b86e32bb010dcd543",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -6959,6 +7013,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -7145,6 +7204,62 @@
       "history": [
         {
           "at": "2026-11-26T15:53Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-055",
+      "requirement": "R-021",
+      "title": "Show cards as 'Fixing\u2026' while a repair is processed, with expiry",
+      "description": "Human report: after choosing a fix option in the card repair assistant (Repair.tsx \u2192 repair:apply \u2192 CardDetail onApplied navigates back to the Library with a flash), the card still looks like it needs attention, because the background work (generation queue for correct_answer/rewrite_question/regenerate; queue.assess for keep_answer/edit_checks) hasn't updated its status yet. Human request: while a card is being processed it should be tagged 'Fixing\u2026' (or 'Regenerating\u2026' for a regenerate) instead of 'needs attention' in every view (Library deck lists and card rows, card detail, DeckNav/attention counts, the 'needs attention' banner and 'Needs attention only' filter \u2014 a fixing card is not counted as needing attention), with an expiry in case the process fails. Design: record a processing marker on the card when a repair is applied (e.g. a 'fixing' status or a fixing_since timestamp + kind, set in the same transaction as the apply), cleared when the queue/assess finishes (\u2192 ready or needs_attention with the new reason). If not cleared within a timeout (e.g. 5 minutes, or on app start for markers older than the timeout), the card returns to needs_attention with the reason 'Fix didn't finish' so it can be retried. Live-update the views via the existing cardsChanged event. Check the existing 'queued'/'generating' statuses and reuse them if they already fit; make sure cards queued for generation by import/From-notes also don't show as needing attention while queued. Keep the repair flow navigating back to the deck (that's fine) but the flash message and the card should agree. Tests: service tests for marker set/clear/expiry (fake clock) and startup sweep; component tests for the tag and that attention counts/filters exclude fixing cards; e2e if the stub generator can complete a fix deterministically (otherwise component tests suffice).",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-repair",
+        "library"
+      ],
+      "paths": [
+        "src/main/services/repair.ts",
+        "src/main/services/generation.ts",
+        "src/main/services/cards.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/migrations.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/components/",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given the user applies a repair option, then the card shows 'Fixing\u2026' (or 'Regenerating\u2026') in the deck list and card detail until processing finishes",
+        "Given a card is fixing, then it is not counted in the needs-attention banner/count and not shown by 'Needs attention only'",
+        "Given processing finishes, then the tag clears and the card shows ready or needs attention with the new reason, without a manual refresh",
+        "Given processing fails or the app closes mid-fix, then after the timeout (or on next start) the card returns to needs attention with 'Fix didn't finish'",
+        "Given cards queued for check generation after import or From notes, then they don't show as needing attention while queued",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:59Z",
           "to": "backlog"
         }
       ]

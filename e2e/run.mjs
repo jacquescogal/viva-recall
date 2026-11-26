@@ -52,12 +52,12 @@ const EXPECTED_SHOTS = [
   'study-lobby',
   'study-history',
   'study-card',
-  'study-progress-popup',
   'study-correct',
   'study-wrong',
   'study-mcq',
   'study-retry',
-  'study-summary'
+  'study-summary',
+  'exam-question'
 ]
 const THEMES = ['light', 'dark']
 
@@ -319,6 +319,34 @@ async function answerFree(page, text) {
 }
 const next = (page) => page.getByRole('button', { name: /^Next/ }).click()
 
+/**
+ * A 3-question exam: answer the first question, then check and shoot the shared tracker on question 2
+ * (1/3 filled, "Question 2 of 3"). Questions are random, so returns how many free-text answers the marker saw.
+ */
+async function examChecks(page, theme) {
+  await nav(page, 'Exam')
+  await page.locator('label', { hasText: 'Questions' }).locator('input').fill('3')
+  await page.getByRole('button', { name: /^Start exam/ }).click()
+  const bar = page.getByRole('progressbar', { name: 'Exam progress' })
+  await bar.waitFor()
+  let marked = 0
+  if (await page.locator('.mcq-choices').count()) {
+    await page.locator('.mcq-choice').first().click()
+  } else {
+    await page.locator('.panel textarea').fill('The nucleus.')
+    marked = 1
+  }
+  await page.getByRole('button', { name: /^Submit/ }).click()
+  await page.locator('.session-progress-text', { hasText: 'Question 2 of 3' }).waitFor()
+  const now = await bar.getAttribute('aria-valuenow')
+  const text = await bar.getAttribute('aria-valuetext')
+  check(now === '1' && text === 'Question 2 of 3', `${theme}: exam tracker is 1/3 filled with "Question 2 of 3" (now ${now}, "${text}")`)
+  const track = await box(page.locator('.session-progress-track'))
+  check(!!track && track.width > 0 && track.height > 0, `${theme}: exam progress track visible (${track && `${track.width}x${track.height}`})`)
+  await shot(page, theme, 'exam-question')
+  return marked
+}
+
 async function run(theme) {
   console.log(`\n${theme}`)
   const { app, page, userData } = await launch()
@@ -384,11 +412,9 @@ async function run(theme) {
     await page.waitForSelector('.session-progress')
     const track = await box(page.locator('.session-progress-track'))
     check(!!track && track.width > 0 && track.height > 0, `${theme}: progress track visible on the first card (${track && `${track.width}x${track.height}`})`)
+    const studyText = await page.locator('.session-progress-text').textContent()
+    check(/^Question 1 of \d+$/.test(studyText), `${theme}: study tracker reads "Question 1 of n" beside the bar ("${studyText}")`)
     await shot(page, theme, 'study-card')
-    await page.locator('.session-progress').hover()
-    await page.waitForSelector('.session-progress-tip')
-    await shot(page, theme, 'study-progress-popup')
-    await page.mouse.move(5, HEIGHT - 5)
 
     // 1: free text, correct.
     await answerFree(page, "It makes ATP, the cell's energy currency.")
@@ -415,6 +441,8 @@ async function run(theme) {
     await page.waitForSelector('text=Session complete')
     await shot(page, theme, 'study-summary')
 
+    const examMarked = await examChecks(page, theme)
+
     // A link the app would open in the browser: in e2e it must be recorded, never opened.
     await page.evaluate(() => window.open('https://example.invalid/e2e-external-link'))
     const readProbe = () =>
@@ -436,7 +464,7 @@ async function run(theme) {
       `${theme}: external link recorded, not opened (${external.map((b) => b.url).join(', ') || 'none recorded'})`
     )
     check(outbound.length === 0, `${theme}: no outbound requests${outbound.length ? `: ${outbound.map((b) => `${b.via} ${b.url}`).join(', ')}` : ''}`)
-    check(probe?.markerCalls === 3, `${theme}: stub marker marked the 3 free-text answers (${probe?.markerCalls})`)
+    check(probe?.markerCalls === 3 + examMarked, `${theme}: stub marker marked the ${3 + examMarked} free-text answers (${probe?.markerCalls})`)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })

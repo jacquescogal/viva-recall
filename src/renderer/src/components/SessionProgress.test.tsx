@@ -6,67 +6,40 @@ import { progressText, SessionProgress } from './SessionProgress'
 const fill = (bar: HTMLElement) => (bar.querySelector('.session-progress-fill') as HTMLElement).style.width
 
 describe('progressText', () => {
-  it('counts unfinished cards as left, including the current one until it is finished', () => {
-    expect(progressText(3, 2, 12)).toBe('Card 3 of 12 · 10 left')
-    expect(progressText(3, 3, 12)).toBe('Card 3 of 12 · 9 left')
-    expect(progressText(1, 0, 12)).toBe('Card 1 of 12 · 12 left')
-    expect(progressText(12, 11, 12)).toBe('Card 12 of 12 · 1 left')
-    expect(progressText(12, 12, 12)).toBe('Card 12 of 12 · 0 left')
-    expect(progressText(1, 1, 1)).toBe('Card 1 of 1 · 0 left')
+  it('reads "Question i of n"', () => {
+    expect(progressText(3, 12)).toBe('Question 3 of 12')
+    expect(progressText(1, 1)).toBe('Question 1 of 1')
   })
 })
 
 describe('SessionProgress', () => {
-  it('fills by cards finished and exposes progressbar values matching the popup', () => {
+  it('fills by done and shows "Question i of n" to the right of the bar', () => {
     render(<SessionProgress done={2} current={3} total={12} />)
-    const bar = screen.getByRole('progressbar')
+    const bar = screen.getByRole('progressbar', { name: 'Session progress' })
     expect(fill(bar)).toBe(`${(2 / 12) * 100}%`)
+    const text = screen.getByText('Question 3 of 12')
+    // The text is the bar's next sibling, outside the progressbar.
+    expect(bar.contains(text)).toBe(false)
+    expect(bar.nextElementSibling).toBe(text)
+  })
+
+  it('exposes progressbar values with value text matching the visible text', () => {
+    render(<SessionProgress done={2} current={3} total={12} label="Exam progress" />)
+    const bar = screen.getByRole('progressbar', { name: 'Exam progress' })
     expect(bar.getAttribute('aria-valuemin')).toBe('0')
     expect(bar.getAttribute('aria-valuemax')).toBe('12')
     expect(bar.getAttribute('aria-valuenow')).toBe('2')
-    expect(bar.getAttribute('aria-valuetext')).toBe('Card 3 of 12 · 10 left')
+    expect(bar.getAttribute('aria-valuetext')).toBe('Question 3 of 12')
   })
 
-  it('is empty on the first card and full once the last is done', () => {
+  it('is empty with nothing done and full once all are done', () => {
     const { rerender } = render(<SessionProgress done={0} current={1} total={12} />)
     expect(fill(screen.getByRole('progressbar'))).toBe('0%')
     rerender(<SessionProgress done={12} current={12} total={12} />)
     expect(fill(screen.getByRole('progressbar'))).toBe('100%')
   })
 
-  it('shows the popup on hover and hides it on leave', async () => {
-    const user = userEvent.setup()
-    render(<SessionProgress done={2} current={3} total={12} />)
-    const bar = screen.getByRole('progressbar')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    await user.hover(bar)
-    const tip = screen.getByRole('tooltip')
-    expect(tip.textContent).toBe('Card 3 of 12 · 10 left')
-    expect(bar.getAttribute('aria-describedby')).toBe(tip.id)
-    await user.unhover(bar)
-    expect(screen.queryByRole('tooltip')).toBeNull()
-  })
-
-  it('hides the popup on Escape while hovered', async () => {
-    const user = userEvent.setup()
-    render(<SessionProgress done={2} current={3} total={12} />)
-    await user.hover(screen.getByRole('progressbar'))
-    expect(screen.getByRole('tooltip')).toBeTruthy()
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-  })
-
-  it('hides the popup on Escape while focused', async () => {
-    const user = userEvent.setup()
-    render(<SessionProgress done={2} current={3} total={12} />)
-    await user.tab()
-    expect(screen.getByRole('tooltip')).toBeTruthy()
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('progressbar'))
-  })
-
-  it('shows the popup on keyboard focus and hides it on blur', async () => {
+  it('shows no popup on hover and is not a tab stop', async () => {
     const user = userEvent.setup()
     render(
       <>
@@ -74,11 +47,11 @@ describe('SessionProgress', () => {
         <button>after</button>
       </>
     )
-    await user.tab()
-    expect(document.activeElement).toBe(screen.getByRole('progressbar'))
-    expect(screen.getByRole('tooltip').textContent).toBe('Card 3 of 12 · 10 left')
+    const bar = screen.getByRole('progressbar')
+    await user.hover(bar)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(bar.hasAttribute('tabindex')).toBe(false)
     await user.tab()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'after' }))
-    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

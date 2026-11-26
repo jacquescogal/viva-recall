@@ -429,15 +429,10 @@ button.deck-nav-toggle:hover { background: var(--line); color: var(--ink); }
   .main:has(> .library) { padding-left: 28px; }
 }
 
-/* Study session progress: a thin bar under the heading; the padding widens the hover target. */
-.session-progress { position: relative; padding: 6px 0; margin: 6px 0 8px; border-radius: 4px; cursor: default; }
-.session-progress:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Shared by Study and Exam: the bar, then "Question i of n" on its right. */
+.session-progress { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; padding: 2px 0; }
 /* Outlined track: a solid track can't be 3:1 from both --bg and the --accent fill (accent is only ~5:1 from bg),
    so the empty part shows --bg inside a --muted outline (4.7:1 light, 6.8:1 dark) and the fill is 5.1:1 / 5.9:1 from it. */
-.session-progress-track { box-sizing: border-box; height: 7px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; overflow: hidden; }
+.session-progress-track { flex: 1; min-width: 0; box-sizing: border-box; height: 7px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; overflow: hidden; }
 .session-progress-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.2s ease-out; }
-.session-progress-tip {
-  position: absolute; z-index: 20; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
-  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-  padding: 3px 9px; font-size: 12px;
-}
+.session-progress-text { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }

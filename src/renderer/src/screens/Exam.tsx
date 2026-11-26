@@ -3,6 +3,7 @@ import type { ExamAnswerReply, ExamDetail } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker } from '../components/DeckPicker'
+import { SessionProgress } from '../components/SessionProgress'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { ConfirmPanel, ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import {
@@ -248,17 +249,13 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     <div>
       <div className="spread">
         <h1 style={{ margin: 0 }}>Exam</h1>
-        <div className="row">
-          {left !== null && (
-            <span className={`badge exam-clock ${countdownWarning(left) ? 'warn' : 'info'}`} role="timer" aria-label="Time left">
-              {formatCountdown(left)}
-            </span>
-          )}
-          <span className="muted">
-            Question {position + 1} of {exam.size}
+        {left !== null && (
+          <span className={`badge exam-clock ${countdownWarning(left) ? 'warn' : 'info'}`} role="timer" aria-label="Time left">
+            {formatCountdown(left)}
           </span>
-        </div>
+        )}
       </div>
+      <SessionProgress done={answered.length - unanswered} current={position + 1} total={exam.size} label="Exam progress" />
       <div className="panel" ref={panelRef}>
         <div className="question">{q.question}</div>
         {choices ? (

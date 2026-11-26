@@ -54,11 +54,11 @@ describe('Study session progress bar', () => {
 
     expect(bar().getAttribute('aria-valuenow')).toBe('0')
     expect(bar().getAttribute('aria-valuemax')).toBe('3')
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 1 of 3 · 3 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 3')
     expect(screen.queryByText(/1 \/ 3/)).toBeNull()
+    // The text sits beside the bar; hovering shows no popup.
+    expect(screen.getByText('Question 1 of 3', { selector: '.session-progress-text' })).toBeTruthy()
     await user.hover(bar())
-    expect(screen.getByRole('tooltip').textContent).toBe('Card 1 of 3 · 3 left')
-    await user.unhover(bar())
     expect(screen.queryByRole('tooltip')).toBeNull()
 
     await answer(user)
@@ -69,7 +69,8 @@ describe('Study session progress bar', () => {
     await user.click(screen.getByRole('button', { name: /Next/ }))
     await screen.findByText('Question 2?')
     expect(bar().getAttribute('aria-valuenow')).toBe('1')
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 2 of 3 · 2 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 2 of 3')
+    expect(screen.getByText('Question 2 of 3', { selector: '.session-progress-text' })).toBeTruthy()
     expect(document.activeElement).not.toBe(bar())
 
     await answer(user)
@@ -79,18 +80,20 @@ describe('Study session progress bar', () => {
     // The last card's outcome is recorded: full before the summary shows.
     expect(bar().getAttribute('aria-valuenow')).toBe('3')
     expect((bar().querySelector('.session-progress-fill') as HTMLElement).style.width).toBe('100%')
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 3 of 3 · 0 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 3 of 3')
   })
 
-  it('keeps number keys and Enter working with the bar focused', async () => {
+  it('is not a tab stop, and number keys and Enter work as before', async () => {
     const user = userEvent.setup()
     const api = setup()
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     await screen.findByText('Question 1?')
-    // Focus starts on the option list; Shift+Tab lands on the bar just before it.
+    // Focus starts on the option list; Shift+Tab does not land on the bar.
     expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
     await user.tab({ shift: true })
-    expect(document.activeElement).toBe(bar())
+    expect(document.activeElement).not.toBe(bar())
+    expect(bar().hasAttribute('tabindex')).toBe(false)
+    screen.getByRole('radiogroup').focus()
 
     await user.keyboard('1')
     expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
@@ -151,10 +154,8 @@ describe('Study session retries of missed cards', () => {
     await screen.findByText('Question 2?')
     expect(bar().getAttribute('aria-valuemax')).toBe('6')
     expect(bar().getAttribute('aria-valuenow')).toBe('1')
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 2 of 6 · 5 left')
-    await user.hover(bar())
-    expect(screen.getByRole('tooltip').textContent).toBe('Card 2 of 6 · 5 left')
-    await user.unhover(bar())
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 2 of 6')
+    expect(screen.getByText('Question 2 of 6', { selector: '.session-progress-text' })).toBeTruthy()
     expect(badge()).toBeNull()
 
     await answerAndNext(user, 'Question 2?')
@@ -163,7 +164,7 @@ describe('Study session retries of missed cards', () => {
     // The retry: a normal review through study:submit, with a Retry badge.
     await screen.findByText('Question 1?')
     expect(badge()).not.toBeNull()
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 5 of 6 · 2 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 5 of 6')
     await answerAndNext(user, 'Question 1?')
     await screen.findByText('Question 5?')
     expect(badge()).toBeNull()
@@ -188,11 +189,11 @@ describe('Study session retries of missed cards', () => {
     await answerAndNext(user, 'Question 2?')
     await screen.findByText('Question 2?')
     expect(badge()).not.toBeNull()
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 3 of 3 · 1 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 3 of 3')
     // Missed again on its retry: it comes back once more.
     await answerAndNext(user, 'Question 2?')
     await screen.findByText('Question 2?')
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 4 of 4 · 1 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 4 of 4')
     await answerAndNext(user, 'Question 2?')
 
     await screen.findByText(/Session complete · 2 cards/)
@@ -346,7 +347,7 @@ describe('Study session retries of missed cards', () => {
     // Missed card 1 comes back at the end, with fewer than three cards left.
     await screen.findByText('Question 1?')
     expect(badge()).not.toBeNull()
-    expect(bar().getAttribute('aria-valuetext')).toBe('Card 3 of 3 · 1 left')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 3 of 3')
     await answerAndNext(user, 'Question 1?')
     await screen.findByText(/Session complete · 2 cards/)
     expect(submitted(api)).toEqual(['card-1', 'card-2', 'card-1'])
