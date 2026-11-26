@@ -1,13 +1,20 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, nativeTheme, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, safeStorage, session, shell } from 'electron'
 import { EVENTS } from '@shared/ipc'
 import type { Cipher } from './config'
 import { AppContext } from './context'
+import { startE2e, type E2eRun } from './e2e/run'
+import { readE2eSwitch } from './e2e/switch'
 import { registerIpc } from './ipc'
 import { storedWindowTheme, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
 let ctx: AppContext | undefined
+
+// `npm run e2e` only: null unless VIVA_RECALL_E2E=1 in an unpackaged build. Must run before `ready`,
+// because it moves the user-data directory.
+const e2eSwitch = readE2eSwitch(process.env, app.isPackaged)
+const e2e: E2eRun | undefined = e2eSwitch ? startE2e(app, e2eSwitch) : undefined
 
 const cipher: Cipher = {
   isAvailable: () => safeStorage.isEncryptionAvailable(),
@@ -48,7 +55,9 @@ function createWindow(): void {
     }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url)
+    // In e2e runs nothing leaves the machine: the link is only recorded for the runner to check.
+    if (e2e) e2e.blockExternal(url)
+    else if (/^https?:/.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -69,13 +78,16 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  e2e?.guardRenderer(session.defaultSession)
   ctx = new AppContext({
     dbFile: join(app.getPath('userData'), 'study.db'),
     fixturesFile: fixturesFile(),
     solarSystemTemplateFile: solarSystemTemplateFile(),
     cipher,
-    onCardChanged: (id) => win?.webContents.send(EVENTS.cardsChanged, id)
+    onCardChanged: (id) => win?.webContents.send(EVENTS.cardsChanged, id),
+    stubs: e2e?.stubs
   })
+  e2e?.seed(ctx)
   registerIpc(ctx, () => win?.webContents)
   ctx.start()
   createWindow()

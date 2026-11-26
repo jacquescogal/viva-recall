@@ -34,6 +34,8 @@ export default defineConfig(
     files: ['src/main/**', 'src/preload/**', 'scripts/**', '*.config.{js,mjs,ts}'],
     languageOptions: { globals: globals.node }
   },
+  // The e2e runner is Node, but its page.evaluate callbacks run in the renderer.
+  { files: ['e2e/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   // Tests run in Node (*.test.ts) or jsdom (*.test.tsx) under vitest, with explicit vitest imports.
   { files: ['src/**/*.test.{ts,tsx}'], languageOptions: { globals: { ...globals.node, ...globals.browser } } }
 )

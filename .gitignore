@@ -22,3 +22,6 @@ dist/
 .foreman/worktrees/
 .foreman/.lock
 .foreman/.tmp-*
+
+# e2e screenshots (npm run e2e)
+e2e-artifacts/

@@ -5865,7 +5865,7 @@
       "branch": "foreman/T-042",
       "head": "3349eb596e42aa0484da71d73e84d6204ae865a0",
       "base_synced_at": "55e6b784421ec92ddcb9b9998bd5328127bdbbfd",
-      "merge_commit": "pending",
+      "merge_commit": "fe4b1dbfba936321b2b0f488e2270b3c17b6f51b",
       "approved": true,
       "approved_head": "3349eb596e42aa0484da71d73e84d6204ae865a0",
       "verify_iterations": 2,
@@ -5973,21 +5973,36 @@
         "Given the README, then it explains how to run e2e and where screenshots go",
         "Given the change, then npm test, typecheck and lint still pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-012",
       "change": "t043-e2e-screenshots",
-      "followup_changes": [],
+      "followup_changes": [
+        "t043-e2e-screenshots-r1"
+      ],
       "worktree": ".foreman/worktrees/T-043",
       "branch": "foreman/T-043",
-      "head": null,
-      "base_synced_at": "dfbce9f200016ecc5ca242cad9c94fc929de2551",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "head": "fea1bf2ca1a71b6d20ecb877dac068d168636325",
+      "base_synced_at": "fe4b1dbfba936321b2b0f488e2270b3c17b6f51b",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "fea1bf2ca1a71b6d20ecb877dac068d168636325",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-043-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "08f820836f75404a301972527f1dae3984408abd",
+          "at": "2026-11-26T14:59Z"
+        },
+        {
+          "path": ".foreman/reviews/T-043-r2.md",
+          "verdict": "APPROVED",
+          "head": "fea1bf2ca1a71b6d20ecb877dac068d168636325",
+          "at": "2026-11-26T15:07Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6004,6 +6019,79 @@
           "at": "2026-11-26T14:37Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T14:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:53Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS; study-history and card-search screenshots don't show their feature"
+        },
+        {
+          "at": "2026-11-26T14:56Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:56Z",
+          "from": "verifying",
+          "to": "archiving",
+          "note": "delta from verified b2157c5 is e2e runner + docs only; orchestrator re-ran npm run e2e (pass, 36 shots) and viewed the new shots"
+        },
+        {
+          "at": "2026-11-26T14:56Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:56Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:59Z",
+          "from": "in_review",
+          "to": "applying",
+          "note": "amend: fail-not-skip, assert shot list, tmpdir-only user data, guard openExternal"
+        },
+        {
+          "at": "2026-11-26T15:03Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:06Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:06Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:06Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T15:07Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T15:07Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

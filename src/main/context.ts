@@ -34,6 +34,8 @@ export class AppContext {
   readonly repair: RepairService
   readonly templates: TemplateSeeder
   private markerCache?: { key: string; marker: Marker }
+  /** e2e only (src/main/e2e): local stand-ins for the marker and the agents. */
+  private stubs?: { marker: Marker; llm: LlmClient }
 
   constructor(opts: {
     dbFile: string
@@ -42,7 +44,10 @@ export class AppContext {
     solarSystemTemplateFile: string
     cipher: Cipher
     onCardChanged: (id: string | null) => void
+    /** Set only by the e2e switch; normal runs leave it undefined. */
+    stubs?: { marker: Marker; llm: LlmClient }
   }) {
+    this.stubs = opts.stubs
     this.repo = new Repo(openDatabase(opts.dbFile))
     this.config = new ConfigStore(this.repo, opts.cipher)
     this.scheduler = new Scheduler(this.repo)
@@ -76,6 +81,7 @@ export class AppContext {
   }
 
   marker(): Marker {
+    if (this.stubs) return this.stubs.marker
     const m = this.config.get().marker
     const key = m.kind === 'jev' ? (this.config.getKey('marker') ?? '') : ''
     const cacheKey = JSON.stringify([m.kind, m.jevModel, m.layaUrl, m.layaModel, key])
@@ -91,6 +97,7 @@ export class AppContext {
   }
 
   llm(agent: 'generator' | 'appeal'): LlmClient {
+    if (this.stubs) return this.stubs.llm
     const { cfg, key } = this.config.agent(agent)
     if (!cfg.model) throw new Error(`No model configured for the ${agent} agent`)
     return makeLlmClient(cfg, key)

@@ -184,6 +184,20 @@ Before a negative assertion ("nothing more was sent", "the pane stayed closed"),
 
 The jsdom/node split uses vitest's `environmentMatchGlobs`, which is deprecated in vitest 3: when upgrading, move to `projects` (one node project for `*.test.ts`, one jsdom project for `*.test.tsx`).
 
+### End-to-end screenshots
+
+Unit and component tests can't see layout, colour or real heights. `npm run e2e` builds the app and runs the real Electron app with Playwright's Electron support, headless under `xvfb-run` (it starts one itself when `$DISPLAY` is unset). It is not part of `npm test`.
+
+```bash
+npm run e2e        # build, then e2e/run.mjs; screenshots land in e2e-artifacts/ (gitignored)
+```
+
+Requirements: `xvfb-run` (package `xvfb`) unless you already have a display, and the `playwright` npm package installed where Node can `require` it (globally or via `NODE_PATH`); it isn't a project dependency, so the run uses the Playwright build that matches your machine's browsers. No traces are recorded.
+
+Each theme gets a fresh throwaway user-data directory seeded from `e2e/fixture.json`: nested, inactive and archived decks, free-text and multiple-choice cards, review history and due dates spread over the coming months, all relative to the moment of the run. The run sets `VIVA_RECALL_E2E=1`, which an unpackaged build honours (`src/main/e2e/`) by using that directory (it must be inside the OS temp directory, symlinks resolved, so a run can never seed over your real profile), a deterministic local stub marker and stub agents, by refusing every outbound HTTP(S) request, and by recording links instead of opening them in the browser; without the flag, or in a packaged app, nothing changes. It writes `light-*.png` and `dark-*.png` of Settings (Appearance), the Library (tree, a deck, the content-pane filter, card search from the deck panel), Write cards (free text, multiple choice, from notes), the Study lobby (progress, forecast, a selected day, study history), a study card with its progress bar and popup, correct, wrong, multiple-choice and Retry cards, and the session summary.
+
+It fails if the window isn't 1280x800 or any screen scrolls sideways, if the forecast panel's height differs across three months or with a day selected, if the progress track has no size on the first card, if a deck-panel card search highlight is clipped outside its row or the panel, if the study history shot doesn't show the history, if a missed card doesn't come back with a Retry badge, if a link was opened instead of recorded, if any outbound request was attempted, if an element a check needs is missing, or if a theme didn't write exactly the expected screenshots.
+
 ## Project layout
 
 ```
@@ -197,6 +211,7 @@ src/main/
   db/            migrations and repository
 src/preload/     contextBridge allow-list
 src/renderer/    React UI (src/renderer/src/testing/: component test helpers)
+e2e/             end-to-end screenshot run (npm run e2e) and its fixture
 resources/fixtures/fixtures.json   60 labelled calibration answers
 openspec/        specs and the archived design change
 docs/            interactive diagrams and screenshots

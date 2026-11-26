@@ -1,0 +1,105 @@
+{
+  "template": {
+    "reviews": [
+      { "daysAgo": 90, "grade": 3, "seconds": 25 },
+      { "daysAgo": 70, "grade": 3, "seconds": 18 },
+      { "daysAgo": 26, "grade": 3, "seconds": 14 },
+      { "daysAgo": 8, "grade": 3, "seconds": 12 }
+    ],
+    "firstDueInDays": 1,
+    "spacingDays": 3
+  },
+  "decks": [
+    {
+      "name": "Biology",
+      "children": [
+        {
+          "name": "Cells",
+          "cards": [
+            {
+              "question": "What does the mitochondrion produce for the cell?",
+              "answer": "ATP: it releases energy from food by respiration and stores it as ATP.",
+              "keyPoints": ["Does `learner_answer` say the mitochondrion produces ATP, the cell's energy?"],
+              "testAnswers": ["It makes ATP.", "Energy, in the form of ATP.", "It stores the DNA."],
+              "reviews": [{ "daysAgo": 9, "grade": 3, "seconds": 22 }],
+              "dueInHours": -3
+            },
+            {
+              "question": "Which organelle holds most of a cell's DNA?",
+              "answer": "The nucleus.",
+              "keyPoints": ["Does `learner_answer` name the nucleus as the organelle holding the DNA?"],
+              "misconceptions": [
+                { "instructions": "Does `learner_answer` name the ribosome as where the DNA is kept?", "whyWrong": "Ribosomes build proteins; the DNA is in the nucleus." }
+              ],
+              "testAnswers": ["The nucleus.", "It's kept in the nucleus.", "The ribosome."],
+              "reviews": [{ "daysAgo": 40, "grade": 3, "seconds": 30 }, { "daysAgo": 25, "grade": 3, "seconds": 24 }, { "daysAgo": 4, "grade": 1, "seconds": 41 }],
+              "dueInHours": -2
+            },
+            {
+              "question": "Which molecule carries amino acids to the ribosome?",
+              "options": ["tRNA", "mRNA", "rRNA", "DNA polymerase"],
+              "correct": 0,
+              "reviews": [{ "daysAgo": 6, "grade": 3, "seconds": 9 }],
+              "dueInHours": -1
+            },
+            {
+              "question": "What does the cell membrane control?",
+              "answer": "What enters and leaves the cell: it is selectively permeable.",
+              "keyPoints": ["Does `learner_answer` say the membrane controls what enters and leaves the cell?"],
+              "testAnswers": ["What gets in and out.", "Which substances enter and leave.", "It makes proteins."],
+              "reviews": [{ "daysAgo": 30, "grade": 3 }, { "daysAgo": 12, "grade": 4 }],
+              "dueInHours": 50
+            }
+          ]
+        },
+        {
+          "name": "Genetics",
+          "cards": [
+            {
+              "question": "What is an allele?",
+              "answer": "A different version of the same gene.",
+              "keyPoints": ["Does `learner_answer` say an allele is a version or variant of a gene?"],
+              "testAnswers": ["A version of a gene.", "One of the variants a gene comes in.", "A whole chromosome."],
+              "reviews": [{ "daysAgo": 60, "grade": 3 }, { "daysAgo": 35, "grade": 3 }, { "daysAgo": 15, "grade": 1 }],
+              "dueInHours": 130
+            },
+            {
+              "question": "How many chromosomes does a typical human body cell have?",
+              "options": ["46", "23", "48", "92"],
+              "correct": 0,
+              "reviews": [{ "daysAgo": 50, "grade": 3, "seconds": 6 }, { "daysAgo": 20, "grade": 4, "seconds": 5 }],
+              "dueInHours": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Spanish",
+      "state": "inactive",
+      "cards": [
+        {
+          "question": "What does \"la biblioteca\" mean?",
+          "options": ["The library", "The bookshop", "The bible", "The office"],
+          "correct": 0,
+          "reviews": [{ "daysAgo": 3, "grade": 3, "seconds": 4 }],
+          "dueInHours": 70
+        }
+      ]
+    },
+    {
+      "name": "Old exams",
+      "state": "archived",
+      "cards": [
+        {
+          "question": "What is the unit of electrical resistance?",
+          "answer": "The ohm.",
+          "keyPoints": ["Does `learner_answer` name the ohm as the unit of resistance?"],
+          "testAnswers": ["Ohms.", "The ohm (Ω).", "The volt."],
+          "reviews": [{ "daysAgo": 200, "grade": 3 }],
+          "dueInHours": -300
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,342 @@
+#!/usr/bin/env node
+/**
+ * End-to-end run of the built app (npm run e2e). Launches out/main with Playwright's Electron support
+ * against a throwaway user-data directory seeded from e2e/fixture.json, walks the main screens in Light
+ * and Dark, saves screenshots to e2e-artifacts/ and checks a few things jsdom can't see (real heights,
+ * visible progress track, no horizontal scroll). The marker and agents are stubbed by the app's e2e
+ * switch (src/main/e2e), and every outbound request is refused and must not happen at all.
+ *
+ * Needs a display: without $DISPLAY it re-runs itself under xvfb-run. Uses the machine's installed
+ * `playwright` package (require('playwright')); it is not a project dependency. Tracing is never started
+ * (no context.tracing.start() call), which is the library-API equivalent of `--trace off`.
+ */
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, readdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const out = join(root, 'e2e-artifacts')
+const WIDTH = 1280
+const HEIGHT = 800
+
+if (!process.env.DISPLAY) {
+  const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)], {
+    stdio: 'inherit'
+  })
+  if (r.error) {
+    console.error(`No $DISPLAY and xvfb-run could not start (${r.error.message}). Install xvfb or run under a display.`)
+    process.exit(1)
+  }
+  process.exit(r.status ?? 1)
+}
+
+const require = createRequire(import.meta.url)
+const { _electron: electron } = require('playwright')
+const electronPath = require(join(root, 'node_modules', 'electron'))
+
+/** Every screenshot each theme must write, in flow order. */
+const EXPECTED_SHOTS = [
+  'settings-appearance',
+  'library',
+  'library-deck',
+  'library-search',
+  'library-card-search',
+  'write-free-text',
+  'write-mcq',
+  'write-from-notes',
+  'study-lobby-forecast-selected',
+  'study-lobby',
+  'study-history',
+  'study-card',
+  'study-progress-popup',
+  'study-correct',
+  'study-wrong',
+  'study-mcq',
+  'study-retry',
+  'study-summary'
+]
+const THEMES = ['light', 'dark']
+
+const failures = []
+const check = (ok, message) => {
+  if (ok) console.log(`  ok   ${message}`)
+  else {
+    console.log(`  FAIL ${message}`)
+    failures.push(message)
+  }
+}
+
+/** Launches the built app on a fresh user-data directory. */
+async function launch() {
+  const userData = mkdtempSync(join(tmpdir(), 'viva-recall-e2e-'))
+  const app = await electron.launch({
+    executablePath: electronPath,
+    // --no-sandbox: Chromium's sandbox can't start as root in a container; e2e only.
+    args: ['--no-sandbox', root],
+    cwd: root,
+    env: {
+      ...process.env,
+      ELECTRON_RENDERER_URL: '',
+      VIVA_RECALL_E2E: '1',
+      VIVA_RECALL_E2E_USER_DATA: userData,
+      VIVA_RECALL_E2E_FIXTURE: join(root, 'e2e', 'fixture.json'),
+      TZ: process.env.TZ ?? 'UTC'
+    }
+  })
+  const page = await app.firstWindow()
+  await app.evaluate(({ BrowserWindow }, [w, h]) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setMinimumSize(400, 300)
+    win.setContentSize(w, h)
+  }, [WIDTH, HEIGHT])
+  await page.waitForSelector('nav.nav')
+  return { app, page, userData }
+}
+
+const nav = (page, label) => page.locator('nav.nav > button', { hasText: label }).click()
+
+/** Screenshot bytes by `${theme}-${name}`, so a shot can be checked against another. */
+const shotBytes = new Map()
+
+/** Screenshot plus the no-horizontal-scroll check for every captured screen. */
+async function shot(page, theme, name) {
+  // Lets CSS transitions (hover, focus, theme) finish; there's no DOM condition for that.
+  await page.waitForTimeout(150)
+  const size = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const scroll = await page.evaluate(() =>
+    [document.documentElement, document.body, ...document.querySelectorAll('.main, .shell')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''} ${el.scrollWidth}>${el.clientWidth}`)
+  )
+  check(size.w === WIDTH && size.h === HEIGHT, `${theme}/${name}: window is ${size.w}x${size.h}`)
+  check(scroll.length === 0, `${theme}/${name}: no horizontal scroll${scroll.length ? ` (${scroll.join(', ')})` : ''}`)
+  const file = join(out, `${theme}-${name}.png`)
+  shotBytes.set(`${theme}-${name}`, await page.screenshot({ path: file }))
+}
+
+const box = async (locator) => {
+  const b = await locator.boundingBox()
+  return b ? { width: Math.round(b.width * 100) / 100, height: Math.round(b.height * 100) / 100 } : null
+}
+
+async function forecastChecks(page, theme) {
+  const panel = page.locator('.panel', { has: page.locator('.cal') })
+  const month = page.locator('.cal-month')
+  const settled = () => page.waitForSelector('.cal:not([aria-busy])')
+  await settled()
+  const heights = []
+  const names = []
+  for (let k = 0; k < 3; k++) {
+    if (k > 0) {
+      const before = await month.textContent()
+      await page.getByRole('button', { name: 'Next month' }).click()
+      await page.waitForFunction((b) => document.querySelector('.cal-month')?.textContent !== b, before)
+      await settled()
+    }
+    names.push(await month.textContent())
+    heights.push((await box(panel)).height)
+  }
+  // A day with cards due in the third month, selected.
+  const day = page.locator('button.cal-day:not(.s0)').first()
+  await day.click()
+  await page.waitForSelector('button.cal-day.sel')
+  heights.push((await box(panel)).height)
+  names.push(`${names[2]} + selected day`)
+  await page.locator('[data-testid="cal-detail"]').scrollIntoViewIfNeeded()
+  await shot(page, theme, 'study-lobby-forecast-selected')
+  check(new Set(heights).size === 1, `${theme}: forecast panel height identical across ${names.join(', ')} (${heights.join(', ')})`)
+  // Back to this month for the plain lobby screenshot.
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await settled()
+  await page.evaluate(() => window.scrollTo(0, 0))
+}
+
+/** Is `inner` fully inside `outer` (both bounding boxes)? */
+const inside = (inner, outer) =>
+  inner.x >= outer.x - 0.5 &&
+  inner.y >= outer.y - 0.5 &&
+  inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+  inner.y + inner.height <= outer.y + outer.height + 0.5
+
+/**
+ * Card search from the deck panel: grouped card results with the match highlighted. Every highlight must be
+ * drawn inside both its result row and the panel, i.e. not clipped off the panel's right edge.
+ */
+async function cardSearchChecks(page, theme) {
+  const box = page.getByRole('searchbox', { name: 'Search decks and cards' })
+  if (!(await box.count())) return check(false, `${theme}: deck panel card search box (searchbox "Search decks and cards") not found`)
+  // "ribosome" ends a long question and sits in an answer, so it shows where clipping would.
+  await box.fill('ribosome')
+  const results = page.locator('.deck-nav-cards')
+  await results.locator('mark').first().waitFor()
+  await shot(page, theme, 'library-card-search')
+  const marks = await page.evaluate(() => {
+    const nav = document.querySelector('.deck-nav').getBoundingClientRect()
+    const rect = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })
+    return [...document.querySelectorAll('.deck-nav-cards mark')].map((m) => ({
+      text: m.textContent,
+      mark: rect(m.getBoundingClientRect()),
+      row: rect(m.closest('button').getBoundingClientRect()),
+      nav: rect(nav),
+      // The panel's visible width: its box minus a vertical scrollbar.
+      navVisibleRight: nav.x + document.querySelector('.deck-nav').clientWidth
+    }))
+  })
+  check(marks.length > 0, `${theme}: card search shows highlighted card results (${marks.length})`)
+  const clipped = marks.filter((m) => !inside(m.mark, m.row) || m.mark.x + m.mark.width > m.navVisibleRight + 0.5 || m.mark.x < m.nav.x)
+  check(
+    clipped.length === 0,
+    `${theme}: every card-search highlight is within its row and the panel's visible width${clipped.length ? ` (clipped: ${clipped.map((m) => `"${m.text}" at ${Math.round(m.mark.x + m.mark.width)} > ${Math.round(m.navVisibleRight)}`).join(', ')})` : ''}`
+  )
+  await box.fill('')
+}
+
+/** The Study history panel sits below the fold: scroll it in, check it's in the window, shoot, scroll back. */
+async function historyChecks(page, theme) {
+  const panel = page.locator('.panel', { has: page.locator('.heat') })
+  if (!(await panel.count())) return check(false, `${theme}: Study history panel (.panel with .heat) not found on the Study lobby`)
+  await page.waitForSelector('.heat:not([aria-busy])')
+  await panel.scrollIntoViewIfNeeded()
+  const grid = await page.locator('.heat').boundingBox()
+  check(!!grid && inside(grid, { x: 0, y: 0, width: WIDTH, height: HEIGHT }), `${theme}: study history heatmap is inside the window when shot`)
+  await shot(page, theme, 'study-history')
+  const a = shotBytes.get(`${theme}-study-lobby`)
+  const b = shotBytes.get(`${theme}-study-history`)
+  check(!!a && !!b && !a.equals(b), `${theme}: study history shot differs from the lobby shot`)
+  await page.evaluate(() => window.scrollTo(0, 0))
+}
+
+async function answerFree(page, text) {
+  await page.locator('.panel textarea').fill(text)
+  await page.getByRole('button', { name: /^Submit/ }).click()
+  // The result's Next button; clicks aren't affected by the result guard, which only holds keys.
+  await page.getByRole('button', { name: /^Next/ }).waitFor()
+}
+const next = (page) => page.getByRole('button', { name: /^Next/ }).click()
+
+async function run(theme) {
+  console.log(`\n${theme}`)
+  const { app, page, userData } = await launch()
+  try {
+    await nav(page, 'Settings')
+    await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+    await shot(page, theme, 'settings-appearance')
+
+    await nav(page, 'Library')
+    await page.waitForSelector('.deck-nav')
+    await shot(page, theme, 'library')
+    await page.locator('.deck-nav-toggle[aria-label="Subdecks of Biology"]').click()
+    await page.locator('.deck-nav-name', { hasText: 'Cells' }).click()
+    await page.waitForSelector('h1.breadcrumb')
+    await shot(page, theme, 'library-deck')
+    await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
+    await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
+    await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
+    await shot(page, theme, 'library-search')
+    await page.getByPlaceholder('Search questions and answers…').fill('')
+    await cardSearchChecks(page, theme)
+
+    await nav(page, 'Write cards')
+    await page.waitForSelector('h1:text("Write cards")')
+    await shot(page, theme, 'write-free-text')
+    await page.getByRole('radio', { name: 'Multiple choice' }).check()
+    await shot(page, theme, 'write-mcq')
+    await page.getByRole('radio', { name: 'From notes' }).check()
+    await shot(page, theme, 'write-from-notes')
+
+    await nav(page, 'Study')
+    await page.waitForSelector('.cal')
+    await forecastChecks(page, theme)
+    await shot(page, theme, 'study-lobby')
+    await historyChecks(page, theme)
+
+    await page.getByRole('button', { name: /^Start session/ }).click()
+    await page.waitForSelector('.session-progress')
+    const track = await box(page.locator('.session-progress-track'))
+    check(!!track && track.width > 0 && track.height > 0, `${theme}: progress track visible on the first card (${track && `${track.width}x${track.height}`})`)
+    await shot(page, theme, 'study-card')
+    await page.locator('.session-progress').hover()
+    await page.waitForSelector('.session-progress-tip')
+    await shot(page, theme, 'study-progress-popup')
+    await page.mouse.move(5, HEIGHT - 5)
+
+    // 1: free text, correct.
+    await answerFree(page, "It makes ATP, the cell's energy currency.")
+    await shot(page, theme, 'study-correct')
+    await next(page)
+    // 2: free text, a misconception: comes back later as a Retry.
+    await answerFree(page, "I think it's the ribosome.")
+    await shot(page, theme, 'study-wrong')
+    await next(page)
+    // 3: multiple choice.
+    await page.waitForSelector('.mcq-choices')
+    await shot(page, theme, 'study-mcq')
+    await page.locator('.mcq-choice', { hasText: 'tRNA' }).click()
+    await page.getByRole('button', { name: /^Submit/ }).click()
+    await page.waitForSelector('.mcq-choice.correct')
+    await next(page)
+    // 4: the missed card again.
+    const retry = page.locator('.badge', { hasText: 'Retry' })
+    check((await retry.count()) === 1, `${theme}: missed card returns with a Retry badge`)
+    await shot(page, theme, 'study-retry')
+    await answerFree(page, 'The nucleus.')
+    await next(page)
+
+    await page.waitForSelector('text=Session complete')
+    await shot(page, theme, 'study-summary')
+
+    // A link the app would open in the browser: in e2e it must be recorded, never opened.
+    await page.evaluate(() => window.open('https://example.invalid/e2e-external-link'))
+    const readProbe = () =>
+      app.evaluate(() => {
+        const p = globalThis.__vivaRecallE2e
+        return p ? { blocked: p.blocked, markerCalls: p.markerCalls(), llmCalls: p.llmCalls() } : null
+      })
+    // The window-open request reaches the main process asynchronously: poll until it shows up (or 2 s pass).
+    let probe = await readProbe()
+    for (let k = 0; k < 40 && probe && !probe.blocked.some((b) => b.via === 'external'); k++) {
+      await new Promise((r) => setTimeout(r, 50))
+      probe = await readProbe()
+    }
+    check(!!probe, `${theme}: e2e switch active in the main process`)
+    const external = probe?.blocked.filter((b) => b.via === 'external') ?? []
+    const outbound = probe?.blocked.filter((b) => b.via !== 'external') ?? []
+    check(
+      external.length === 1 && external[0].url === 'https://example.invalid/e2e-external-link',
+      `${theme}: external link recorded, not opened (${external.map((b) => b.url).join(', ') || 'none recorded'})`
+    )
+    check(outbound.length === 0, `${theme}: no outbound requests${outbound.length ? `: ${outbound.map((b) => `${b.via} ${b.url}`).join(', ')}` : ''}`)
+    check(probe?.markerCalls === 3, `${theme}: stub marker marked the 3 free-text answers (${probe?.markerCalls})`)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+try {
+  for (const theme of THEMES) await run(theme)
+} catch (e) {
+  failures.push(`run aborted: ${e.message}`)
+  console.error(e)
+}
+const written = readdirSync(out).sort()
+console.log(`\n${written.length} screenshots in ${out}:`)
+for (const f of written) console.log(`  ${f}`)
+const expected = THEMES.flatMap((t) => EXPECTED_SHOTS.map((n) => `${t}-${n}.png`)).sort()
+const missing = expected.filter((f) => !written.includes(f))
+const unexpected = written.filter((f) => !expected.includes(f))
+check(missing.length === 0, `every expected screenshot was written${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`)
+check(unexpected.length === 0, `no unexpected screenshots${unexpected.length ? ` (unexpected: ${unexpected.join(', ')})` : ''}`)
+if (failures.length) {
+  console.log(`\n${failures.length} failure(s):`)
+  for (const f of failures) console.log(`  - ${f}`)
+  process.exit(1)
+}
+console.log('\ne2e passed')
