@@ -5,20 +5,7 @@
     "T": 66,
     "S": 16
   },
-  "sprint": {
-    "id": "S-016",
-    "status": "running",
-    "goal": "Harden repair tags and exam disputes, clarify the marking screen, lay the keyboard foundation",
-    "tasks": [
-      "T-056",
-      "T-057",
-      "T-058",
-      "T-059"
-    ],
-    "created": "2026-11-26T17:33Z",
-    "approved": "2026-11-26T17:33Z",
-    "started": "2026-11-26T17:33Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -394,6 +381,32 @@
           "T-053",
           "T-054",
           "T-055"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-016",
+      "status": "done",
+      "goal": "Harden repair tags and exam disputes, clarify the marking screen, lay the keyboard foundation",
+      "tasks": [
+        "T-056",
+        "T-057",
+        "T-058",
+        "T-059"
+      ],
+      "created": "2026-11-26T17:33Z",
+      "approved": "2026-11-26T17:33Z",
+      "started": "2026-11-26T17:33Z",
+      "closed": "2026-11-26T18:23Z",
+      "summary": {
+        "done": [
+          "T-056",
+          "T-057",
+          "T-058",
+          "T-059"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -8056,7 +8069,7 @@
       "branch": "foreman/T-059",
       "head": "c6fca4dfc909cc076c870cfb06764c8aaee71575",
       "base_synced_at": "e6b8cc09f97d9c86a0834f71c8ce871fa3b274b1",
-      "merge_commit": "pending",
+      "merge_commit": "0bfde641100024a8e39a752fbd6f0e4194546937",
       "approved": true,
       "approved_head": "c6fca4dfc909cc076c870cfb06764c8aaee71575",
       "verify_iterations": 1,
