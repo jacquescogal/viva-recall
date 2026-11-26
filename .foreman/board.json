@@ -1,11 +1,24 @@
 {
   "version": 1,
   "counters": {
-    "R": 19,
-    "T": 43,
-    "S": 12
+    "R": 20,
+    "T": 47,
+    "S": 13
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-013",
+    "status": "running",
+    "goal": "S-012 screenshot follow-ups: card search results, study panels sizing, settings polish, summary marker count",
+    "tasks": [
+      "T-044",
+      "T-045",
+      "T-046",
+      "T-047"
+    ],
+    "created": "2026-11-26T15:10Z",
+    "approved": "2026-11-26T15:10Z",
+    "started": "2026-11-26T15:10Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -543,6 +556,20 @@
         "T-043"
       ],
       "created": "2026-11-26T14:06Z"
+    },
+    {
+      "id": "R-020",
+      "title": "Follow-ups from the S-012 e2e screenshots",
+      "detail": "Visual and wording issues spotted in the e2e screenshots after S-012",
+      "source": "human: lets work on the followups (items 1-7)",
+      "priority": 2,
+      "tasks": [
+        "T-044",
+        "T-045",
+        "T-046",
+        "T-047"
+      ],
+      "created": "2026-11-26T15:10Z"
     }
   ],
   "tasks": [
@@ -6106,6 +6133,223 @@
           "at": "2026-11-26T15:07Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-044",
+      "requirement": "R-020",
+      "title": "Card search results: no false 'No decks match', recognisable two-line snippets",
+      "description": "From the S-012 e2e screenshots. (1) In the Library deck panel, searching 'ribosome' shows 'No decks match' above the CARDS results, which reads as if nothing was found. Show the 'no decks' message only when neither decks nor cards match (one short line such as 'No matches'); when only cards match, show just the card results. (2) Card snippets are cut so hard they can't be recognised ('\u2026to the ribosome?'). Show each card result on up to two lines (line-clamp 2) and give the snippet a longer lead so the question is recognisable, while the highlighted match stays fully visible in the 240px panel: e.g. start at the question's beginning when the match falls within what two lines can show, otherwise a word-aligned lead of ~35-45 chars with '\u2026'. Keep emoji-safe cuts. Update unit tests (textSnippet), the Library component test, and the e2e card-search check in e2e/run.mjs so it still asserts every <mark> is fully visible (now within a two-line clamped box) and add an e2e/visual check that 'No decks match' is absent when cards match.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given a query that matches cards but no deck names, then the panel shows the card results and no 'No decks match' message",
+        "Given a query that matches nothing, then a single short 'no matches' line is shown",
+        "Given a long question with the match near its end, then the result shows up to two lines that start early enough to recognise the question, and the highlighted match is fully visible (checked in e2e at 240px)",
+        "Given a short question, then it is shown whole",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-013",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:10Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:10Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-013"
+        }
+      ]
+    },
+    {
+      "id": "T-045",
+      "requirement": "R-020",
+      "title": "Study panels: wider heatmap and a forecast without blank rows",
+      "description": "From the S-012 e2e screenshots. (3) The Study history heatmap is tiny (~30% of the panel width). Let the 26-week grid scale to the panel's content width (cells as squares sized from the width, with sensible min/max and gap), keeping the fixed panel height consistent across loads. (4) The forecast calendar keeps a constant 6-week height (the user asked for a consistent height) but short months leave a large blank area of invisible padding rows, and the grid uses only ~55% of the panel width. Keep the constant height, but fill padding rows with the adjacent months' days shown muted (like most calendars; clicking one may move to that month or be inert \u2014 choose and document), and let the grid use the panel width. Don't regress T-037 (fixed size, Next due, detail area) or T-042. Update component tests and the e2e checks: forecast height still identical across months and selection; heatmap width \u2265 ~70% of the panel content width; take care e2e screenshots still fit.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "study-stats"
+      ],
+      "paths": [
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/components/StudyStats.test.tsx",
+        "src/renderer/src/studyStats.ts",
+        "src/renderer/src/studyStats.test.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given the Study history panel, then the heatmap spans at least ~70% of the panel's content width in the e2e run and cells stay square",
+        "Given a month needing 4 or 5 week rows, then the remaining rows show the adjacent months' days, muted, instead of blank space, and the forecast height is unchanged across months and selection (e2e)",
+        "Given the forecast grid, then it uses the panel's width",
+        "Given 'Next due \u2192' and the day detail area, then they behave as before",
+        "Given light and dark themes, then muted adjacent-month days are distinguishable from in-month days",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-013",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:10Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:10Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-013"
+        }
+      ]
+    },
+    {
+      "id": "T-046",
+      "requirement": "R-020",
+      "title": "Settings visual consistency and round focus rings",
+      "description": "From the S-012 e2e screenshots. (5) The Settings page uses plain browser <select>s ('Preset', 'API type') unlike the app's styled controls, and its body text is larger than other screens. Style the selects to match the app's inputs (border, radius, padding, colours from tokens, light and dark, a custom chevron) \u2014 globally for <select> if that's cleanest \u2014 and bring Settings' text size in line with the other screens. (6) Round radio buttons (Write / From notes, Free text / Multiple choice / Mix, theme Light/Dark/System) get a square focus ring; make focus-visible rings follow the control's shape (e.g. outline with border-radius or a box-shadow ring) everywhere radios/segmented controls are used. Keep keyboard focus clearly visible (contrast \u22653:1). Add/extend e2e screenshots if useful (focus state on a radio).",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "setup-wizard",
+        "appearance"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given the Settings page, then its selects look like the app's other inputs in light and dark, and its body text matches other screens' size",
+        "Given a round radio or segmented option is keyboard-focused, then its focus ring follows its shape and is clearly visible (\u22653:1)",
+        "Given other screens, then their layout is unchanged except for the select and focus-ring styling",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-013",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:10Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:10Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-013"
+        }
+      ]
+    },
+    {
+      "id": "T-047",
+      "requirement": "R-020",
+      "title": "Session summary: marker count excludes multiple-choice answers",
+      "description": "From the S-012 e2e screenshots. (7) The study session summary's 'Marker: N correct \u00b7 N wrong \u00b7 N unsure' counts multiple-choice answers, which the marker never marks (MCQ is checked locally). Count only answers the marker actually marked; omit the Marker line when there were none; MCQ answers still count toward recalled/missed. Check the summary spec (study-stats 'Session summary') and update it if it implies otherwise. Tests in studyStats.test.ts and the Study/StudySummary component tests.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "study-stats",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/renderer/src/studyStats.ts",
+        "src/renderer/src/studyStats.test.ts",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/screens/Study.test.tsx"
+      ],
+      "acceptance": [
+        "Given a session with 2 marked free-text answers (1 correct, 1 wrong) and 1 MCQ answer, then the summary reads 'Marker: 1 correct \u00b7 1 wrong' and does not count the MCQ answer",
+        "Given a session with only MCQ cards, then no Marker line is shown",
+        "Given retries, then marker counts stay per answer as before",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-013",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:10Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:10Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-013"
         }
       ]
     }
