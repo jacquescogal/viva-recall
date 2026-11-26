@@ -7703,21 +7703,28 @@
         "Given a card being fixed, when it is duplicated, then the copy is queued for generation with no status reason and no fixing marker, and the source is unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-016",
       "change": "t056-fix-tag-hardening",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-056",
       "branch": "foreman/T-056",
-      "head": "49c0f75c017dd6af6180757fc0796e6113d093e8",
+      "head": "b3fcf561a671461fec64ca87d4497a1c5a68471c",
       "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "49c0f75c017dd6af6180757fc0796e6113d093e8",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-056-r1.md",
+          "verdict": "APPROVED",
+          "head": "49c0f75c017dd6af6180757fc0796e6113d093e8",
+          "at": "2026-11-26T17:49Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7759,6 +7766,16 @@
           "at": "2026-11-26T17:46Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T17:49Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T17:49Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -7805,7 +7822,7 @@
       "branch": "foreman/T-057",
       "head": "e23fc680131e7f64f6958407f06ce7c9122c04f5",
       "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
-      "merge_commit": "pending",
+      "merge_commit": "e6b8cc09f97d9c86a0834f71c8ce871fa3b274b1",
       "approved": true,
       "approved_head": "e23fc680131e7f64f6958407f06ce7c9122c04f5",
       "verify_iterations": 1,
@@ -7900,7 +7917,7 @@
         "Given the exam-mode spec, then 'Parallel marking' states that queued answers start in first-come, first-served order",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-016",
       "change": "t058-marking-not-answered",
       "followup_changes": [],
@@ -7941,6 +7958,11 @@
           "at": "2026-11-26T17:45Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:48Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -7977,14 +7999,14 @@
         "Given the user switches section from the sidebar with Enter, then focus moves to the new screen's heading (or its documented default control) and the active sidebar item has aria-current=page",
         "Given any sidebar or tab button receives keyboard focus in light or dark theme, then a visible focus ring is shown; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-016",
       "change": "t059-keyboard-foundation",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-059",
       "branch": "foreman/T-059",
       "head": null,
-      "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
+      "base_synced_at": "e6b8cc09f97d9c86a0834f71c8ce871fa3b274b1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -8003,6 +8025,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-016"
+        },
+        {
+          "at": "2026-11-26T17:47Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

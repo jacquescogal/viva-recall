@@ -43,7 +43,22 @@ function setup(llmOutputs: string[], markerRules: Record<string, string[]> = rul
   repo.setActiveCheckSet(card.id, cs.id)
   repo.replaceSeededBank(card.id, sampleCheckSet().test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
   repo.setCardStatus(card.id, 'needs_attention', 'An incomplete answer left the marker unsure (marker unsure on mc1)')
-  return { repo, card, repair, calls, queue, marker, changes, restart }
+  return { repo, card, repair, calls, queue, marker, changes, restart, cards, llm, marking }
+}
+
+/** Lets pending promise callbacks run; only setTimeout is faked in the fix-expiry tests. */
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  let reject!: (e: Error) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 async function drain(repo: ReturnType<typeof memoryRepo>, cardId: string) {
@@ -286,6 +301,138 @@ describe('fixing marker', () => {
     vi.advanceTimersByTime(1)
     expect(repo.getCard(other.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
     expect(calls).toHaveLength(1)
+  })
+
+  for (const action of ['keep_answer', 'edit_checks'] as const) {
+    it(`a ${action} retest that never finishes expires after the timeout`, async () => {
+      vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      const { repo, card, repair, marker, changes } = setup([opt(action, action === 'edit_checks' ? { check_set: sampleCheckSet() } : {})])
+      const s = await repair.open(card.id)
+      marker.noul = () => new Promise(() => {}) // the markability test hangs
+      void repair.apply(s.id, 0)
+      await flush()
+      expect(repo.getCard(card.id)!.fixing).toBe('fixing')
+      vi.advanceTimersByTime(FIX_TIMEOUT_MS)
+      expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+      expect(changes.at(-1)).toEqual({ id: card.id, fixing: null })
+      repair.stopFixWatch()
+    })
+  }
+
+  /** A regenerate fix whose generator call waits on `first`; later generator calls never answer. */
+  async function regenerating() {
+    vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const env = setup([])
+    const first = deferred<string>()
+    let generations = 0
+    env.llm.chat = async (_messages, o) => {
+      if (!o.json) return opt('regenerate')
+      return generations++ ? new Promise<string>(() => {}) : first.promise
+    }
+    const s = await env.repair.open(env.card.id)
+    await env.repair.apply(s.id, 0)
+    await flush()
+    expect(env.repo.getCard(env.card.id)!.status).toBe('generating')
+    vi.advanceTimersByTime(FIX_TIMEOUT_MS)
+    expect(env.repo.getCard(env.card.id)).toMatchObject({ status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    return { ...env, first }
+  }
+
+  it('an expired regenerate fix whose generation later fails keeps "Fix didn\'t finish"', async () => {
+    const { repo, card, repair, first } = await regenerating()
+    first.reject(new Error('LLM exploded'))
+    await flush()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    const job = repo.db.prepare('SELECT status, error FROM generation_jobs WHERE card_id = ?').get(card.id)
+    expect(job).toEqual({ status: 'failed', error: FIX_UNFINISHED_REASON })
+    repair.stopFixWatch()
+  })
+
+  it('an expired fix whose old generation succeeds after a re-apply leaves the new fix alone', async () => {
+    const { repo, card, repair, first } = await regenerating()
+    const active = repo.getCard(card.id)!.active_check_set_id
+    vi.advanceTimersByTime(1000)
+    const again = await repair.open(card.id)
+    await repair.apply(again.id, 0)
+    const since = repo.getCard(card.id)!.fixing_since
+    first.resolve(JSON.stringify(sampleCheckSet()))
+    await flush()
+    expect(repo.getCard(card.id)).toMatchObject({ fixing: 'regenerating', fixing_since: since, active_check_set_id: active })
+    expect(repo.listCheckSets(card.id)).toHaveLength(1)
+    repair.stopFixWatch()
+  })
+
+  it('an expired fix whose markability test finishes late keeps "Fix didn\'t finish"', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const { repo, card, repair, marker } = setup([opt('regenerate'), JSON.stringify(sampleCheckSet())])
+    const test = deferred<void>()
+    const noul = marker.noul.bind(marker)
+    marker.noul = async (...args) => {
+      await test.promise
+      return noul(...args)
+    }
+    const s = await repair.open(card.id)
+    await repair.apply(s.id, 0)
+    await flush()
+    vi.advanceTimersByTime(FIX_TIMEOUT_MS)
+    test.resolve()
+    await flush()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    repair.stopFixWatch()
+  })
+
+  /** A keep_answer fix whose first retest hangs until the test settles it, expires, and is re-applied. */
+  async function reappliedRetest() {
+    vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const env = setup([opt('keep_answer'), opt('keep_answer')])
+    const real = await env.marking.markability(env.card.question, env.repo.activeCheckSet(env.card.id)!.json)
+    const runs: ReturnType<typeof deferred<typeof real>>[] = []
+    env.marking.markability = () => {
+      const d = deferred<typeof real>()
+      runs.push(d)
+      return d.promise
+    }
+    const s = await env.repair.open(env.card.id)
+    const old = env.repair.apply(s.id, 0)
+    old.catch(() => {})
+    await flush()
+    vi.advanceTimersByTime(FIX_TIMEOUT_MS)
+    expect(env.repo.getCard(env.card.id)).toMatchObject({ status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    vi.advanceTimersByTime(1000)
+    void env.repair.apply(s.id, 0) // the session is still open: the first apply never finished
+    await flush()
+    const since = env.repo.getCard(env.card.id)!.fixing_since
+    expect(since).not.toBeNull()
+    expect(runs).toHaveLength(2)
+    return { ...env, old, first: runs[0], real, since }
+  }
+
+  it('an expired retest that passes after the fix is re-applied keeps the new marker', async () => {
+    const { repo, card, repair, first, real, since } = await reappliedRetest()
+    first.resolve(real)
+    await flush()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: 'fixing', fixing_since: since })
+    repair.stopFixWatch()
+  })
+
+  it('an expired retest that fails after the fix is re-applied leaves the card alone', async () => {
+    const { repo, card, repair, first, old, since } = await reappliedRetest()
+    first.reject(new Error('marker down'))
+    await expect(old).rejects.toThrow(/marker down/)
+    await flush()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: 'fixing', fixing_since: since })
+    repair.stopFixWatch()
+  })
+
+  it('duplicating a card being fixed queues the copy with no reason or marker; the source is unchanged', () => {
+    const { repo, card, cards, queue } = setup([])
+    queue.stop() // keep the copy's job queued
+    repo.setFixing(card.id, 'fixing')
+    const before = repo.getCard(card.id)!
+    const copy = cards.duplicate(card.id, card.deck_id)
+    expect(copy).toMatchObject({ status: 'queued', status_reason: null, fixing: null, fixing_since: null })
+    expect(repo.nextQueuedJobs(10).map((j) => j.card_id)).toEqual([copy.id])
+    expect(repo.getCard(card.id)).toEqual(before)
   })
 
   it('queued and generating keep the marker; any result status clears it', () => {

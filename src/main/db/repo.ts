@@ -44,6 +44,7 @@ const bool = (v: unknown) => v === 1 || v === true
 /**
  * Card columns a duplicate copies from its source: everything describing the card itself.
  * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
+ * Never add the fixing marker (fixing, fixing_since): a copy is not being fixed.
  */
 const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
 
@@ -551,7 +552,8 @@ export class Repo {
   /**
    * Copies a card into a deck: its content columns, its active check set as version 1 (with markability),
    * and its bank entries. No marks, appeals, repairs, review log or schedule are copied.
-   * A card still queued or generating is copied as queued; a multiple-choice card is always copied as ready.
+   * A card still queued or generating, or being fixed, is copied as queued (no reason); a multiple-choice card is
+   * always copied as ready.
    */
   duplicateCard(cardId: string, deckId: string): Card {
     return this.tx(() => {
@@ -567,6 +569,8 @@ export class Repo {
            SELECT ?, ?, ${cols}, ?, ? FROM cards WHERE id = ?`
         )
         .run(newId, deckId, t, t, cardId)
+      // A card being fixed has a stale status and reason; its copy is generated afresh (the marker is never copied).
+      if (src.fixing) this.db.prepare("UPDATE cards SET status = 'queued', status_reason = NULL WHERE id = ?").run(newId)
       // Multiple-choice cards have no generation step, so their copies are always ready.
       this.db.prepare("UPDATE cards SET status = 'ready', status_reason = NULL WHERE id = ? AND kind = 'mcq'").run(newId)
       this.db.prepare("UPDATE cards SET status = 'queued' WHERE id = ? AND status = 'generating'").run(newId)
@@ -1226,6 +1230,12 @@ export class Repo {
          updated_at = ? WHERE id = ?`
       )
       .run(status, error, status, now(), jobId)
+  }
+  getJobStatus(jobId: string): 'queued' | 'generating' | 'done' | 'failed' | undefined {
+    const r = this.db.prepare('SELECT status FROM generation_jobs WHERE id = ?').get(jobId) as
+      | { status: 'queued' | 'generating' | 'done' | 'failed' }
+      | undefined
+    return r?.status
   }
   /** On boot: anything that was mid-generation goes back to the queue. */
   resetInterruptedJobs(): void {

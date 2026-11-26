@@ -3,7 +3,7 @@ import { Scheduler } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
-import { generateCheckSet, GenerationQueue } from './generation'
+import { generateCheckSet, GenerationQueue, SUPERSEDED_REASON } from './generation'
 import { MarkingService } from './marking'
 
 const scripted = (outputs: string[]): LlmClient & { calls: number } => ({
@@ -120,6 +120,24 @@ describe('GenerationQueue', () => {
     const v2 = repo.activeCheckSet(card.id)!
     expect(v2.version).toBe(2)
     expect(v2.parent_id).toBe(v1.id)
+  })
+
+  it('a job whose card was re-fixed while it generated leaves the card alone and is superseded', async () => {
+    const repo = memoryRepo()
+    const card = repo.createCard(repo.createDeck('econ').id, 'Why do rate hikes slow inflation?', 'Borrowing costs more so people buy less.')
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    let answer!: (raw: string) => void
+    const llm: LlmClient = { chat: () => new Promise<string>((r) => (answer = r)) }
+    const q = new GenerationQueue({ repo, scheduler: new Scheduler(repo), marking, llm: () => llm, concurrency: () => 1, onChange: () => {} })
+    repo.setFixing(card.id, 'regenerating')
+    q.enqueue(card.id)
+    await new Promise((r) => setTimeout(r, 5))
+    repo.db.prepare("UPDATE cards SET fixing_since = '2099-01-01T00:00:00.000Z' WHERE id = ?").run(card.id) // the fix was re-applied
+    answer(JSON.stringify(sampleCheckSet()))
+    await new Promise((r) => setTimeout(r, 5))
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'generating', fixing: 'regenerating', active_check_set_id: null })
+    expect(repo.listCheckSets(card.id)).toEqual([])
+    expect(repo.db.prepare('SELECT status, error FROM generation_jobs').get()).toEqual({ status: 'failed', error: SUPERSEDED_REASON })
   })
 
   it('interrupted jobs resume on start', async () => {

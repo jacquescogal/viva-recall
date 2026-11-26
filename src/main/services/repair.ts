@@ -168,11 +168,15 @@ export class RepairService {
     const active = this.repo.activeCheckSet(card.id)
 
     // The fixing marker is set with the change, so the card never shows as needing attention in between.
-    const fixing = <T>(kind: 'fixing' | 'regenerating', fn: () => T): T =>
-      this.repo.tx(() => {
+    // The expiry timer is armed as soon as it commits, so it also runs while a retest is awaited.
+    const fixing = <T>(kind: 'fixing' | 'regenerating', fn: () => T): T => {
+      const result = this.repo.tx(() => {
         this.repo.setFixing(card.id, kind)
         return fn()
       })
+      this.armExpiry()
+      return result
+    }
     switch (option.action) {
       case 'correct_answer':
         fixing('fixing', () => this.cards.editText(card.id, card.question, option.new_answer!, true))
@@ -221,14 +225,21 @@ export class RepairService {
     return { status: 'applied', session: this.repo.getRepairSession(sessionId)!, card: this.repo.getCard(card.id)! }
   }
 
-  /** Reruns the markability test for a fixing card (assess clears the marker); a test that can't run ends the fix. */
+  /**
+   * Reruns the markability test for a fixing card (assess clears the marker); a test that can't run ends the fix.
+   * Once the fix expired or was re-applied (its fixing_since changed), the test's result or error leaves the card alone.
+   */
   private async retest(cardId: string, checkSetId: string): Promise<void> {
+    const since = this.repo.getCard(cardId)?.fixing_since ?? null
+    const isCurrent = () => since !== null && this.repo.getCard(cardId)?.fixing_since === since
     this.onChange(cardId)
     try {
-      await this.queue.assess(cardId, checkSetId)
+      await this.queue.assess(cardId, checkSetId, isCurrent)
     } catch (e) {
-      this.repo.setCardStatus(cardId, 'needs_attention', `${FIX_UNFINISHED_REASON}: ${(e as Error).message}`)
-      this.onChange(cardId)
+      if (isCurrent()) {
+        this.repo.setCardStatus(cardId, 'needs_attention', `${FIX_UNFINISHED_REASON}: ${(e as Error).message}`)
+        this.onChange(cardId)
+      }
       throw e
     }
   }

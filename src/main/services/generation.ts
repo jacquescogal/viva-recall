@@ -8,6 +8,9 @@ import type { MarkingService } from './marking'
 
 export class GenerationError extends Error {}
 
+/** The error on a generation job that no longer applies to its card. */
+export const SUPERSEDED_REASON = 'Superseded: the card changed while its checks were generated'
+
 /** Generate + validate, with one repair retry that feeds validation errors back. */
 export async function generateCheckSet(llm: LlmClient, question: string, answer: string): Promise<CheckSet> {
   const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer) }]
@@ -102,10 +105,15 @@ export class GenerationQueue {
     repo.setJobStatus(jobId, 'generating')
     repo.setCardStatus(cardId, 'generating')
     this.d.onChange(cardId)
+    // A job is stale once expiry failed it, or the card's fix changed (re-applied, expired, card deleted) since it
+    // started; a stale job leaves the card alone.
+    const since = card.fixing_since
+    const current = () => repo.getJobStatus(jobId) === 'generating' && repo.getCard(cardId)?.fixing_since === since
     try {
       const cs = await generateCheckSet(this.d.llm(), card.question, card.answer)
-      const previous = repo.activeCheckSet(cardId)
       const row = repo.tx(() => {
+        if (!current()) return null
+        const previous = repo.activeCheckSet(cardId)
         const r = repo.insertCheckSet({
           card_id: cardId,
           parent_id: previous?.id ?? null,
@@ -120,10 +128,11 @@ export class GenerationQueue {
         )
         return r
       })
-      await this.assess(cardId, row.id)
+      if (!row || !(await this.assess(cardId, row.id, current))) return this.supersede(jobId)
       repo.setJobStatus(jobId, 'done')
     } catch (e) {
       const msg = (e as Error).message
+      if (!current()) return this.supersede(jobId, msg)
       repo.setJobStatus(jobId, 'failed', msg)
       // A repair assistant fix that fails goes back to needing attention, so it can be fixed again.
       if (repo.getCard(cardId)?.fixing) repo.setCardStatus(cardId, 'needs_attention', `${FIX_UNFINISHED_REASON}: ${msg}`)
@@ -133,8 +142,17 @@ export class GenerationQueue {
     }
   }
 
-  /** Markability test + quality warnings → ready / needs_attention. Also used when manual marking is turned off. */
-  async assess(cardId: string, checkSetId: string): Promise<void> {
+  /** Ends a stale job without touching its card; a job already failed by expiry keeps its error. */
+  private supersede(jobId: string, error?: string): void {
+    if (this.d.repo.getJobStatus(jobId) !== 'generating') return
+    this.d.repo.setJobStatus(jobId, 'failed', `${SUPERSEDED_REASON}${error ? `: ${error}` : ''}`)
+  }
+
+  /**
+   * Markability test + quality warnings → ready / needs_attention. Also used when manual marking is turned off.
+   * If `isCurrent` returns false once the test has run, nothing is written and this returns false.
+   */
+  async assess(cardId: string, checkSetId: string, isCurrent: () => boolean = () => true): Promise<boolean> {
     const { repo } = this.d
     const card = repo.getCard(cardId)!
     const row = repo.getCheckSet(checkSetId)!
@@ -144,6 +162,7 @@ export class GenerationQueue {
     } catch (e) {
       throw new Error(`Markability test could not run: ${(e as Error).message}`)
     }
+    if (!isCurrent()) return false
     repo.setMarkability(checkSetId, result.passed, result.run)
     const warnings = row.json.quality_warnings
     const accuracy = row.json.accuracy_warnings
@@ -159,6 +178,7 @@ export class GenerationQueue {
       this.ready(cardId)
     }
     this.d.onChange(cardId)
+    return true
   }
 
   private ready(cardId: string) {
