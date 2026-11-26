@@ -20,7 +20,7 @@ const OUT = join(root, 'THIRD_PARTY_NOTICES.md')
 // Bundled into the renderer by Vite even though they are devDependencies.
 const BUNDLED = ['react', 'react-dom']
 
-// Permissive licences compatible with shipping under MIT.
+// Permissive licences that allow shipping in proprietary software.
 const ALLOWED = new Set([
   'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD',
   'BlueOak-1.0.0', 'CC0-1.0', 'Unlicense', 'WTFPL', 'Python-2.0'
@@ -87,7 +87,7 @@ function render(pkgs) {
   const lines = [
     '# Third-party notices',
     '',
-    'Viva Recall is distributed under the MIT License (see LICENSE). It includes',
+    'Viva Recall is proprietary software, all rights reserved (see LICENSE). It includes',
     'the third-party software listed below, each under its own licence.',
     'Electron and Chromium notices ship separately as LICENSE.electron.txt and',
     'LICENSES.chromium.html in the packaged app.',

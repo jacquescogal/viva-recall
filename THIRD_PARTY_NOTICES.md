@@ -1,6 +1,6 @@
 # Third-party notices
 
-Viva Recall is distributed under the MIT License (see LICENSE). It includes
+Viva Recall is proprietary software, all rights reserved (see LICENSE). It includes
 the third-party software listed below, each under its own licence.
 Electron and Chromium notices ship separately as LICENSE.electron.txt and
 LICENSES.chromium.html in the packaged app.
