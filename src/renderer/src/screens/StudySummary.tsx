@@ -32,7 +32,11 @@ export function SessionSummaryView({ session, nav, onBack }: { session: SessionR
         </p>
         {autoTotal > 0 && (
           <p className="small">
-            Marker: {s.verdicts.correct} correct · {s.verdicts.wrong} wrong · {s.verdicts.unsure} unsure
+            Marker:{' '}
+            {(['correct', 'wrong', 'unsure'] as const)
+              .filter((v) => s.verdicts[v] > 0)
+              .map((v) => `${s.verdicts[v]} ${v}`)
+              .join(' · ')}
             {s.wrongBy.length > 0 && (
               <span className="muted"> · wrong because: {s.wrongBy.map(([why, n]) => `${n} ${why}`).join(' · ')}</span>
             )}

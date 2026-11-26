@@ -138,6 +138,32 @@ describe('summarize', () => {
     expect(s.verdicts).toEqual({ correct: 0, wrong: 0, unsure: 0 })
     expect(s.missed).toBe(1)
   })
+  it('leaves multiple-choice answers out of the marker counts but counts them as recalled or missed', () => {
+    // A multiple-choice answer is checked locally: the Study screen records it with no marker verdict.
+    const s = summarize({
+      entries: [
+        e({ cardId: 'a', question: 'a?', auto: { verdict: 'correct', subtype: null }, grade: 3 }),
+        e({ cardId: 'b', question: 'b?', auto: { verdict: 'wrong', subtype: 'incomplete' }, grade: 1 }),
+        e({ cardId: 'm', question: 'm?', auto: null, grade: 3 })
+      ],
+      startedAt: 0,
+      endedAt: 1,
+      aheadTo: null,
+      deckIds: []
+    })
+    expect(s).toMatchObject({ reviewed: 3, recalled: 2, missed: 1, verdicts: { correct: 1, wrong: 1, unsure: 0 } })
+    expect(s.wrongBy).toEqual([['incomplete', 1]])
+  })
+  it('has no marker counts for a session of only multiple-choice answers', () => {
+    const s = summarize({
+      entries: [e({ cardId: 'a', auto: null, grade: 3 }), e({ cardId: 'b', auto: null, grade: 1 })],
+      startedAt: 0,
+      endedAt: 1,
+      aheadTo: null,
+      deckIds: []
+    })
+    expect(s).toMatchObject({ recalled: 1, missed: 1, verdicts: { correct: 0, wrong: 0, unsure: 0 }, wrongBy: [] })
+  })
   it('counts a retried card once, as missed, and counts its retries', () => {
     const s = summarize({
       entries: [

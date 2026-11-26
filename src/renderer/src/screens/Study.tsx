@@ -109,12 +109,8 @@ export function StudyScreen({
       entries.current.push({
         cardId: item.card.id,
         question: item.card.question,
-        auto:
-          result?.kind === 'marked'
-            ? { verdict: result.decision.verdict, subtype: result.decision.subtype }
-            : result?.kind === 'choice'
-              ? { verdict: result.verdict, subtype: null }
-              : null,
+        // Only the marker's verdicts: a multiple-choice answer is checked locally, so it has none.
+        auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
         grade: cur.current.grade,
         disputed: cur.current.disputed,
         changedByAppeal: cur.current.changed,

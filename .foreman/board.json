@@ -6384,7 +6384,7 @@
       "branch": "foreman/T-046",
       "head": "76affab79f185bdcc09bbeecb1b4197a4ccd5a55",
       "base_synced_at": "baa13302d953c99b180d6f5369a485031dca050d",
-      "merge_commit": "pending",
+      "merge_commit": "f2080ebaaedac6d5a3dfa252998a8d4efd724820",
       "approved": true,
       "approved_head": "76affab79f185bdcc09bbeecb1b4197a4ccd5a55",
       "verify_iterations": 3,
@@ -6493,21 +6493,36 @@
         "Given retries, then marker counts stay per answer as before",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "resolving",
+      "state": "done",
       "sprint": "S-013",
       "change": "t047-summary-marker-count",
-      "followup_changes": [],
+      "followup_changes": [
+        "t047-summary-marker-count-r1"
+      ],
       "worktree": ".foreman/worktrees/T-047",
       "branch": "foreman/T-047",
-      "head": "2ca45da4e0c54596cdbaabc0397629524bf61a86",
-      "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "head": "61b647fbeee9ae2b302283a4c0972abd09022378",
+      "base_synced_at": "f2080ebaaedac6d5a3dfa252998a8d4efd724820",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "61b647fbeee9ae2b302283a4c0972abd09022378",
       "verify_iterations": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "resolve_attempts": 1,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-047-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "b595398e1e3d60f21fefd343749a1cba92c9a35e",
+          "at": "2026-11-26T15:33Z"
+        },
+        {
+          "path": ".foreman/reviews/T-047-r2.md",
+          "verdict": "APPROVED",
+          "head": "61b647fbeee9ae2b302283a4c0972abd09022378",
+          "at": "2026-11-26T15:36Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6549,6 +6564,53 @@
           "at": "2026-11-26T15:29Z",
           "from": "syncing_base",
           "to": "resolving"
+        },
+        {
+          "at": "2026-11-26T15:30Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T15:32Z",
+          "from": "reverifying",
+          "to": "in_review",
+          "note": "reverify by orchestrator on merged head b595398: 798 tests, typecheck, lint 0 errors, 18/18 specs, npm run e2e pass"
+        },
+        {
+          "at": "2026-11-26T15:33Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "verifying",
+          "to": "archiving",
+          "note": "amend verified by orchestrator: 6-line StudySummary change + tests + r1 spec; 799 tests, typecheck, lint 0 errors, strict validate; implementer ran e2e"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T15:36Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

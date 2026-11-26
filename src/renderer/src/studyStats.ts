@@ -77,7 +77,7 @@ export function paddedWeeks(month: string, today: string): string[][] {
 export interface SessionEntry {
   cardId: string
   question: string
-  /** The marker's verdict for auto-marked answers; null for manual cards and marker errors. */
+  /** The marker's verdict for answers it marked; null for multiple-choice answers, manual cards and marker errors. */
   auto: { verdict: Verdict; subtype: VerdictSubtype } | null
   /** Final rating; null if the card was left unrated (e.g. an unsure mark whose appeal was closed). */
   grade: Grade | null

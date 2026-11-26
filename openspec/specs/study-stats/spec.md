@@ -99,7 +99,7 @@ The calendar SHALL be usable from the keyboard: arrow keys move between days onc
 - **THEN** the day after tomorrow is selected and its detail is shown
 
 ### Requirement: Session summary
-When a session with at least one card ends, the Study screen SHALL show a summary: distinct cards reviewed (a card retried after a miss counts once) and time taken; recalled vs missed per card, missed if any attempt was rated Again; retries, if any; for auto-marked answers, correct, wrong and unsure counts, with wrong split by reason; disputes opened and how many changed the outcome; and cards due tomorrow and in the next 7 days. A session with no cards SHALL still say nothing is due.
+When a session with at least one card ends, the Study screen SHALL show a summary: distinct cards reviewed (a card retried after a miss counts once) and time taken; recalled vs missed per card, missed if any attempt was rated Again; retries, if any; for answers the marker marked, correct, wrong and unsure counts, with wrong split by reason; disputes opened and how many changed the outcome; and cards due tomorrow and in the next 7 days. A session with no cards SHALL still say nothing is due.
 
 #### Scenario: Mixed session
 - **WHEN** a session of 12 cards ends with 9 recalled and 3 missed, 2 of the misses incomplete and 1 a misconception
@@ -299,3 +299,22 @@ The study history heatmap SHALL scale its 26 × 7 grid to the Study history pane
 #### Scenario: Loading and loaded at the same width
 - **WHEN** the panel loads and then shows its data
 - **THEN** the heatmap has the same width and height in both states
+
+### Requirement: Marker counts cover only marker-marked answers
+The session summary's marker counts SHALL count each answer the marker marked, retries included, and SHALL NOT count multiple-choice answers, which are checked locally. Multiple-choice answers SHALL still count toward reviewed, recalled and missed. When no answer in the session was marked by the marker, the marker counts SHALL NOT be shown. A count that is zero SHALL be left out of the marker counts.
+
+#### Scenario: Multiple-choice answers are not marker counts
+- **WHEN** a session ends with 2 free-text answers the marker marked, 1 correct and 1 wrong, and 1 multiple-choice answer chosen correctly
+- **THEN** the summary shows "Marker: 1 correct · 1 wrong", does not count the multiple-choice answer there, and counts it as recalled
+
+#### Scenario: Only multiple-choice cards
+- **WHEN** a session of only multiple-choice cards ends
+- **THEN** no marker counts are shown, and recalled and missed still cover every card
+
+#### Scenario: Marker counts after a retry
+- **WHEN** a free-text card is marked wrong, retried and then marked correct by the marker
+- **THEN** the marker counts include both answers, 1 wrong and 1 correct, while the card counts once as missed
+
+#### Scenario: Zero counts are left out
+- **WHEN** a session ends whose marker-marked answers were 2 correct and 1 wrong, none unsure
+- **THEN** the marker counts read "2 correct · 1 wrong", with no "0 unsure"

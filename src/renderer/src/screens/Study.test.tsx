@@ -7,6 +7,7 @@ import type { SessionRecord } from '../studyStats'
 import { stubApi, type ApiStubs } from '../testing/api'
 import { deck, mcqCard } from '../testing/fixtures'
 import { StudyScreen } from './Study'
+import { SessionSummaryView } from './StudySummary'
 
 const cards: Card[] = [1, 2, 3].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?` }))
 
@@ -371,5 +372,93 @@ describe('Study session retries of missed cards', () => {
     } finally {
       random.mockRestore()
     }
+  })
+})
+
+describe('Study session summary marker counts', () => {
+  it('shows no Marker line after a session of only multiple-choice cards', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    for (const n of [1, 2, 3]) {
+      await answerAndNext(user, `Question ${n}?`)
+    }
+    await screen.findByText(/Session complete · 3 cards/)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('3 recalled · 0 missed')
+    expect(screen.queryByText(/Marker:/)).toBeNull()
+  })
+
+  it('counts only the answers the marker marked, per answer, and still counts multiple-choice cards as recalled', async () => {
+    const user = userEvent.setup()
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    const mcq = mcqCard({ id: 'card-3', question: 'Question 3?' })
+    const attempts = new Map<string, number>()
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => [
+        ...free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+        { card: mcq, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] }
+      ],
+      'study:submit': (cardId) => {
+        if (cardId === 'card-3') {
+          return { kind: 'choice', verdict: 'correct', mark: { id: 'mark-3' }, log: { id: 'log-3', rating: 3 }, chosen: '1945', correct: '1945' }
+        }
+        const attempt = (attempts.get(cardId) ?? 0) + 1
+        attempts.set(cardId, attempt)
+        // Card 2 is wrong the first time (so it is retried), then correct.
+        const bad = cardId === 'card-2' && attempt === 1
+        return {
+          kind: 'marked',
+          mark: { id: `mark-${cardId}-${attempt}`, results: {} },
+          decision: bad ? { verdict: 'wrong', subtype: 'misconception', reason: 'Not the right year.' } : { verdict: 'correct', subtype: null, reason: 'Right.' },
+          log: { id: `log-${cardId}-${attempt}`, rating: bad ? 1 : 3 },
+          answerKey: '1945'
+        }
+      }
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    const answerFree = async (question: string) => {
+      await screen.findByText(question)
+      await user.type(screen.getByRole('textbox'), 'in 1945')
+      await user.click(screen.getByRole('button', { name: /Submit/ }))
+      await user.click(await screen.findByRole('button', { name: /Next/ }))
+    }
+    await answerFree('Question 1?')
+    await answerFree('Question 2?')
+    await answerAndNext(user, 'Question 3?')
+    await answerFree('Question 2?')
+
+    await screen.findByText(/Session complete · 3 cards/)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('2 recalled · 1 missed')
+    // Three marker-marked answers (the retry included); the multiple-choice answer is not among them.
+    expect(screen.getByText(/Marker:/).textContent).toBe('Marker: 2 correct · 1 wrong · wrong because: 1 misconception')
+  })
+
+  it('shows only the non-zero marker counts: 1 correct and 1 wrong, with a multiple-choice answer left out', async () => {
+    stubApi({ 'study:dueNext': () => null })
+    // As the Study screen records them: the multiple-choice answer has no marker verdict.
+    const entry = { disputed: false, changedByAppeal: false }
+    const session: SessionRecord = {
+      entries: [
+        { ...entry, cardId: 'a', question: 'a?', auto: { verdict: 'correct', subtype: null }, grade: 3 },
+        { ...entry, cardId: 'b', question: 'b?', auto: { verdict: 'wrong', subtype: 'misconception' }, grade: 1 },
+        { ...entry, cardId: 'm', question: 'm?', auto: null, grade: 3 }
+      ],
+      startedAt: 0,
+      endedAt: 1,
+      aheadTo: null,
+      deckIds: []
+    }
+    render(<SessionSummaryView session={session} nav={() => undefined} onBack={() => undefined} />)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('2 recalled · 1 missed')
+    const line = screen.getByText(/Marker:/)
+    const reasons = line.querySelector('.muted')?.textContent ?? ''
+    expect(line.textContent!.slice(0, line.textContent!.length - reasons.length)).toBe('Marker: 1 correct · 1 wrong')
+    expect(reasons).toBe(' · wrong because: 1 misconception')
   })
 })
