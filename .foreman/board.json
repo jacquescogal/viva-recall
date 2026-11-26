@@ -1,11 +1,25 @@
 {
   "version": 1,
   "counters": {
-    "R": 20,
-    "T": 47,
-    "S": 13
+    "R": 21,
+    "T": 52,
+    "S": 14
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-014",
+    "status": "running",
+    "goal": "Month-grouped history, segmented radios, shared progress tracker, exam navigation, card-search edge cases",
+    "tasks": [
+      "T-048",
+      "T-049",
+      "T-050",
+      "T-051",
+      "T-052"
+    ],
+    "created": "2026-11-26T15:45Z",
+    "approved": "2026-11-26T15:45Z",
+    "started": "2026-11-26T15:45Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -583,6 +597,21 @@
         "T-047"
       ],
       "created": "2026-11-26T15:10Z"
+    },
+    {
+      "id": "R-021",
+      "title": "Month-grouped history, segmented radios, shared progress tracker, leftovers",
+      "detail": "Human feedback after S-013: history grouped into bordered month blocks; radios as a segmented bar app-wide; Study and Exam share one progress tracker (bar + 'Question i of n' on the right, no popup); plus S-013 leftovers (radio arrow keys, long-query highlight, card-search failure state)",
+      "source": "human: items 1-4 with picks",
+      "priority": 2,
+      "tasks": [
+        "T-048",
+        "T-049",
+        "T-050",
+        "T-051",
+        "T-052"
+      ],
+      "created": "2026-11-26T15:45Z"
     }
   ],
   "tasks": [
@@ -6624,6 +6653,298 @@
           "at": "2026-11-26T15:36Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-048",
+      "requirement": "R-021",
+      "title": "Study history heatmap as bordered month blocks",
+      "description": "Human decision: group the Study history heatmap by month \u2014 each month is its own small calendar-shaped block (week columns \u00d7 7 weekday rows, Monday-first like the forecast) with its month label on top and a thin rounded border, laid out in a row, covering the last ~6 months (the current month partial up to today; days after today blank or absent). Keep: per-day shading steps and colours, hover/aria text per day ('Mon 23 Nov: 5 reviews'), today's outline, streak line and Recall by deck list below, and a fixed panel size across loads (loading state shows the same block layout). Blocks should fit the panel width at 1280x800 without horizontal scroll (scale cell size from the available width like T-045 did; wrap to two rows of blocks only if it can't fit). Update the e2e history checks (currently: heatmap \u226570% of content width, square cells, inside window) to the new layout: blocks present for 6 months, each bordered, cells square, total width within the panel, no horizontal scroll; keep the history screenshot. Component tests for month grouping (e.g. 6 blocks, correct day counts, labels) and pure helper tests for the grouping.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "study-stats"
+      ],
+      "paths": [
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/components/StudyStats.test.tsx",
+        "src/main/domain/stats.ts",
+        "src/main/domain/stats.test.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given the Study history panel, then the last ~6 months show as separate bordered blocks, one per month, each labelled and laid out Monday-first with one cell per day",
+        "Given a day cell, then hover shows its date and review count as before, and today is outlined",
+        "Given loading and loaded states, then the panel keeps the same size",
+        "Given 1280x800 in light and dark, then the blocks fit the panel with square cells and no horizontal scroll (e2e)",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-014",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:45Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-014"
+        }
+      ]
+    },
+    {
+      "id": "T-049",
+      "requirement": "R-021",
+      "title": "Segmented-bar radio groups app-wide with arrow-key navigation",
+      "description": "Human decision: radio buttons should be stylized as a segmented bar \u2014 options joined in one rectangle like the Light/Dark/System theme control, the selected segment filled with the accent colour. Build one shared component (e.g. Segmented/RadioGroup) and use it for every radio group: Write cards mode (Write / From notes) and card type (Free text / Multiple choice), the From-notes kind (Free text / Multiple choice / Mix), Setup marker (Jev / Laya), DeckPane delete options, CardDetail keep/reset schedule \u2014 and ThemeControl if it can share it cleanly. Use real native radio inputs with a shared name per group (visually hidden, full-segment hit area) so arrow keys move within a group and the group is one tab stop (this fixes the S-013 leftover: Setup/DeckPane/CardDetail radios had no shared name). Keyboard focus ring on the focused segment (keyboard-only, \u22653:1). Disabled segments recognisable. Long labels (DeckPane delete choices) must still fit: allow segments to wrap text or stack vertically in narrow containers \u2014 no clipped labels. Keep forced-colors mode usable (system colours for the selected segment and focus). Remove the T-046 app-wide round radio drawing that becomes unused (keep anything checkboxes need). Update component tests (Author, NotesDrafts, Setup, DeckPane/CardDetail where tested, ThemeControl) and the e2e checks that reference radios (write-radio-focus shot/check, forced-colors check, theme input fill) to the new markup; screenshots in light and dark.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "appearance",
+        "card-authoring",
+        "setup-wizard",
+        "deck-management"
+      ],
+      "paths": [
+        "src/renderer/src/components/",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/components/NotesDrafts.tsx",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given any radio group in the app, then it renders as one segmented bar with the selected option filled with the accent colour, in light and dark",
+        "Given a group is focused with Tab, then it is one tab stop and Left/Right (and Up/Down) arrows move the selection within the group, with a visible keyboard focus ring",
+        "Given the DeckPane delete options' long labels, then no label is clipped",
+        "Given forced-colors mode, then the selected option and focus remain distinguishable",
+        "Given a disabled option, then it is visibly disabled and can't be selected",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-014",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:45Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-014"
+        }
+      ]
+    },
+    {
+      "id": "T-050",
+      "requirement": "R-021",
+      "title": "Shared progress tracker for Study and Exam",
+      "description": "Human decision: Study and Exam should use the same progress tracker \u2014 a thin progress bar like Study's with the text 'Question i of n' on its right, and no hover popup. Make SessionProgress (or a renamed shared component) render the bar plus visible text 'Question {current} of {total}' to its right; drop the hover/focus popup, its Escape handling and the bar's tab stop (the text is always visible; keep role=progressbar with aria-valuenow/max and aria-valuetext 'Question i of n'). Study: done = cards finished, total grows with retries (T-039) \u2014 text uses the current position in the grown queue. Exam: replace the plain 'Question {position+1} of {size}' text with the shared tracker; fill = answered questions. Keep the Study keyboard flow (the MCQ handler's special-case for a focused bar can go if the bar is no longer focusable). Update specs (review-scheduling progress popup/accessible progress requirements \u2014 MODIFY/REMOVE as needed; exam-mode), unit/component tests, and e2e: remove the study-progress-popup shot from EXPECTED_SHOTS (and its check), keep the progress track size check, add an exam screenshot if there isn't one showing the tracker.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "review-scheduling",
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/components/SessionProgress.tsx",
+        "src/renderer/src/components/SessionProgress.test.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given a Study session on card 3 of 12 with 2 finished, then a bar 2/12 filled shows with 'Question 3 of 12' on its right and no popup on hover",
+        "Given an Exam on question 3 of 12 with 2 answered, then the same tracker shows 2/12 filled and 'Question 3 of 12'",
+        "Given a Study retry grows the session, then the text and bar use the grown total",
+        "Given a screen reader, then the bar exposes role progressbar with the current values and aria-valuetext 'Question i of n'",
+        "Given the Study keyboard flow, then number keys, Enter and rating keys work as before",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-014",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:45Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-014"
+        }
+      ]
+    },
+    {
+      "id": "T-051",
+      "requirement": "R-021",
+      "title": "Card search edge cases: long-query highlight and search failure",
+      "description": "S-013 leftovers. (a) textSnippet floors the lead at 10 chars, so a query longer than ~41 chars can push the end of its highlight past the two-line clamp; when the match alone nearly fills the two-line budget, drop the lead to just '\u2026' (or start at the match) so the whole highlight stays visible; unit tests for long queries. (b) If cards:search fails (IPC error), useCardSearch yields null and, when no deck matches, the deck panel shows nothing at all. Expose an error/answered state from the hook and show a short line (e.g. 'Search failed') with nothing else; deck matches still show; a later successful search clears it. Keep T-041/T-044 behaviours (stale results kept while cards change, numbered requests, debounce, 'No matches' only after an empty answer). Component test for the failure case.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/deckNav.ts",
+        "src/renderer/src/deckNav.test.ts",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/screens/Library.test.tsx"
+      ],
+      "acceptance": [
+        "Given a query of 45+ characters matching late in a long question, then the whole highlight is within the two-line clamp",
+        "Given cards:search fails and no deck matches, then the panel shows a short 'Search failed' line",
+        "Given a later search succeeds, then the failure line is replaced by results or 'No matches'",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-014",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:45Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-014"
+        }
+      ]
+    },
+    {
+      "id": "T-052",
+      "requirement": "R-021",
+      "title": "Exam navigation: question jump list with answered and flagged marks",
+      "description": "Human request: exam navigation is hard because only 'Skip for now' (next unanswered) exists. Add a question navigator: a dropdown/list button in the Exam header (next to the shared progress tracker from T-050, e.g. the 'Question 3 of 12' text becomes the trigger with a \u25be) listing every question by number with a short question snippet and marks: answered (attempted) vs not, and flagged ('come back'). Add a 'Come back to this' toggle (flag) on the question view; flags persist for the exam (store server-side with the exam so a resumed exam keeps them \u2014 add a column/migration with the next free id, or a JSON field, as fits the existing exams schema). Selecting a question jumps to it. Answered questions open read-only showing the user's submitted answer (no re-marking \u2014 verdicts stay hidden until results as today), and can still be flagged/unflagged; unanswered ones can be answered. Keep 'Skip for now' (next unanswered) and add keyboard access: the navigator is keyboard-operable (open with a shortcut or Tab+Enter, arrows to move, Enter to jump, Esc to close) without breaking the existing MCQ number keys / Enter submit. Finishing still asks to confirm when questions are unanswered; mention flagged-but-unresolved count there too if any. Results screen can show which were flagged. Update exam-mode spec, service + repo tests for flags, component tests for the navigator, and e2e: an exam flow screenshot with the navigator open (add its name to EXPECTED_SHOTS) in light and dark.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-050"
+      ],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/exam.ts",
+        "src/renderer/src/components/",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/migrations.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given an exam in progress, when the user opens the question navigator, then every question is listed with its number, a snippet, and marks for answered and flagged",
+        "Given the user selects question 7, then the exam jumps to question 7",
+        "Given an answered question is opened, then the submitted answer is shown read-only and it is not re-marked",
+        "Given the user toggles 'Come back to this', then the question shows as flagged in the navigator, and the flag survives leaving and resuming the exam",
+        "Given only the keyboard, then the navigator can be opened, moved through and used to jump, and MCQ number keys / Enter still work on the question",
+        "Given finishing with unanswered or flagged questions, then the confirmation says how many",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-014",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:45Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-014"
         }
       ]
     }
