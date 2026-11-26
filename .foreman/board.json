@@ -1,11 +1,24 @@
 {
   "version": 1,
   "counters": {
-    "R": 21,
-    "T": 55,
-    "S": 15
+    "R": 25,
+    "T": 66,
+    "S": 16
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-016",
+    "status": "running",
+    "goal": "Harden repair tags and exam disputes, clarify the marking screen, lay the keyboard foundation",
+    "tasks": [
+      "T-056",
+      "T-057",
+      "T-058",
+      "T-059"
+    ],
+    "created": "2026-11-26T17:33Z",
+    "approved": "2026-11-26T17:33Z",
+    "started": "2026-11-26T17:33Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -653,6 +666,57 @@
         "T-055"
       ],
       "created": "2026-11-26T15:45Z"
+    },
+    {
+      "id": "R-022",
+      "title": "Repair 'Fixing\u2026' tag hardening",
+      "detail": "Human-approved review follow-up for T-055: 'armExpiry() only after the switch, so keep_answer/edit_checks retest has no expiry timer (call armExpiry in fixing()); a failure after expiry overwrites \"Fix didn't finish\" with failed + raw error, and an old in-flight job can clear a re-applied marker early (skip card update if the job row was already failed by expiry / match job to marker); duplicateCard/CARD_COPY_COLUMNS copies stale needs_attention mid-fix.' Main process only; no UI changes. Non-goal: changing the 5-minute timeout or the tag's look.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-056"
+      ],
+      "created": "2026-11-26T17:32Z"
+    },
+    {
+      "id": "R-023",
+      "title": "Exam dispute polish",
+      "detail": "Human-approved review follow-up for T-054: 'overrideExamVerdict - kept verdict leaves the answer on the old check set, results_json stale when check_set_id moves; appeal.ts labels the marking set \"Active check set\" and shows the current card question not the one answered in the exam; CardDetail exam disputes not labelled exam; ipc.ts:178 misplaced comment; ExamService.list() per-answer lookups for disputable.' Covers exam appeals end to end (repo, appeal service, prompt, card history). Non-goal: review-mode keyboard use, which moves to R-025.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-057"
+      ],
+      "created": "2026-11-26T17:32Z"
+    },
+    {
+      "id": "R-024",
+      "title": "Exam marking screen clarity",
+      "detail": "Human-approved review follow-up for T-053: 'ExamMarking.tsx - unanswered shown as \u2717 and counted in \"N of M marked\"; give them a distinct \"not answered\" mark/label; e2e examChecks - deterministic question kinds (seed an MCQ + free-text) and wait for transitionend before the exam-marked shot; state FIFO marking in the exam-mode \"Parallel marking\" requirement.' Scoring is unchanged: unanswered questions still count as wrong in the score.",
+      "source": "human",
+      "priority": 2,
+      "tasks": [
+        "T-058"
+      ],
+      "created": "2026-11-26T17:32Z"
+    },
+    {
+      "id": "R-025",
+      "title": "Whole app navigable with the keyboard alone",
+      "detail": "Human: 'I want the whole [app] to be navigatable with just the keyboard too.' Every screen (sidebar, Library and CardDetail tabs, Study, Exam including the navigator and review mode, ExamMarking, Appeal chat, Write cards including From notes, Settings, panels/menus/popovers, segmented bars, forecast/history panels) must be reachable by Tab in a sensible order, with visible focus, ARIA-pattern keys (Enter/Space/Escape/arrows), focus moved in and restored for panels and dialogs, no keyboard traps, global section shortcuts that don't fire while typing, and a '?' shortcuts help. Existing behaviour (keyboard-navigation spec, T-049 segmented bars, navigator keys) stays consistent. Non-goal: screen-reader audit beyond what keyboard use needs.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-059",
+        "T-060",
+        "T-061",
+        "T-062",
+        "T-063",
+        "T-064",
+        "T-065",
+        "T-066"
+      ],
+      "created": "2026-11-26T17:32Z"
     }
   ],
   "tasks": [
@@ -7609,6 +7673,616 @@
           "at": "2026-11-26T16:49Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-056",
+      "requirement": "R-022",
+      "title": "Arm fix expiry at apply time and ignore stale generation results",
+      "description": "src/main/services/repair.ts: RepairService.apply() calls this.armExpiry() only after the switch (l.220), but keep_answer/edit_checks await retest() (queue.assess) inside the switch, so no expiry timer runs while that markability test hangs. Call armExpiry() inside the fixing() helper right after the tx commits (keep the final call, which is harmless). src/main/services/generation.ts GenerationQueue.run(): (1) catch branch, l.126-130: if the job row is no longer 'generating' (repo.expireFixing already set it 'failed' with FIX_UNFINISHED_REASON), don't touch the card, so the 'Fix didn't finish' reason isn't overwritten with 'failed' and the raw error; (2) success path: an old in-flight job finishing after expiry and a re-applied fix can call assess() and clear the new marker early. Capture card.fixing_since when the job starts and, before inserting the check set or assessing, check that the job is still 'generating' and the card's fixing_since is unchanged; otherwise mark the job failed/stale and leave the card alone. Add a small repo getter for job status if needed (repo.ts near setJobStatus ~l.1183). src/main/db/repo.ts duplicateCard (~l.556, CARD_COPY_COLUMNS l.48): a source card that is being fixed (fixing NOT NULL) has a stale needs_attention status/reason. Copy it as 'queued' with no reason, so CardService.duplicate (services/cards.ts:59) enqueues generation for the copy, and never copy fixing/fixing_since. Add a card-repair spec delta covering the expiry timer during retests, stale jobs and duplicates mid-fix.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "card-repair"
+      ],
+      "paths": [
+        "src/main/services/repair.ts",
+        "src/main/services/repair.test.ts",
+        "src/main/services/generation.ts",
+        "src/main/services/generation.test.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "openspec/specs/card-repair/**"
+      ],
+      "acceptance": [
+        "Given a keep_answer or edit_checks fix whose markability test never resolves, when FIX_TIMEOUT_MS passes (fake timers), then the card is needs_attention with reason 'Fix didn't finish' and the change event fires",
+        "Given a regenerate fix whose job was expired, when the in-flight generation later throws, then the card keeps the 'Fix didn't finish' reason and is not set to failed",
+        "Given an expired fix that was re-applied (new fixing_since), when the old job's generation later succeeds, then the card stays marked as fixing and no check set from the old job becomes active",
+        "Given a card being fixed, when it is duplicated, then the copy is queued for generation with no status reason and no fixing marker, and the source is unchanged",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-016",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-016"
+        }
+      ]
+    },
+    {
+      "id": "T-057",
+      "requirement": "R-023",
+      "title": "Exam appeals: move the check set on kept verdicts, use exam-time question, label exam disputes",
+      "description": "(1) src/main/db/repo.ts overrideExamVerdict (~l.1133): today the UPDATE requires verdict <> @verdict, so an appeal that saves a new check set but keeps the verdict leaves the answer on the old set (contradicts the t054 proposal: 'the disputed answer's check set becomes that version'). Split it: always move check_set_id when checkSetId is given; change verdict, reason and adjusted_from only when the verdict changed; rescore only then. When check_set_id moves, don't leave results_json from the old set: store the disputed answer's results from the confirm-time regression run against the new set if appeals.confirm can get them, otherwise set results_json NULL. Return whether anything changed. (2) src/main/services/appeals.ts disputed() (~l.102): carry the exam-time question (exam_answers.question, already stored; no migration) and pass it to appealContext; src/main/prompts/appeal.ts appealContext: for exam disputes show the exam question ('Question as asked in the exam', plus the current card question if it differs), label the check set 'Check set used for marking (version N)' instead of 'Active check set' for both sources (bump APPEAL_PROMPT_VERSION; update prompts.test.ts). (3) src/renderer/src/screens/CardDetail.tsx Appeals table (~l.859): add a source column or badge, 'Exam' vs 'Study' (AppealRow.exam_id). (4) src/shared/ipc.ts:176-179: move the 'The disputed answer...' comment from above appeals:get to appeals:context, where it belongs. (5) src/main/services/exam.ts detail() (~l.309): for `disputable`, `undisputable` calls repo.getCard/getCheckSet once per answer for every exam in list(). Load the card and check-set id sets once (one query each, or one batched lookup per call) and pass set-membership predicates. Spec deltas: exam-mode (Adjusted exam marks: check set moves even when the verdict is kept) and grade-appeals (exam context uses the exam-time question).",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "exam-mode",
+        "grade-appeals"
+      ],
+      "paths": [
+        "src/main/db/repo.ts",
+        "src/main/db/examAppeals.test.ts",
+        "src/main/services/appeals.ts",
+        "src/main/services/appeals.test.ts",
+        "src/main/prompts/appeal.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "openspec/specs/exam-mode/**",
+        "openspec/specs/grade-appeals/**"
+      ],
+      "acceptance": [
+        "Given a finished exam answer disputed with a paraphrase_rejected fix that keeps the verdict, when the proposal is confirmed, then the answer's check_set_id is the new version, the score and adjusted_from are unchanged, and its results are not the old set's",
+        "Given an exam answer whose card question was edited after the exam, when an appeal on it is opened, then the agent's system prompt shows the question as asked in the exam and labels the check set as the one used for marking",
+        "Given a card with one study appeal and one exam appeal, when the card's Appeals tab is shown, then the exam appeal is labelled Exam and the other Study",
+        "Given 3 finished exams of 5 answers, when exams are listed, then disputable is computed with one card lookup and one check-set lookup per call, not per answer, and its values are unchanged",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-016",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-016"
+        }
+      ]
+    },
+    {
+      "id": "T-058",
+      "requirement": "R-024",
+      "title": "Distinct 'not answered' marks on the marking screen and a deterministic e2e exam",
+      "description": "src/renderer/src/components/ExamMarking.tsx: markState() maps unanswered questions (learner_answer === null; finishExam sets them 'wrong' with 'not answered') to 'wrong' and shows \u2717. Add a 'not_answered' state with its own glyph (e.g. '\u2013', muted) and aria-label 'not answered'. Count only answered questions in the progress, so the bar and text read 'N of A answers marked' (A = answered), and show a separate tally item 'N not answered'. MARKS/tally/test updated (ExamMarking.test.tsx), styles.css for the muted mark. e2e: examChecks (e2e/run.mjs:350) relies on random question kinds (answerExamQuestion checks .mcq-choices). Add a dedicated exam deck to e2e/fixture.json, with 1 MCQ and 2 free-text cards that have pre-generated checks, and pick it in exam setup so 1 MCQ and 2 free-text answers are always marked; assert the counts exactly. Leave one question unanswered, or add a variant that does, to cover the not-answered mark. Before shot 'exam-marked' wait for the progress fill's transitionend (and the mark animations' animationend) so the shot isn't mid-animation. Spec: exam-mode 'Parallel marking' MODIFIED to state free-text answers start marking first come, first served (FIFO, as ExamService.limited does: a finished job hands its slot to the oldest waiter); 'Live marking screen' MODIFIED for the not-answered mark and count. If the new deck changes Library screenshots, update the expectations.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/components/ExamMarking.tsx",
+        "src/renderer/src/components/ExamMarking.test.tsx",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs",
+        "e2e/fixture.json",
+        "src/main/e2e/e2e.test.ts",
+        "openspec/specs/exam-mode/**"
+      ],
+      "acceptance": [
+        "Given a submitted exam of 3 questions with 1 left unanswered, when the marking screen shows, then that question shows a 'not answered' mark (not \u2717) and the progress text reads out of 2 answered questions",
+        "Given all answered questions are marked, then the tally shows the not-answered count separately and the exam score still counts the unanswered question as wrong",
+        "Given the e2e exam flow, when it runs, then the exam uses the seeded exam deck and the marker is asked exactly twice (the two free-text answers), and 'exam-marked' is taken after the fill transition ends",
+        "Given the exam-mode spec, then 'Parallel marking' states that queued answers start in first-come, first-served order",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-016",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-016"
+        }
+      ]
+    },
+    {
+      "id": "T-059",
+      "requirement": "R-025",
+      "title": "Keyboard foundation: section shortcuts, '?' help dialog, focus on navigation, focus rings",
+      "description": "App-wide groundwork the area tasks reuse. (1) src/renderer/src/keys.ts + components/keyboard.tsx: export isTypingTarget() (today's private isTextField plus select, contenteditable and role=combobox) and classify section shortcuts (default Cmd/Ctrl+1..N in sidebar order, see the open question) and '?' (Shift+/), ignoring IME composition and auto-repeat as classifyKey already does. (2) src/renderer/src/shortcuts.ts: one registry of global and per-screen shortcuts (key, label, where), used by the help sheet. (3) components/Dialog.tsx: the app's first modal dialog: role=dialog, aria-modal, labelled, focus moved to the first control on open, Tab/Shift+Tab kept inside, Escape closes, focus returned to the opener. (4) components/ShortcutsHelp.tsx: '?' (outside text fields) opens it, listing the registry grouped by screen. (5) A useInlinePanel(open, onClose) hook (keyboard.tsx) for inline panels and forms: focus the first field when opened, Escape closes, focus goes back to the trigger. Triggers must stay enabled, or focus must move before they are disabled. (6) App.tsx: section shortcuts call setRoute (not while typing or while a Dialog is open); after any route change, focus moves to the new screen's h1 (main container ref + querySelector('h1') with tabIndex=-1, falling back to <main tabIndex=-1>), but not when a screen sets its own default focus (Study Start, Author Question, Appeal reply), so the existing keyboard-navigation requirements still hold; sidebar buttons get aria-current='page' and title hints with their shortcut. (7) styles.css: a baseline :focus-visible ring for all buttons, [tabindex], summary and links (nav and tab buttons have none today), in light, dark and forced colours, without touching the T-046/T-049 ring shapes. (8) keyboard-navigation spec: ADDED requirements for global shortcuts, shortcuts help, focus on screen change, dialogs and visible focus everywhere; appearance spec where the rings change. Human decisions: section shortcuts are Cmd/Ctrl+1..N in sidebar order, ignored while a text field has focus; pressing one mid study session or exam behaves exactly like a sidebar click (no confirmation).",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "keyboard-navigation",
+        "appearance"
+      ],
+      "paths": [
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/App.test.tsx",
+        "src/renderer/src/keys.ts",
+        "src/renderer/src/keys.test.ts",
+        "src/renderer/src/components/keyboard.tsx",
+        "src/renderer/src/shortcuts.ts",
+        "src/renderer/src/components/Dialog.tsx",
+        "src/renderer/src/components/Dialog.test.tsx",
+        "src/renderer/src/components/ShortcutsHelp.tsx",
+        "src/renderer/src/styles.css",
+        "openspec/specs/keyboard-navigation/**",
+        "openspec/specs/appearance/**"
+      ],
+      "acceptance": [
+        "Given the Library is shown and no text field has focus, when the user presses Ctrl+3 (Cmd+3 on macOS), then the Study screen opens and its Start session button has focus",
+        "Given the Write cards Question field has focus, when the user types '?' or presses a section shortcut, then the character is typed (or nothing happens) and no navigation or help occurs",
+        "Given the user presses '?' outside a text field, then the shortcuts help dialog opens with focus inside, Tab cycles within it, and Escape closes it and returns focus to the element focused before",
+        "Given the user switches section from the sidebar with Enter, then focus moves to the new screen's heading (or its documented default control) and the active sidebar item has aria-current=page",
+        "Given any sidebar or tab button receives keyboard focus in light or dark theme, then a visible focus ring is shown; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-016",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-016"
+        }
+      ]
+    },
+    {
+      "id": "T-060",
+      "requirement": "R-025",
+      "title": "Keyboard use in the Library: card rows, deck tree, deck management and import panels",
+      "description": "src/renderer/src/screens/Library.tsx CardList (l.71): rows open only on mouse click (<tr onClick>) and nothing in the row is focusable except the select checkbox. Make the question a focusable link-button that opens the card, like DeckPane's subdeck-name button (DeckPane.tsx:198), keeping the checkbox as its own stop. Returning from CardDetail ('Back') restores focus to that card's row link. components/DeckNav.tsx: check the tree's Tab order and arrow keys (search already has \u2191/\u2193 and Escape); adopt the ARIA tree pattern if it isn't one yet (\u2191/\u2193 move, \u2192/\u2190 expand/collapse, Enter opens, one tab stop). components/DeckPane.tsx: rename, subdeck, move and delete forms and the new-deck form use useInlinePanel (focus into the form on open, Escape cancels, focus back to the trigger); breadcrumb links reachable. screens/ImportPanel.tsx and the bulk 'Move selected' picker / flash 'Dismiss' get the same treatment. Shortcut entries for the Library go in the r25-t1 registry. keyboard-navigation spec delta (Library) and component tests.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-059"
+      ],
+      "capabilities": [
+        "library",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/components/DeckPane.test.tsx",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/renderer/src/deckNav.ts",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given the Library card list, when the user Tabs to a card's question and presses Enter, then CardDetail opens for that card, and Back returns focus to the same row",
+        "Given the deck navigation panel has focus, when the user presses ArrowDown, ArrowRight and Enter, then focus moves to the next deck, expands it and opens it in the content pane",
+        "Given a deck is selected, when the user activates Rename with Enter, then focus is in the name field; pressing Escape closes the form and focus is back on Rename",
+        "Given the Delete deck confirmation is open, then Tab reaches Cancel and Delete and Escape cancels; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-061",
+      "requirement": "R-025",
+      "title": "Keyboard use in CardDetail: ARIA tabs, action panels and repair chats",
+      "description": "src/renderer/src/screens/CardDetail.tsx: the tabs (l.200, l.143) become an ARIA tablist (role=tab/tabpanel, aria-selected, roving tabIndex, \u2190/\u2192, Home/End, activating on arrow as in the segmented bars). Move, Duplicate and Delete (l.79-87) are disabled while their panel is open, so pressing one drops focus to <body>. Keep them enabled (or aria-pressed) and use useInlinePanel: focus moves into the panel, Escape closes it, focus returns to the trigger. The ConfirmPanel for delete and the duplicate DeckPicker are reachable in order. History and Appeals tables: their Open buttons are reachable, and returning from an appeal (route back with tab) restores focus to that row's button. Edit forms (question/answer/MCQ) keep Enter/Escape consistent with Write cards. src/renderer/src/screens/Repair.tsx: RepairChat and QuestionReworkChat put focus in the reply box on open and after each reply, Escape closes and returns focus to 'Fix with assistant' or the opener, option Apply buttons are reachable, and Ctrl/Cmd+Enter is not added for Apply anyway (consistent with 'Save anyway' having no shortcut). keyboard-navigation spec delta and component tests. Do after r23-t1, which touches the Appeals table.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-059",
+        "T-057"
+      ],
+      "capabilities": [
+        "keyboard-navigation",
+        "card-repair"
+      ],
+      "paths": [
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/screens/Repair.tsx",
+        "src/renderer/src/screens/Repair.test.tsx",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given CardDetail has focus on the Checks tab, when the user presses ArrowRight then End, then the next tab and then the last tab are selected with focus and their panels shown",
+        "Given the user activates Move with Enter, then focus is in the move panel; Escape closes it and focus is back on Move (never on the page body)",
+        "Given the repair assistant is opened from the keyboard, then focus is in its reply box; Escape closes it and focus returns to the button that opened it",
+        "Given the user opens an appeal from the Appeals tab and closes it, then CardDetail shows the Appeals tab with focus on that appeal's Open button; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-062",
+      "requirement": "R-025",
+      "title": "Keyboard use in the Study lobby, history heatmap, summary and deck picker",
+      "description": "Keep every existing Study requirement (Enter flows, action row, guard, number keys). components/StudyStats.tsx: the forecast calendar already has a roving tab stop and arrow keys (l.278, l.337); check the Study ahead hand-off (aheadRef) and month buttons. The history heatmap days (l.468) are role=img with only a title, so their counts can't be reached from the keyboard: make the heatmap one tab stop with arrow keys (\u2190/\u2192 a day, \u2191/\u2193 a week, Home/End) and a visible detail line for the focused day, matching the forecast calendar, with deck chips reachable. screens/StudySummary.tsx: missed-card links reachable in order, and returning from a missed card restores focus. components/DeckPicker.tsx (shared by Study, Exam, Author, CardDetail): make sure the trigger, the listbox keys (\u2191/\u2193, Home/End, Space toggles in multi mode, Enter/Escape closes) and focus return to the trigger follow the listbox pattern and never trap Tab. Tab closes the picker and moves on. keyboard-navigation and study-stats spec deltas, component tests.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-059"
+      ],
+      "capabilities": [
+        "study-stats",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/components/StudyStats.test.tsx",
+        "src/renderer/src/components/DeckPicker.tsx",
+        "openspec/specs/study-stats/**",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given the Study lobby, when the user Tabs into the study history heatmap and presses ArrowLeft, then the previous day is focused with a visible ring and its date and review count are shown as text",
+        "Given the deck picker is open in multi mode, when the user presses ArrowDown, Space and Escape, then the highlighted deck is toggled, the picker closes and focus is back on its trigger",
+        "Given the deck picker is open, when the user presses Tab, then it closes and focus moves to the next control (no trap)",
+        "Given the session summary lists a missed card, when the user opens it with Enter and goes back, then focus returns to that card's link; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-063",
+      "requirement": "R-025",
+      "title": "Keyboard use in Exam: review mode keys, results, marking and appeal return",
+      "description": "src/renderer/src/screens/ExamResults.tsx ExamReviewView (l.148) has no keys: add \u2190/\u2192 for Previous/Next when no text field or the navigator list has focus (no n/p keys exist in the app today; arrows match the result action row), Escape to go back to results, and focus on the question heading after each move so screen position is clear; Dispute is reachable and, after returning from the Appeal screen, the same review question is shown with focus on Dispute. Results screen: Review questions, Back and the past-exam Open buttons are reachable in order, and Enter still goes back to setup when nothing else has focus (exam-mode 'Keyboard use in exams'). screens/Exam.tsx: check the order among setup, question, flag ('Come back to this'), Skip, the navigator (QuestionNavigator already has the listbox keys), review step and submit confirmation. The submit confirmation takes focus when shown, and Escape cancels it with focus back on Submit exam. components/ExamMarking.tsx: Retry, Retry all failed and See results reachable (See results already gets focus when done). screens/Appeal.tsx: keep the existing reply focus, Cmd/Ctrl+Enter and Escape behaviour; Escape closing returns to the opener's focus. exam-mode ('Keyboard use in exams', 'Reviewing exam questions after the results') and keyboard-navigation spec deltas, component tests (Exam.test.tsx, ExamMarking.test.tsx). Do after r24-t1, which also changes ExamMarking.tsx.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-059",
+        "T-058"
+      ],
+      "capabilities": [
+        "exam-mode",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/Exam.test.tsx",
+        "src/renderer/src/components/ExamMarking.tsx",
+        "src/renderer/src/components/ExamMarking.test.tsx",
+        "src/renderer/src/components/QuestionNavigator.tsx",
+        "src/renderer/src/screens/Appeal.tsx",
+        "src/renderer/src/exam.ts",
+        "openspec/specs/exam-mode/**",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given exam review on question 2 of 3 with nothing typed into, when the user presses ArrowRight, then question 3 is shown with focus on its heading; ArrowLeft goes back; Escape returns to the results",
+        "Given a disputable answer in review, when the user Tabs to Dispute, presses Enter and then closes the dispute with Escape, then the same review question is shown with focus on Dispute",
+        "Given the submit confirmation is shown, then focus is inside it; Escape cancels it and focus is back on Submit exam",
+        "Given the marking screen has failed answers, then Retry and Retry all failed are reachable by Tab and work with Enter; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-064",
+      "requirement": "R-025",
+      "title": "Keyboard use in Write cards: From notes drafts and the MCQ options editor",
+      "description": "Keep the existing Write cards requirements (Enter question to answer to submit, Esc session review, deck picker on Shift+Tab). components/NotesDrafts.tsx: the notes field, Generate, and each draft's accept/edit/discard controls in a sensible order; after accepting or discarding a draft, focus moves to the next draft (or Generate when none are left), never to <body>. components/McqOptionsEditor.tsx (onKeyDown l.139): option rows, the correct-option choice, add/remove row and Generate reachable; after removing a row, focus goes to the neighbouring row. screens/Author.tsx: the draft-type segmented bar (T-049) stays one tab stop; opening the question rework chat (QuestionReworkChat, owned by r25-t3) from Author returns focus to its trigger when closed (Author side only; don't edit Repair.tsx). keyboard-navigation spec delta, component tests (Author.test.tsx, NotesDrafts.test.tsx).",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [
+        "T-059"
+      ],
+      "capabilities": [
+        "card-authoring",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/renderer/src/components/NotesDrafts.tsx",
+        "src/renderer/src/components/NotesDrafts.test.tsx",
+        "src/renderer/src/components/McqOptionsEditor.tsx",
+        "src/renderer/src/mcqDraft.ts",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given From notes has 3 drafts, when the user accepts the first with the keyboard, then focus moves to the second draft's first control",
+        "Given the MCQ editor with 4 option rows, when the user removes row 2 with Enter, then focus moves to the new row 2 and nothing else changes",
+        "Given the question rework chat was opened from Write cards and is closed with Escape, then focus returns to the control that opened it",
+        "Given the Write cards screen, when the user Tabs through it, then every control is reached once in visual order; npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-065",
+      "requirement": "R-025",
+      "title": "Keyboard use in Settings, the setup wizard and Calibration",
+      "description": "screens/Setup.tsx (settings and wizard modes): the AgentForm fields, segmented bars, theme control (components/ThemeControl.tsx), Test connections and Save/Finish in visual order; after a wizard step change (Back/Next, l.286-296) focus moves to the step heading; after Save or a connection test, the result is announced (role=status) without stealing focus. screens/Calibration.tsx: every control reachable, and focus moves sensibly between calibration phases. keyboard-navigation and setup-wizard spec deltas, component tests (Setup.test.tsx).",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [
+        "T-059"
+      ],
+      "capabilities": [
+        "setup-wizard",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/screens/Calibration.tsx",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "openspec/specs/setup-wizard/**",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given the setup wizard on step 1, when the user presses Next with Enter, then focus is on step 2's heading and Shift+Tab doesn't leave the wizard content",
+        "Given Settings, when the user Tabs from the first field to Save, then each field, segmented bar and button is reached once in visual order with a visible ring",
+        "Given Test connections is activated from the keyboard, then the result is announced and focus stays on the button",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-066",
+      "requirement": "R-025",
+      "title": "Keyboard-only e2e walkthrough of the main flows",
+      "description": "Add keyboardWalkthrough(app, page, theme) to e2e/run.mjs: Playwright with keyboard events only (no .click(), .fill(), or .check() on the page; a helper that fails if a mouse event reaches the renderer, e.g. a capturing mousedown/click listener counter). Flow: section shortcut to Library; Tab to a card and open it; arrow through CardDetail tabs; open and Escape the Move panel and check focus restored; shortcut to Write cards; write a free-text card with Enter/Enter; Esc session review; Study: Enter to start, type an answer, Enter, Enter Next to finish, Enter back; Exam: start with Enter on the seeded exam deck (from r24-t1), answer via keys, use the navigator, submit and confirm with keys, wait for marking, open results, Review questions, ArrowRight, Escape; Settings: Tab to a segmented bar and change it with arrows; '?' opens help and Escape closes it. At each step assert document.activeElement is not <body>, a visible focus ring is computed on the focused element, and no step needs more than a bounded number of Tabs (trap detection). Add a screenshot 'keyboard-help' (and one focus-ring shot) to EXPECTED_SHOTS for both themes; update the code-linting e2e scenario text.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-059",
+        "T-060",
+        "T-061",
+        "T-062",
+        "T-063",
+        "T-064",
+        "T-065",
+        "T-058"
+      ],
+      "capabilities": [
+        "keyboard-navigation",
+        "code-linting"
+      ],
+      "paths": [
+        "e2e/run.mjs",
+        "e2e/fixture.json",
+        "openspec/specs/code-linting/**",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given npm run e2e, when the keyboard walkthrough runs in light and dark, then every listed flow completes with no mouse events reaching the renderer",
+        "Given any step of the walkthrough, then focus is never on the page body after an action, and the focused element shows a visible focus ring",
+        "Given the shortcuts help is opened with '?', then the 'keyboard-help' screenshot is written for both themes and Escape closes it",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T17:33Z",
+          "to": "backlog"
         }
       ]
     }
