@@ -1,4 +1,4 @@
-import type { AppealRow, BankEntry, Card, CheckSetRow, MarkRow, RegressionResult } from '@shared/types'
+import type { AppealRow, BankEntry, Card, CheckSetRow, DisputedAnswer, RegressionResult } from '@shared/types'
 
 export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-23.1'
 
@@ -43,7 +43,7 @@ final_verdict is your verdict on the disputed answer after the fix. Nothing is a
 export function appealContext(input: {
   card: Card
   checkSet: CheckSetRow
-  mark: MarkRow
+  mark: Pick<DisputedAnswer, 'learner_answer' | 'verdict' | 'subtype' | 'reason' | 'results'> & { source?: DisputedAnswer['source'] }
   bank: BankEntry[]
   pastAppeals: AppealRow[]
 }): string {
@@ -62,11 +62,11 @@ export function appealContext(input: {
 ${JSON.stringify(checkSet.json, null, 2)}
 \`\`\`
 
-## Disputed mark
+## Disputed mark${mark.source === 'exam' ? ' (from a practice exam)' : ''}
 <learner_answer>${mark.learner_answer}</learner_answer>
 Verdict: ${mark.verdict}${mark.subtype ? ` (${mark.subtype})` : ''}. Reason: ${mark.reason || '—'}
 Check results:
-${results || '(blank answer: no checks were run)'}
+${results || (mark.learner_answer.trim() ? '(no check results recorded)' : '(blank answer: no checks were run)')}
 
 ## Regression bank (${bank.length})
 ${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${b.answer}`).join('\n') || '(empty)'}

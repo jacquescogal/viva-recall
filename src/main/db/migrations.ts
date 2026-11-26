@@ -360,5 +360,38 @@ ALTER TABLE exam_answers ADD COLUMN mark_error TEXT;
 ALTER TABLE cards ADD COLUMN fixing TEXT CHECK (fixing IN ('fixing','regenerating'));
 ALTER TABLE cards ADD COLUMN fixing_since TEXT;
 `
+  },
+  {
+    id: 13,
+    name: 'exam_appeals',
+    // An appeal disputes either a study mark (mark_id) or an exam answer (exam_id + exam_position), never both.
+    // appeals hasn't changed since migration 1, so it is rebuilt from that definition (the runner turns foreign
+    // keys off). results_json = the marker's check results for a free-text exam answer (NULL for multiple choice
+    // and older rows); adjusted_from = the verdict before an appeal changed it (NULL = not adjusted).
+    sql: `
+CREATE TABLE appeals_new (
+  id TEXT PRIMARY KEY,
+  mark_id TEXT REFERENCES marks(id),
+  exam_id TEXT REFERENCES exam_sessions(id),
+  exam_position INTEGER,
+  transcript_json TEXT NOT NULL,
+  proposal_json TEXT,
+  fix_type TEXT,
+  final_verdict TEXT,
+  old_check_set_id TEXT REFERENCES check_sets(id),
+  new_check_set_id TEXT REFERENCES check_sets(id),
+  created_at TEXT NOT NULL,
+  closed_at TEXT,
+  CHECK ((mark_id IS NULL) <> (exam_id IS NULL AND exam_position IS NULL)),
+  CHECK ((exam_id IS NULL) = (exam_position IS NULL))
+);
+INSERT INTO appeals_new (id, mark_id, transcript_json, proposal_json, fix_type, final_verdict, old_check_set_id, new_check_set_id, created_at, closed_at)
+  SELECT id, mark_id, transcript_json, proposal_json, fix_type, final_verdict, old_check_set_id, new_check_set_id, created_at, closed_at FROM appeals;
+DROP TABLE appeals;
+ALTER TABLE appeals_new RENAME TO appeals;
+CREATE INDEX appeals_exam_answer ON appeals(exam_id, exam_position);
+ALTER TABLE exam_answers ADD COLUMN results_json TEXT;
+ALTER TABLE exam_answers ADD COLUMN adjusted_from TEXT CHECK (adjusted_from IN ('correct','wrong','unsure'));
+`
   }
 ]

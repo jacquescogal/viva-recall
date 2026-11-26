@@ -1,7 +1,22 @@
-import type { ExamDetail, ExamSummary } from '@shared/types'
+import type { ExamDetail, ExamResult, ExamSummary } from '@shared/types'
+import { QuestionNavigator } from '../components/QuestionNavigator'
+import { SessionProgress } from '../components/SessionProgress'
 import { Kbd } from '../components/keyboard'
 import { ErrorNotice, fmtDate, Panel, VerdictBadge } from '../components/ui'
 import { deckLabel, deckTitle } from '../exam'
+
+/** "8 / 10", with "· adjusted" when an appeal changed a verdict. */
+export const scoreText = (e: ExamSummary) => `${e.score ?? 0} / ${e.size}${e.adjusted ? ' · adjusted' : ''}`
+
+/** "adjusted" beside a verdict an appeal changed, saying what it was. */
+function AdjustedBadge({ r }: { r: ExamResult }) {
+  if (!r.adjusted_from) return null
+  return (
+    <span className="badge info" title={`Was ${r.adjusted_from} before your dispute`}>
+      adjusted
+    </span>
+  )
+}
 
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
 
@@ -12,10 +27,13 @@ const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math
 export function ExamResultsView({
   exam,
   onBack,
+  onReview,
   retry
 }: {
   exam: ExamDetail
   onBack: () => void
+  /** Opens the review mode at a question (0-based position). */
+  onReview?: (position: number) => void
   retry?: { run: () => void; busy: boolean; error: unknown }
 }) {
   const results = exam.results ?? []
@@ -26,13 +44,20 @@ export function ExamResultsView({
       <Panel
         title={
           <>
-            Score <span className="exam-score">{exam.score ?? 0} / {exam.size}</span>
+            Score <span className="exam-score">{scoreText(exam)}</span>
           </>
         }
         actions={
-          <button className="btn" autoFocus onClick={onBack}>
-            Back<Kbd>↵</Kbd>
-          </button>
+          <span className="row" style={{ gap: 6 }}>
+            {onReview && results.length > 0 && (
+              <button className="btn" onClick={() => onReview(0)}>
+                Review questions
+              </button>
+            )}
+            <button className="btn" autoFocus onClick={onBack}>
+              Back<Kbd>↵</Kbd>
+            </button>
+          </span>
         }
       >
         <p className="small muted">
@@ -56,6 +81,7 @@ export function ExamResultsView({
                 <span className="exam-q">{r.question}</span>
                 <span className="row" style={{ gap: 6, flex: 'none' }}>
                   {r.flagged && <span className="badge warn">⚑ flagged</span>}
+                  <AdjustedBadge r={r} />
                   {r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>}
                 </span>
               </div>
@@ -95,7 +121,7 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
             <td title={deckTitle(e.decks)}>{deckLabel(e.decks)}</td>
             <td>
               {e.finished_at ? (
-                `${e.score ?? 0} / ${e.size}${e.unmarked > 0 ? ` · ${e.unmarked} not marked` : ''}`
+                `${scoreText(e)}${e.unmarked > 0 ? ` · ${e.unmarked} not marked` : ''}`
               ) : (
                 <span className="badge info">
                   in progress · {e.answered} / {e.size} answered
@@ -111,5 +137,113 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
         ))}
       </tbody>
     </table>
+  )
+}
+
+/**
+ * The review mode of a finished exam: its questions again, one at a time, with the tracker and navigator,
+ * each with the learner's answer, verdict, reason and correct answer. Nothing is editable; a marked
+ * free-text answer offers Dispute.
+ */
+export function ExamReviewView({
+  exam,
+  position,
+  onPosition,
+  onBack,
+  dispute
+}: {
+  exam: ExamDetail
+  position: number
+  onPosition: (position: number) => void
+  onBack: () => void
+  dispute: { run: (position: number) => void; busy: boolean; error: unknown }
+}) {
+  const results = exam.results ?? []
+  const r = results[position]
+  if (!r) return null
+  const last = results.length - 1
+  const notMarked = r.verdict === null
+  return (
+    <div>
+      <div className="spread">
+        <h1 style={{ margin: 0 }}>Exam review</h1>
+        <span className="row" style={{ gap: 6 }}>
+          <span className="exam-score small">Score {scoreText(exam)}</span>
+          <button className="btn" onClick={onBack}>
+            Back to results
+          </button>
+        </span>
+      </div>
+      <SessionProgress done={results.filter((x) => x.answered).length} current={position + 1} total={exam.size} label="Exam progress">
+        <QuestionNavigator items={results} current={position} onJump={onPosition} />
+      </SessionProgress>
+      <div className="panel exam-reviewed">
+        <div className="spread">
+          <div className="question">{r.question}</div>
+          <span className="row" style={{ gap: 6, flex: 'none' }}>
+            {r.flagged && <span className="badge warn">⚑ flagged</span>}
+            <AdjustedBadge r={r} />
+            {notMarked ? <span className="badge">not marked</span> : <VerdictBadge verdict={r.verdict!} />}
+          </span>
+        </div>
+        {r.choices ? (
+          <div className="mcq-choices" role="list" aria-label="Options">
+            {r.choices.map((text, k) => {
+              const chosen = text === r.learner_answer
+              const correct = text === r.answer_key
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="listitem"
+                  disabled
+                  className={`btn mcq-choice${correct ? ' correct' : chosen ? ' wrong' : ''}${chosen ? ' chosen' : ''}`}
+                >
+                  {text}
+                  {chosen && <span className="small"> · your answer</span>}
+                  {correct && <span className="small"> · correct answer</span>}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+        <dl className="exam-reviewed-facts">
+          {/* Multiple choice shows the chosen option above, unless there is none. */}
+          {(!r.choices || r.learner_answer === null) && (
+            <>
+              <dt>Your answer</dt>
+              <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>{r.learner_answer ?? 'not answered'}</dd>
+            </>
+          )}
+          <dt>Correct answer</dt>
+          <dd className="answer-text">{r.answer_key}</dd>
+          <dt>Reason</dt>
+          <dd>{notMarked && r.mark_error ? r.mark_error : r.reason}</dd>
+          {r.adjusted_from && (
+            <>
+              <dt>Before dispute</dt>
+              <dd>
+                <VerdictBadge verdict={r.adjusted_from} />
+              </dd>
+            </>
+          )}
+        </dl>
+        <ErrorNotice error={dispute.error} />
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn" disabled={position === 0} onClick={() => onPosition(position - 1)}>
+            Previous
+          </button>
+          <button className="btn" disabled={position === last} onClick={() => onPosition(position + 1)}>
+            Next
+          </button>
+          {r.disputable && (
+            <button className="btn" disabled={dispute.busy} onClick={() => dispute.run(r.position)}>
+              {dispute.busy ? 'Opening…' : 'Dispute'}
+            </button>
+          )}
+          {r.kind === 'mcq' && <span className="small muted">Multiple-choice answers are marked by the option chosen, so they can&apos;t be disputed.</span>}
+        </div>
+      </div>
+    </div>
   )
 }

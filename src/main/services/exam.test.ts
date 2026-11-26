@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ExamMarkProgress, MarkerProfile } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { Scheduler } from '../domain/scheduler'
@@ -608,6 +608,124 @@ describe('ExamService live marking', () => {
     expect((await exams.answer(exam.id, 1, RIGHT, 1_000)).kind).toBe('time_up')
     const done = await exams.finish(exam.id)
     expect(done).toMatchObject({ finished_at: exam.deadline, score: 1 })
+  })
+})
+
+describe('ExamService review data and carry-overs', () => {
+  it('stores each free-text answer’s check results, and says which answers can be disputed', async () => {
+    const { repo, exams, deck, free, mcq } = setup()
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    mcq()
+    const exam = await exams.start([deck.id], 3)
+    const q0 = exam.questions.find((q) => q.question === 'Q0')!
+    const m = exam.questions.find((q) => q.kind === 'mcq')!
+    await exams.answer(exam.id, q0.position, RIGHT, 1_000)
+    await exams.answer(exam.id, m.position, 'Mars', 1_000)
+    const done = await exams.finish(exam.id)
+    const rows = repo.examAnswers(exam.id)
+    expect(rows.find((r) => r.position === q0.position)!.results).toMatchObject({ kp1: { band: 'yes' }, kp2: { band: 'yes' }, mc1: { band: 'no' } })
+    expect(rows.find((r) => r.position === m.position)!.results).toBeNull()
+    const by = (p: number) => done.results!.find((r) => r.position === p)!
+    expect(by(q0.position)).toMatchObject({ disputable: true, adjusted_from: null })
+    expect(by(m.position).disputable).toBe(false)
+    const unanswered = done.results!.find((r) => r.answer === null)!
+    expect(unanswered.disputable).toBe(false)
+    expect(done.adjusted).toBe(false)
+  })
+
+  it('an answer that failed to mark, or is being marked, is not disputable', async () => {
+    const g = gated()
+    const { exams, deck, free } = setup({ marker: g.marker })
+    free()
+    const exam = await exams.start([deck.id], 1)
+    await exams.answer(exam.id, 0, RIGHT, 1_000)
+    expect(exams.submit(exam.id).results![0]).toMatchObject({ marking: true, disputable: false })
+    g.releaseAll()
+    expect((await exams.finish(exam.id)).results![0].disputable).toBe(true)
+
+    const down = setup({ marker: flaky(() => true) })
+    down.free()
+    const e2 = await down.exams.start([down.deck.id], 1)
+    await down.exams.answer(e2.id, 0, RIGHT, 1_000)
+    expect((await down.exams.finish(e2.id)).results![0]).toMatchObject({ verdict: null, disputable: false })
+  })
+
+  it('reading or flagging inside the grace window keeps the exam running, so the time-up draft still counts', async () => {
+    const { exams, deck, free, setNow } = setup()
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    const exam = await exams.start([deck.id], 2, 60_000)
+    const deadline = Date.parse(exam.deadline!)
+    setNow(new Date(deadline + 2_000))
+    expect(exams.get(exam.id).finished_at).toBeNull()
+    expect(exams.list()[0].finished_at).toBeNull()
+    exams.flag(exam.id, 1, true)
+    expect((await exams.answer(exam.id, 0, RIGHT, 1_000)).kind).toBe('recorded')
+    const done = await exams.finish(exam.id)
+    expect(done).toMatchObject({ finished_at: exam.deadline, score: 1 })
+    // Past the window, a read finishes it at the deadline.
+    const late = await exams.start([deck.id], 1, 60_000)
+    setNow(new Date(Date.parse(late.deadline!) + 6_000))
+    expect(exams.get(late.id).finished_at).toBe(late.deadline)
+  })
+
+  it('hands marker slots out first come, first served, across exams', async () => {
+    const order: string[] = []
+    const good = new KeywordMarker(rules)
+    const waiting: (() => void)[] = []
+    const marker: Marker = {
+      kind: 'jev',
+      modelVersion: async () => 'fake-1',
+      noul: async (st, checks) => {
+        order.push(st.question)
+        await new Promise<void>((r) => waiting.push(r))
+        return good.noul(st, checks)
+      }
+    }
+    const { exams, deck, free, repo, scheduler } = setup({ marker: () => marker })
+    for (let i = 0; i < 5; i++) free(deck.id, `A${i}`)
+    const other = repo.createDeck('Other')
+    addFree(repo, scheduler, other.id, 'B0')
+    const a = await exams.start([deck.id], 5)
+    for (const q of a.questions) await exams.answer(a.id, q.position, RIGHT, 1_000)
+    const b = await exams.start([other.id], 1)
+    await exams.answer(b.id, 0, RIGHT, 1_000)
+    exams.submit(a.id)
+    await flush()
+    exams.submit(b.id)
+    await flush()
+    expect(order).toHaveLength(MARK_CONCURRENCY)
+    // Each finished request lets the oldest queued one in: A's last two, then B's.
+    for (let k = 0; k < 3; k++) {
+      waiting.shift()!()
+      await flush()
+    }
+    expect(order.slice(MARK_CONCURRENCY)).toEqual([
+      ...a.questions.slice(MARK_CONCURRENCY).map((q) => q.question),
+      'B0'
+    ])
+    waiting.splice(0).forEach((r) => r())
+    await flush()
+    waiting.splice(0).forEach((r) => r())
+    expect(await exams.finish(b.id)).toMatchObject({ score: 1 })
+  })
+
+  it('still reports a failure it can’t record, and leaves the answer retryable, not marking', async () => {
+    const { repo, exams, deck, free } = setup({ marker: flaky(() => true) })
+    free()
+    const exam = await exams.start([deck.id], 1)
+    await exams.answer(exam.id, 0, RIGHT, 1_000)
+    const spy = vi.spyOn(repo, 'recordExamMarkError').mockImplementation(() => {
+      throw new Error('Database is locked')
+    })
+    const heard: ExamMarkProgress[] = []
+    const off = exams.onMarkProgress((p) => heard.push(p))
+    const done = await exams.finish(exam.id)
+    off()
+    spy.mockRestore()
+    expect(heard).toEqual([{ exam_id: exam.id, position: 0, verdict: null, error: 'Jev is down', pending: 0 }])
+    expect(done.results![0]).toMatchObject({ verdict: null, marking: false })
   })
 })
 

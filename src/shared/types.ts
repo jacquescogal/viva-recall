@@ -266,6 +266,12 @@ export interface MarkRow {
   answer_ms: number | null
 }
 
+/** What an appeal disputes, from a study mark or an exam answer (exam answers have no subtype). */
+export type DisputedAnswer = Pick<MarkRow, 'learner_answer' | 'verdict' | 'subtype' | 'reason' | 'results'> & {
+  /** Where the answer was given. */
+  source: 'study' | 'exam'
+}
+
 export interface ReviewLogRow {
   id: string
   card_id: string
@@ -299,7 +305,11 @@ export interface ChatMessage {
 
 export interface AppealRow {
   id: string
-  mark_id: string
+  /** The disputed study mark; null for an appeal on an exam answer. */
+  mark_id: string | null
+  /** The disputed exam answer (exam and 0-based question position); null for an appeal on a mark. */
+  exam_id: string | null
+  exam_position: number | null
   transcript: ChatMessage[]
   proposal: AppealProposal | null
   fix_type: FixType | null
@@ -547,6 +557,8 @@ export interface ExamSummary {
   answered: number
   /** Saved answers not marked yet: answers are marked when the exam is submitted (0 while running is normal). */
   unmarked: number
+  /** True when an appeal changed any answer's verdict (so the score is adjusted). */
+  adjusted: boolean
 }
 
 /** A question as shown during an exam: never carries the verdict or answer key. */
@@ -577,6 +589,10 @@ export interface ExamResult extends ExamQuestion {
   mark_error: string | null
   /** True while this answer is being marked (after submit or a retry). */
   marking: boolean
+  /** The verdict before an appeal changed it; null when no appeal changed it. */
+  adjusted_from: Verdict | null
+  /** True when the answer can be disputed: a marked free-text answer whose card and check set still exist. */
+  disputable: boolean
 }
 
 /** One answer of a submitted exam marked, or failed to mark; sent to every listener. */

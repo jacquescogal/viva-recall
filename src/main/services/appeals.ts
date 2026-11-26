@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type AppealRow, type RegressionResult } from '@shared/types'
-import type { Repo } from '../db/repo'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type AppealRow, type DisputedAnswer, type RegressionResult } from '@shared/types'
+import type { ExamAnswerRow, Repo } from '../db/repo'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { appealContext, gateFeedback } from '../prompts/appeal'
@@ -24,6 +24,12 @@ export interface AppealTurn {
   /** Gate result for the current proposal, when it edits checks. */
   gate: RegressionResult | null
   proposalErrors: string[]
+}
+
+/** The answer an appeal disputes, with the card and check set it was marked against. */
+export interface Disputed extends DisputedAnswer {
+  card_id: string
+  check_set_id: string
 }
 
 export function parseProposal(text: string): { proposal: AppealProposal | null; errors: string[] } {
@@ -69,22 +75,59 @@ export class AppealService {
     return this.repo.createAppeal(markId, mark.check_set_id)
   }
 
-  private context(a: AppealRow) {
-    const mark = this.repo.getMark(a.mark_id)!
-    const card = this.repo.getCard(mark.card_id)!
-    const checkSet = this.repo.getCheckSet((a.old_check_set_id ?? mark.check_set_id)!)!
-    return { mark, card, checkSet }
+  /**
+   * Opens (or reopens, when one is still open) an appeal on a marked free-text answer of a finished exam,
+   * judged against the check set that marked it. Exams have no marks, FSRS ratings or review log to touch.
+   */
+  openExam(examId: string, position: number): AppealRow {
+    const exam = this.repo.getExamSession(examId)
+    if (!exam) throw new Error('exam not found')
+    if (!exam.finished_at) throw new Error('This exam has not been submitted')
+    const q = this.repo.examAnswers(examId).find((r) => r.position === position)
+    if (!q) throw new Error('No such question in this exam')
+    const reason = undisputable(q, (id) => !!this.repo.getCard(id), (id) => !!this.repo.getCheckSet(id))
+    if (reason) throw new Error(reason)
+    return this.repo.openExamAppeal(examId, position) ?? this.repo.createAppeal(null, q.check_set_id!, { examId, position })
+  }
+
+  /** The disputed answer (from the mark or the exam answer), its card and the check set it was marked against. */
+  context(a: AppealRow) {
+    const disputed = this.disputed(a)
+    const card = this.repo.getCard(disputed.card_id)
+    if (!card) throw new Error('card not found')
+    const checkSet = this.repo.getCheckSet(a.old_check_set_id ?? disputed.check_set_id)!
+    return { disputed, card, checkSet }
+  }
+
+  private disputed(a: AppealRow): Disputed {
+    if (a.exam_id !== null && a.exam_position !== null) {
+      const q = this.repo.examAnswers(a.exam_id).find((r) => r.position === a.exam_position)
+      if (!q || q.answer === null || q.verdict === null) throw new Error('exam answer not found')
+      return {
+        source: 'exam',
+        card_id: q.card_id,
+        check_set_id: q.check_set_id!,
+        learner_answer: q.answer,
+        verdict: q.verdict,
+        subtype: null,
+        reason: q.reason ?? '',
+        results: q.results ?? {}
+      }
+    }
+    const mark = this.repo.getMark(a.mark_id!)
+    if (!mark) throw new Error('mark not found')
+    return { ...mark, source: 'study', check_set_id: mark.check_set_id! }
   }
 
   /** Learner message → agent reply. Proposals that edit checks are gated; failures go back to the agent (max 3). */
   async send(appealId: string, text: string): Promise<AppealTurn> {
     const a = this.repo.getAppeal(appealId)
     if (!a || a.closed_at) throw new Error('appeal is not open')
-    const { mark, card, checkSet } = this.context(a)
+    const { disputed, card, checkSet } = this.context(a)
     const system = appealContext({
       card,
       checkSet,
-      mark,
+      mark: disputed,
       bank: this.repo.listBank(card.id),
       pastAppeals: this.repo.listAppealsForCard(card.id)
     })
@@ -106,7 +149,7 @@ export class AppealService {
         continue
       }
       if (!proposal?.check_set) break
-      gate = await this.gate(card.id, card.question, proposal, mark.learner_answer)
+      gate = await this.gate(card.id, card.question, proposal, disputed.learner_answer)
       if (gate.passed || revision === MAX_AUTO_REVISIONS) break
       transcript.push({ role: 'user', content: gateFeedback(gate) })
     }
@@ -130,7 +173,7 @@ export class AppealService {
     if (!a || a.closed_at) throw new Error('appeal is not open')
     const p = a.proposal
     if (!p) throw new Error('there is no proposal to confirm')
-    const { mark, card } = this.context(a)
+    const { disputed, card } = this.context(a)
     let newCheckSetId: string | null = null
 
     if (p.fix_type === 'ambiguous_question' && p.new_question) {
@@ -141,7 +184,7 @@ export class AppealService {
         saveAnyway: opts.saveAnyway,
         author: 'appeal_agent',
         fixType: p.fix_type,
-        extraBank: [{ answer: mark.learner_answer, expected_verdict: p.final_verdict }]
+        extraBank: [{ answer: disputed.learner_answer, expected_verdict: p.final_verdict }]
       })
       if (res.status === 'blocked') {
         if (p.fix_type === 'ambiguous_question') this.repo.updateCardText(card.id, card.question, card.answer) // revert
@@ -155,8 +198,13 @@ export class AppealService {
       this.cards.editText(card.id, card.question, p.new_answer, true)
     }
 
-    this.applyVerdict(mark.id, mark.card_id, mark.verdict, p.final_verdict)
-    this.repo.addBankEntry(card.id, mark.learner_answer, p.final_verdict, 'appeal')
+    if (a.exam_id !== null && a.exam_position !== null) {
+      // Only this exam answer and the exam's score change: exams never touch FSRS or the review log.
+      this.repo.overrideExamVerdict(a.exam_id, a.exam_position, p.final_verdict, p.explanation, newCheckSetId)
+    } else {
+      this.applyVerdict(a.mark_id!, card.id, disputed.verdict, p.final_verdict)
+    }
+    this.repo.addBankEntry(card.id, disputed.learner_answer, p.final_verdict, 'appeal')
     this.repo.closeAppeal(appealId, p.fix_type, p.final_verdict, newCheckSetId)
     return { appeal: this.repo.getAppeal(appealId)! }
   }
@@ -176,4 +224,21 @@ export class AppealService {
       this.repo.setMarkOverridden(markId)
     }
   }
+}
+
+/**
+ * Why an exam answer can't be disputed, or null when it can: a marked free-text answer whose card and check
+ * set still exist. Multiple choice is marked by the chosen option, so there are no checks to reconsider.
+ */
+export function undisputable(
+  q: ExamAnswerRow,
+  cardExists: (id: string) => boolean,
+  checkSetExists: (id: string) => boolean
+): string | null {
+  if (q.kind === 'mcq') return "Multiple-choice answers can't be disputed"
+  if (q.answered_at === null || q.answer === null) return "An unanswered question can't be disputed"
+  if (q.verdict === null) return "This answer isn't marked yet"
+  if (!cardExists(q.card_id)) return 'This card has been deleted'
+  if (!q.check_set_id || !checkSetExists(q.check_set_id)) return 'This card’s checks no longer exist'
+  return null
 }

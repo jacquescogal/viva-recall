@@ -7311,7 +7311,7 @@
       "branch": "foreman/T-053",
       "head": "4de14f9e620a2e266f30f5442ea519616bc8c554",
       "base_synced_at": "30e0375b7affbf87b64ae21751b6da112363a3db",
-      "merge_commit": "pending",
+      "merge_commit": "39a47438b2f5f870049e5e6ecb163eb88f034a6e",
       "approved": true,
       "approved_head": "4de14f9e620a2e266f30f5442ea519616bc8c554",
       "verify_iterations": 1,
@@ -7415,21 +7415,28 @@
         "Given an MCQ exam answer, then it is not disputable",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-015",
-      "change": null,
+      "change": "t054-exam-review-disputes",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-054",
+      "branch": "foreman/T-054",
+      "head": "f4c1bac43a99524c2cf0ecdec671b3aa22ccaad6",
+      "base_synced_at": "39a47438b2f5f870049e5e6ecb163eb88f034a6e",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "f4c1bac43a99524c2cf0ecdec671b3aa22ccaad6",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-054-r1.md",
+          "verdict": "APPROVED",
+          "head": "f4c1bac43a99524c2cf0ecdec671b3aa22ccaad6",
+          "at": "2026-11-26T17:16Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7441,6 +7448,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-015"
+        },
+        {
+          "at": "2026-11-26T16:55Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T17:11Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:11Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:14Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T17:14Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T17:14Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T17:16Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T17:16Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

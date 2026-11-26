@@ -25,7 +25,9 @@ const examWith = (rows: Row[]): ExamDetail => {
     reason: r.verdict ? 'because' : 'not marked yet',
     answer_ms: 1000,
     mark_error: r.error ?? null,
-    marking: r.marking ?? false
+    marking: r.marking ?? false,
+    adjusted_from: null,
+    disputable: false
   }))
   return {
     id: 'exam-1',
@@ -38,6 +40,7 @@ const examWith = (rows: Row[]): ExamDetail => {
     score: results.filter((r) => r.verdict === 'correct').length,
     answered: rows.length,
     unmarked: results.filter((r) => r.verdict === null).length,
+    adjusted: false,
     questions: results,
     results
   }
@@ -89,6 +92,17 @@ describe('ExamMarkingView', () => {
     await act(async () => undefined)
     const reads = api.callsTo('exam:get').length
     await mark([{ verdict: 'correct' }], 0, 'exam-2')
+    expect(api.callsTo('exam:get')).toHaveLength(reads)
+  })
+
+  it('stops listening when it unmounts: later progress reads nothing', async () => {
+    const state = examWith([{ marking: true }])
+    const api = stubApi({ 'exam:get': () => state })
+    const view = render(<ExamMarkingView exam={state} onResults={() => undefined} />)
+    await act(async () => undefined)
+    const reads = api.callsTo('exam:get').length
+    view.unmount()
+    await act(async () => api.emit(EVENTS.examMarkProgress, { exam_id: 'exam-1', position: 0, verdict: 'correct', error: null, pending: 0 }))
     expect(api.callsTo('exam:get')).toHaveLength(reads)
   })
 

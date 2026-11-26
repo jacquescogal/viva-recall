@@ -25,7 +25,8 @@ import {
   submitConfirmText
 } from '../exam'
 import { choiceKey } from '../keys'
-import { ExamResultsView, PastExamsList } from './ExamResults'
+import { AppealScreen } from './Appeal'
+import { ExamResultsView, ExamReviewView, PastExamsList } from './ExamResults'
 
 /** `position` null: every question is answered, so the exam opens at its review step. */
 type Phase =
@@ -33,8 +34,13 @@ type Phase =
   | { name: 'running'; exam: ExamDetail; position: number | null }
   | { name: 'marking'; exam: ExamDetail }
   | { name: 'results'; exam: ExamDetail }
+  | { name: 'review'; exam: ExamDetail; position: number }
+  | { name: 'appeal'; exam: ExamDetail; position: number; appealId: string }
 
-/** Exam mode: setup and past exams, then the running exam, its marking, then its results. */
+/**
+ * Exam mode: setup and past exams, then the running exam, its marking, then its results, from which its
+ * questions can be reviewed again and free-text answers disputed.
+ */
 export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean }) {
   const [phase, setPhase] = useState<Phase>({ name: 'setup' })
   const [selected, setSelected] = useState<string[]>([])
@@ -62,6 +68,16 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
   })
   const open = useAction(async (id: string) => show(await call('exam:get', id)))
   const back = () => setPhase({ name: 'setup' })
+  /** Opens the appeal chat on an exam answer (reusing one still open). */
+  const dispute = useAction(async (exam: ExamDetail, position: number) => {
+    const a = await call('appeals:openExam', exam.id, position)
+    setPhase({ name: 'appeal', exam, position, appealId: a.id })
+  })
+  /** Back from the appeal chat to the same question, with the exam as the appeal left it. */
+  const closeAppeal = async (exam: ExamDetail, position: number) => {
+    const now = await call('exam:get', exam.id).catch(() => exam)
+    setPhase({ name: 'review', exam: now, position })
+  }
 
   // Enter starts from setup and leaves the results, when nothing in particular has focus.
   useKey(phase.name === 'setup' || phase.name === 'results', (e) => {
@@ -75,7 +91,28 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
     return <ExamRun key={phase.exam.id} exam={phase.exam} initialPosition={phase.position} onDone={(exam) => setPhase({ name: 'marking', exam })} />
   if (phase.name === 'marking') return <ExamMarkingView key={phase.exam.id} exam={phase.exam} onResults={(exam) => setPhase({ name: 'results', exam })} />
   if (phase.name === 'results')
-    return <ExamResultsView exam={phase.exam} onBack={back} retry={{ run: () => void retry.run(phase.exam.id), busy: retry.busy, error: retry.error }} />
+    return (
+      <ExamResultsView
+        exam={phase.exam}
+        onBack={back}
+        onReview={(position) => setPhase({ name: 'review', exam: phase.exam, position })}
+        retry={{ run: () => void retry.run(phase.exam.id), busy: retry.busy, error: retry.error }}
+      />
+    )
+  if (phase.name === 'review')
+    return (
+      <ExamReviewView
+        exam={phase.exam}
+        position={phase.position}
+        onPosition={(position) => {
+          dispute.setError(undefined)
+          setPhase({ ...phase, position })
+        }}
+        onBack={() => setPhase({ name: 'results', exam: phase.exam })}
+        dispute={{ run: (position) => void dispute.run(phase.exam, position), busy: dispute.busy, error: dispute.error }}
+      />
+    )
+  if (phase.name === 'appeal') return <AppealScreen appealId={phase.appealId} onClose={() => void closeAppeal(phase.exam, phase.position)} />
 
   const onFieldKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()

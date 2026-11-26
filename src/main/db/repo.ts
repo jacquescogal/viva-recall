@@ -107,6 +107,10 @@ export interface ExamAnswerRow extends ExamQuestionInput {
   flagged: boolean
   /** Why marking this saved answer last failed; null once marked or never tried. */
   mark_error: string | null
+  /** Free text: each check's probability and band from the mark; null for multiple choice and older rows. */
+  results: Record<string, CheckResult> | null
+  /** The verdict before an appeal changed it; null when no appeal did. */
+  adjusted_from: Verdict | null
 }
 
 /** `to` is required for `move` only when the deck has cards of its own. */
@@ -592,6 +596,10 @@ export class Repo {
       this.db.prepare('DELETE FROM review_log WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM repair_sessions WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM appeals WHERE mark_id IN (SELECT id FROM marks WHERE card_id = ?)').run(cardId)
+      // Appeals on its exam answers reference its check sets; the exam answers themselves outlive the card.
+      this.db
+        .prepare('DELETE FROM appeals WHERE exam_id IS NOT NULL AND (exam_id, exam_position) IN (SELECT exam_id, position FROM exam_answers WHERE card_id = ?)')
+        .run(cardId)
       this.db.prepare('DELETE FROM marks WHERE card_id = ?').run(cardId)
       this.db.prepare('UPDATE check_sets SET parent_id = NULL WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM check_sets WHERE card_id = ?').run(cardId)
@@ -906,21 +914,31 @@ export class Repo {
       proposal: r.proposal_json ? JSON.parse(r.proposal_json) : null
     }
   }
-  createAppeal(markId: string, oldCheckSetId: string): AppealRow {
+  /** An appeal on a study mark, or (with `exam`) on the answer at that position of a finished exam. */
+  createAppeal(markId: string | null, oldCheckSetId: string, exam?: { examId: string; position: number }): AppealRow {
     const row = {
       id: id(),
-      mark_id: markId,
+      mark_id: exam ? null : markId,
+      exam_id: exam?.examId ?? null,
+      exam_position: exam?.position ?? null,
       transcript_json: '[]',
       old_check_set_id: oldCheckSetId,
       created_at: now()
     }
     this.db
       .prepare(
-        `INSERT INTO appeals (id, mark_id, transcript_json, old_check_set_id, created_at)
-         VALUES (@id, @mark_id, @transcript_json, @old_check_set_id, @created_at)`
+        `INSERT INTO appeals (id, mark_id, exam_id, exam_position, transcript_json, old_check_set_id, created_at)
+         VALUES (@id, @mark_id, @exam_id, @exam_position, @transcript_json, @old_check_set_id, @created_at)`
       )
       .run(row)
     return this.getAppeal(row.id)!
+  }
+  /** The newest appeal still open on an exam answer. */
+  openExamAppeal(examId: string, position: number): AppealRow | undefined {
+    const r = this.db
+      .prepare('SELECT * FROM appeals WHERE exam_id = ? AND exam_position = ? AND closed_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1')
+      .get(examId, position)
+    return r ? this.appeal(r) : undefined
   }
   getAppeal(appealId: string): AppealRow | undefined {
     const r = this.db.prepare('SELECT * FROM appeals WHERE id = ?').get(appealId)
@@ -939,7 +957,10 @@ export class Repo {
   listAppealsForCard(cardId: string): AppealRow[] {
     return this.db
       .prepare(
-        `SELECT a.* FROM appeals a JOIN marks m ON m.id = a.mark_id WHERE m.card_id = ? ORDER BY a.created_at DESC`
+        `SELECT a.* FROM appeals a
+           LEFT JOIN marks m ON m.id = a.mark_id
+           LEFT JOIN exam_answers e ON e.exam_id = a.exam_id AND e.position = a.exam_position
+         WHERE coalesce(m.card_id, e.card_id) = ? ORDER BY a.created_at DESC`
       )
       .all(cardId)
       .map((r) => this.appeal(r))
@@ -1044,9 +1065,10 @@ export class Repo {
     return this.db
       .prepare('SELECT * FROM exam_answers WHERE exam_id = ? ORDER BY position')
       .all(examId)
-      .map(({ mcq_json, choices_json, flagged, ...r }: any) => ({
+      .map(({ mcq_json, choices_json, results_json, flagged, ...r }: any) => ({
         ...r,
         flagged: flagged === 1,
+        results: results_json ? JSON.parse(results_json) : null,
         mcq: mcq_json ? JSON.parse(mcq_json) : null,
         choices: choices_json ? JSON.parse(choices_json) : null
       }))
@@ -1083,14 +1105,14 @@ export class Repo {
     return res.changes === 1
   }
   /** Stores the mark of a saved, still unmarked answer and rescores the exam; false when it has a mark already. */
-  recordExamMark(examId: string, position: number, m: { verdict: Verdict; reason: string }): boolean {
+  recordExamMark(examId: string, position: number, m: { verdict: Verdict; reason: string; results?: Record<string, CheckResult> }): boolean {
     return this.tx(() => {
       const res = this.db
         .prepare(
-          `UPDATE exam_answers SET verdict = ?, reason = ?, mark_error = NULL
+          `UPDATE exam_answers SET verdict = ?, reason = ?, results_json = ?, mark_error = NULL
            WHERE exam_id = ? AND position = ? AND answered_at IS NOT NULL AND verdict IS NULL`
         )
-        .run(m.verdict, m.reason, examId, position)
+        .run(m.verdict, m.reason, m.results ? JSON.stringify(m.results) : null, examId, position)
       if (res.changes !== 1) return false
       this.rescoreExam(examId)
       return true
@@ -1101,6 +1123,28 @@ export class Repo {
     this.db
       .prepare('UPDATE exam_answers SET mark_error = ? WHERE exam_id = ? AND position = ? AND answered_at IS NOT NULL AND verdict IS NULL')
       .run(message, examId, position)
+  }
+  /**
+   * An appeal's final verdict for a marked answer of a finished exam (never one still unmarked: see
+   * recordExamMark). A changed verdict takes `reason`, remembers the verdict from before the first change in
+   * `adjusted_from` (cleared when the appeal restores it), moves the answer to `checkSetId` when the appeal
+   * saved one, and rescores the exam. False when nothing changed.
+   */
+  overrideExamVerdict(examId: string, position: number, verdict: Verdict, reason: string, checkSetId: string | null): boolean {
+    return this.tx(() => {
+      const res = this.db
+        .prepare(
+          `UPDATE exam_answers SET
+             adjusted_from = CASE WHEN coalesce(adjusted_from, verdict) = @verdict THEN NULL ELSE coalesce(adjusted_from, verdict) END,
+             verdict = @verdict, reason = @reason, check_set_id = coalesce(@cs, check_set_id)
+           WHERE exam_id = @exam AND position = @position AND answered_at IS NOT NULL AND verdict IS NOT NULL AND verdict <> @verdict
+             AND (SELECT finished_at FROM exam_sessions WHERE id = @exam) IS NOT NULL`
+        )
+        .run({ verdict, reason, cs: checkSetId, exam: examId, position })
+      if (!res.changes) return false
+      this.rescoreExam(examId)
+      return true
+    })
   }
   private rescoreExam(examId: string): void {
     const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }

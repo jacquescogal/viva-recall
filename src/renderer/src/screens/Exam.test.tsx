@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { ExamDetail, ExamQuestion } from '@shared/types'
+import type { ExamDetail, ExamQuestion, ExamResult } from '@shared/types'
 import { ipcError, stubApi, type ApiStubs } from '../testing/api'
 import { deck } from '../testing/fixtures'
 import { ExamScreen } from './Exam'
@@ -18,6 +18,7 @@ const exam = (size: number, answered: number, extra: (q: ExamQuestion) => Partia
   score: null,
   answered,
   unmarked: answered,
+  adjusted: false,
   results: null,
   questions: Array.from({ length: size }, (_, k) => {
     const q: ExamQuestion = {
@@ -48,7 +49,9 @@ const finished = (detail: ExamDetail): ExamDetail => ({
     reason: 'Chose "1945"',
     answer_ms: 1000,
     mark_error: null,
-    marking: false
+    marking: false,
+    adjusted_from: null,
+    disputable: false
   }))
 })
 
@@ -466,5 +469,114 @@ describe('Review step focus and flag requests', () => {
     await act(async () => fail(new Error('Database is locked')))
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     expect(await screen.findByText('Database is locked')).toBeTruthy()
+  })
+})
+
+describe('Reviewing a finished exam and disputing answers', () => {
+  /** A finished exam: question 1 free text marked wrong (disputable), question 2 multiple choice marked correct. */
+  const mixed = (over: Partial<ExamDetail> = {}, q1: Partial<ExamResult> = {}): ExamDetail => {
+    const f = finished(exam(2, 2, (q) => (q.position === 0 ? { kind: 'free', choices: null, answer: 'in 1918' } : {})))
+    f.score = 1
+    f.results![0] = {
+      ...f.results![0],
+      learner_answer: 'in 1918',
+      verdict: 'wrong',
+      reason: 'Not the right year.',
+      disputable: true,
+      ...q1
+    }
+    return { ...f, ...over }
+  }
+  const openPast = async (detail: ExamDetail, stubs: ApiStubs = {}) => {
+    const user = userEvent.setup()
+    const api = stubApi({ 'exam:list': () => [detail], 'exam:get': () => detail, 'decks:list': () => [deck()], 'decks:stats': () => ({}), ...stubs })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    await user.click(await screen.findByRole('button', { name: 'Open' }))
+    await screen.findByText('Exam results')
+    return { user, api }
+  }
+  const panel = () => document.querySelector('.exam-reviewed') as HTMLElement
+
+  it('steps through every question with the answer, verdict, reason and correct answer, by Next and the navigator', async () => {
+    const { user } = await openPast(mixed())
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    expect(screen.getByRole('heading', { name: 'Exam review' })).toBeTruthy()
+    expect(trigger().textContent).toMatch(/Question 1 of 2/)
+    const one = within(panel())
+    expect(one.getByText('Q1?')).toBeTruthy()
+    expect(one.getByText('in 1918')).toBeTruthy()
+    expect(one.getByText('wrong')).toBeTruthy()
+    expect(one.getByText('Not the right year.')).toBeTruthy()
+    expect(one.getByText('1945')).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(trigger().textContent).toMatch(/Question 2 of 2/)
+    // Multiple choice: the chosen (and here correct) option is marked; nothing can be chosen.
+    expect(panel().querySelector('.mcq-choice.correct.chosen')?.textContent).toMatch(/1945 · your answer · correct answer/)
+    await user.click(trigger())
+    await user.click(options()[0])
+    expect(trigger().textContent).toMatch(/Question 1 of 2/)
+    await user.click(screen.getByRole('button', { name: 'Back to results' }))
+    expect(await screen.findByText('Exam results')).toBeTruthy()
+  })
+
+  it('offers Dispute on a marked free-text answer only, never on multiple choice', async () => {
+    const { user } = await openPast(mixed())
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    expect(screen.getByRole('button', { name: 'Dispute' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
+    expect(screen.getByText(/can't be disputed/)).toBeTruthy()
+  })
+
+  it('Dispute opens the appeal chat on the exam answer; closing it shows the question as the appeal left it', async () => {
+    const before = mixed()
+    const after = mixed({ score: 2, adjusted: true }, { verdict: 'correct', adjusted_from: 'wrong', reason: 'The marker misread it.' })
+    let current = before
+    const { user, api } = await openPast(before, {
+      'exam:get': () => current,
+      'appeals:openExam': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: null, closed_at: null }),
+      'appeals:context': () => ({
+        card: { question: 'Q1?', answer: '1945' },
+        mark: { source: 'exam', learner_answer: 'in 1918', verdict: 'wrong', subtype: null, reason: 'Not the right year.', results: {} },
+        old: null
+      })
+    })
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    await user.click(screen.getByRole('button', { name: 'Dispute' }))
+    expect(await screen.findByRole('heading', { name: 'Dispute a mark' })).toBeTruthy()
+    expect(api.callsTo('appeals:openExam')).toEqual([['exam-1', 0]])
+    expect(await screen.findByText('Your exam answer')).toBeTruthy()
+    expect(screen.getByText('in 1918')).toBeTruthy()
+    current = after
+    await user.click(screen.getByRole('button', { name: /Close/ }))
+    expect(await screen.findByRole('heading', { name: 'Exam review' })).toBeTruthy()
+    expect(trigger().textContent).toMatch(/Question 1 of 2/)
+    const one = within(panel())
+    expect(one.getByText('correct')).toBeTruthy()
+    expect(one.getByText('adjusted')).toBeTruthy()
+    expect(one.getByText('The marker misread it.')).toBeTruthy()
+    expect(screen.getByText('Score 2 / 2 · adjusted')).toBeTruthy()
+  })
+
+  it('shows an error and stays in the review when the dispute is refused', async () => {
+    const { user } = await openPast(mixed(), { 'appeals:openExam': () => ipcError('This card has been deleted') })
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    await user.click(screen.getByRole('button', { name: 'Dispute' }))
+    expect(await screen.findByText(/This card has been deleted/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Exam review' })).toBeTruthy()
+  })
+
+  it('shows an adjusted score on the results and in the past exams list', async () => {
+    const detail = mixed({ score: 2, adjusted: true }, { verdict: 'correct', adjusted_from: 'wrong' })
+    const user = userEvent.setup()
+    stubApi({ 'exam:list': () => [detail], 'exam:get': () => detail, 'decks:list': () => [deck()], 'decks:stats': () => ({}) })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    expect(await screen.findByText('2 / 2 · adjusted')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await screen.findByText('Exam results')
+    expect(document.querySelector('.exam-score')?.textContent).toBe('2 / 2 · adjusted')
+    expect(within(screen.getAllByRole('listitem')[0]).getByText('adjusted')).toBeTruthy()
   })
 })

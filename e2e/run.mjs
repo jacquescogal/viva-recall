@@ -62,7 +62,8 @@ const EXPECTED_SHOTS = [
   'exam-navigator',
   'exam-review',
   'exam-marking',
-  'exam-marked'
+  'exam-marked',
+  'exam-review-dispute'
 ]
 const THEMES = ['light', 'dark']
 
@@ -428,7 +429,37 @@ async function examChecks(app, page, theme) {
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
   const after = await markerCalls(app)
   check(after === before + free, `${theme}: submitting marked the ${free} free-text exam answers once (${before} → ${after})`)
+  await examReviewChecks(page, theme, free)
   return free
+}
+
+/**
+ * From the results, Review questions: every question again with its verdict and correct answer. Moves to the
+ * first free-text question (questions are random) and shoots it with its Dispute action; Dispute opens the
+ * appeal chat on the exam answer (the e2e appeal agent is stubbed to fail, so nothing is sent), and closing
+ * it returns to the same question. With no free-text question, shoots the first one (no Dispute).
+ */
+async function examReviewChecks(page, theme, free) {
+  await page.getByRole('button', { name: 'Review questions' }).click()
+  await page.getByRole('heading', { name: 'Exam review' }).waitFor()
+  const dispute = page.getByRole('button', { name: 'Dispute' })
+  for (let k = 0; k < 3 && !(await dispute.count()); k++) await page.getByRole('button', { name: 'Next' }).click()
+  const shown = await page.locator('.session-progress-text').textContent()
+  const facts = await page.locator('.exam-reviewed-facts dt').allTextContents()
+  check(facts.includes('Correct answer') && facts.includes('Reason'), `${theme}: review mode shows the correct answer and reason (${facts.join(', ')})`)
+  check((await dispute.count()) === (free > 0 ? 1 : 0), `${theme}: review offers Dispute on a free-text answer only (${free} free text, on ${shown})`)
+  await shot(page, theme, 'exam-review-dispute')
+  if (free > 0) {
+    await dispute.click()
+    await page.getByRole('heading', { name: 'Dispute a mark' }).waitFor()
+    check((await page.getByText('Your exam answer').count()) === 1, `${theme}: the appeal chat opens on the exam answer`)
+    await page.getByRole('button', { name: /^Close/ }).click()
+    await page.getByRole('heading', { name: 'Exam review' }).waitFor()
+    const back = await page.locator('.session-progress-text').textContent()
+    check(back === shown, `${theme}: closing the appeal returns to the same question (${shown} → ${back})`)
+  }
+  await page.getByRole('button', { name: 'Back to results' }).click()
+  await page.getByRole('heading', { name: 'Exam results' }).waitFor()
 }
 
 async function run(theme) {

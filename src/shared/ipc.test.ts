@@ -106,6 +106,9 @@ describe('exam channel validation', () => {
     expect(CHANNELS['exam:retryMark'].safeParse(['e1', -1]).success).toBe(false)
     expect(CHANNELS['exam:get'].safeParse(['']).success).toBe(false)
     expect(CHANNELS['exam:list'].safeParse([]).success).toBe(true)
+    expect(CHANNELS['appeals:openExam'].safeParse(['e1', 0]).success).toBe(true)
+    expect(CHANNELS['appeals:openExam'].safeParse(['e1', -1]).success).toBe(false)
+    expect(CHANNELS['appeals:openExam'].safeParse(['e1']).success).toBe(false)
   })
 })
 

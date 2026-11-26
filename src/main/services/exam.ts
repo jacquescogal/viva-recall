@@ -1,7 +1,8 @@
-import type { ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
+import type { CheckResult, ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
 import type { ExamAnswerRow, ExamQuestionInput, ExamSessionRow, Repo } from '../db/repo'
 import { isOption, markChoice, optionIndex, shuffleOptions } from '../domain/mcq'
 import type { Marker } from '../marker/marker'
+import { undisputable } from './appeals'
 import { markWith, thresholdsOf } from './marking'
 
 export const NOT_ANSWERED = 'not answered'
@@ -184,24 +185,24 @@ export class ExamService {
       }
       profile ??= Promise.resolve().then(() => this.profileFactory())
       const p = profile
-      flight.set(
-        q.position,
-        this.limited(async () => {
-          let m: { verdict: Verdict; reason: string } | undefined
-          let failure: unknown
-          try {
-            m = await this.markFree(q, await p)
-          } catch (e) {
-            failure = e
-          }
-          flight.delete(q.position)
-          if (!flight.size && this.inflight.get(examId) === flight) this.inflight.delete(examId)
-          this.settle(examId, q, () => {
-            if (!m) throw failure
-            return m
-          })
+      const job = this.limited(async () => {
+        let m: ExamMark | undefined
+        let failure: unknown
+        try {
+          m = await this.markFree(q, await p)
+        } catch (e) {
+          failure = e
+        }
+        flight.delete(q.position)
+        if (!flight.size && this.inflight.get(examId) === flight) this.inflight.delete(examId)
+        this.settle(examId, q, () => {
+          if (!m) throw failure
+          return m
         })
-      )
+      })
+      // settle() records every failure itself; the catch only keeps an unexpected one from going unhandled (or
+      // from rejecting a caller waiting in settled()).
+      flight.set(q.position, job.catch(() => {}))
     }
     // Each job records a failed profile load as its own error; jobs still queued haven't awaited it yet.
     profile?.catch(() => {})
@@ -209,7 +210,7 @@ export class ExamService {
   }
 
   /** Records one answer's mark (or the error `mark` throws) and tells every listener. */
-  private settle(examId: string, q: ExamAnswerRow, mark: () => { verdict: Verdict; reason: string }): void {
+  private settle(examId: string, q: ExamAnswerRow, mark: () => ExamMark): void {
     let verdict: Verdict | null = null
     let error: string | null = null
     try {
@@ -217,7 +218,12 @@ export class ExamService {
       if (this.repo.recordExamMark(examId, q.position, m)) verdict = m.verdict
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
-      this.repo.recordExamMarkError(examId, q.position, error)
+      try {
+        this.repo.recordExamMarkError(examId, q.position, error)
+      } catch {
+        // Can't even record the error (e.g. the database is locked): listeners still hear it, and the answer
+        // stays unmarked and not marking, so it can be retried.
+      }
     }
     const p: ExamMarkProgress = { exam_id: examId, position: q.position, verdict, error, pending: this.inflight.get(examId)?.size ?? 0 }
     for (const l of [...this.listeners]) {
@@ -229,24 +235,28 @@ export class ExamService {
     }
   }
 
-  /** Runs `job` once fewer than MARK_CONCURRENCY marker requests are in flight, in the order asked. */
+  /**
+   * Runs `job` once fewer than MARK_CONCURRENCY marker requests are in flight, first come, first served: a job
+   * that finishes hands its slot straight to the oldest waiter, so a later caller can't take it first.
+   */
   private async limited(job: () => Promise<void>): Promise<void> {
-    while (this.active >= MARK_CONCURRENCY) await new Promise<void>((r) => this.waiting.push(r))
-    this.active++
+    if (this.active < MARK_CONCURRENCY) this.active++
+    else await new Promise<void>((r) => this.waiting.push(r)) // woken holding the slot it was handed
     try {
       await job()
     } finally {
-      this.active--
-      this.waiting.shift()?.()
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.active--
     }
   }
 
-  private async markFree(q: ExamAnswerRow, profile: MarkerProfile | undefined): Promise<{ verdict: Verdict; reason: string }> {
+  private async markFree(q: ExamAnswerRow, profile: MarkerProfile | undefined): Promise<ExamMark> {
     const cs = q.check_set_id ? this.repo.getCheckSet(q.check_set_id) : undefined
     if (!cs) throw new Error('This card’s checks no longer exist, so the answer can’t be marked')
     if (!profile) throw new Error(UNCALIBRATED)
-    const { decision } = await markWith(this.markerFactory(), q.question, cs.json, q.answer!, thresholdsOf(profile))
-    return { verdict: decision.verdict, reason: decision.reason }
+    const { decision, results } = await markWith(this.markerFactory(), q.question, cs.json, q.answer!, thresholdsOf(profile))
+    return { verdict: decision.verdict, reason: decision.reason, results }
   }
 
   /** One exam. A running exam past its deadline is finished first. */
@@ -272,8 +282,9 @@ export class ExamService {
     return d !== null && at.getTime() > Date.parse(d) + graceMs
   }
 
+  /** Finishes, at its deadline, a running exam past its deadline and grace window (a draft may still be on its way). */
   private finishIfExpired(s: ExamSessionRow): void {
-    if (!s.finished_at && this.expired(s, this.now())) this.repo.finishExam(s.id, deadlineOf(s)!, NOT_ANSWERED)
+    if (!s.finished_at && this.expired(s, this.now(), GRACE_MS)) this.repo.finishExam(s.id, deadlineOf(s)!, NOT_ANSWERED)
   }
 
   private detail(s: ExamSessionRow): ExamDetail {
@@ -290,8 +301,15 @@ export class ExamService {
       score: s.finished_at ? s.score : null,
       answered: questions.filter((q) => q.answered).length,
       unmarked: rows.filter(isUnmarked).length,
+      adjusted: !!s.finished_at && rows.some((r) => r.adjusted_from !== null),
       questions,
-      results: s.finished_at ? rows.map((r) => toResult(r, this.inflight.get(s.id)?.has(r.position) ?? false)) : null
+      results: s.finished_at
+        ? rows.map((r) => {
+            const marking = this.inflight.get(s.id)?.has(r.position) ?? false
+            const disputable = !marking && undisputable(r, (id) => !!this.repo.getCard(id), (id) => !!this.repo.getCheckSet(id)) === null
+            return toResult(r, marking, disputable)
+          })
+        : null
     }
   }
 }
@@ -305,6 +323,9 @@ function finishedAtDeadline(s: ExamSessionRow): boolean {
   const d = deadlineOf(s)
   return d !== null && s.finished_at === d
 }
+
+/** A free-text mark carries its check results; a multiple-choice one doesn't. */
+type ExamMark = { verdict: Verdict; reason: string; results?: Record<string, CheckResult> }
 
 /** A saved answer still waiting for its mark. */
 const isUnmarked = (r: ExamAnswerRow): boolean => r.answered_at !== null && r.verdict === null
@@ -322,7 +343,7 @@ function toQuestion(r: ExamAnswerRow): ExamQuestion {
   }
 }
 
-function toResult(r: ExamAnswerRow, marking: boolean): ExamResult {
+function toResult(r: ExamAnswerRow, marking: boolean, disputable: boolean): ExamResult {
   return {
     ...toQuestion(r),
     learner_answer: r.answer,
@@ -331,6 +352,8 @@ function toResult(r: ExamAnswerRow, marking: boolean): ExamResult {
     reason: r.reason ?? (isUnmarked(r) ? NOT_MARKED : NOT_ANSWERED),
     answer_ms: r.answer_ms,
     mark_error: isUnmarked(r) ? r.mark_error : null,
-    marking
+    marking,
+    adjusted_from: r.adjusted_from,
+    disputable
   }
 }

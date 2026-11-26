@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
-import type { AppConfig, McqGeneratedOptions, NotesGenerated } from '@shared/types'
+import type { AppConfig, DisputedAnswer, McqGeneratedOptions, NotesGenerated } from '@shared/types'
 import type { AppContext } from './context'
 import { generateMcqOptions } from './services/mcqOptions'
 import { generateCardsFromNotes } from './services/notesCards'
@@ -146,13 +146,15 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
 
     'appeals:open': (markId) => ctx.appeals.open(markId),
     'appeals:get': (appealId) => ctx.repo.getAppeal(appealId) ?? null,
+    'appeals:openExam': (examId, position) => ctx.appeals.openExam(examId, position),
     'appeals:context': (appealId) => {
       const appeal = ctx.repo.getAppeal(appealId)
       if (!appeal) throw new Error('appeal not found')
-      const mark = ctx.repo.getMark(appeal.mark_id)!
+      const { disputed, card } = ctx.appeals.context(appeal)
+      const { card_id: _card, check_set_id: _cs, ...mark } = disputed
       return {
-        mark,
-        card: ctx.repo.getCard(mark.card_id)!,
+        mark: mark satisfies DisputedAnswer,
+        card,
         old: appeal.old_check_set_id ? (ctx.repo.getCheckSet(appeal.old_check_set_id) ?? null) : null
       }
     },

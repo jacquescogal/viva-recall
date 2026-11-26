@@ -4,6 +4,7 @@ import type { LlmClient } from '../llm/llm'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { AppealService, parseProposal } from './appeals'
+import { ExamService } from './exam'
 import { CardService } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
@@ -175,5 +176,143 @@ describe('multiple-choice marks', () => {
     if (r.kind !== 'choice') throw new Error()
     expect(() => appeals.open(r.mark.id)).toThrow(/Multiple-choice marks can't be disputed/)
     expect(repo.listAppealsForCard(mcq.id)).toHaveLength(0)
+  })
+})
+
+describe('appeals on exam answers', () => {
+  /** The appeal setup plus an exam service on the same repo and marker, and the card's study-side state. */
+  async function examSetup(llmOutputs: string[], extraRules: Record<string, string[]> = {}) {
+    const marker = new KeywordMarker({ ...rules, ...extraRules })
+    const base = setup({ ...rules, ...extraRules }, llmOutputs)
+    const profile = base.repo.listMarkerProfiles()[0]
+    const exams = new ExamService(base.repo, () => marker, async () => profile)
+    const studyState = () => ({
+      fsrs: base.repo.getFsrsState(base.card.id),
+      marks: base.repo.listMarks(base.card.id),
+      log: base.repo.listReviewLog(base.card.id, true)
+    })
+    /** A finished exam on the card with `answer` (null leaves it unanswered). */
+    const examWith = async (answer: string | null) => {
+      const e = await exams.start([base.deck.id], 1)
+      if (answer !== null) await exams.answer(e.id, 0, answer, 1_000)
+      return exams.finish(e.id)
+    }
+    return { ...base, exams, studyState, examWith }
+  }
+
+  it('a changed verdict updates only that exam answer and the score, shown as adjusted; FSRS, marks and log stay', async () => {
+    const t = await examSetup([proposal({ fix_type: 'marker_misjudged', final_verdict: 'correct', explanation: 'The marker misread kp2.' })])
+    const exam = await t.examWith('loans cost more')
+    expect(exam).toMatchObject({ score: 0, adjusted: false })
+    expect(exam.results![0]).toMatchObject({ verdict: 'wrong', disputable: true, adjusted_from: null })
+    const before = t.studyState()
+    const a = t.appeals.openExam(exam.id, 0)
+    expect(a).toMatchObject({ mark_id: null, exam_id: exam.id, exam_position: 0, old_check_set_id: t.cs.id })
+    await t.appeals.send(a.id, 'I said it')
+    const done = await t.appeals.confirm(a.id)
+    expect(done.appeal).toMatchObject({ fix_type: 'marker_misjudged', final_verdict: 'correct' })
+    expect(done.appeal.closed_at).not.toBeNull()
+    const after = t.exams.get(exam.id)
+    expect(after).toMatchObject({ score: 1, adjusted: true })
+    expect(after.results![0]).toMatchObject({ verdict: 'correct', adjusted_from: 'wrong', reason: 'The marker misread kp2.' })
+    expect(t.exams.list()[0]).toMatchObject({ id: exam.id, score: 1, adjusted: true })
+    expect(t.studyState()).toEqual(before)
+    expect(t.repo.listMarks(t.card.id)).toHaveLength(0)
+    expect(t.repo.listBank(t.card.id).filter((b) => b.source === 'appeal').map((b) => [b.answer, b.expected_verdict])).toEqual([['loans cost more', 'correct']])
+    expect(t.repo.listAppealsForCard(t.card.id).map((x) => x.id)).toEqual([a.id])
+  })
+
+  it('learner_wrong leaves the exam unchanged and not adjusted, and still adds the answer to the bank', async () => {
+    const t = await examSetup([proposal({ fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'Your card says people buy less.' })])
+    const exam = await t.examWith('loans cost more')
+    const a = t.appeals.openExam(exam.id, 0)
+    await t.appeals.send(a.id, 'I basically said it')
+    await t.appeals.confirm(a.id)
+    const after = t.exams.get(exam.id)
+    expect(after).toMatchObject({ score: 0, adjusted: false })
+    expect(after.results![0]).toMatchObject({ verdict: 'wrong', adjusted_from: null, reason: exam.results![0].reason })
+    expect(t.repo.listBank(t.card.id).some((b) => b.source === 'appeal' && b.expected_verdict === 'wrong')).toBe(true)
+  })
+
+  it('a check fix lands on the card through the bank gate; other exams keep their marks', async () => {
+    const fixed = sampleCheckSet()
+    fixed.key_points.push({ id: 'kp3', instructions: 'Does `learner_answer` say demand drops?', criteria: { true: 'Any wording, e.g. "demand falls".', false: 'Says nothing about demand.' }, grounded: true })
+    fixed.rule = { groups: [{ any_of: ['kp1'] }, { any_of: ['kp2', 'kp3'] }] }
+    const t = await examSetup(
+      [proposal({ fix_type: 'unanticipated_answer', final_verdict: 'correct', explanation: 'Demand dropping is the same idea.', check_set: fixed })],
+      { kp3: ['demand drops'] }
+    )
+    const answer = 'loans cost more and demand drops'
+    const other = await t.examWith(answer)
+    const exam = await t.examWith(answer)
+    expect(exam.results![0].verdict).toBe('wrong')
+    const before = t.studyState()
+    const a = t.appeals.openExam(exam.id, 0)
+    const turn = await t.appeals.send(a.id, 'demand dropping is buying less')
+    expect(turn.gate?.passed).toBe(true)
+    const done = await t.appeals.confirm(a.id)
+    const active = t.repo.activeCheckSet(t.card.id)!
+    expect(active.id).not.toBe(t.cs.id)
+    expect(active).toMatchObject({ author: 'appeal_agent', fix_type: 'unanticipated_answer' })
+    expect(done.appeal.new_check_set_id).toBe(active.id)
+    expect(t.repo.listBank(t.card.id).some((b) => b.source === 'appeal' && b.answer === answer && b.expected_verdict === 'correct')).toBe(true)
+    expect(t.exams.get(exam.id)).toMatchObject({ score: 1, adjusted: true })
+    expect(t.repo.examAnswers(exam.id)[0].check_set_id).toBe(active.id)
+    // The other exam that asked the same card keeps its mark against its own check set.
+    expect(t.exams.get(other.id)).toMatchObject({ score: 0, adjusted: false })
+    expect(t.repo.examAnswers(other.id)[0].check_set_id).toBe(t.cs.id)
+    expect(t.studyState()).toEqual(before)
+  })
+
+  it('the agent gets the exam answer, its verdict, reason and check results and the check set that marked it', async () => {
+    const t = await examSetup([])
+    const systems: string[] = []
+    const llm: LlmClient = {
+      chat: async (_m, o) => {
+        systems.push(o?.system ?? '')
+        return 'Tell me more.'
+      }
+    }
+    const appeals = new AppealService(t.repo, () => llm, new MarkingService(t.repo, () => new KeywordMarker(rules), async () => undefined), t.cards, new Scheduler(t.repo))
+    const exam = await t.examWith('loans cost more')
+    const a = appeals.openExam(exam.id, 0)
+    await appeals.send(a.id, 'why?')
+    expect(systems[0]).toContain('<learner_answer>loans cost more</learner_answer>')
+    expect(systems[0]).toContain('(from a practice exam)')
+    expect(systems[0]).toContain(`Verdict: wrong. Reason: ${exam.results![0].reason}`)
+    expect(systems[0]).toMatch(/- kp1: p=\d\.\d\d \(yes\)/)
+    expect(systems[0]).toContain('Active check set (version 1)')
+  })
+
+  it('refuses multiple choice, unanswered, unmarked and running-exam answers; reopens an open appeal', async () => {
+    const t = await examSetup([])
+    const marked = await t.examWith('loans cost more')
+    const first = t.appeals.openExam(marked.id, 0)
+    expect(t.appeals.openExam(marked.id, 0).id).toBe(first.id)
+
+    const mcq = t.cards.createMcq(t.deck.id, 'Which planet is largest?', [
+      { text: 'Mars', correct: false },
+      { text: 'Jupiter', correct: true }
+    ])
+    const exam = await t.exams.start([t.deck.id], 2)
+    const pos = (id: string) => exam.questions.find((q) => q.card_id === id)!.position
+    expect(() => t.appeals.openExam(exam.id, pos(t.card.id))).toThrow(/not been submitted/)
+    await t.exams.answer(exam.id, pos(mcq.id), 'Mars', 1_000)
+    const done = await t.exams.finish(exam.id)
+    expect(done.results!.map((r) => r.disputable)).toEqual([false, false])
+    expect(() => t.appeals.openExam(exam.id, pos(mcq.id))).toThrow(/Multiple-choice answers can't be disputed/)
+    expect(() => t.appeals.openExam(exam.id, pos(t.card.id))).toThrow(/unanswered/)
+    expect(t.repo.listAppealsForCard(mcq.id)).toHaveLength(0)
+    expect(t.repo.listAppealsForCard(t.card.id).map((x) => x.id)).toEqual([first.id])
+  })
+
+  it('deleting the card removes its exam appeals; the exam answer stays but is no longer disputable', async () => {
+    const t = await examSetup([])
+    const exam = await t.examWith('loans cost more')
+    t.appeals.openExam(exam.id, 0)
+    t.repo.deleteCard(t.card.id)
+    expect(t.repo.db.prepare('SELECT count(*) AS n FROM appeals').get()).toEqual({ n: 0 })
+    expect(t.exams.get(exam.id).results![0]).toMatchObject({ verdict: 'wrong', disputable: false })
+    expect(() => t.appeals.openExam(exam.id, 0)).toThrow(/deleted/)
   })
 })

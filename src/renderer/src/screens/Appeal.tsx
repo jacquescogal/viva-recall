@@ -139,7 +139,7 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
               <p className="answer-text">{context.data.card.answer}</p>
             </div>
             <div>
-              <div className="muted small">Your answer this time</div>
+              <div className="muted small">{m.source === 'exam' ? 'Your exam answer' : 'Your answer this time'}</div>
               <p>{m.learner_answer}</p>
               <VerdictBadge verdict={m.verdict} subtype={m.subtype} /> <span className="small muted">{m.reason}</span>
             </div>
