@@ -5,21 +5,7 @@
     "T": 43,
     "S": 12
   },
-  "sprint": {
-    "id": "S-012",
-    "status": "running",
-    "goal": "Ideation picks: in-session retry, cards from notes, card text search, study history, e2e screenshots",
-    "tasks": [
-      "T-039",
-      "T-040",
-      "T-041",
-      "T-042",
-      "T-043"
-    ],
-    "created": "2026-11-26T14:06Z",
-    "approved": "2026-11-26T14:06Z",
-    "started": "2026-11-26T14:06Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -289,6 +275,34 @@
       "summary": {
         "done": [
           "T-038"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-012",
+      "status": "done",
+      "goal": "Ideation picks: in-session retry, cards from notes, card text search, study history, e2e screenshots",
+      "tasks": [
+        "T-039",
+        "T-040",
+        "T-041",
+        "T-042",
+        "T-043"
+      ],
+      "created": "2026-11-26T14:06Z",
+      "approved": "2026-11-26T14:06Z",
+      "started": "2026-11-26T14:06Z",
+      "closed": "2026-11-26T15:07Z",
+      "summary": {
+        "done": [
+          "T-039",
+          "T-040",
+          "T-041",
+          "T-042",
+          "T-043"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -5983,7 +5997,7 @@
       "branch": "foreman/T-043",
       "head": "fea1bf2ca1a71b6d20ecb877dac068d168636325",
       "base_synced_at": "fe4b1dbfba936321b2b0f488e2270b3c17b6f51b",
-      "merge_commit": "pending",
+      "merge_commit": "4e42d5e38af2e564516d359a6a2b6e607cb4ce39",
       "approved": true,
       "approved_head": "fea1bf2ca1a71b6d20ecb877dac068d168636325",
       "verify_iterations": 1,
