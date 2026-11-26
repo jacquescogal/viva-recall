@@ -1,11 +1,22 @@
 {
   "version": 1,
   "counters": {
-    "R": 14,
-    "T": 31,
-    "S": 7
+    "R": 15,
+    "T": 33,
+    "S": 8
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-008",
+    "status": "running",
+    "goal": "S-007 review follow-ups: rework chat polish and theme setting polish",
+    "tasks": [
+      "T-032",
+      "T-033"
+    ],
+    "created": "2026-11-26T01:00Z",
+    "approved": "2026-11-26T01:00Z",
+    "started": "2026-11-26T01:00Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -367,6 +378,18 @@
         "T-031"
       ],
       "created": "2026-11-25T17:07Z"
+    },
+    {
+      "id": "R-015",
+      "title": "Review follow-ups from S-007",
+      "detail": "Minor findings from the T-030 and T-031 reviews",
+      "source": "human: do the follow ups",
+      "priority": 3,
+      "tasks": [
+        "T-032",
+        "T-033"
+      ],
+      "created": "2026-11-26T00:59Z"
     }
   ],
   "tasks": [
@@ -4302,6 +4325,111 @@
           "at": "2026-11-26T00:46Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-032",
+      "requirement": "R-015",
+      "title": "Rework chat polish: tag escaping variants, notice reset, import order",
+      "description": "From T-030 review: escapeTagged in src/main/prompts/repair.ts misses tags with whitespace after '<' or after '/', e.g. '< /reason>' or '</ reason>'; widen the pattern and test it. The too-long notice (tooLong) in QuestionReworkChat (src/renderer/src/screens/Repair.tsx) never clears once shown; clear it on a successful send and when the conversation is reset, via the tested reworkSendBlocked/reworkPane helpers where possible. Move the ../reworkPane import in CardDetail.tsx above the ./ imports.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "card-repair"
+      ],
+      "paths": [
+        "src/main/prompts/repair.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/renderer/src/screens/Repair.tsx",
+        "src/renderer/src/reworkPane.ts",
+        "src/renderer/src/reworkPane.test.ts",
+        "src/renderer/src/screens/CardDetail.tsx"
+      ],
+      "acceptance": [
+        "Given a tagged value containing '< /reason>', '</ reason>' or '<  question>', then the prompt contains none of them as live tags and still exactly one </reason>",
+        "Given the too-long notice is shown, when a later send succeeds or the chat is reset, then the notice is gone",
+        "Given CardDetail.tsx, then ../ imports come before ./ imports"
+      ],
+      "state": "ready",
+      "sprint": "S-008",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T00:59Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:00Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-008"
+        }
+      ]
+    },
+    {
+      "id": "T-033",
+      "requirement": "R-015",
+      "title": "Theme setting polish: handler test, namespaced key, explicit mount sync",
+      "description": "From T-031 review: add a buildHandlers test with a memory repo asserting the appearance:setTheme handler stores the setting and rejects bad values (src/main/ipc.ts). Rename the settings key 'theme' to 'appearance.theme' (src/main/windowTheme.ts), reading the old 'theme' key as a fallback so anyone who already ran the T-031 build keeps their choice. Make the mount-only mirror effect in ThemeControl.tsx explicit (comment or ref-guarded mirror-once) so its empty dependency list is clearly intentional.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance"
+      ],
+      "paths": [
+        "src/main/ipc.ts",
+        "src/main/ipc.test.ts",
+        "src/main/windowTheme.ts",
+        "src/main/windowTheme.test.ts",
+        "src/renderer/src/components/ThemeControl.tsx"
+      ],
+      "acceptance": [
+        "Given the appearance:setTheme handler is called with 'dark', then the repo setting 'appearance.theme' is 'dark'; given an invalid value, then it is rejected and nothing is stored",
+        "Given only the legacy 'theme' setting exists, when the window background is resolved, then it uses that value",
+        "Given ThemeControl, then the once-on-mount sync to the main process is explicitly documented or ref-guarded"
+      ],
+      "state": "ready",
+      "sprint": "S-008",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T00:59Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:00Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-008"
         }
       ]
     }
