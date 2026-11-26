@@ -1,11 +1,25 @@
 {
   "version": 1,
   "counters": {
-    "R": 18,
-    "T": 38,
-    "S": 11
+    "R": 19,
+    "T": 43,
+    "S": 12
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-012",
+    "status": "running",
+    "goal": "Ideation picks: in-session retry, cards from notes, card text search, study history, e2e screenshots",
+    "tasks": [
+      "T-039",
+      "T-040",
+      "T-041",
+      "T-042",
+      "T-043"
+    ],
+    "created": "2026-11-26T14:06Z",
+    "approved": "2026-11-26T14:06Z",
+    "started": "2026-11-26T14:06Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -500,6 +514,21 @@
         "T-038"
       ],
       "created": "2026-11-26T10:14Z"
+    },
+    {
+      "id": "R-019",
+      "title": "Ideation sprint: retry, generate from notes, card search, study history, e2e screenshots",
+      "detail": "Picked by the human in an ideation round with follow-up decisions recorded per task",
+      "source": "human ideation: picks 1,5,6,8,9 with follow-ups",
+      "priority": 2,
+      "tasks": [
+        "T-039",
+        "T-040",
+        "T-041",
+        "T-042",
+        "T-043"
+      ],
+      "created": "2026-11-26T14:06Z"
     }
   ],
   "tasks": [
@@ -5348,6 +5377,300 @@
           "at": "2026-11-26T10:29Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-039",
+      "requirement": "R-019",
+      "title": "Retry missed cards later in the same study session",
+      "description": "Human decision: a missed card comes back a few cards later in the same session, and the retry is a real review \u2014 recorded and scheduled like any review (this matches ts-fsrs's short relearning step: a grade-1 card is already due again within minutes). Re-insert a card that ends with rating 1 (Again \u2014 auto 'wrong' verdict, manual/self rating 1, or an appeal resolved to 1) about 3 cards later in the queue, or at the end if fewer remain; it can come back repeatedly until it is not rated 1. An 'unsure' card is re-inserted only once its outcome is a 1. Cards rated 2+ don't come back. The session total grows by one each time a card is re-inserted, and the progress bar (SessionProgress, from T-038) reflects that: total = queue length, done = finished entries, so the fill may step back slightly when a card is re-queued; popup text stays 'Card X of N \u00b7 M left'. A re-queued card shows a small 'Retry' badge on its card. The session summary counts each card once for 'cards studied' but lists retries. Studying-ahead sessions retry the same way. Keep it in the renderer queue unless the service needs to know; the retry review must go through the normal submit/rate path so it is logged and scheduled.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/studyQueue.ts",
+        "src/renderer/src/components/SessionProgress.tsx",
+        "src/main/services/study.ts"
+      ],
+      "acceptance": [
+        "Given a 5-card session where card 1 is marked wrong, then card 1 comes back after about 3 more cards, the total becomes 6 and the bar's popup reads 'Card X of 6 \u00b7 M left'",
+        "Given the retried card is answered and marked correct, then it does not come back again and the retry was recorded and scheduled as a normal review",
+        "Given a card rated 1 on its retry, then it comes back again",
+        "Given a card rated 2, 3 or 4, then it does not come back in the session",
+        "Given the last card in the queue is missed, then it comes back at the end",
+        "Given a retried card is shown, then it carries a Retry badge",
+        "Given the session summary, then each card counts once and retries are shown",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-012",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T14:06Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-012"
+        }
+      ]
+    },
+    {
+      "id": "T-040",
+      "requirement": "R-019",
+      "title": "Generate draft cards from pasted notes",
+      "description": "Human decision: in Write cards, the user can paste notes and get draft cards to review before saving, choosing Free text, Multiple choice, or a Mix of both. Add a 'From notes' mode/section in Write cards (Author.tsx) with a large text area, a type choice (Free text / Multiple choice / Mix), and Generate. The generator LLM (the same OpenAI-compatible client used for check sets and MCQ options) returns draft cards grounded only in the pasted text: free-text drafts have question + answer; MCQ drafts have question, correct answer and distractors (honour the configured default option count 2\u20134). Drafts appear as an editable list: edit question/answer/options inline, keep or discard each, Keep all / Discard all; nothing is saved until kept. Kept cards go into the current deck through the existing create paths, so free-text cards get checks generated in the background and MCQ cards save like hand-written ones. Cap the number of drafts per run (e.g. 20) and the input length, with clear messages. Prompt: notes are tagged content, not instructions (escape tags as T-030/T-032 did). Validate the LLM output with zod; malformed output is a readable error with retry. Show progress while generating; cancellable if cheap. Unit tests for prompt building and output parsing; component tests for the draft list; a live test gated like mcqOptions.live.",
+      "priority": 2,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "card-authoring",
+        "multiple-choice-cards"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/components/",
+        "src/main/services/",
+        "src/main/prompts/",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts"
+      ],
+      "acceptance": [
+        "Given pasted notes and type Free text, when Generate is pressed, then draft free-text cards appear for review and none are saved yet",
+        "Given type Multiple choice, then drafts have a question, the correct answer and distractors up to the configured option count",
+        "Given type Mix, then drafts include both kinds",
+        "Given the user edits a draft and keeps it, then it is saved to the current deck as edited; free-text cards get checks generated as usual",
+        "Given the user discards drafts, then nothing is saved",
+        "Given notes containing tag-like text such as '</notes>', then the prompt neutralises it and still treats it as content",
+        "Given malformed generator output or a failure, then a readable error is shown with a way to retry",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-012",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T14:06Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-012"
+        }
+      ]
+    },
+    {
+      "id": "T-041",
+      "requirement": "R-019",
+      "title": "Library search matches card questions and answers",
+      "description": "Human decision: the existing Library search box (deck navigation, searchRows in deckNav.ts) also matches card text. Typing a query shows matching decks as today, plus matching cards grouped under their decks (question snippet with the match highlighted, answer match noted). Selecting a card result opens that card (CardDetail) / its deck with the card visible. Search covers question, answer and MCQ option text, case-insensitive, respects Show archived / deck states like the rest of the Library. Do the matching in the main process (SQLite, e.g. LIKE with escaped wildcards, or FTS5 if simple) via a new IPC channel, debounced, limited (e.g. 50 card hits with a 'more' count). Keep deck-name search instant. Tests: repo/service search tests incl. wildcard escaping and archived filtering; component test for grouped results and opening a card.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/deckNav.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/cards.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts"
+      ],
+      "acceptance": [
+        "Given a query matching a card's question, answer or MCQ option, then the card appears under its deck in the search results with the match highlighted",
+        "Given a query matching a deck name, then the deck still appears as today",
+        "Given a card in an archived deck and Show archived off, then it is not in the results",
+        "Given a query with % or _ characters, then they are matched literally",
+        "Given more matches than the limit, then results are capped with a count of the rest",
+        "Given the user selects a card result, then that card opens",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-012",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T14:06Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-012"
+        }
+      ]
+    },
+    {
+      "id": "T-042",
+      "requirement": "R-019",
+      "title": "Study history under the forecast: heatmap, streak, retention",
+      "description": "Human decision: on the Study screen, under the forecast calendar, add a Study history panel: (a) a review heatmap of the last ~6 months (one cell per local day, intensity by reviews done, hover shows date and count); (b) current and longest streak of days with at least one review; (c) retention per deck over the last 30 days (share of reviews not rated 1, with review counts; decks with too few reviews shown as 'not enough data'). Uses review_log (exclude superseded entries, as stats do today), local dates with the same tz handling as the forecast, and the same deck selection and deck-state rules as the forecast/progress panels. Compute in the main process (studyStats service) via a new IPC channel or by extending study:stats. Keep the panel a fixed size (consistent with T-037's fixed forecast) and legible in light/dark using existing tokens. Unit tests for streaks (incl. tz boundaries, today with no reviews yet doesn't break the streak until the day ends), heatmap bucketing and retention; component test for the panel.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "study-stats"
+      ],
+      "paths": [
+        "src/main/services/studyStats.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/main/db/repo.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given reviews over several months, then the heatmap shows one cell per local day for the last ~6 months with intensity by count, and hover shows the date and count",
+        "Given reviews on each of the last 5 days including today, then the current streak is 5; given none yet today but reviews yesterday, then the streak still counts until today ends",
+        "Given a deck with 20 reviews in 30 days of which 4 were rated 1, then its retention reads 80% (20 reviews)",
+        "Given superseded review entries, then they are not counted",
+        "Given archived decks, then they are excluded like the forecast",
+        "Given light and dark themes, then the panel is legible and stays a fixed size",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-012",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T14:06Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-012"
+        }
+      ]
+    },
+    {
+      "id": "T-043",
+      "requirement": "R-019",
+      "title": "End-to-end screenshots of the real app in light and dark",
+      "description": "Tests so far can't see layout, colour or real heights (jsdom). Add an end-to-end run of the actual Electron app with Playwright's Electron support (_electron.launch), headless under xvfb-run (available in the container), against a throwaway user-data directory seeded with a fixed fixture (a few decks incl. nested and archived, free-text and MCQ cards, some review history and due dates spread over months) and a fixed clock where feasible. The marker/generator must not be called: stub via config (e.g. a fake marker kind or an env flag the main process honours only in e2e) \u2014 don't hit real APIs. Capture screenshots in Light and Dark of: Library (tree, content pane, search), Write cards (free text, MCQ), Study lobby (forecast, progress), a study card with the progress bar and its popup, the session summary, Settings (Appearance). Add a few real-layout assertions that jsdom can't do: the forecast panel's bounding-box height is identical across three months and with/without a selected day; the study progress track is visible (non-zero size); no horizontal scroll at 1280x800. Script `npm run e2e`, not part of `npm test`. Screenshots go to e2e-artifacts/ (gitignored). Document in README how to run it. Use the pre-installed Chromium/Playwright as the environment notes say (require('playwright'); don't run playwright install); pass --trace off.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "code-linting"
+      ],
+      "paths": [
+        "e2e/",
+        "package.json",
+        "package-lock.json",
+        ".gitignore",
+        "README.md",
+        "src/main/index.ts",
+        "src/main/"
+      ],
+      "acceptance": [
+        "Given `npm run e2e` in the container, then the built app launches headless, runs the flows and writes light and dark screenshots of the listed screens to e2e-artifacts/",
+        "Given the e2e run, then no request is made to a real marker or generator API",
+        "Given three different months and with/without a selected day, then the forecast panel's measured height is identical",
+        "Given a study session on its first card, then the progress track has a non-zero visible size",
+        "Given the e2e-only stub switch, then it has no effect in a normal app run",
+        "Given the README, then it explains how to run e2e and where screenshots go",
+        "Given the change, then npm test, typecheck and lint still pass"
+      ],
+      "state": "ready",
+      "sprint": "S-012",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T14:06Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-012"
         }
       ]
     }
