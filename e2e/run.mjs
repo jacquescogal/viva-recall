@@ -47,6 +47,7 @@ const EXPECTED_SHOTS = [
   'write-free-text',
   'write-mcq',
   'write-from-notes',
+  'write-radio-focus',
   'study-lobby-forecast-selected',
   'study-lobby',
   'study-history',
@@ -294,7 +295,22 @@ async function run(theme) {
     await nav(page, 'Settings')
     await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
     await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+    const themeInput = await box(page.getByRole('radio', { name: 'System' }))
+    const themeOption = await box(page.locator('.theme-options label', { hasText: 'System' }))
+    check(JSON.stringify(themeInput) === JSON.stringify(themeOption), `${theme}/settings: theme option input fills its option`)
     await shot(page, theme, 'settings-appearance')
+    // Forced colours: the OS draws radios and selects (the custom dot and caret could be dropped there).
+    await page.emulateMedia({ forcedColors: 'active' })
+    const forced = await page.evaluate(() => {
+      const ap = (sel) => (document.querySelector(sel) ? getComputedStyle(document.querySelector(sel)).appearance : 'missing')
+      const radio = "input[type='radio']:not(.theme-options input)"
+      return { checked: ap(`${radio}:checked`), unchecked: ap(`${radio}:not(:checked)`), select: ap('select') }
+    })
+    await page.emulateMedia({ forcedColors: 'none' })
+    check(
+      Object.values(forced).every((a) => a !== 'none' && a !== 'missing'),
+      `${theme}/forced-colors: radios and selects use native drawing (${JSON.stringify(forced)})`
+    )
 
     await nav(page, 'Library')
     await page.waitForSelector('.deck-nav')
@@ -317,6 +333,15 @@ async function run(theme) {
     await shot(page, theme, 'write-mcq')
     await page.getByRole('radio', { name: 'From notes' }).check()
     await shot(page, theme, 'write-from-notes')
+    // Tab from Notes lands on the checked draft-type radio with keyboard (focus-visible) focus.
+    await page.getByPlaceholder('Paste your notes').click()
+    await page.keyboard.press('Tab')
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement
+      return el?.matches("input[type='radio']:focus-visible") ? getComputedStyle(el).outlineStyle : null
+    })
+    check(focused === 'solid', `${theme}/write-radio-focus: keyboard-focused radio shows a focus ring`)
+    await shot(page, theme, 'write-radio-focus')
 
     await nav(page, 'Study')
     await page.waitForSelector('.cal')

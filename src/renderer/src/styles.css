@@ -57,7 +57,7 @@ p { margin: 6px 0; }
 }
 .theme-options label.checked { background: var(--info-bg); color: var(--ink); font-weight: 600; }
 .theme-options label:hover { color: var(--ink); }
-.theme-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .theme-options label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .main { padding: 24px 28px; max-width: 1100px; }
 
@@ -73,7 +73,31 @@ input, textarea, select {
   font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
 }
 textarea { resize: vertical; min-height: 70px; }
-input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input:not([type='radio'], [type='checkbox']):focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* Selects look like the text inputs: no native arrow, a chevron drawn from the theme tokens (an SVG can't read them). */
+select {
+  appearance: none; padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 14px center, right 10px center; background-size: 4px 4px; background-repeat: no-repeat;
+}
+/* Radios are drawn here (native 13px size and UA margins) because Chromium draws a native radio's outline as a
+   square; with appearance: none the outline follows border-radius. :where(input) keeps this above the base
+   input rule but below component rules such as the theme control's invisible full-size inputs. */
+:where(input)[type='radio'] {
+  appearance: none; width: 13px; height: 13px; padding: 0; flex: none; border: 1px solid var(--muted); border-radius: 50%;
+  background: var(--bg);
+}
+:where(input)[type='radio']:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3px, var(--bg) 3.5px); }
+:where(input)[type='radio']:disabled { opacity: 0.5; }
+/* Radios and checkboxes: a keyboard-only ring that follows the control's shape (round radio, square checkbox). */
+input[type='radio']:focus-visible, input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Forced colours (e.g. Windows high contrast) can drop the gradient dot and caret, so let the OS draw radios and selects. */
+@media (forced-colors: active) {
+  select { appearance: auto; background-image: none; padding-right: 9px; }
+  .deck-state-control select { padding-right: 4px; }
+  :where(input)[type='radio'] { appearance: auto; background: none; }
+  input[type='radio']:focus-visible, input[type='checkbox']:focus-visible { outline-color: Highlight; }
+}
 
 button.btn {
   font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel);
@@ -165,7 +189,7 @@ pre { white-space: pre-wrap; margin: 0; }
 .badge.state { font-size: 11px; padding: 0 6px; color: var(--muted); }
 .badge.state.archived { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
 .deck-state-control { display: inline-flex; align-items: center; gap: 6px; }
-.deck-state-control select { font-size: 12px; padding: 2px 4px; }
+.deck-state-control select { font-size: 12px; padding: 2px 24px 2px 6px; background-position: right 11px center, right 7px center; }
 
 /* Library content pane header: the current deck and its actions */
 .deck-header { margin-bottom: 16px; }

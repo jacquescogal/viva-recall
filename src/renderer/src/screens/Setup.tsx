@@ -108,7 +108,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
       <p className="muted">The marker answers each yes/no check about your answers. Jev is a paid hosted API; Laya is open source and runs on your machine.</p>
       <div className="row">
         {(['jev', 'laya'] as const).map((k) => (
-          <label key={k} style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)', fontSize: 14 }}>
+          <label key={k} className="inline">
             <input type="radio" checked={cfg.marker.kind === k} onChange={() => setCfg({ ...cfg, marker: { ...cfg.marker, kind: k } })} />
             {k === 'jev' ? 'Jev (TypeSafe API) · recommended' : 'Laya (local) · experimental'}
           </label>
@@ -164,7 +164,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         The check generator writes yes/no checks from each card. The appeal agent talks disputes through with you. Any OpenAI-compatible
         endpoint works, including Gemini&apos;s free tier.
       </p>
-      <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)', fontSize: 14 }}>
+      <label className="inline">
         <input type="checkbox" checked={cfg.shareAgentConfig} onChange={(e) => setCfg({ ...cfg, shareAgentConfig: e.target.checked })} />
         Use the same settings for all agents
       </label>

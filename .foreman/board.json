@@ -6273,7 +6273,7 @@
       "branch": "foreman/T-045",
       "head": "c3f54bc32808092aeeb71057a815e8f4f8f18653",
       "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
-      "merge_commit": "pending",
+      "merge_commit": "baa13302d953c99b180d6f5369a485031dca050d",
       "approved": true,
       "approved_head": "c3f54bc32808092aeeb71057a815e8f4f8f18653",
       "verify_iterations": 2,
@@ -6376,21 +6376,28 @@
         "Given other screens, then their layout is unchanged except for the select and focus-ring styling",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-013",
       "change": "t046-settings-polish",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-046",
       "branch": "foreman/T-046",
-      "head": "d9cdcfbc0281cd227e668c389fd2b81b6ed255f8",
-      "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "76affab79f185bdcc09bbeecb1b4197a4ccd5a55",
+      "base_synced_at": "baa13302d953c99b180d6f5369a485031dca050d",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "76affab79f185bdcc09bbeecb1b4197a4ccd5a55",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-046-r1.md",
+          "verdict": "APPROVED",
+          "head": "76affab79f185bdcc09bbeecb1b4197a4ccd5a55",
+          "at": "2026-11-26T15:30Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6428,6 +6435,37 @@
           "at": "2026-11-26T15:24Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:27Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:27Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:27Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T15:28Z",
+          "from": "reverifying",
+          "to": "in_review",
+          "note": "reverify by orchestrator on merged head 76affab: 794 tests, typecheck, lint 0 errors, npm run e2e pass, 18/18 specs"
+        },
+        {
+          "at": "2026-11-26T15:30Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T15:30Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -6455,7 +6493,7 @@
         "Given retries, then marker counts stay per answer as before",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "verifying",
+      "state": "resolving",
       "sprint": "S-013",
       "change": "t047-summary-marker-count",
       "followup_changes": [],
@@ -6468,7 +6506,7 @@
       "approved_head": null,
       "verify_iterations": 1,
       "review_rounds": 0,
-      "resolve_attempts": 0,
+      "resolve_attempts": 1,
       "reviews": [],
       "blocked_reason": null,
       "history": [
@@ -6496,6 +6534,21 @@
           "at": "2026-11-26T15:26Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:29Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:29Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:29Z",
+          "from": "syncing_base",
+          "to": "resolving"
         }
       ]
     }
