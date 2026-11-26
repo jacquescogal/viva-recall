@@ -1,11 +1,22 @@
 {
   "version": 1,
   "counters": {
-    "R": 15,
-    "T": 33,
-    "S": 8
+    "R": 16,
+    "T": 35,
+    "S": 9
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-009",
+    "status": "running",
+    "goal": "Renderer component tests and ESLint",
+    "tasks": [
+      "T-034",
+      "T-035"
+    ],
+    "created": "2026-11-26T01:08Z",
+    "approved": "2026-11-26T01:08Z",
+    "started": "2026-11-26T01:08Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -401,6 +412,18 @@
         "T-033"
       ],
       "created": "2026-11-26T00:59Z"
+    },
+    {
+      "id": "R-016",
+      "title": "Renderer component tests and ESLint",
+      "detail": "Recurring review gap: screen wiring only typechecked; ESLint not installed so lint can't run",
+      "source": "human: yes (add both)",
+      "priority": 2,
+      "tasks": [
+        "T-034",
+        "T-035"
+      ],
+      "created": "2026-11-26T01:08Z"
     }
   ],
   "tasks": [
@@ -4546,6 +4569,121 @@
           "at": "2026-11-26T01:05Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-034",
+      "requirement": "R-016",
+      "title": "Renderer component test harness with first screen tests",
+      "description": "The renderer has no component tests, so screen wiring has only been typechecked for three sprints. Add a component test setup: jsdom plus @testing-library/react (and user-event if useful) as devDependencies; vitest config that runs src/**/*.test.tsx in jsdom while keeping existing *.test.ts in node (e.g. environmentMatchGlobs or a workspace), still under `npm test` (ELECTRON_RUN_AS_NODE electron runner). Provide a small helper to stub window.api (the preload bridge) per test. Then write the first tests for wiring that reviews flagged: ThemeControl sends the theme to main exactly once on mount (StrictMode) and on each pick; QuestionReworkChat shows the too-long notice and sends nothing when the transcript is full; Author closes the rework pane when card type is switched and stays closed on switching back; CardDetail closes the rework pane when the question is edited. Run `npm run licenses:check` and regenerate THIRD_PARTY_NOTICES.md if it requires it. Document how to write a component test in README or docs.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "appearance",
+        "card-repair"
+      ],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "vitest.config.ts",
+        "src/renderer/src/testing/",
+        "src/renderer/src/components/ThemeControl.test.tsx",
+        "src/renderer/src/screens/Repair.test.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "THIRD_PARTY_NOTICES.md",
+        "README.md"
+      ],
+      "acceptance": [
+        "Given a *.test.tsx file under src/renderer, when `npm test` runs, then it runs in a DOM environment and existing *.test.ts suites still run in node and pass",
+        "Given ThemeControl mounted under React.StrictMode, then window.api receives appearance:setTheme exactly once on mount and once per pick",
+        "Given QuestionReworkChat with a full transcript, when the user sends, then the too-long notice is shown, the typed text stays and no request is made",
+        "Given Author with the rework pane open, when the user switches to Free text and back, then the pane is closed and no new chat turn is requested",
+        "Given CardDetail with the rework pane open, when the question is edited, then the pane closes",
+        "Given the docs, then they explain how to write a renderer component test and stub window.api"
+      ],
+      "state": "ready",
+      "sprint": "S-009",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T01:08Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-009"
+        }
+      ]
+    },
+    {
+      "id": "T-035",
+      "requirement": "R-016",
+      "title": "Set up ESLint with TypeScript and React hooks rules",
+      "description": "ESLint is not installed and there is no config, so lint can't run. Add ESLint 9 with a flat config (eslint.config.js/mjs): typescript-eslint recommended (type-aware not required), eslint-plugin-react-hooks (rules-of-hooks error, exhaustive-deps warn), sensible ignores (out/, dist/, node_modules/, .foreman/, coverage). Add an `npm run lint` script. Get `npm run lint` to exit 0: fix real errors in the code where small and safe; for noisy rules that would need large refactors, turn them to warn or off with a one-line comment why in the config rather than rewriting code. Don't change behaviour. Intentional mount-only effects (e.g. ThemeControl) should carry an eslint-disable-next-line with a reason. Run `npm run licenses:check` and regenerate THIRD_PARTY_NOTICES.md if required. Mention `npm run lint` in README dev commands.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-034"
+      ],
+      "capabilities": [],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "eslint.config.mjs",
+        "README.md",
+        "THIRD_PARTY_NOTICES.md",
+        "src/"
+      ],
+      "acceptance": [
+        "Given a fresh checkout after npm ci, when `npm run lint` runs, then it exits 0",
+        "Given a component that calls a hook conditionally, then lint reports a rules-of-hooks error",
+        "Given the ESLint config, then every rule turned down from the presets has a short comment explaining why",
+        "Given the change, then `npm test` and `npm run typecheck` still pass and no runtime behaviour changes"
+      ],
+      "state": "ready",
+      "sprint": "S-009",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T01:08Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-009"
         }
       ]
     }
