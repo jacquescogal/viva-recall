@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { applyThemeChoice, DARK_QUERY, loadThemeChoice, resolveTheme, saveThemeChoice, THEME_CHOICES, type ThemeChoice } from '../theme'
+import { call } from '../api'
+import { applyThemeChoice, DARK_QUERY, loadThemeChoice, saveThemeChoice, systemHint, THEME_CHOICES, type ThemeChoice } from '../theme'
 
 const storage = (): Storage | undefined => {
   try {
@@ -8,6 +9,9 @@ const storage = (): Storage | undefined => {
     return undefined
   }
 }
+
+/** Mirrors the choice to the main process, which uses it for the next window's native background. */
+const mirror = (choice: ThemeChoice) => void call('appearance:setTheme', choice).catch(() => undefined)
 
 /** Tracks whether the OS currently prefers dark colours. */
 function useOsPrefersDark(): boolean {
@@ -24,16 +28,20 @@ function useOsPrefersDark(): boolean {
 /**
  * Light / Dark / System segmented control for the sidebar bottom. Native radios
  * give Tab entry, arrow-key selection and the checked state to assistive tech.
- * The saved choice was already applied before first paint by public/theme-init.js.
+ * The saved choice was already applied before first paint by public/theme-init.js; it is
+ * also mirrored to the main process for the native window background.
  */
 export function ThemeControl() {
   const [choice, setChoice] = useState<ThemeChoice>(() => loadThemeChoice(storage()))
   const osDark = useOsPrefersDark()
+  // Once per mount, so a choice saved before the main process kept a copy is mirrored too.
+  useEffect(() => mirror(choice), [])
 
   const pick = (next: ThemeChoice) => {
     setChoice(next)
     applyThemeChoice(document.documentElement, next)
     saveThemeChoice(storage(), next)
+    mirror(next)
   }
 
   return (
@@ -54,7 +62,7 @@ export function ThemeControl() {
           </label>
         ))}
       </div>
-      {choice === 'system' && <p className="small muted theme-hint">Following OS: {resolveTheme('system', osDark)}</p>}
+      {choice === 'system' && <p className="small muted theme-hint">{systemHint(osDark)}</p>}
     </div>
   )
 }

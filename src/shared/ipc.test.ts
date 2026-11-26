@@ -106,3 +106,11 @@ describe('exam channel validation', () => {
     expect(CHANNELS['exam:list'].safeParse([]).success).toBe(true)
   })
 })
+
+describe('appearance channel validation', () => {
+  it('setTheme takes light, dark or system only', () => {
+    for (const t of ['light', 'dark', 'system']) expect(CHANNELS['appearance:setTheme'].safeParse([t]).success).toBe(true)
+    expect(CHANNELS['appearance:setTheme'].safeParse(['sepia']).success).toBe(false)
+    expect(CHANNELS['appearance:setTheme'].safeParse([]).success).toBe(false)
+  })
+})

@@ -4098,18 +4098,18 @@
         "Given a long rework conversation near the cap, when the user sends again, then a readable message explains it is too long instead of a validation error",
         "Given the rework pane is open, when the question is edited, then the pane closes"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-007",
-      "change": null,
+      "change": "t030-rework-chat-hardening",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-030",
+      "branch": "foreman/T-030",
+      "head": "bdc77fc78d2e5a9c909e1edfef649647fec469e8",
+      "base_synced_at": "2861d4b7a1e50e2b6336df2ef6505db59306e1b7",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -4124,6 +4124,32 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-007"
+        },
+        {
+          "at": "2026-11-25T17:19Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T17:22Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T17:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T17:24Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify FAIL 1: pane transitions untested"
+        },
+        {
+          "at": "2026-11-26T00:46Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -4150,21 +4176,28 @@
         "Given System theme, then the hint reads 'Following OS: Dark' or 'Following OS: Light'",
         "Given a subdeck whose only due cards are in an archived child and Show archived is off, then its due count in the pane is 0"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-007",
-      "change": null,
+      "change": "t031-dark-window-due-counts",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-031",
+      "branch": "foreman/T-031",
+      "head": "1821937e9109d280a0582b4be29e3355f25d8737",
+      "base_synced_at": "2861d4b7a1e50e2b6336df2ef6505db59306e1b7",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "1821937e9109d280a0582b4be29e3355f25d8737",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-031-r1.md",
+          "verdict": "APPROVED",
+          "head": "1821937e9109d280a0582b4be29e3355f25d8737",
+          "at": "2026-11-26T00:46Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4176,6 +4209,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-007"
+        },
+        {
+          "at": "2026-11-25T17:19Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-25T17:24Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-25T17:24Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-25T17:26Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-25T17:26Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-25T17:26Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T00:46Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T00:46Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

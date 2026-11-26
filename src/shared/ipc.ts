@@ -72,6 +72,9 @@ export const CHANNELS = {
   'config:setKey': z.tuple([z.enum(['marker', 'generator', 'appeal']), z.string()]),
   'config:test': z.tuple([]),
 
+  // The renderer's theme choice, mirrored so main can give the next window a matching native background.
+  'appearance:setTheme': z.tuple([z.enum(['light', 'dark', 'system'])]),
+
   'marker:status': z.tuple([]),
   'calibration:run': z.tuple([z.boolean()]),
   'calibration:accept': z.tuple([z.string(), z.any()]),

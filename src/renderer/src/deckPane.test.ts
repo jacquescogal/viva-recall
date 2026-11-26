@@ -6,6 +6,7 @@ import { EMPTY_FILTERS, filterCards, visibleCards, type LibraryFilters } from '.
 import { movedMessage, NO_SELECTION, selectedShown, toggleAllShown, toggleId } from './librarySelection'
 import { parseDelimited } from '../../main/import/delimited'
 import { buildPlan } from '../../main/import/plan'
+import { memoryRepo } from '../../main/testing/helpers'
 import {
   afterCreate,
   afterDelete,
@@ -297,5 +298,46 @@ describe('importDefaults', () => {
 
   it('lists archived decks in the import picker while Show archived is on', () => {
     expect(importDefaults('b2', true)).toEqual({ fallbackDeckId: 'b2', includeArchived: true })
+  })
+})
+
+describe('subdeck due counts', () => {
+  const at = '2026-01-06T00:00:00.000Z'
+  type Sub = 'b1' | 'b2'
+  /** A > B > (B1, B2); B has one card of its own and each `due` entry adds a due card to that subdeck. */
+  function rows(opts: { archive?: ('b' | Sub)[]; due?: Sub[]; showArchived?: boolean }) {
+    const { archive = [], due = ['b1', 'b1', 'b2', 'b2'], showArchived = false } = opts
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const ids = { b: b.id, b1: repo.createDeck('B1', b.id).id, b2: repo.createDeck('B2', b.id).id }
+    repo.createCard(b.id, 'q', 'a', { status: 'ready' })
+    for (const d of due) {
+      const c = repo.createCard(ids[d], 'q', 'a', { status: 'ready' })
+      repo.setFsrsState(c.id, { s: 1 }, '2026-01-05T00:00:00.000Z')
+    }
+    for (const k of archive) repo.setDeckState(ids[k], 'archived')
+    // As the Library loads them: archived decks and their cards included, then filtered by Show archived.
+    const ds = repo.listDecks({ includeArchived: true })
+    const all = visibleCards(repo.listCards(undefined, { includeArchived: true }), ds, showArchived)
+    return subdeckRows(ds, a.id, showArchived, subtreeCounts(all, ds), repo.deckStats(at)).map((r) => [r.deck.name, r.cards, r.due])
+  }
+
+  it('a subdeck whose only due cards are in an archived child shows 0 due with Show archived off', () => {
+    expect(rows({ archive: ['b1'], due: ['b1', 'b1'] })).toEqual([['B', 1, 0]])
+  })
+
+  it('due and card counts both leave out an archived child', () => {
+    // B lists its own card and B2's two; B1's two due cards are hidden and not counted.
+    expect(rows({ archive: ['b1'] })).toEqual([['B', 3, 2]])
+  })
+
+  it('active descendants still count', () => {
+    expect(rows({})).toEqual([['B', 5, 4]])
+  })
+
+  it('an archived subdeck listed with Show archived shows its cards and 0 due', () => {
+    expect(rows({ archive: ['b'], showArchived: true })).toEqual([['B', 5, 0]])
+    expect(rows({ archive: ['b'] })).toEqual([])
   })
 })

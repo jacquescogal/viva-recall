@@ -10,8 +10,9 @@ export interface DeckFacts {
   path: string
   /** The parent's full path, or null for a top-level deck. */
   parentPath: string | null
-  /** Rolled-up card and due counts (subdecks included, archived ones too). */
+  /** Rolled-up card count (subdecks included, archived ones too). */
   cards: number
+  /** Rolled-up due count: only subdecks sharing the deck's effective state, so never archived ones (see decks:stats). */
   due: number
   /** Number of direct subdecks, archived ones included. */
   subdecks: number
@@ -114,14 +115,18 @@ export interface SubdeckRow {
   path: string
   /** Cards the pane would list for it (as the navigation panel counts them). */
   cards: number
-  /** Rolled-up due count. */
+  /**
+   * Rolled-up due count from decks:stats. It never includes due cards in effectively archived decks (they differ
+   * from any listed deck's state, and an archived row has none), so it agrees with `cards` while Show archived is off.
+   */
   due: number
 }
 
 /**
  * The direct subdecks of `parentId` (the top-level decks for null, All decks), siblings by name ignoring case;
  * effectively archived decks only with `showArchived`. `counts` are the panel's per-deck counts (subtreeCounts of the
- * visible cards), `stats` the rolled-up per-deck counts for the due count.
+ * visible cards), `stats` the rolled-up per-deck counts (decks:stats) for the due count. The pane can't derive due
+ * counts from the cards (they carry no schedule), so it relies on decks:stats leaving archived descendants out.
  */
 export function subdeckRows(
   decks: Deck[],

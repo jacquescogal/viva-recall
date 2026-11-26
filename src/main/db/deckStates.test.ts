@@ -135,6 +135,21 @@ describe('deck states', () => {
     expect(stats[b.id]).toEqual({ cards: 3, due: 0 })
   })
 
+  it('a subdeck whose only due cards are in an archived child shows 0 due', () => {
+    const repo = memoryRepo()
+    const a = repo.createDeck('A')
+    const b = repo.createDeck('B', a.id)
+    const b1 = repo.createDeck('B1', b.id)
+    repo.createCard(b.id, 'q', 'a', { status: 'ready' })
+    dueCard(repo, b1.id)
+    dueCard(repo, b1.id)
+    repo.setDeckState(b1.id, 'archived')
+    const stats = repo.deckStats(at)
+    expect(stats[b.id]).toEqual({ cards: 3, due: 0 })
+    expect(stats[a.id].due).toBe(0)
+    expect(stats[b1.id].due).toBe(0)
+  })
+
   it('study selections: empty means active decks; selected decks keep same-state subdecks', () => {
     const repo = memoryRepo()
     const bio = repo.createDeck('Biology')

@@ -8,6 +8,7 @@ import {
   parseThemeChoice,
   resolveTheme,
   saveThemeChoice,
+  systemHint,
   THEME_CHOICES,
   THEME_STORAGE_KEY,
   themeAttribute
@@ -167,5 +168,12 @@ describe('styles.css tokens', () => {
     expect(css).toMatch(/:root \{[^}]*color-scheme: light dark;/)
     expect(css).toMatch(/:root\[data-theme='light'\] \{ color-scheme: light; \}/)
     expect(css).toMatch(/:root\[data-theme='dark'\] \{ color-scheme: dark; \}/)
+  })
+})
+
+describe('System hint', () => {
+  it('names the OS theme capitalised', () => {
+    expect(systemHint(true)).toBe('Following OS: Dark')
+    expect(systemHint(false)).toBe('Following OS: Light')
   })
 })

@@ -33,6 +33,12 @@ export function resolveTheme(choice: ThemeChoice, osPrefersDark: boolean): Resol
   return choice
 }
 
+/** The System hint: the theme the OS gives, by its control label ("Following OS: Dark"). */
+export function systemHint(osPrefersDark: boolean): string {
+  const resolved = resolveTheme('system', osPrefersDark)
+  return `Following OS: ${THEME_CHOICES.find((c) => c.value === resolved)!.label}`
+}
+
 /** The `data-theme` value for a choice; null means no attribute (follow the OS). */
 export function themeAttribute(choice: ThemeChoice): ResolvedTheme | null {
   return choice === 'system' ? null : choice

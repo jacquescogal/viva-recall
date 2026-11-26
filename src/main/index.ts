@@ -1,11 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, safeStorage, shell } from 'electron'
 import { EVENTS } from '@shared/ipc'
 import type { Cipher } from './config'
 import { AppContext } from './context'
 import { registerIpc } from './ipc'
+import { parseWindowTheme, WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
+let ctx: AppContext | undefined
 
 const cipher: Cipher = {
   isAvailable: () => safeStorage.isEncryptionAvailable(),
@@ -25,6 +27,11 @@ function solarSystemTemplateFile(): string {
     : join(app.getAppPath(), 'resources', 'templates', 'solar-system.json')
 }
 
+/** The window background for the theme the renderer last mirrored (System until it has), so Dark never flashes white. */
+function themedBackground(): string {
+  return windowBackground(parseWindowTheme(ctx?.repo.getSetting(WINDOW_THEME_SETTING)), nativeTheme.shouldUseDarkColors)
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1200,
@@ -32,6 +39,7 @@ function createWindow(): void {
     minWidth: 860,
     minHeight: 600,
     title: 'Viva Recall',
+    backgroundColor: themedBackground(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -61,7 +69,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  const ctx = new AppContext({
+  ctx = new AppContext({
     dbFile: join(app.getPath('userData'), 'study.db'),
     fixturesFile: fixturesFile(),
     solarSystemTemplateFile: solarSystemTemplateFile(),
@@ -71,6 +79,10 @@ app.whenReady().then(() => {
   registerIpc(ctx, () => win?.webContents)
   ctx.start()
   createWindow()
+  // Under System the background follows an OS scheme change; for Light/Dark this re-applies the same colour.
+  nativeTheme.on('updated', () => {
+    if (win && !win.isDestroyed()) win.setBackgroundColor(themedBackground())
+  })
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
