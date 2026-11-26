@@ -5,18 +5,7 @@
     "T": 35,
     "S": 9
   },
-  "sprint": {
-    "id": "S-009",
-    "status": "running",
-    "goal": "Renderer component tests and ESLint",
-    "tasks": [
-      "T-034",
-      "T-035"
-    ],
-    "created": "2026-11-26T01:08Z",
-    "approved": "2026-11-26T01:08Z",
-    "started": "2026-11-26T01:08Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -222,6 +211,28 @@
         "done": [
           "T-032",
           "T-033"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-009",
+      "status": "done",
+      "goal": "Renderer component tests and ESLint",
+      "tasks": [
+        "T-034",
+        "T-035"
+      ],
+      "created": "2026-11-26T01:08Z",
+      "approved": "2026-11-26T01:08Z",
+      "started": "2026-11-26T01:08Z",
+      "closed": "2026-11-26T01:37Z",
+      "summary": {
+        "done": [
+          "T-034",
+          "T-035"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -4760,7 +4771,7 @@
       "branch": "foreman/T-035",
       "head": "9c539f55619efa3b0c4b3abfc1cdfc726632bcda",
       "base_synced_at": "70f6b05a099eeb1d92463430fc560ecc878410f6",
-      "merge_commit": "pending",
+      "merge_commit": "ce0dae77d7397f88ee7ad68bd551a400c05107ef",
       "approved": true,
       "approved_head": "9c539f55619efa3b0c4b3abfc1cdfc726632bcda",
       "verify_iterations": 1,

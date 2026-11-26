@@ -2,7 +2,7 @@
   "base_branch": "claude/happy-dirac-iutjuz",
   "setup_command": "npm ci",
   "test_command": "npm test",
-  "lint_command": "npm run typecheck",
+  "lint_command": "npm run typecheck && npm run lint",
   "push_after_merge": true,
   "worktree_dir": ".foreman/worktrees",
   "max_parallel": 3,
