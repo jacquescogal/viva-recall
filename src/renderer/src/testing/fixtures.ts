@@ -1,0 +1,40 @@
+import { mcqUnclearMessage, MCQ_UNCLEAR_CODE } from '@shared/mcq'
+import type { Card, Deck, QuestionReworkTurn } from '@shared/types'
+import { ipcError } from './api'
+
+/** A top-level, active deck for screens that load the deck list. */
+export const deck = (over: Partial<Deck> = {}): Deck => ({
+  id: 'deck-1',
+  name: 'History',
+  created_at: '2026-01-01T00:00:00.000Z',
+  parent_id: null,
+  state: 'active',
+  effective_state: 'active',
+  ...over
+})
+
+/** A ready multiple-choice card in `deck()`, its correct option first. */
+export const mcqCard = (over: Partial<Card> = {}): Card => ({
+  id: 'card-1',
+  deck_id: 'deck-1',
+  question: 'When did it end?',
+  answer: '1945',
+  status: 'ready',
+  status_reason: null,
+  manual_marking: false,
+  active_check_set_id: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+  kind: 'mcq',
+  mcq: { options: ['1945', '1918'], correct: 0 },
+  ...over
+})
+
+/** The generator's unclear-question decline for `mcq:generateOptions`, as the main process sends it. */
+export const unclearDecline = (reason = 'It is not clear which war the question means') => ipcError(mcqUnclearMessage(reason), MCQ_UNCLEAR_CODE)
+
+/** A first question rework turn: the assistant's opening message, offering one rewording. */
+export const reworkTurn = (newQuestion = 'When did the Second World War end?'): QuestionReworkTurn => ({
+  transcript: [{ role: 'assistant', content: 'Which war do you mean?' }],
+  options: [{ label: 'Name the war', explanation: 'Says which war is meant.', action: 'rewrite_question', new_question: newQuestion }]
+})

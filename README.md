@@ -155,6 +155,34 @@ LAYA_LIVE_URL=http://127.0.0.1:8000 npm test -- laya.live
 
 To try Laya (experimental), run it yourself, e.g. on Apple Silicon: `pip install "laya-mlx[serve]"`, then `LAYA_HOST=127.0.0.1 laya-mlx-serve`.
 
+### Renderer component tests
+
+`npm test` runs two kinds of test in one pass: `*.test.ts` files run in Node (domain logic, services, pure renderer helpers), and `*.test.tsx` files run in a DOM (jsdom) with [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and `@testing-library/user-event`. Use plain `npx vitest` only for pure tests; it can't load the native `better-sqlite3` build, which is why `npm test` runs vitest under Electron's Node.
+
+To test a component or screen, put `<Name>.test.tsx` next to it and stub the preload bridge (`window.api`) with `stubApi` from `src/renderer/src/testing/api.ts`. Give it a handler for each IPC channel the component calls; each handler gets the channel's typed arguments and returns (or resolves to) what the main process would. Return `ipcError(message, code)` to simulate a main-process error (the handler failed; `call()` rethrows it as `ApiError` with that code). A handler that throws instead simulates an IPC transport failure (`invoke` itself rejects, and the error reaches the component as thrown). A channel with no handler answers with an error naming it, so a missing stub shows up in the UI instead of hanging. `calls` and `callsTo(channel)` show what was sent; `emit(event, payload)` fires a main-process event.
+
+```tsx
+import { StrictMode } from 'react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it } from 'vitest'
+import { stubApi } from '../testing/api'
+import { ThemeControl } from './ThemeControl'
+
+it('sends each pick to main once', async () => {
+  const api = stubApi({ 'appearance:setTheme': () => undefined })
+  render(<StrictMode><ThemeControl /></StrictMode>) // the app renders under StrictMode too
+  await userEvent.setup().click(screen.getByRole('radio', { name: 'Light' }))
+  expect(api.callsTo('appearance:setTheme')).toEqual([['system'], ['light']])
+})
+```
+
+The shared setup (`src/renderer/src/testing/setup.ts`) unmounts everything, removes the `window.api` stub and clears `localStorage` after each test, and stands in for `matchMedia` and `scrollTo`, which jsdom lacks. Screens need no providers beyond the stub: mount them with their props, and stub the channels they load on mount (for example `decks:list` and `decks:stats` for anything with a deck picker). `src/renderer/src/testing/fixtures.ts` has small builders for decks, multiple-choice cards and rework-chat replies. Query by role and label as a user would, and drive input with `userEvent`.
+
+Before a negative assertion ("nothing more was sent", "the pane stayed closed"), `await settle()` from `src/renderer/src/testing/settle.ts`: it flushes React work and pending IPC promises, then waits one macrotask, so a stray effect has had its chance to send. Don't use ad hoc `setTimeout` waits. A test that uses fake timers (`vi.useFakeTimers()`) must create its user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`, or user-event's internal delays never resolve; advance the timers yourself there rather than calling `settle()`.
+
+The jsdom/node split uses vitest's `environmentMatchGlobs`, which is deprecated in vitest 3: when upgrading, move to `projects` (one node project for `*.test.ts`, one jsdom project for `*.test.tsx`).
+
 ## Project layout
 
 ```
@@ -167,7 +195,7 @@ src/main/
   services/      generation queue, marking + regression gate, calibration, cards, study, appeals, repair
   db/            migrations and repository
 src/preload/     contextBridge allow-list
-src/renderer/    React UI
+src/renderer/    React UI (src/renderer/src/testing/: component test helpers)
 resources/fixtures/fixtures.json   60 labelled calibration answers
 openspec/        specs and the archived design change
 docs/            interactive diagrams and screenshots
