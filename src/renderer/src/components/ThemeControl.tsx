@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { applyThemeChoice, DARK_QUERY, loadThemeChoice, saveThemeChoice, systemHint, THEME_CHOICES, type ThemeChoice } from '../theme'
 
@@ -34,8 +34,15 @@ function useOsPrefersDark(): boolean {
 export function ThemeControl() {
   const [choice, setChoice] = useState<ThemeChoice>(() => loadThemeChoice(storage()))
   const osDark = useOsPrefersDark()
-  // Once per mount, so a choice saved before the main process kept a copy is mirrored too.
-  useEffect(() => mirror(choice), [])
+  // Mirror the saved choice once per mount, so a choice saved before the main process kept a copy (or under its
+  // older settings key) still reaches it. The empty dependency list is intentional: later changes are mirrored by
+  // pick(), not here. The ref keeps it to one send even when StrictMode runs mount effects twice.
+  const mirroredOnMount = useRef(false)
+  useEffect(() => {
+    if (mirroredOnMount.current) return
+    mirroredOnMount.current = true
+    mirror(choice)
+  }, [])
 
   const pick = (next: ThemeChoice) => {
     setChoice(next)

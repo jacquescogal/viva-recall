@@ -4352,18 +4352,18 @@
         "Given the too-long notice is shown, when a later send succeeds or the chat is reset, then the notice is gone",
         "Given CardDetail.tsx, then ../ imports come before ./ imports"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-008",
-      "change": null,
+      "change": "t032-rework-chat-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-032",
+      "branch": "foreman/T-032",
+      "head": "e1695006a664d60b956db7f44d6382600679620d",
+      "base_synced_at": "c72156020b2cbb5fa2921b18a81bb9b4a16692ac",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -4378,6 +4378,36 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-008"
+        },
+        {
+          "at": "2026-11-26T01:00Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T01:03Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T01:03Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T01:04Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T01:04Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T01:04Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -4404,21 +4434,28 @@
         "Given only the legacy 'theme' setting exists, when the window background is resolved, then it uses that value",
         "Given ThemeControl, then the once-on-mount sync to the main process is explicitly documented or ref-guarded"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-008",
-      "change": null,
+      "change": "t033-theme-setting-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-033",
+      "branch": "foreman/T-033",
+      "head": "22c0741744a00ffd6c8ac49486b8461dfe07fb24",
+      "base_synced_at": "c72156020b2cbb5fa2921b18a81bb9b4a16692ac",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "22c0741744a00ffd6c8ac49486b8461dfe07fb24",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-033-r1.md",
+          "verdict": "APPROVED",
+          "head": "22c0741744a00ffd6c8ac49486b8461dfe07fb24",
+          "at": "2026-11-26T01:05Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4430,6 +4467,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-008"
+        },
+        {
+          "at": "2026-11-26T01:00Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T01:02Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T01:02Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T01:03Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T01:03Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T01:03Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T01:05Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T01:05Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

@@ -6,7 +6,7 @@ import type { AppConfig, McqGeneratedOptions } from '@shared/types'
 import type { AppContext } from './context'
 import { generateMcqOptions } from './services/mcqOptions'
 import { reworkQuestionTurn } from './services/repair'
-import { WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
+import { isWindowTheme, WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
 
 type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
 
@@ -43,6 +43,8 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'config:test': () => ctx.testConnections(),
 
     'appearance:setTheme': (choice) => {
+      // registerIpc already validates the payload; checked again so nothing but a known choice is ever stored.
+      if (!isWindowTheme(choice)) throw new Error(`Invalid theme: ${String(choice)}`)
       ctx.repo.setSetting(WINDOW_THEME_SETTING, choice)
       const wc = sender()
       const win = wc && BrowserWindow.fromWebContents(wc)

@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { memoryRepo } from './testing/helpers'
-import { parseWindowTheme, WINDOW_BACKGROUNDS, WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
+import {
+  LEGACY_WINDOW_THEME_SETTING,
+  parseWindowTheme,
+  storedWindowTheme,
+  WINDOW_BACKGROUNDS,
+  WINDOW_THEME_SETTING,
+  windowBackground
+} from './windowTheme'
 
 describe('native window background', () => {
   it('saved Dark gives a dark background whatever the OS prefers', () => {
@@ -25,6 +32,28 @@ describe('native window background', () => {
     expect(parseWindowTheme('sepia')).toBe('system')
     repo.setSetting(WINDOW_THEME_SETTING, 'dark')
     expect(parseWindowTheme(repo.getSetting(WINDOW_THEME_SETTING))).toBe('dark')
+  })
+
+  it('the choice is stored under the namespaced appearance.theme key', () => {
+    expect(WINDOW_THEME_SETTING).toBe('appearance.theme')
+  })
+
+  it('only a legacy theme setting: the window background uses it', () => {
+    const repo = memoryRepo()
+    repo.setSetting(LEGACY_WINDOW_THEME_SETTING, 'dark')
+    expect(storedWindowTheme(repo)).toBe('dark')
+    expect(windowBackground(storedWindowTheme(repo), false)).toBe(WINDOW_BACKGROUNDS.dark)
+  })
+
+  it('the namespaced setting wins over the legacy one', () => {
+    const repo = memoryRepo()
+    repo.setSetting(LEGACY_WINDOW_THEME_SETTING, 'dark')
+    repo.setSetting(WINDOW_THEME_SETTING, 'light')
+    expect(windowBackground(storedWindowTheme(repo), true)).toBe(WINDOW_BACKGROUNDS.light)
+  })
+
+  it('no setting at all is System', () => {
+    expect(storedWindowTheme(memoryRepo())).toBe('system')
   })
 
   it('matches the --bg colour token in styles.css', () => {

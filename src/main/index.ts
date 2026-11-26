@@ -4,7 +4,7 @@ import { EVENTS } from '@shared/ipc'
 import type { Cipher } from './config'
 import { AppContext } from './context'
 import { registerIpc } from './ipc'
-import { parseWindowTheme, WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
+import { storedWindowTheme, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
 let ctx: AppContext | undefined
@@ -29,7 +29,7 @@ function solarSystemTemplateFile(): string {
 
 /** The window background for the theme the renderer last mirrored (System until it has), so Dark never flashes white. */
 function themedBackground(): string {
-  return windowBackground(parseWindowTheme(ctx?.repo.getSetting(WINDOW_THEME_SETTING)), nativeTheme.shouldUseDarkColors)
+  return windowBackground(ctx ? storedWindowTheme(ctx.repo) : 'system', nativeTheme.shouldUseDarkColors)
 }
 
 function createWindow(): void {
