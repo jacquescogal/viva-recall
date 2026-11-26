@@ -265,13 +265,40 @@ describe('textSnippet', () => {
     expect(after).toBe(' their mass and why is it so hard to find?')
   })
 
-  it('shortens the lead for a long match so both fit two lines, but keeps at least 10 characters', () => {
+  it('shortens the lead for a long match so both fit two lines', () => {
     const text = `${'word '.repeat(20)}a rather long matching phrase here`
     const [before] = textSnippet(text, 'a rather long matching phrase')
     expect(before.length).toBeLessThanOrEqual(1 + 52 - 1 - 'a rather long matching phrase'.length)
-    const [shortest] = textSnippet(text, `${'word '.repeat(2)}a rather long matching phrase here`)
-    expect(shortest.length).toBeGreaterThanOrEqual(8)
-    expect(shortest.length).toBeLessThanOrEqual(12)
+    expect(before.length).toBeGreaterThanOrEqual(10)
+    // A match that leaves under 10 characters of room starts right after "…".
+    expect(textSnippet(text, `${'word '.repeat(2)}a rather long matching phrase here`)[0]).toBe('…')
+  })
+
+  it('keeps the whole highlight of a 45+ character query within two lines when it matches late', () => {
+    const question =
+      'In the history of early modern European science, which astronomer first argued that the planets move in elliptical orbits around the sun, and why?'
+    for (const query of [
+      'the planets move in elliptical orbits around the',
+      'argued that the planets move in elliptical orbits',
+      'that the planets move in elliptical orbits around the sun'
+    ]) {
+      expect(query.length).toBeGreaterThanOrEqual(45)
+      const [before, hit, after] = textSnippet(question, query)
+      expect(hit).toBe(query)
+      expect(before).toBe('…')
+      if (query.length <= 51) expect(before.length + hit.length).toBeLessThanOrEqual(52)
+      expect(question.endsWith(after)).toBe(true)
+    }
+    // Just short of nearly filling the budget, the 10+ character lead stays and the highlight still fits.
+    const [before, hit] = textSnippet(question, 'move in elliptical orbits around the')
+    expect(before.length).toBeGreaterThanOrEqual(10)
+    expect(before.length + hit.length).toBeLessThanOrEqual(52)
+  })
+
+  it('shows a 45+ character match at the start of the text from the beginning', () => {
+    const text = `Explain the difference between mitosis and meiosis in eukaryotic cells, with examples.`
+    const query = 'Explain the difference between mitosis and meiosis in eukaryotic'
+    expect(textSnippet(text, query)).toEqual(['', query, ' cells, with examples.'])
   })
 
   it('clips long text around the match and flattens line breaks', () => {

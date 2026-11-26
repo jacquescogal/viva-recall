@@ -5,6 +5,9 @@ import { call } from '../api'
 import { badgeText, stateBadge } from '../deckStates'
 import { enterTarget, groupCardHits, moveHighlight, nameHighlight, textSnippet, type NavRow } from '../deckNav'
 
+/** The card search's answer for the current query (see `useCardSearch`): its results, 'failed', or null for none yet. */
+export type CardSearch = CardSearchResults | 'failed' | null
+
 /** How long the panel waits after the last keystroke before searching card text. */
 export const CARD_SEARCH_DELAY_MS = 200
 /** At most one refetch per this many ms while cards keep changing (generation sends several changes per card). */
@@ -13,13 +16,14 @@ export const CARD_REFRESH_MS = 250
 /**
  * The panel's card text search: `cards:search` for the trimmed query once typing pauses or Show archived flips, and
  * again (throttled, not debounced) when cards change (`version`). Null while the query is blank or results for the
- * current query and Show archived setting haven't arrived. While a refetch for changed cards is on its way the
- * previous results stay, so the list doesn't flash; a reply older than one already shown is dropped.
+ * current query and Show archived setting haven't arrived; 'failed' when the latest answer for them was an error. While
+ * a refetch for changed cards is on its way the previous results stay, so the list doesn't flash; a reply older than
+ * one already shown is dropped.
  */
-export function useCardSearch(query: string, includeArchived: boolean, version: number): CardSearchResults | null {
+export function useCardSearch(query: string, includeArchived: boolean, version: number): CardSearch {
   const q = query.trim()
   // Results are kept with the inputs they answer, so they show only while those are still current.
-  const [found, setFound] = useState<{ q: string; includeArchived: boolean; results: CardSearchResults } | null>(null)
+  const [found, setFound] = useState<{ q: string; includeArchived: boolean; results: CardSearchResults | 'failed' } | null>(null)
   const current = useRef({ q, includeArchived })
   current.current = { q, includeArchived }
   const mounted = useRef(false)
@@ -31,12 +35,12 @@ export function useCardSearch(query: string, includeArchived: boolean, version: 
     const key = current.current
     if (!key.q) return
     const n = ++sent.current
-    const apply = (results: CardSearchResults | null) => {
+    const apply = (results: CardSearchResults | 'failed') => {
       if (!mounted.current || n < applied.current) return
       applied.current = n
-      setFound(results && { ...key, results })
+      setFound({ ...key, results })
     }
-    call('cards:search', key.q, { includeArchived: key.includeArchived }).then(apply, () => apply(null))
+    call('cards:search', key.q, { includeArchived: key.includeArchived }).then(apply, () => apply('failed'))
   }
   useEffect(() => {
     mounted.current = true
@@ -163,8 +167,8 @@ export function DeckNav({
   /** The deck search; rows are its results while it has text. */
   query: string
   onQuery: (q: string) => void
-  /** Card text matches for the search (see `useCardSearch`), listed below the decks; null for none yet. */
-  cardResults?: CardSearchResults | null
+  /** Card text matches for the search (see `useCardSearch`), listed below the decks; null for none yet, 'failed' after an error. */
+  cardResults?: CardSearch
   onOpenCard?: (hit: CardSearchHit) => void
 }) {
   const searching = !!query.trim()
@@ -205,7 +209,7 @@ export function DeckNav({
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={onKey}
       />
-      {searching && !rows.length && cardResults && !cardResults.hits.length && !cardResults.more && (
+      {searching && !rows.length && cardResults && cardResults !== 'failed' && !cardResults.hits.length && !cardResults.more && (
         <p className="deck-nav-empty" role="status">
           No matches
         </p>
@@ -275,7 +279,12 @@ export function DeckNav({
           )
         })}
       </ul>
-      {searching && cardResults && <CardResults results={cardResults} decks={decks} query={query} onOpen={onOpenCard} />}
+      {searching && cardResults === 'failed' && (
+        <p className="deck-nav-empty" role="status">
+          Search failed
+        </p>
+      )}
+      {searching && cardResults && cardResults !== 'failed' && <CardResults results={cardResults} decks={decks} query={query} onOpen={onOpenCard} />}
     </nav>
   )
 }

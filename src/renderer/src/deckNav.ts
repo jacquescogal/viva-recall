@@ -113,8 +113,9 @@ const asciiLower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase
  * Card text as a snippet for a two-line result in the deck panel, split around the first match of the query
  * (whitespace collapsed in both): [before, match, after]. When the match ends within `fit` characters (what two lines
  * of the 240px panel can show) the snippet starts at the beginning of the text; otherwise it keeps a word-aligned lead
- * of up to `lead` characters, fewer for a long match so lead and match still fit (never below 10), marked "…". At
- * most `trail` characters follow the match. With no match, the start of the text.
+ * of up to `lead` characters, fewer for a long match so lead and match still fit, marked "…". When that would leave
+ * fewer than 10 characters of lead, the match nearly fills the two lines on its own, so the snippet starts at the
+ * match after just "…". At most `trail` characters follow the match. With no match, the start of the text.
  */
 export function textSnippet(text: string, query: string, lead = 40, trail = 80, fit = 52): [string, string, string] {
   const line = text.replace(/\s+/g, ' ').trim()
@@ -126,10 +127,12 @@ export function textSnippet(text: string, query: string, lead = 40, trail = 80, 
   const at = q ? asciiLower(line).indexOf(asciiLower(q)) : -1
   if (at < 0) return [line.length > fit + trail ? `${line.slice(0, endAt(fit + trail))}…` : line, '', '']
   const end = at + q.length
-  const keep = Math.max(Math.min(10, lead), Math.min(lead, fit - 1 - q.length))
+  // Room for a lead beside "…" and the match; a lead of under 10 characters says little, so none is kept then.
+  const room = fit - 1 - q.length
+  const keep = room >= Math.min(10, lead) ? Math.min(lead, room) : 0
   let before = line.slice(0, at)
   // Cut only when the match would not show within two lines, starting the lead at a word when one begins inside it.
-  if (end > fit && at > keep + 2) {
+  if (end > fit && at > (keep ? keep + 2 : 1)) {
     const from = startAt(at - keep)
     const cut = line.slice(from, at)
     const rest = cut.slice(cut.indexOf(' ') + 1)

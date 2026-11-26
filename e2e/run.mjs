@@ -196,10 +196,12 @@ async function cardSearchChecks(page, theme) {
   const box = page.getByRole('searchbox', { name: 'Search decks and cards' })
   if (!(await box.count())) return check(false, `${theme}: deck panel card search box (searchbox "Search decks and cards") not found`)
   // "ribosome" ends a question that fits two lines, so it is shown from its start (the screenshot); "cell have" ends
-  // past what two lines can show, so it gets a "…" lead. Neither matches a deck name.
+  // past what two lines can show, so it gets a "…" lead; the 47-character query nearly fills two lines on its own, so
+  // it starts right after "…" with its whole highlight shown. None matches a deck name.
   for (const [query, label, start] of [
     ['ribosome', 'library-card-search', 'Which molecule'],
-    ['cell have', null, '…']
+    ['cell have', null, '…'],
+    ['chromosomes does a typical human body cell have', null, '…chromosomes']
   ]) {
     await box.fill(query)
     const results = page.locator('.deck-nav-cards')

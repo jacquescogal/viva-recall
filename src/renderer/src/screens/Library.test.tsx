@@ -121,6 +121,60 @@ describe('Library panel card search', () => {
     expect(screen.queryByRole('region', { name: 'Matching cards' })).toBeNull()
   })
 
+  it('says "Search failed" when the card search fails and no deck matches', async () => {
+    const { api, user } = setup(() => {
+      throw new Error('IPC down')
+    })
+    await loaded()
+    await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'zzz')
+    const line = await screen.findByText('Search failed')
+    expect(line.getAttribute('role')).toBe('status')
+    expect(line.textContent).toBe('Search failed')
+    expect(api.callsTo('cards:search')).toHaveLength(1)
+    expect(screen.queryByText('No matches')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Matching cards' })).toBeNull()
+  })
+
+  it('still lists matching decks when the card search fails', async () => {
+    const { user } = setup(() => {
+      throw new Error('IPC down')
+    })
+    await loaded()
+    await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'bio')
+    expect(await screen.findByText('Search failed')).toBeTruthy()
+    const nav = screen.getByRole('navigation', { name: 'Decks' })
+    expect(within(nav).getByText('Bio', { selector: 'mark' }).closest('button')!.textContent).toBe('Biology')
+  })
+
+  it('replaces "Search failed" with the answer of a later search that succeeds', async () => {
+    let fail = true
+    const { state, user } = setup((q) => {
+      if (fail) throw new Error('IPC down')
+      return q === 'atom' ? { hits: [hit({ question: 'Atom' })], more: 0 } : { hits: [], more: 0 }
+    })
+    await loaded()
+    const box = screen.getByRole('searchbox', { name: 'Search decks and cards' })
+    await user.type(box, 'zzz')
+    await screen.findByText('Search failed')
+
+    // A new query that matches nothing.
+    fail = false
+    await user.type(box, 'z')
+    expect(await screen.findByText('No matches')).toBeTruthy()
+    expect(screen.queryByText('Search failed')).toBeNull()
+
+    // A failed query, then the same query refetched after cards change.
+    fail = true
+    await user.clear(box)
+    await user.type(box, 'atom')
+    await screen.findByText('Search failed')
+    fail = false
+    act(() => state.bumpCards())
+    const results = await screen.findByRole('region', { name: 'Matching cards' })
+    expect(within(results).getByRole('button').textContent).toBe('Atom')
+    expect(screen.queryByText('Search failed')).toBeNull()
+  })
+
   it('asks for archived cards only while Show archived is on', async () => {
     const { api, user } = setup(() => ({ hits: [], more: 0 }))
     await loaded()
