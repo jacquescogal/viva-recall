@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
+import { Segmented } from './Segmented'
 import { applyThemeChoice, loadThemeChoice, saveThemeChoice, THEME_CHOICES, type ThemeChoice } from '../theme'
 
 const storage = (): Storage | undefined => {
@@ -29,8 +30,7 @@ export function useMirrorSavedTheme(): void {
 }
 
 /**
- * Light / Dark / System segmented control for the Settings page. Native radios
- * give Tab entry, arrow-key selection and the checked state to assistive tech.
+ * Light / Dark / System segmented control for the Settings page (the shared radio-group bar).
  * The saved choice was already applied before first paint by public/theme-init.js;
  * each pick is applied, saved and mirrored to the main process for the native window background.
  */
@@ -46,22 +46,7 @@ export function ThemeControl() {
 
   return (
     <div className="theme-control">
-      <div className="theme-options" role="radiogroup" aria-label="Theme">
-        {THEME_CHOICES.map(({ value, label }) => (
-          <label key={value} className={choice === value ? 'checked' : ''}>
-            <input
-              type="radio"
-              name="theme"
-              value={value}
-              checked={choice === value}
-              onChange={() => pick(value)}
-              // Arrow keys belong to the radio group here, not to screen-level shortcuts.
-              onKeyDown={(e) => e.key.startsWith('Arrow') && e.stopPropagation()}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
+      <Segmented name="theme" label="Theme" value={choice} options={THEME_CHOICES} onChange={pick} />
     </div>
   )
 }

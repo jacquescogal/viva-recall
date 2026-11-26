@@ -23,6 +23,11 @@ if (typeof window !== 'undefined') {
   }
   // jsdom has no layout, so scrolling is a no-op (the chat panes scroll to their last message).
   if (!Element.prototype.scrollTo) Element.prototype.scrollTo = () => undefined
+  // jsdom has no CSS.escape; user-event needs it to walk a radio group with the arrow keys.
+  if (!window.CSS?.escape) {
+    const escape = (value: string) => value.replace(/[^\w-]/g, (c) => `\\${c}`)
+    Object.defineProperty(window, 'CSS', { value: { ...window.CSS, escape }, configurable: true })
+  }
 
   afterEach(() => {
     cleanup()

@@ -42,6 +42,7 @@ const EXPECTED_SHOTS = [
   'settings-appearance',
   'library',
   'library-deck',
+  'library-deck-delete',
   'library-search',
   'library-card-search',
   'write-free-text',
@@ -355,20 +356,47 @@ async function run(theme) {
     await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
     await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
     const themeInput = await box(page.getByRole('radio', { name: 'System' }))
-    const themeOption = await box(page.locator('.theme-options label', { hasText: 'System' }))
-    check(JSON.stringify(themeInput) === JSON.stringify(themeOption), `${theme}/settings: theme option input fills its option`)
+    const themeOption = await box(page.locator('.theme-control .segment', { hasText: 'System' }))
+    check(!!themeInput && JSON.stringify(themeInput) === JSON.stringify(themeOption), `${theme}/settings: theme option input fills its option`)
+    // Every radio group is a segmented bar: each option's input covers its segment, the checked one is accent-filled.
+    const segments = await page.evaluate(() => {
+      const accent = getComputedStyle(document.querySelector('.segmented .segment.checked') ?? document.body).backgroundColor
+      const probe = document.createElement('div')
+      probe.style.color = 'var(--accent)'
+      document.body.append(probe)
+      const want = getComputedStyle(probe).color
+      probe.remove()
+      const all = [...document.querySelectorAll('.segment')]
+      const filled = all.every((l) => {
+        const a = l.getBoundingClientRect()
+        const b = l.querySelector('input[type="radio"]').getBoundingClientRect()
+        return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+      })
+      return { count: all.length, filled, accent, want, groups: document.querySelectorAll('.segmented[role="radiogroup"]').length }
+    })
+    check(segments.count >= 5 && segments.groups >= 2 && segments.filled, `${theme}/settings: every radio group option's input fills its segment (${JSON.stringify(segments)})`)
+    check(segments.accent === segments.want, `${theme}/settings: the checked segment is filled with the accent (${segments.accent})`)
     await shot(page, theme, 'settings-appearance')
-    // Forced colours: the OS draws radios and selects (the custom dot and caret could be dropped there).
+    // Forced colours: the checked segment keeps a system highlight fill, focus uses Highlight, selects are native.
     await page.emulateMedia({ forcedColors: 'active' })
     const forced = await page.evaluate(() => {
-      const ap = (sel) => (document.querySelector(sel) ? getComputedStyle(document.querySelector(sel)).appearance : 'missing')
-      const radio = "input[type='radio']:not(.theme-options input)"
-      return { checked: ap(`${radio}:checked`), unchecked: ap(`${radio}:not(:checked)`), select: ap('select') }
+      const bg = (sel) => (document.querySelector(sel) ? getComputedStyle(document.querySelector(sel)).backgroundColor : 'missing')
+      const sel = document.querySelector('select')
+      return {
+        checked: bg('.segment.checked'),
+        unchecked: bg('.segment:not(.checked)'),
+        select: sel ? getComputedStyle(sel).appearance : 'missing'
+      }
     })
     await page.emulateMedia({ forcedColors: 'none' })
     check(
-      Object.values(forced).every((a) => a !== 'none' && a !== 'missing'),
-      `${theme}/forced-colors: radios and selects use native drawing (${JSON.stringify(forced)})`
+      forced.checked !== 'missing' &&
+        forced.unchecked !== 'missing' &&
+        forced.checked !== forced.unchecked &&
+        forced.checked !== 'rgba(0, 0, 0, 0)' &&
+        forced.select !== 'none' &&
+        forced.select !== 'missing',
+      `${theme}/forced-colors: the checked segment stays distinguishable and selects use native drawing (${JSON.stringify(forced)})`
     )
 
     await nav(page, 'Library')
@@ -378,6 +406,18 @@ async function run(theme) {
     await page.locator('.deck-nav-name', { hasText: 'Cells' }).click()
     await page.waitForSelector('h1.breadcrumb')
     await shot(page, theme, 'library-deck')
+    // Delete dialog: its long choices stack in one radio group and no label is clipped.
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Delete choice' }).waitFor()
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('.segmented.stacked .segment span')]
+        .filter((s) => s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > s.closest('.segment').getBoundingClientRect().right + 0.5)
+        .map((s) => s.textContent)
+    )
+    const choices = await page.locator('.segmented.stacked .segment').count()
+    check(choices === 2 && clipped.length === 0, `${theme}/library-deck-delete: ${choices} delete choices, none clipped (${JSON.stringify(clipped)})`)
+    await shot(page, theme, 'library-deck-delete')
+    await page.locator('.confirm').getByRole('button', { name: 'Cancel' }).click()
     await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
     await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
     await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
@@ -392,14 +432,21 @@ async function run(theme) {
     await shot(page, theme, 'write-mcq')
     await page.getByRole('radio', { name: 'From notes' }).check()
     await shot(page, theme, 'write-from-notes')
-    // Tab from Notes lands on the checked draft-type radio with keyboard (focus-visible) focus.
+    // Tab from Notes lands on the checked draft-type option with keyboard (focus-visible) focus, ringed on its segment;
+    // an arrow key moves the selection within the group.
     await page.getByPlaceholder('Paste your notes').click()
     await page.keyboard.press('Tab')
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement
-      return el?.matches("input[type='radio']:focus-visible") ? getComputedStyle(el).outlineStyle : null
-    })
-    check(focused === 'solid', `${theme}/write-radio-focus: keyboard-focused radio shows a focus ring`)
+    const focusRing = () =>
+      page.evaluate(() => {
+        const el = document.activeElement
+        const seg = el?.matches('.segment-input:focus-visible') ? el.closest('.segment') : null
+        return seg ? { ring: getComputedStyle(seg).outlineStyle, label: seg.textContent, checked: el.checked } : null
+      })
+    const first = await focusRing()
+    await page.keyboard.press('ArrowRight')
+    const moved = await focusRing()
+    check(first?.ring === 'solid' && first.checked, `${theme}/write-radio-focus: keyboard-focused option shows a focus ring (${JSON.stringify(first)})`)
+    check(!!moved && moved.checked && moved.label !== first?.label, `${theme}/write-radio-focus: an arrow key selects the next option (${JSON.stringify(moved)})`)
     await shot(page, theme, 'write-radio-focus')
 
     await nav(page, 'Study')

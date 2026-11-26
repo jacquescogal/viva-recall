@@ -6,11 +6,21 @@ import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { NotesDrafts } from '../components/NotesDrafts'
+import { Segmented } from '../components/Segmented'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
 import { QuestionReworkChat } from './Repair'
+
+const SOURCES = [
+  { value: 'write', label: 'Write' },
+  { value: 'notes', label: 'From notes' }
+] as const
+const CARD_MODES = [
+  { value: 'free', label: 'Free text' },
+  { value: 'mcq', label: 'Multiple choice' }
+] as const
 
 const GROUPS: { title: string; statuses: CardStatus[] }[] = [
   { title: 'Needs attention', statuses: ['needs_attention'] },
@@ -124,13 +134,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     <div className="pane-main">
       <h1>Write cards</h1>
       {!ended && (
-        <div className="mode-switch" role="radiogroup" aria-label="Source" style={{ marginBottom: 8 }}>
-          <label className="inline">
-            <input type="radio" name="author-source" checked={source === 'write'} disabled={generating} onChange={() => switchSource('write')} /> Write
-          </label>
-          <label className="inline">
-            <input type="radio" name="author-source" checked={source === 'notes'} disabled={generating} onChange={() => switchSource('notes')} /> From notes
-          </label>
+        <div style={{ marginBottom: 8 }}>
+          <Segmented name="author-source" label="Source" value={source} options={SOURCES} disabled={generating} onChange={switchSource} />
         </div>
       )}
       {/* Hidden rather than unmounted, so unkept drafts survive switching to Write or ending the session. */}
@@ -162,13 +167,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 <DeckPicker mode="single" value={deckId} onChange={setDeckId} create />
                 {decks?.length === 0 && <span className="small muted">Type a name in the deck box to create your first deck.</span>}
               </div>
-              <div className="mode-switch" role="radiogroup" aria-label="Card type">
-                <label className="inline">
-                  <input type="radio" name="card-mode" checked={mode === 'free'} disabled={generating} onChange={() => switchMode('free')} /> Free text
-                </label>
-                <label className="inline">
-                  <input type="radio" name="card-mode" checked={mode === 'mcq'} disabled={generating} onChange={() => switchMode('mcq')} /> Multiple choice
-                </label>
+              <div>
+                <Segmented name="card-mode" label="Card type" value={mode} options={CARD_MODES} disabled={generating} onChange={switchMode} />
               </div>
               <label>
                 Question

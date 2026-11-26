@@ -45,3 +45,21 @@ describe('SetupScreen appearance', () => {
     noTheme()
   })
 })
+
+describe('SetupScreen marker choice', () => {
+  it('is one radio group that the arrow keys move through', async () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const group = screen.getByRole('radiogroup', { name: 'Marker' })
+    const jev = screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }) as HTMLInputElement
+    const laya = screen.getByRole('radio', { name: 'Laya (local) · experimental' }) as HTMLInputElement
+    expect(group.contains(jev) && group.contains(laya)).toBe(true)
+    expect(jev.name).toBe(laya.name)
+    expect(jev.checked).toBe(true)
+    await user.click(jev)
+    await user.keyboard('{ArrowRight}')
+    expect(laya.checked).toBe(true)
+    expect(screen.getByLabelText('Laya server URL')).toBeTruthy()
+  })
+})

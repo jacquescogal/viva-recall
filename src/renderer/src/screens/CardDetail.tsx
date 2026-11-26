@@ -6,10 +6,16 @@ import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
+import { Segmented } from '../components/Segmented'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { QuestionReworkChat, RepairChat } from './Repair'
+
+const SCHEDULE_CHOICES = [
+  { value: 'keep', label: 'Keep schedule' },
+  { value: 'reset', label: 'Reset schedule' }
+] as const
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
@@ -682,13 +688,8 @@ function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'c
           <textarea value={a} onChange={(e) => setA(e.target.value)} />
         </label>
         {hasSchedule && (
-          <div className="row">
-            <label style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <input type="radio" checked={keep} onChange={() => setKeep(true)} /> Keep schedule
-            </label>
-            <label style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <input type="radio" checked={!keep} onChange={() => setKeep(false)} /> Reset schedule
-            </label>
+          <div>
+            <Segmented name="edit-schedule" label="Schedule" value={keep ? 'keep' : 'reset'} options={SCHEDULE_CHOICES} onChange={(v) => setKeep(v === 'keep')} />
           </div>
         )}
         <p className="small muted">Saving regenerates the checks as a new version.</p>

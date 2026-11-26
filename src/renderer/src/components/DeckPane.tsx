@@ -5,6 +5,7 @@ import { call } from '../api'
 import { breadcrumb, deckFacts, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
 import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
+import { Segmented } from './Segmented'
 import { ConfirmPanel, ErrorNotice, useAction } from './ui'
 
 /** The deck action form open in the pane header ("newdeck" is All decks' only one). */
@@ -369,39 +370,38 @@ function DeleteDialog({
           onCancel={onCancel}
         >
           <div className="col">
-            {canMove &&
-              (ownCards > 0 ? (
-                <div className="row">
-                  <label className="inline">
-                    <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
-                    Move the cards to
-                  </label>
-                  <DeckPicker
-                    mode="single"
-                    value={moveTo}
-                    onChange={(id) => {
-                      setMoveTo(id)
-                      setDeleteMode('move')
-                    }}
-                    exclude={notTargets}
-                    placeholder="Choose a deck"
-                  />
-                  <span className="small">
-                    then delete the deck{subdecks ? ' and move its subdecks up a level' : ''} (default; history and schedules are kept)
-                  </span>
-                </div>
-              ) : (
-                <label className="inline">
-                  <input type="radio" checked={deleteMode === 'move'} onChange={() => setDeleteMode('move')} />
-                  Move the subdecks up a level, then delete the deck (default)
-                </label>
-              ))}
-            <label className="inline">
-              <input type="radio" checked={deleteMode === 'delete_cards'} onChange={() => setDeleteMode('delete_cards')} />
-              {subdecks
-                ? 'Delete the deck, all its subdecks and their cards, including their marks, appeals and review history'
-                : 'Delete the deck and its cards, including their marks, appeals and review history'}
-            </label>
+            <Segmented
+              name={`delete-deck-${deck.id}`}
+              label="Delete choice"
+              stacked
+              value={deleteMode}
+              options={[
+                ...(canMove
+                  ? [
+                      {
+                        value: 'move' as const,
+                        label:
+                          ownCards > 0
+                            ? `Move the cards to another deck, then delete the deck${subdecks ? ' and move its subdecks up a level' : ''} (default; history and schedules are kept)`
+                            : 'Move the subdecks up a level, then delete the deck (default)'
+                      }
+                    ]
+                  : []),
+                {
+                  value: 'delete_cards' as const,
+                  label: subdecks
+                    ? 'Delete the deck, all its subdecks and their cards, including their marks, appeals and review history'
+                    : 'Delete the deck and its cards, including their marks, appeals and review history'
+                }
+              ]}
+              onChange={setDeleteMode}
+            />
+            {canMove && ownCards > 0 && deleteMode === 'move' && (
+              <div className="field">
+                <span className="field-label">Move the cards to</span>
+                <DeckPicker mode="single" value={moveTo} onChange={setMoveTo} exclude={notTargets} placeholder="Choose a deck" />
+              </div>
+            )}
           </div>
         </ConfirmPanel>
       )}

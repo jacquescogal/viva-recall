@@ -6794,21 +6794,28 @@
         "Given a disabled option, then it is visibly disabled and can't be selected",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "resolving",
+      "state": "done",
       "sprint": "S-014",
       "change": "t049-segmented-radios",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-049",
       "branch": "foreman/T-049",
-      "head": "bdac511846780fd6c94ff6dcf04e3feb734dbf60",
-      "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "cde6bde3e5a971d3717c12a66135b1f16b5dd5f4",
+      "base_synced_at": "776f5834af1d563acbc45c9576eeadeb7291bb16",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "cde6bde3e5a971d3717c12a66135b1f16b5dd5f4",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 1,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-049-r1.md",
+          "verdict": "APPROVED",
+          "head": "cde6bde3e5a971d3717c12a66135b1f16b5dd5f4",
+          "at": "2026-11-26T16:03Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6850,6 +6857,27 @@
           "at": "2026-11-26T15:59Z",
           "from": "syncing_base",
           "to": "resolving"
+        },
+        {
+          "at": "2026-11-26T16:02Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T16:02Z",
+          "from": "reverifying",
+          "to": "in_review",
+          "note": "reverify by orchestrator on merged head (T-048 via resolver + T-050 clean): 810 tests, typecheck, lint 0 errors, 18/18 specs, npm run e2e pass"
+        },
+        {
+          "at": "2026-11-26T16:03Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T16:03Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -6890,7 +6918,7 @@
       "branch": "foreman/T-050",
       "head": "cf27f65152449107f8dfde18fa9eaf7c7422e8ec",
       "base_synced_at": "83b9155f7379f7c4ab95396b86e32bb010dcd543",
-      "merge_commit": "pending",
+      "merge_commit": "776f5834af1d563acbc45c9576eeadeb7291bb16",
       "approved": true,
       "approved_head": "cf27f65152449107f8dfde18fa9eaf7c7422e8ec",
       "verify_iterations": 2,
@@ -7060,14 +7088,14 @@
         "Given an answer is saved during the exam, then no marker call is made until the exam is submitted, and the answer can be changed freely until then",
         "Given the exam is submitted, then all unmarked answers are marked once and results show; already-marked answers from older in-progress exams are not re-marked"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-014",
-      "change": null,
+      "change": "t052-exam-navigation",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-052",
+      "branch": "foreman/T-052",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "776f5834af1d563acbc45c9576eeadeb7291bb16",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -7086,6 +7114,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        },
+        {
+          "at": "2026-11-26T16:00Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

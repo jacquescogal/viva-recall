@@ -49,16 +49,6 @@ p { margin: 6px 0; }
   background: none; color: var(--ink); border-radius: 6px; cursor: pointer; font: inherit;
 }
 .nav button.active, .nav button:hover { background: var(--info-bg); }
-.theme-control { max-width: 280px; }
-.theme-options { display: flex; border: 1px solid var(--line); border-radius: 6px; padding: 2px; gap: 2px; }
-.theme-options label {
-  flex: 1; flex-direction: row; justify-content: center; position: relative; padding: 3px 0; border-radius: 4px;
-  font-size: 12px; color: var(--muted); cursor: pointer;
-}
-.theme-options label.checked { background: var(--info-bg); color: var(--ink); font-weight: 600; }
-.theme-options label:hover { color: var(--ink); }
-.theme-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.theme-options label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .main { padding: 24px 28px; max-width: 1100px; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
@@ -80,23 +70,42 @@ select {
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: right 14px center, right 10px center; background-size: 4px 4px; background-repeat: no-repeat;
 }
-/* Radios are drawn here (native 13px size and UA margins) because Chromium draws a native radio's outline as a
-   square; with appearance: none the outline follows border-radius. :where(input) keeps this above the base
-   input rule but below component rules such as the theme control's invisible full-size inputs. */
-:where(input)[type='radio'] {
-  appearance: none; width: 13px; height: 13px; padding: 0; flex: none; border: 1px solid var(--muted); border-radius: 50%;
+/* Radio groups are segmented bars (components/Segmented.tsx): options joined in one rectangle, the checked one
+   filled with the accent. Each option's native radio is invisible and covers the whole segment, so the group keeps
+   native Tab/arrow behaviour and the full click area. Labels wrap rather than clip. */
+.segmented {
+  display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 2px; gap: 2px;
   background: var(--bg);
 }
-:where(input)[type='radio']:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3px, var(--bg) 3.5px); }
-:where(input)[type='radio']:disabled { opacity: 0.5; }
-/* Radios and checkboxes: a keyboard-only ring that follows the control's shape (round radio, square checkbox). */
-input[type='radio']:focus-visible, input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Forced colours (e.g. Windows high contrast) can drop the gradient dot and caret, so let the OS draw radios and selects. */
+.segmented.stacked { display: flex; flex-direction: column; }
+.segment {
+  flex: 1 1 auto; min-width: 0; flex-direction: row; justify-content: center; align-items: center; position: relative;
+  padding: 4px 12px; border-radius: 4px; font-size: 13px; color: var(--ink); text-align: center; overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.segmented.stacked .segment { justify-content: flex-start; text-align: left; }
+.segment:hover:not(.checked, .disabled) { background: var(--info-bg); }
+.segment.checked { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.segment.disabled { opacity: 0.5; cursor: not-allowed; }
+.segment-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0;
+  appearance: none; cursor: inherit;
+}
+/* Keyboard-only ring around the focused segment, offset so it shows around an accent-filled one too. */
+.segment:has(.segment-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
+.theme-control { max-width: 280px; }
+.theme-control .segmented { display: flex; }
+.theme-control .segment { flex: 1 1 0; padding: 3px 0; font-size: 12px; }
+/* Checkboxes: a keyboard-only ring that follows the control's square shape. */
+input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Forced colours (e.g. Windows high contrast) drop backgrounds and can drop the caret: draw the checked segment in
+   the system highlight colours and let the OS draw selects. */
 @media (forced-colors: active) {
   select { appearance: auto; background-image: none; padding-right: 9px; }
   .deck-state-control select { padding-right: 4px; }
-  :where(input)[type='radio'] { appearance: auto; background: none; }
-  input[type='radio']:focus-visible, input[type='checkbox']:focus-visible { outline-color: Highlight; }
+  .segment.checked { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .segment.disabled { color: GrayText; }
+  .segment:has(.segment-input:focus-visible), input[type='checkbox']:focus-visible { outline-color: Highlight; }
 }
 
 button.btn {
@@ -329,7 +338,6 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .mcq-option.correct { border-color: var(--ok); background: var(--ok-bg); }
 .mcq-option-label { min-width: 56px; color: var(--muted); }
 .mcq-option.correct .mcq-option-label { color: var(--ok); font-weight: 600; }
-.mode-switch { display: flex; gap: 14px; align-items: center; }
 
 /* Study: multiple-choice options */
 .mcq-choices { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; outline: none; }

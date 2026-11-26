@@ -1,8 +1,14 @@
 import { useState } from 'react'
-import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult } from '@shared/types'
+import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult, MarkerKind } from '@shared/types'
 import { call } from '../api'
 import { ThemeControl } from '../components/ThemeControl'
+import { Segmented } from '../components/Segmented'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
+
+const MARKER_KINDS: readonly { value: MarkerKind; label: string }[] = [
+  { value: 'jev', label: 'Jev (TypeSafe API) · recommended' },
+  { value: 'laya', label: 'Laya (local) · experimental' }
+]
 
 const PRESETS: { label: string; provider: AgentConfig['provider']; baseUrl: string; model: string }[] = [
   { label: 'Google Gemini (free tier)', provider: 'openai_compat', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/', model: 'gemini-2.5-flash' },
@@ -106,13 +112,8 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   const markerStep = (
     <Panel title="Marker">
       <p className="muted">The marker answers each yes/no check about your answers. Jev is a paid hosted API; Laya is open source and runs on your machine.</p>
-      <div className="row">
-        {(['jev', 'laya'] as const).map((k) => (
-          <label key={k} className="inline">
-            <input type="radio" checked={cfg.marker.kind === k} onChange={() => setCfg({ ...cfg, marker: { ...cfg.marker, kind: k } })} />
-            {k === 'jev' ? 'Jev (TypeSafe API) · recommended' : 'Laya (local) · experimental'}
-          </label>
-        ))}
+      <div>
+        <Segmented name="marker-kind" label="Marker" value={cfg.marker.kind} options={MARKER_KINDS} onChange={(kind) => setCfg({ ...cfg, marker: { ...cfg.marker, kind } })} />
       </div>
       {cfg.marker.kind === 'jev' ? (
         <div className="grid2" style={{ marginTop: 10 }}>

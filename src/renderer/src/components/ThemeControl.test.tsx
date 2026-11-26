@@ -47,4 +47,17 @@ describe('ThemeControl', () => {
     expect((screen.getByRole('radio', { name: 'System' }) as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByText(/Following OS/)).toBeNull()
   })
+
+  it('changes the theme with the arrow keys within its one radio group', async () => {
+    const api = stubApi({ 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount()
+    const system = screen.getByRole('radio', { name: 'System' }) as HTMLInputElement
+    expect(screen.getAllByRole('radio').every((r) => (r as HTMLInputElement).name === 'theme')).toBe(true)
+    system.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(api.callsTo('appearance:setTheme')).toEqual([['dark']])
+  })
 })

@@ -3,6 +3,7 @@ import { validateMcq } from '@shared/mcq'
 import { NOTES_CAPPED_MESSAGE, NOTES_MAX_CHARS, notesTooLongMessage } from '@shared/notes'
 import type { McqOptionInput, NoteDraft, NotesCardKind } from '@shared/types'
 import { call } from '../api'
+import { Segmented } from './Segmented'
 import { ErrorNotice } from './ui'
 
 const KINDS: { value: NotesCardKind; label: string }[] = [
@@ -119,15 +120,11 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
             setUndone(null)
           }} placeholder="Paste your notes" />
       </label>
-      <div className="mode-switch" role="radiogroup" aria-label="Draft type">
-        {KINDS.map((k) => (
-          <label key={k.value} className="inline">
-            <input type="radio" name="notes-kind" checked={kind === k.value} disabled={busy} onChange={() => {
-                setKind(k.value)
-                setUndone(null)
-              }} /> {k.label}
-          </label>
-        ))}
+      <div>
+        <Segmented name="notes-kind" label="Draft type" value={kind} options={KINDS} disabled={busy} onChange={(k) => {
+            setKind(k)
+            setUndone(null)
+          }} />
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={!canGenerate} onClick={generate}>
