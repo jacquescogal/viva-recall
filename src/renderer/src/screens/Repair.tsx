@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import type { CardStatus, ChatMessage, QuestionReworkContext, RegressionResult, RepairOption, RepairSession } from '@shared/types'
 import { call } from '../api'
-import { reworkSendBlocked } from '../reworkPane'
+import { reworkNotice, reworkSendBlocked, type ReworkNoticeEvent } from '../reworkPane'
 import { ErrorNotice, Formatted, useAction } from '../components/ui'
 import { CheckDiff } from './Appeal'
 import { RegressionTable } from './CardDetail'
@@ -159,6 +159,7 @@ export function QuestionReworkChat({
   const [text, setText] = useState('')
   // The user tried to send past the transcript cap; shown instead of the IPC validation error.
   const [tooLong, setTooLong] = useState<string | null>(null)
+  const notice = (e: ReworkNoticeEvent) => setTooLong((n) => reworkNotice(n, e))
   const chatRef = useRef<HTMLDivElement>(null)
   const turn = useAction(async (sofar: ChatMessage[]) => {
     const r = await call('repair:reworkQuestion', context, sofar)
@@ -167,6 +168,7 @@ export function QuestionReworkChat({
     return true
   })
   useEffect(() => {
+    notice({ type: 'reset' })
     turn.run([])
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -177,12 +179,14 @@ export function QuestionReworkChat({
     const t = text.trim()
     if (!t || turn.busy) return
     const before = transcript
-    const blocked = reworkSendBlocked(before)
-    if (blocked) return setTooLong(blocked)
+    notice({ type: 'send', transcript: before })
+    if (reworkSendBlocked(before)) return
     setText('')
     setTranscript([...before, { role: 'user', content: t }])
     // On failure, put the message back in the box so the transcript never has an unanswered turn.
-    if (!(await turn.run([...before, { role: 'user', content: t }]))) {
+    if (await turn.run([...before, { role: 'user', content: t }])) {
+      notice({ type: 'sent' })
+    } else {
       setTranscript(before)
       setText(t)
     }

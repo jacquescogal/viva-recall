@@ -43,3 +43,23 @@ export const REWORK_TOO_LONG = 'This conversation is too long to continue. Close
 export function reworkSendBlocked(transcript: readonly unknown[]): string | null {
   return chatHasRoom(transcript) ? null : REWORK_TOO_LONG
 }
+
+/** What happens to the rework chat's too-long notice. */
+export type ReworkNoticeEvent =
+  /** The user pressed send with this transcript so far; blocked sends show the notice. */
+  | { type: 'send'; transcript: readonly unknown[] }
+  /** A send went through and the assistant answered. */
+  | { type: 'sent' }
+  /** The conversation started afresh. */
+  | { type: 'reset' }
+
+/** The too-long notice after `event`: the notice to show, or null when none. */
+export function reworkNotice(notice: string | null, event: ReworkNoticeEvent): string | null {
+  switch (event.type) {
+    case 'send':
+      return reworkSendBlocked(event.transcript) ?? notice
+    case 'sent':
+    case 'reset':
+      return null
+  }
+}

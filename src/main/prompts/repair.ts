@@ -101,9 +101,13 @@ End every message that proposes rewordings with an options block of 1–4 option
 
 Each reworded question must ask one thing, make sense on its own weeks from now, and have one clearly correct answer among plausible alternatives.`
 
-/** Neutralises tag sequences inside a tagged value, so a value can't close its own tag or open another. */
+/**
+ * Neutralises tag sequences inside a tagged value, so a value can't close its own tag or open another.
+ * Whitespace after the `<` or the `/` (`< /reason>`, `</ reason>`) still counts as a tag; only the `<` is
+ * replaced, so the rest of the text is kept as written.
+ */
 export function escapeTagged(value: string): string {
-  return value.replace(/<(\/?)(question|answer|option|reason)\b/gi, '&lt;$1$2')
+  return value.replace(/<(?=\s*\/?\s*(?:question|answer|option|reason)\b)/gi, '&lt;')
 }
 
 /** The question rework chat's system prompt: the draft and the generator's reason for declining it. */

@@ -8,8 +8,8 @@ import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
-import { QuestionReworkChat, RepairChat } from './Repair'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
+import { QuestionReworkChat, RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */

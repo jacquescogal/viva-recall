@@ -4352,21 +4352,28 @@
         "Given the too-long notice is shown, when a later send succeeds or the chat is reset, then the notice is gone",
         "Given CardDetail.tsx, then ../ imports come before ./ imports"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-008",
       "change": "t032-rework-chat-polish",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-032",
       "branch": "foreman/T-032",
-      "head": "e1695006a664d60b956db7f44d6382600679620d",
-      "base_synced_at": "c72156020b2cbb5fa2921b18a81bb9b4a16692ac",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "7d9f21c051835ad71164008bdb176812e14dde41",
+      "base_synced_at": "cd673bc412291715a903bdaf82bdc10a013635f2",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "e1695006a664d60b956db7f44d6382600679620d",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-032-r1.md",
+          "verdict": "APPROVED",
+          "head": "e1695006a664d60b956db7f44d6382600679620d",
+          "at": "2026-11-26T01:05Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4408,6 +4415,27 @@
           "at": "2026-11-26T01:04Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T01:05Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T01:05Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T01:06Z",
+          "from": "reverifying",
+          "to": "merging",
+          "note": "approved at e169500; clean base sync reverified PASS"
+        },
+        {
+          "at": "2026-11-26T01:06Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -4442,7 +4470,7 @@
       "branch": "foreman/T-033",
       "head": "22c0741744a00ffd6c8ac49486b8461dfe07fb24",
       "base_synced_at": "c72156020b2cbb5fa2921b18a81bb9b4a16692ac",
-      "merge_commit": "pending",
+      "merge_commit": "cd673bc412291715a903bdaf82bdc10a013635f2",
       "approved": true,
       "approved_head": "22c0741744a00ffd6c8ac49486b8461dfe07fb24",
       "verify_iterations": 1,

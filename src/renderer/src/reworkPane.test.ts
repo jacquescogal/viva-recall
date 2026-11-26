@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CHAT_TRANSCRIPT_MAX } from '@shared/ipc'
-import { REWORK_TOO_LONG, reworkPane, reworkSendBlocked } from './reworkPane'
+import { REWORK_TOO_LONG, reworkNotice, reworkPane, reworkSendBlocked } from './reworkPane'
 
 const ctx = { question: 'When did it end?' }
 
@@ -44,5 +44,29 @@ describe('rework send guard', () => {
     expect(reworkSendBlocked(msgs(CHAT_TRANSCRIPT_MAX))).toBe(REWORK_TOO_LONG)
     expect(REWORK_TOO_LONG).toMatch(/too long/)
     expect(REWORK_TOO_LONG).not.toMatch(/zod|invalid|array/i)
+  })
+})
+
+describe('rework too-long notice', () => {
+  const msgs = (n: number) => Array.from({ length: n }, () => ({ role: 'user', content: 'x' }))
+
+  it('appears when a send is blocked at the cap', () => {
+    expect(reworkNotice(null, { type: 'send', transcript: msgs(CHAT_TRANSCRIPT_MAX) })).toBe(REWORK_TOO_LONG)
+  })
+
+  it('does not appear for a send with room', () => {
+    expect(reworkNotice(null, { type: 'send', transcript: msgs(1) })).toBeNull()
+  })
+
+  it('stays until the send actually succeeds', () => {
+    expect(reworkNotice(REWORK_TOO_LONG, { type: 'send', transcript: msgs(1) })).toBe(REWORK_TOO_LONG)
+  })
+
+  it('clears after a successful send', () => {
+    expect(reworkNotice(REWORK_TOO_LONG, { type: 'sent' })).toBeNull()
+  })
+
+  it('clears when the conversation is reset', () => {
+    expect(reworkNotice(REWORK_TOO_LONG, { type: 'reset' })).toBeNull()
   })
 })
