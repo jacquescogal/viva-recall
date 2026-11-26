@@ -3,9 +3,21 @@
   "counters": {
     "R": 21,
     "T": 55,
-    "S": 14
+    "S": 15
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-015",
+    "status": "running",
+    "goal": "Live exam marking, exam review with disputes, 'Fixing\u2026' tag for cards being repaired",
+    "tasks": [
+      "T-053",
+      "T-054",
+      "T-055"
+    ],
+    "created": "2026-11-26T16:31Z",
+    "approved": "2026-11-26T16:31Z",
+    "started": "2026-11-26T16:31Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -7291,8 +7303,8 @@
         "Given prefers-reduced-motion, then no non-essential animation plays",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-015",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -7311,6 +7323,12 @@
         {
           "at": "2026-11-26T15:47Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T16:31Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-015"
         }
       ]
     },
@@ -7350,8 +7368,8 @@
         "Given an MCQ exam answer, then it is not disputable",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-015",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -7370,6 +7388,12 @@
         {
           "at": "2026-11-26T15:53Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T16:31Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-015"
         }
       ]
     },
@@ -7406,8 +7430,8 @@
         "Given cards queued for check generation after import or From notes, then they don't show as needing attention while queued",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-015",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -7426,6 +7450,12 @@
         {
           "at": "2026-11-26T15:59Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T16:31Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-015"
         }
       ]
     }
