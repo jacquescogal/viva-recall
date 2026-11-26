@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { App } from './App'
+import { describe, expect, it, vi } from 'vitest'
+import { App, focusScreen } from './App'
 import { stubApi, type ApiStubs } from './testing/api'
 import { EVENTS } from '@shared/ipc'
 import type { Card } from '@shared/types'
@@ -120,5 +120,192 @@ describe('App', () => {
     act(() => api.emit(EVENTS.cardsChanged, 'b'))
     await waitFor(async () => expect(within(await row('Being fixed?')).getByText('ready')).toBeTruthy())
     expect(within(await row('Being fixed?')).queryByText('Fixing…')).toBeNull()
+  })
+
+  describe('keyboard', () => {
+    /** Everything the sidebar screens ask for on open, so each renders its real heading and default focus. */
+    const screens = (over: ApiStubs = {}): ApiStubs =>
+      stubs({
+        'cards:since': () => [],
+        'study:stats': () => undefined,
+        'study:forecast': () => undefined,
+        'study:history': () => undefined,
+        'study:dueNext': () => null,
+        ...over
+      })
+    const navButton = async (name: string) => within(await sidebar()).getByRole('button', { name })
+
+    it('opens Study with Ctrl+3 from the Library, with Start session focused', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      await sidebar()
+      await settle()
+      await user.keyboard('{Control>}3{/Control}')
+      expect(await screen.findByRole('heading', { name: 'Study' })).toBeTruthy()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Start session/ }))
+      expect((await navButton('Study')).getAttribute('aria-current')).toBe('page')
+    })
+
+    it('numbers sections in sidebar order: Ctrl+5 is Settings without Calibration, Ctrl+9 is nothing', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      await sidebar()
+      await settle()
+      await user.keyboard('{Control>}9{/Control}')
+      await settle()
+      expect((await navButton('Library')).getAttribute('aria-current')).toBe('page')
+      await user.keyboard('{Control>}5{/Control}')
+      expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy()
+      // Held keys never navigate.
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: '1', code: 'Digit1', ctrlKey: true, repeat: true })
+      await settle()
+      expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
+    })
+
+    it('types ? and ignores section shortcuts in the Write cards Question field', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      await user.click(await navButton('Write cards'))
+      const question = (await screen.findByLabelText('Question')) as HTMLTextAreaElement
+      expect(document.activeElement).toBe(question)
+      await user.keyboard('Why?')
+      await user.keyboard('{Control>}3{/Control}')
+      await settle()
+      expect(question.value).toBe('Why?')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Write cards' })).toBeTruthy()
+      expect((await navButton('Write cards')).getAttribute('aria-current')).toBe('page')
+    })
+
+    it('opens the shortcuts help on ?, keeps Tab inside, and Esc returns focus to where it was', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      const settings = await navButton('Settings')
+      settings.focus()
+      await user.keyboard('?')
+      const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
+      expect(dialog.contains(document.activeElement)).toBe(true)
+      expect(within(dialog).getByText('Go to Study')).toBeTruthy()
+      for (let k = 0; k < 4; k++) {
+        await user.tab()
+        expect(dialog.contains(document.activeElement)).toBe(true)
+      }
+      // No section change behind the dialog.
+      await user.keyboard('{Control>}3{/Control}')
+      expect((await navButton('Library')).getAttribute('aria-current')).toBe('page')
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(settings)
+    })
+
+    it('moves focus to the new screen heading after Enter on a sidebar button, and marks it current', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      const settings = await navButton('Settings')
+      settings.focus()
+      await user.keyboard('{Enter}')
+      const heading = await screen.findByRole('heading', { name: 'Settings', level: 1 })
+      await waitFor(() => expect(document.activeElement).toBe(heading))
+      expect(heading.getAttribute('tabindex')).toBe('-1')
+      expect(settings.getAttribute('aria-current')).toBe('page')
+      expect((await navButton('Library')).getAttribute('aria-current')).toBeNull()
+      expect(settings.getAttribute('title')).toBe('Settings (Ctrl+5)')
+      expect((await navButton('Study')).getAttribute('title')).toBe('Study (Ctrl+3)')
+    })
+
+    it('focuses a heading that appears after the screen loads, unless focus has moved on', async () => {
+      const main = document.createElement('main')
+      const other = document.createElement('button')
+      document.body.append(main, other)
+      const stop = focusScreen(main)
+      expect(document.activeElement).toBe(main)
+      const h1 = document.createElement('h1')
+      main.append(h1)
+      await waitFor(() => expect(document.activeElement).toBe(h1))
+      expect(h1.getAttribute('tabindex')).toBe('-1')
+      stop()
+
+      main.replaceChildren()
+      focusScreen(main)
+      other.focus()
+      main.append(document.createElement('h1'))
+      await settle()
+      expect(document.activeElement).toBe(other)
+      main.remove()
+      other.remove()
+    })
+
+    it('moves from a focused main area to the new heading, and leaves neither focusable once focus moves on', async () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const main = document.createElement('main')
+      const button = document.createElement('button')
+      main.append(button)
+      document.body.append(main)
+      focusScreen(main)()
+      expect(document.activeElement).toBe(main)
+      // The next screen's heading is already there: the landing main area doesn't count as the screen's own focus.
+      const h1 = document.createElement('h1')
+      main.prepend(h1)
+      focusScreen(main)
+      expect(document.activeElement).toBe(h1)
+      expect(main.hasAttribute('tabindex')).toBe(false)
+      button.focus()
+      expect(h1.hasAttribute('tabindex')).toBe(false)
+      hasFocus.mockRestore()
+      main.remove()
+    })
+
+    it('keeps number keys choosing options after a screen that landed focus on the main area', async () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      const card = mcqCard({ id: 'm1', question: 'When did the war end?' })
+      stubApi(
+        screens({
+          'cards:list': () => [card],
+          'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] }]
+        })
+      )
+      const user = userEvent.setup()
+      mount()
+      // The card page has no heading while it loads (here it never loads), so focus lands on the main area.
+      await user.click(await screen.findByText('When did the war end?'))
+      const main = document.querySelector('main')!
+      await waitFor(() => expect(document.activeElement).toBe(main))
+      await user.keyboard('{Control>}3{/Control}')
+      await user.click(await screen.findByRole('button', { name: /^Start session/ }))
+      const question = await screen.findByText('When did the war end?')
+      expect(main.hasAttribute('tabindex')).toBe(false)
+      // Clicking plain text leaves nothing in particular focused, so the number keys still choose.
+      await user.click(question)
+      expect(document.activeElement).not.toBe(main)
+      await user.keyboard('2')
+      await waitFor(() => expect((screen.getByRole('radio', { name: /1918/ }) as HTMLInputElement).getAttribute('aria-checked')).toBe('true'))
+      hasFocus.mockRestore()
+    })
+
+    it('opens the shortcuts help from the sidebar Shortcuts button and returns focus to it', async () => {
+      stubApi(screens())
+      const user = userEvent.setup()
+      mount()
+      const button = within(await sidebar()).getByRole('button', { name: /^Shortcuts/ })
+      expect(button.closest('.nav-foot')).toBeTruthy()
+      button.focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy()
+      await user.keyboard('{Escape}')
+      expect(document.activeElement).toBe(button)
+    })
+
+    it('leaves focus alone when the app opens', async () => {
+      stubApi(screens())
+      mount()
+      await sidebar()
+      await settle()
+      expect(document.activeElement).toBe(document.body)
+    })
   })
 })

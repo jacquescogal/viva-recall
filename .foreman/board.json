@@ -7925,7 +7925,7 @@
       "branch": "foreman/T-058",
       "head": "18a72058b555d0e27a290aafbbef03f746e5b6e8",
       "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
-      "merge_commit": "pending",
+      "merge_commit": "2e03597932c5f36737985c665e6178e2b0fa23d5",
       "approved": true,
       "approved_head": "18a72058b555d0e27a290aafbbef03f746e5b6e8",
       "verify_iterations": 3,
@@ -8046,21 +8046,36 @@
         "Given the user switches section from the sidebar with Enter, then focus moves to the new screen's heading (or its documented default control) and the active sidebar item has aria-current=page",
         "Given any sidebar or tab button receives keyboard focus in light or dark theme, then a visible focus ring is shown; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-016",
       "change": "t059-keyboard-foundation",
-      "followup_changes": [],
+      "followup_changes": [
+        "t059-keyboard-foundation-r1"
+      ],
       "worktree": ".foreman/worktrees/T-059",
       "branch": "foreman/T-059",
-      "head": "40bed9380744fe4bfef801a2ee069ea592dc6130",
+      "head": "c6fca4dfc909cc076c870cfb06764c8aaee71575",
       "base_synced_at": "e6b8cc09f97d9c86a0834f71c8ce871fa3b274b1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "c6fca4dfc909cc076c870cfb06764c8aaee71575",
       "verify_iterations": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-059-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "39166c49159417e7b13c44e3fcbebb8b2e8ace89",
+          "at": "2026-11-26T18:12Z"
+        },
+        {
+          "path": ".foreman/reviews/T-059-r2.md",
+          "verdict": "APPROVED",
+          "head": "c6fca4dfc909cc076c870cfb06764c8aaee71575",
+          "at": "2026-11-26T18:23Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -8087,6 +8102,66 @@
           "at": "2026-11-26T17:59Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T18:02Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T18:07Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T18:09Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T18:09Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T18:09Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T18:12Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T18:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T18:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T18:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T18:21Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T18:23Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T18:23Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -8251,7 +8326,7 @@
       "id": "T-063",
       "requirement": "R-025",
       "title": "Keyboard use in Exam: review mode keys, results, marking and appeal return",
-      "description": "src/renderer/src/screens/ExamResults.tsx ExamReviewView (l.148) has no keys: add \u2190/\u2192 for Previous/Next when no text field or the navigator list has focus (no n/p keys exist in the app today; arrows match the result action row), Escape to go back to results, and focus on the question heading after each move so screen position is clear; Dispute is reachable and, after returning from the Appeal screen, the same review question is shown with focus on Dispute. Results screen: Review questions, Back and the past-exam Open buttons are reachable in order, and Enter still goes back to setup when nothing else has focus (exam-mode 'Keyboard use in exams'). screens/Exam.tsx: check the order among setup, question, flag ('Come back to this'), Skip, the navigator (QuestionNavigator already has the listbox keys), review step and submit confirmation. The submit confirmation takes focus when shown, and Escape cancels it with focus back on Submit exam. components/ExamMarking.tsx: Retry, Retry all failed and See results reachable (See results already gets focus when done). screens/Appeal.tsx: keep the existing reply focus, Cmd/Ctrl+Enter and Escape behaviour; Escape closing returns to the opener's focus. exam-mode ('Keyboard use in exams', 'Reviewing exam questions after the results') and keyboard-navigation spec deltas, component tests (Exam.test.tsx, ExamMarking.test.tsx). Do after r24-t1, which also changes ExamMarking.tsx.",
+      "description": "src/renderer/src/screens/ExamResults.tsx ExamReviewView (l.148) has no keys: add \u2190/\u2192 for Previous/Next when no text field or the navigator list has focus (no n/p keys exist in the app today; arrows match the result action row), Escape to go back to results, and focus on the question heading after each move so screen position is clear; Dispute is reachable and, after returning from the Appeal screen, the same review question is shown with focus on Dispute. Results screen: Review questions, Back and the past-exam Open buttons are reachable in order, and Enter still goes back to setup when nothing else has focus (exam-mode 'Keyboard use in exams'). screens/Exam.tsx: check the order among setup, question, flag ('Come back to this'), Skip, the navigator (QuestionNavigator already has the listbox keys), review step and submit confirmation. The submit confirmation takes focus when shown, and Escape cancels it with focus back on Submit exam. components/ExamMarking.tsx: Retry, Retry all failed and See results reachable (See results already gets focus when done). screens/Appeal.tsx: keep the existing reply focus, Cmd/Ctrl+Enter and Escape behaviour; Escape closing returns to the opener's focus. exam-mode ('Keyboard use in exams', 'Reviewing exam questions after the results') and keyboard-navigation spec deltas, component tests (Exam.test.tsx, ExamMarking.test.tsx). Do after r24-t1, which also changes ExamMarking.tsx. Carry-over from T-058 review: the marking tally's '\u2013 N' (not answered) can read as 'minus N' \u2014 give the \u2013 mark and tally item a title tooltip and visible 'not answered' text in the tally; optionally add an explicit .badge.muted rule; and reword exam-mode 'Reviewing exam questions after the results' to '(or \"not answered\" for an unanswered question)'. Carry-over from T-059: since a landing heading counts as 'nothing in particular', Enter on the Exam sidebar button then Enter again starts an exam straight away. Give Exam setup its own default focused control (like Study's Start session) so a second Enter is deliberate, and keep exam-mode 'Enter SHALL start the exam when nothing else has focus' consistent.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

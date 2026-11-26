@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { call, on } from './api'
-import { useBlockHeldEnter } from './components/keyboard'
+import { isTypingTarget, Kbd, landOn, MAC, useBlockHeldEnter, useKey } from './components/keyboard'
+import { ShortcutsHelp } from './components/ShortcutsHelp'
 import { useMirrorSavedTheme } from './components/ThemeControl'
 import { ErrorNotice, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
@@ -12,6 +13,7 @@ import { ExamScreen } from './screens/Exam'
 import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './screens/Library'
 import { SetupScreen } from './screens/Setup'
 import { StudyScreen } from './screens/Study'
+import { globalKey, sectionKeyLabel } from './keys'
 import type { SessionRecord } from './studyStats'
 
 export type Route =
@@ -33,6 +35,36 @@ export function useCardsVersion(): number {
   return v
 }
 
+/**
+ * After a route change, move focus into the new screen: leave it where the screen put it (its default control,
+ * e.g. Start session or the Question field), else its main heading. A screen still loading has no heading yet:
+ * the main area takes focus, and the heading takes it over when it appears, unless focus has moved on by then.
+ * The heading or main area is only a landing spot (see `landOn`): `nothingFocused()` treats it as nothing in
+ * particular, and it stops being focusable once focus leaves it. Returns a cleanup that stops waiting for the heading.
+ */
+export function focusScreen(main: HTMLElement): () => void {
+  const at = document.activeElement
+  if (at && at !== document.body && at !== main && main.contains(at)) return () => undefined
+  const h1 = main.querySelector<HTMLElement>('h1')
+  if (h1) {
+    landOn(h1)
+    return () => undefined
+  }
+  landOn(main)
+  const watch = new MutationObserver(() => {
+    if (document.activeElement !== main) return watch.disconnect()
+    const heading = main.querySelector<HTMLElement>('h1')
+    if (heading) {
+      watch.disconnect()
+      landOn(heading)
+    }
+  })
+  watch.observe(main, { childList: true, subtree: true })
+  return () => watch.disconnect()
+}
+
+type SidebarItem = [Route['name'], string, string?]
+
 export function App() {
   const [route, setRoute] = useState<Route>({ name: 'library' })
   useBlockHeldEnter()
@@ -49,6 +81,39 @@ export function App() {
   const cardsVersion = useCardsVersion()
   const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
   const attention = cards.data?.filter((c) => c.status === 'needs_attention' && !c.fixing).length ?? 0
+  const [helpOpen, setHelpOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  // The sidebar as last rendered, so the shortcuts below number sections exactly as it shows them.
+  const itemsRef = useRef<SidebarItem[]>([])
+
+  // Section shortcuts (⌘/Ctrl+1…N, in sidebar order) and '?' for the shortcuts help. Not while typing; useKey
+  // already skips them while a dialog is open. A section key is the same as clicking its sidebar button.
+  useKey(!!config.data?.setupComplete, (e) => {
+    if (isTypingTarget(document.activeElement)) return
+    const k = globalKey(e, { mac: MAC })
+    if (k === 'help') {
+      e.preventDefault()
+      setHelpOpen(true)
+    } else if (k) {
+      const item = itemsRef.current[k.section - 1]
+      if (!item) return
+      e.preventDefault()
+      setRoute({ name: item[0] } as Route)
+    }
+  })
+
+  // Focus follows navigation: after every route change (not on the first render), once the new screen has
+  // set any default focus of its own (child effects and autoFocus run before this one).
+  const shownRoute = useRef(route)
+  // Stops waiting for a late heading; kept outside the effect's cleanup, which StrictMode runs between its two passes.
+  const stopFocusWatch = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    if (shownRoute.current === route) return
+    shownRoute.current = route
+    stopFocusWatch.current()
+    if (mainRef.current) stopFocusWatch.current = focusScreen(mainRef.current)
+  }, [route])
+  useEffect(() => () => stopFocusWatch.current(), [])
 
   if (config.error) return <ErrorNotice error={config.error} />
   if (!config.data) return null
@@ -70,22 +135,29 @@ export function App() {
   }
 
   const calibrated = !!status.data?.profile
-  const items: [Route['name'], string, string?][] = [
+  const items: SidebarItem[] = [
     ['library', 'Library', attention ? `${attention} !` : undefined],
     ['author', 'Write cards'],
     ['study', 'Study'],
     ['exam', 'Exam'],
     // Jev uses fixed thresholds, so calibration only exists for Laya.
-    ...(config.data.marker.kind === 'laya' ? [['calibration', 'Calibration', calibrated ? undefined : 'needed'] as [Route['name'], string, string?]] : []),
+    ...(config.data.marker.kind === 'laya' ? [['calibration', 'Calibration', calibrated ? undefined : 'needed'] as SidebarItem] : []),
     ['settings', 'Settings']
   ]
+  itemsRef.current = items
 
   return (
     <div className="shell">
       <nav className="nav">
         <div className="brand">Viva Recall</div>
-        {items.map(([name, label, hint]) => (
-          <button key={name} className={route.name === name ? 'active' : ''} onClick={() => setRoute({ name } as Route)}>
+        {items.map(([name, label, hint], k) => (
+          <button
+            key={name}
+            className={route.name === name ? 'active' : ''}
+            aria-current={route.name === name ? 'page' : undefined}
+            title={`${label} (${sectionKeyLabel(k + 1, MAC)})`}
+            onClick={() => setRoute({ name } as Route)}
+          >
             {label}
             {hint && <span className={`badge ${name === 'library' ? 'bad' : 'warn'}`}>{hint}</span>}
           </button>
@@ -96,8 +168,13 @@ export function App() {
             Marker unreachable
           </p>
         )}
+        <div className="nav-foot">
+          <button className="nav-help" onClick={() => setHelpOpen(true)}>
+            Shortcuts<Kbd>?</Kbd>
+          </button>
+        </div>
       </nav>
-      <main className="main">
+      <main className="main" ref={mainRef}>
         {route.name === 'library' && (
           <LibraryScreen
             nav={setRoute}
@@ -117,6 +194,7 @@ export function App() {
         {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} back={route.back} nav={setRoute} cardsVersion={cardsVersion} />}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>
+      {helpOpen && <ShortcutsHelp sections={items.map(([, label]) => label)} onClose={() => setHelpOpen(false)} />}
     </div>
   )
 }

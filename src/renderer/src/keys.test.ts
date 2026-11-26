@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choiceKey, classifyKey, moveIndex, RESULT_GUARD_MS } from './keys'
+import { choiceKey, classifyKey, globalKey, moveIndex, RESULT_GUARD_MS, sectionKeyLabel } from './keys'
 
 const mac = { mac: true }
 const pc = { mac: false }
@@ -101,5 +101,54 @@ describe('choiceKey', () => {
     expect(choiceKey({ key: '1', repeat: true }, 4)).toBeNull()
     expect(choiceKey({ key: '1', isComposing: true }, 4)).toBeNull()
     expect(choiceKey({ key: '1', keyCode: 229 }, 4)).toBeNull()
+  })
+})
+
+describe('globalKey', () => {
+  it('reads ⌘+digit on macOS and Ctrl+digit elsewhere as a section shortcut', () => {
+    expect(globalKey({ key: '3', metaKey: true }, mac)).toEqual({ section: 3 })
+    expect(globalKey({ key: '3', ctrlKey: true }, pc)).toEqual({ section: 3 })
+    expect(globalKey({ key: '1', ctrlKey: true }, pc)).toEqual({ section: 1 })
+    expect(globalKey({ key: '9', ctrlKey: true }, pc)).toEqual({ section: 9 })
+    // The other platform's modifier does nothing.
+    expect(globalKey({ key: '3', ctrlKey: true }, mac)).toBeNull()
+    expect(globalKey({ key: '3', metaKey: true }, pc)).toBeNull()
+  })
+
+  it('reads the digit from the physical key, so other layouts work', () => {
+    // AZERTY: the 3 key types " without Shift.
+    expect(globalKey({ key: '"', code: 'Digit3', ctrlKey: true }, pc)).toEqual({ section: 3 })
+    expect(globalKey({ key: '3', code: 'Numpad3', ctrlKey: true }, pc)).toEqual({ section: 3 })
+  })
+
+  it('ignores 0, plain digits, letters and extra modifiers', () => {
+    expect(globalKey({ key: '0', code: 'Digit0', ctrlKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3' }, pc)).toBeNull()
+    expect(globalKey({ key: 'a', ctrlKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3', ctrlKey: true, shiftKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3', ctrlKey: true, altKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3', ctrlKey: true, metaKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3', metaKey: true, ctrlKey: true }, mac)).toBeNull()
+  })
+
+  it('reads ? (typed with Shift) as help, but not with ⌘, Ctrl or Alt', () => {
+    expect(globalKey({ key: '?', shiftKey: true }, pc)).toBe('help')
+    expect(globalKey({ key: '?' }, mac)).toBe('help')
+    expect(globalKey({ key: '?', shiftKey: true, ctrlKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '?', shiftKey: true, metaKey: true }, mac)).toBeNull()
+    expect(globalKey({ key: '?', shiftKey: true, altKey: true }, pc)).toBeNull()
+    expect(globalKey({ key: '/' }, pc)).toBeNull()
+  })
+
+  it('ignores held keys and IME composition', () => {
+    expect(globalKey({ key: '3', ctrlKey: true, repeat: true }, pc)).toBeNull()
+    expect(globalKey({ key: '?', shiftKey: true, repeat: true }, pc)).toBeNull()
+    expect(globalKey({ key: '?', isComposing: true }, pc)).toBeNull()
+    expect(globalKey({ key: '3', ctrlKey: true, keyCode: 229 }, pc)).toBeNull()
+  })
+
+  it('labels section keys for the platform', () => {
+    expect(sectionKeyLabel(3, true)).toBe('⌘3')
+    expect(sectionKeyLabel(3, false)).toBe('Ctrl+3')
   })
 })

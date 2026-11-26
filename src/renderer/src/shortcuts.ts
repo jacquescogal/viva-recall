@@ -1,0 +1,102 @@
+/**
+ * The one list of the app's keyboard shortcuts, shown by the shortcuts help ('?', components/ShortcutsHelp.tsx).
+ * It documents the keys; the screens implement them. When a screen gains or changes a key, edit that screen's
+ * block below in the same change.
+ *
+ * Each screen owns one contiguous block (its own constant), so tasks working on different screens never edit the
+ * same lines: change only your screen's block. A new screen adds its own constant and one line in `SHORTCUTS`.
+ * Empty blocks are not shown.
+ *
+ * `keys` is written for display. Use `MOD` for the platform's confirm/section modifier: it is shown as ⌘ on
+ * macOS and Ctrl elsewhere (see `shortcutKeys`).
+ */
+import { sectionKeyLabel } from './keys'
+
+export type Shortcut = {
+  /** The key(s), as shown: "↵", "Shift+↵", "1–4", "MOD+↵". */
+  keys: string
+  /** What the key does, as a short sentence fragment. */
+  label: string
+  /** Where it applies: "Everywhere", or a screen named as in the sidebar (or "Card page", "Dispute a mark"). */
+  where: string
+}
+
+/** Stands for ⌘ (macOS) or Ctrl (elsewhere) in `keys`. */
+export const MOD = 'MOD'
+
+/** One screen's shortcuts, as [keys, label] pairs in display order. */
+const block = (where: string, items: [keys: string, label: string][]): Shortcut[] => items.map(([keys, label]) => ({ keys, label, where }))
+
+// The section shortcuts are added by `helpGroups`, from the live sidebar.
+const EVERYWHERE = block('Everywhere', [
+  ['?', 'Show keyboard shortcuts'],
+  ['Esc', 'Close a dialog']
+])
+
+const LIBRARY = block('Library', [])
+
+const CARD_PAGE = block('Card page', [])
+
+const WRITE_CARDS = block('Write cards', [
+  ['↵', 'Question: go to the answer · Answer: submit the card'],
+  ['Shift+↵', 'New line'],
+  ['Esc', 'End the writing session and review it'],
+  ['↵ or Esc', 'Session review: back to writing']
+])
+
+const STUDY = block('Study', [
+  ['↵', 'Start session · Submit an answer · Next card'],
+  ['Shift+↵', 'New line in an answer'],
+  ['1–8', 'Choose a multiple-choice option'],
+  ['← →', 'Move between result actions'],
+  ['1 2 3 4', 'Rate Again, Hard, Good, Easy (when rating buttons show)']
+])
+
+const EXAM = block('Exam', [
+  ['↵', 'Start exam · Save the answer · See results'],
+  ['Shift+↵', 'New line in an answer'],
+  ['1–8', 'Choose a multiple-choice option'],
+  ['↑ ↓ Home End', 'Question list: move'],
+  ['↵', 'Question list: go to the question']
+])
+
+const DISPUTE = block('Dispute a mark', [
+  [`${MOD}+↵`, 'Confirm the proposed outcome'],
+  ['Esc', 'Close the dispute']
+])
+
+const SETTINGS = block('Settings', [])
+
+/** Every shortcut, block by block in display order. */
+export const SHORTCUTS: readonly Shortcut[] = [
+  ...EVERYWHERE,
+  ...LIBRARY,
+  ...CARD_PAGE,
+  ...WRITE_CARDS,
+  ...STUDY,
+  ...EXAM,
+  ...DISPUTE,
+  ...SETTINGS
+]
+
+/** `keys` with `MOD` written for the platform. */
+export const shortcutKeys = (keys: string, mac: boolean): string => keys.replaceAll(MOD, mac ? '⌘' : 'Ctrl')
+
+export type ShortcutGroup = { where: string; items: { keys: string; label: string }[] }
+
+/**
+ * The help sheet's groups, in display order: Everywhere first, starting with one "Go to <section>" entry per
+ * sidebar section (`sections` in sidebar order, so its numbers match the sidebar), then each screen in the order
+ * its first shortcut appears in `shortcuts`.
+ */
+export function helpGroups(sections: readonly string[], mac: boolean, shortcuts: readonly Shortcut[] = SHORTCUTS): ShortcutGroup[] {
+  const groups: ShortcutGroup[] = [
+    { where: 'Everywhere', items: sections.map((s, k) => ({ keys: sectionKeyLabel(k + 1, mac), label: `Go to ${s}` })) }
+  ]
+  for (const s of shortcuts) {
+    let g = groups.find((x) => x.where === s.where)
+    if (!g) groups.push((g = { where: s.where, items: [] }))
+    g.items.push({ keys: shortcutKeys(s.keys, mac), label: s.label })
+  }
+  return groups
+}

@@ -40,6 +40,7 @@ const electronPath = require(join(root, 'node_modules', 'electron'))
 /** Every screenshot each theme must write, in flow order. */
 const EXPECTED_SHOTS = [
   'settings-appearance',
+  'shortcuts-help',
   'library',
   'library-deck',
   'library-deck-delete',
@@ -557,6 +558,95 @@ async function examReviewChecks(page, theme, free) {
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
 }
 
+/**
+ * App-wide keyboard foundation, from Settings: a keyboard-focused sidebar button shows a solid ring (Highlight under
+ * forced colours); ⌘/Ctrl+1 opens the Library with focus on its heading; '?' opens the shortcuts help (shot), Tab
+ * stays inside it, and Esc closes it and gives focus back to the sidebar button; on a card page, Tab reaches a tab
+ * button, which shows the same ring. Ends back on Settings.
+ */
+async function keyboardChecks(page, theme) {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const ring = () =>
+    page.evaluate(() => {
+      const el = document.activeElement
+      const s = getComputedStyle(el)
+      return { text: el.textContent, visible: el.matches(':focus-visible'), style: s.outlineStyle, width: s.outlineWidth, color: s.outlineColor }
+    })
+  // Keyboard focus onto the sidebar: Shift+Tab from the Settings heading's first control walks back into the nav.
+  const settings = page.locator('nav.nav > button', { hasText: 'Settings' })
+  await settings.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  /** The focused element shows a solid 2px keyboard ring, and Highlight under forced colours. */
+  const ringChecks = async (what, text) => {
+    const r = await ring()
+    check(
+      r.text === text && r.visible && r.style === 'solid' && r.width === '2px',
+      `${theme}: keyboard-focused ${what} shows a focus ring (${JSON.stringify(r)})`
+    )
+    await page.emulateMedia({ forcedColors: 'active' })
+    const forced = await ring()
+    // Highlight as this forced palette resolves it.
+    const highlight = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.color = 'Highlight'
+      document.body.append(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      return c
+    })
+    await page.emulateMedia({ forcedColors: 'none' })
+    check(forced.style === 'solid' && forced.color === highlight, `${theme}/forced-colors: ${what} focus ring uses Highlight (${forced.color} vs ${highlight})`)
+  }
+  await ringChecks('sidebar button', 'Settings')
+  const current = await page.locator('nav.nav > button[aria-current="page"]').allTextContents()
+  check(current.length === 1 && current[0] === 'Settings', `${theme}: only the Settings sidebar button is the current page (${JSON.stringify(current)})`)
+
+  await page.keyboard.press(`${mod}+1`)
+  await page.waitForSelector('.deck-nav')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1' || document.activeElement?.tagName === 'MAIN')
+  const landed = await page.evaluate(() => ({ tag: document.activeElement.tagName, text: document.activeElement.textContent.slice(0, 40) }))
+  check(landed.tag === 'H1', `${theme}: ${mod}+1 opens the Library with focus on its heading (${JSON.stringify(landed)})`)
+
+  await settings.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Slash')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await dialog.waitFor()
+  const inside = []
+  for (let k = 0; k < 3; k++) {
+    inside.push(await dialog.evaluate((d) => d.contains(document.activeElement)))
+    await page.keyboard.press('Tab')
+  }
+  check(inside.every(Boolean), `${theme}: focus stays inside the shortcuts help while tabbing (${inside.join(', ')})`)
+  const fits = await dialog.evaluate((d) => {
+    const r = d.getBoundingClientRect()
+    return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth
+  })
+  check(fits, `${theme}: shortcuts help fits in the window`)
+  await shot(page, theme, 'shortcuts-help')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  const back = await page.evaluate(() => document.activeElement?.textContent)
+  check(back === 'Settings', `${theme}: Esc closes the help and returns focus to the Settings sidebar button ("${back}")`)
+
+  // A card page's tab strip, reached with Tab only from the card's heading (focused on opening the card).
+  await page.locator('tr.clickable', { hasText: 'What is an allele?' }).click()
+  await page.waitForSelector('.tabs button')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  let onTab = false
+  for (let k = 0; k < 60 && !onTab; k++) {
+    await page.keyboard.press('Tab')
+    onTab = await page.evaluate(() => !!document.activeElement?.matches('.tabs button'))
+  }
+  check(onTab, `${theme}: Tab reaches the card page's tab strip`)
+  if (onTab) await ringChecks('tab button', await page.evaluate(() => document.activeElement.textContent))
+
+  await nav(page, 'Settings')
+  await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor()
+}
+
 async function run(theme) {
   console.log(`\n${theme}`)
   const { app, page, userData } = await launch()
@@ -607,6 +697,8 @@ async function run(theme) {
         forced.select !== 'missing',
       `${theme}/forced-colors: the checked segment stays distinguishable and selects use native drawing (${JSON.stringify(forced)})`
     )
+
+    await keyboardChecks(page, theme)
 
     await nav(page, 'Library')
     await page.waitForSelector('.deck-nav')
