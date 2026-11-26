@@ -1,9 +1,10 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
-import { deck, reworkTurn, unclearDecline } from '../testing/fixtures'
+import type { Card } from '@shared/types'
+import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
 import { AuthorScreen } from './Author'
 
@@ -124,5 +125,31 @@ describe('AuthorScreen From notes', () => {
     expect(await screen.findByText('1 draft')).toBeTruthy()
     expect(api.callsTo('cards:create')).toEqual([[deck().id, 'Q1?', 'A1']])
     expect(api.callsTo('cards:since').length).toBeGreaterThan(since)
+  })
+})
+
+describe('AuthorScreen card groups', () => {
+  it('lists a card being fixed with the in-progress cards, tagged Fixing…, not as needing attention', async () => {
+    const free = (over: Partial<Card>): Card => mcqCard({ kind: 'free', mcq: null, status: 'needs_attention', status_reason: 'Hard to mark', ...over })
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [
+        free({ id: 'a', question: 'Still flagged?' }),
+        free({ id: 'b', question: 'Being fixed?', fixing: 'fixing', fixing_since: '2026-01-01T00:00:00.000Z' }),
+        free({ id: 'c', question: 'Being regenerated?', status: 'queued', status_reason: null, fixing: 'regenerating', fixing_since: '2026-01-01T00:00:00.000Z' })
+      ]
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const attention = (await screen.findByText('Needs attention (1)')).closest('.panel')! as HTMLElement
+    expect(within(attention).getByText('Still flagged?')).toBeTruthy()
+    expect(within(attention).queryByText('Being fixed?')).toBeNull()
+    const generating = screen.getByText('Still generating (2)').closest('.panel')! as HTMLElement
+    expect(within(within(generating).getByText('Being fixed?').closest('tr')!).getByText('Fixing…')).toBeTruthy()
+    expect(within(within(generating).getByText('Being regenerated?').closest('tr')!).getByText('Regenerating…')).toBeTruthy()
   })
 })

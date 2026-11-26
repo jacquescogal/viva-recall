@@ -7303,18 +7303,18 @@
         "Given prefers-reduced-motion, then no non-essential animation plays",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-015",
-      "change": null,
+      "change": "t053-live-exam-marking",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-053",
+      "branch": "foreman/T-053",
+      "head": "e824f80426352e7dc613136757305c426a75791e",
+      "base_synced_at": "30e0375b7affbf87b64ae21751b6da112363a3db",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -7329,6 +7329,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-015"
+        },
+        {
+          "at": "2026-11-26T16:31Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T16:47Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T16:47Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -7430,21 +7445,28 @@
         "Given cards queued for check generation after import or From notes, then they don't show as needing attention while queued",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-015",
-      "change": null,
+      "change": "t055-fixing-tag",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-055",
+      "branch": "foreman/T-055",
+      "head": "b7aa0b815094f5867c1f43f456ff5718aa58be7a",
+      "base_synced_at": "30e0375b7affbf87b64ae21751b6da112363a3db",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "b7aa0b815094f5867c1f43f456ff5718aa58be7a",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-055-r1.md",
+          "verdict": "APPROVED",
+          "head": "b7aa0b815094f5867c1f43f456ff5718aa58be7a",
+          "at": "2026-11-26T16:49Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7456,6 +7478,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-015"
+        },
+        {
+          "at": "2026-11-26T16:31Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T16:44Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T16:44Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T16:47Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T16:47Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T16:47Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T16:49Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T16:49Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

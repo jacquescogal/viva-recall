@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FIX_UNFINISHED_REASON } from '@shared/types'
 import { CHANNELS } from '@shared/ipc'
 import type { CheckSet } from '@shared/checkSet'
 import { Scheduler } from '../domain/scheduler'
@@ -9,7 +10,7 @@ import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { CardService } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
-import { parseOptions, parseRewriteOptions, RepairService, reworkQuestionTurn } from './repair'
+import { FIX_TIMEOUT_MS, parseOptions, parseRewriteOptions, RepairService, reworkQuestionTurn } from './repair'
 import type { AppContext } from '../context'
 import { buildHandlers } from '../ipc'
 
@@ -28,16 +29,30 @@ function setup(llmOutputs: string[], markerRules: Record<string, string[]> = rul
       return llmOutputs.shift() ?? 'ok'
     }
   }
-  const queue = new GenerationQueue({ repo, scheduler, marking, llm: () => llm, concurrency: () => 1, onChange: () => {} })
-  const cards = new CardService(repo, queue, marking, scheduler)
-  const repair = new RepairService(repo, () => llm, cards, queue, marking)
+  // Each change notification with the card's fixing marker at that moment.
+  const changes: { id: string | null; fixing: string | null | undefined }[] = []
+  const onChange = (id: string | null) => changes.push({ id, fixing: id ? repo.getCard(id)?.fixing : undefined })
+  const queue = new GenerationQueue({ repo, scheduler, marking, llm: () => llm, concurrency: () => 1, onChange })
+  const cards = new CardService(repo, queue, marking, scheduler, onChange)
+  const repair = new RepairService(repo, () => llm, cards, queue, marking, onChange)
+  // A restart: a new service on the same database.
+  const restart = () => new RepairService(repo, () => llm, cards, queue, marking, onChange)
   const deck = repo.createDeck('d')
   const card = repo.createCard(deck.id, 'Why do rate hikes slow inflation?', 'Borrowing costs more so people buy less.')
   const cs = repo.insertCheckSet({ card_id: card.id, parent_id: null, author: 'generator', json: sampleCheckSet() })
   repo.setActiveCheckSet(card.id, cs.id)
   repo.replaceSeededBank(card.id, sampleCheckSet().test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
   repo.setCardStatus(card.id, 'needs_attention', 'An incomplete answer left the marker unsure (marker unsure on mc1)')
-  return { repo, card, repair, calls }
+  return { repo, card, repair, calls, queue, marker, changes, restart }
+}
+
+async function drain(repo: ReturnType<typeof memoryRepo>, cardId: string) {
+  for (let i = 0; i < 100; i++) {
+    const s = repo.getCard(cardId)!.status
+    if (s !== 'queued' && s !== 'generating') return s
+    await new Promise((r) => setTimeout(r, 5))
+  }
+  throw new Error('queue did not drain')
 }
 
 describe('parseOptions', () => {
@@ -158,6 +173,132 @@ describe('RepairService', () => {
     await repair.apply(s.id, 0)
     expect(repo.activeCheckSet(card.id)!.json.accuracy_warnings).toEqual([])
     expect(repo.getCard(card.id)!.status).toBe('ready')
+  })
+})
+
+describe('fixing marker', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const opt = (action: string, extra: object = {}) => block([{ label: 'Fix it', explanation: 'x', action, ...extra }])
+
+  it('correct_answer marks the card as fixing with the apply, and a good result clears it', async () => {
+    const { repo, card, repair, changes } = setup([opt('correct_answer', { new_answer: 'Loans cost more, so people buy less.' }), JSON.stringify(sampleCheckSet())])
+    const s = await repair.open(card.id)
+    const r = await repair.apply(s.id, 0)
+    expect(r.status === 'applied' && r.card).toMatchObject({ fixing: 'fixing', status: expect.stringMatching(/queued|generating/) })
+    expect(changes.some((c) => c.id === card.id && c.fixing === 'fixing')).toBe(true)
+    expect(await drain(repo, card.id)).toBe('ready')
+    expect(repo.getCard(card.id)).toMatchObject({ fixing: null, fixing_since: null })
+    expect(changes.at(-1)).toEqual({ id: card.id, fixing: null })
+    repair.stopFixWatch()
+  })
+
+  it('regenerate is marked as regenerating; a result needing attention clears it with the new reason', async () => {
+    const warned = { ...sampleCheckSet(), quality_warnings: ['vague'] }
+    const { repo, card, repair } = setup([opt('regenerate'), JSON.stringify(warned)])
+    const s = await repair.open(card.id)
+    await repair.apply(s.id, 0)
+    expect(repo.getCard(card.id)!.fixing).toBe('regenerating')
+    expect(await drain(repo, card.id)).toBe('needs_attention')
+    expect(repo.getCard(card.id)).toMatchObject({ fixing: null, status_reason: 'Question may be hard to mark: vague' })
+    repair.stopFixWatch()
+  })
+
+  it('a generation failure during a fix ends as needs attention with "Fix didn\'t finish"', async () => {
+    const { repo, card, repair } = setup([opt('regenerate')]) // the generator then answers "ok", which is invalid
+    const s = await repair.open(card.id)
+    await repair.apply(s.id, 0)
+    expect(await drain(repo, card.id)).toBe('needs_attention')
+    const c = repo.getCard(card.id)!
+    expect(c.fixing).toBeNull()
+    expect(c.status_reason).toMatch(new RegExp(`^${FIX_UNFINISHED_REASON}: Generator output was invalid`))
+    repair.stopFixWatch()
+  })
+
+  it('keep_answer is marked as fixing while the retest runs', async () => {
+    const { repo, card, repair, changes } = setup([opt('keep_answer')])
+    const s = await repair.open(card.id)
+    const r = await repair.apply(s.id, 0)
+    expect(changes.some((c) => c.id === card.id && c.fixing === 'fixing')).toBe(true)
+    expect(r.status === 'applied' && r.card.fixing).toBeNull()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'ready', fixing: null })
+  })
+
+  it('a retest that cannot run ends the fix as needs attention and the apply fails', async () => {
+    const { repo, card, repair, marker } = setup([opt('keep_answer')])
+    const s = await repair.open(card.id)
+    marker.noul = async () => {
+      throw new Error('marker down')
+    }
+    await expect(repair.apply(s.id, 0)).rejects.toThrow(/marker down/)
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', fixing: null })
+    expect(repo.getCard(card.id)!.status_reason).toMatch(new RegExp(`^${FIX_UNFINISHED_REASON}: Markability test could not run`))
+  })
+
+  it('manual_marking and a blocked edit_checks apply set no marker', async () => {
+    const loose: CheckSet = { ...sampleCheckSet(), rule: { groups: [{ any_of: ['kp1'] }, { any_of: ['kp2'] }], min_groups: 1 } }
+    const { repo, card, repair, changes } = setup([block([
+      { label: 'Loosen', explanation: 'x', action: 'edit_checks', check_set: loose },
+      { label: 'Mark it myself', explanation: 'x', action: 'manual_marking' }
+    ])])
+    repo.addBankEntry(card.id, 'loans cost more', 'wrong', 'user')
+    const s = await repair.open(card.id)
+    expect((await repair.apply(s.id, 0)).status).toBe('blocked')
+    expect(repo.getCard(card.id)!.fixing).toBeNull()
+    await repair.apply(s.id, 1)
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'ready', fixing: null })
+    expect(changes.every((c) => !c.fixing)).toBe(true)
+  })
+
+  it('a fix with no result after the timeout expires: needs attention, pending generation dropped', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const { repo, card, repair, queue, changes } = setup([opt('regenerate')])
+    const s = await repair.open(card.id)
+    queue.stop() // the job never runs
+    await repair.apply(s.id, 0)
+    vi.advanceTimersByTime(FIX_TIMEOUT_MS - 1000)
+    expect(repo.getCard(card.id)!.fixing).toBe('regenerating')
+    vi.advanceTimersByTime(1000)
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    expect(repo.nextQueuedJobs(10)).toEqual([])
+    expect(changes.at(-1)).toEqual({ id: card.id, fixing: null })
+  })
+
+  it('on startup, fixes older than the timeout expire and recent ones are watched until they fall due', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-01T10:00:00.000Z'), toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const { repo, card, repair, queue, restart, calls } = setup([opt('regenerate')])
+    const other = repo.createCard(card.deck_id, 'Second?', 'Yes.')
+    repo.setCardStatus(other.id, 'needs_attention', 'x')
+    const s = await repair.open(card.id)
+    queue.stop()
+    await repair.apply(s.id, 0)
+    repair.stopFixWatch() // the app closes
+    vi.setSystemTime(new Date('2026-03-01T10:04:00.000Z'))
+    repo.setFixing(other.id, 'fixing')
+    vi.setSystemTime(new Date('2026-03-01T10:06:00.000Z'))
+    const after = restart()
+    after.startFixWatch()
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    expect(repo.getCard(other.id)!.fixing).toBe('fixing')
+    vi.advanceTimersByTime(3 * 60_000 - 1)
+    expect(repo.getCard(other.id)!.fixing).toBe('fixing')
+    vi.advanceTimersByTime(1)
+    expect(repo.getCard(other.id)).toMatchObject({ status: 'needs_attention', status_reason: FIX_UNFINISHED_REASON, fixing: null })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('queued and generating keep the marker; any result status clears it', () => {
+    const { repo, card } = setup([])
+    repo.setFixing(card.id, 'fixing')
+    repo.setCardStatus(card.id, 'queued')
+    repo.setCardStatus(card.id, 'generating')
+    expect(repo.getCard(card.id)!.fixing).toBe('fixing')
+    for (const status of ['ready', 'needs_attention', 'failed'] as const) {
+      repo.setFixing(card.id, 'fixing')
+      repo.setCardStatus(card.id, status)
+      expect(repo.getCard(card.id)).toMatchObject({ status, fixing: null, fixing_since: null })
+    }
   })
 })
 

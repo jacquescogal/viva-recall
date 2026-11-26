@@ -350,5 +350,15 @@ CREATE TABLE exam_answers (
 ALTER TABLE exam_answers ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE exam_answers ADD COLUMN mark_error TEXT;
 `
+  },
+  {
+    id: 12,
+    name: 'card_fixing',
+    // Set while the repair assistant's fix is processed ('regenerating' for a regenerate option), cleared when the card
+    // gets a result status; fixing_since is when the fix was applied, for expiry.
+    sql: `
+ALTER TABLE cards ADD COLUMN fixing TEXT CHECK (fixing IN ('fixing','regenerating'));
+ALTER TABLE cards ADD COLUMN fixing_since TEXT;
+`
   }
 ]

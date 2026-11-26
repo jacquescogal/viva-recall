@@ -8,7 +8,8 @@ import type { Card, Deck } from '@shared/types'
 export type LibraryFilters = { deckId: string | null; q: string; attentionOnly: boolean; showArchived: boolean }
 export const EMPTY_FILTERS: LibraryFilters = { deckId: null, q: '', attentionOnly: false, showArchived: false }
 
-export const flagged = (c: Card) => c.status === 'needs_attention' || c.status === 'failed'
+/** Needs the learner: needs attention or failed, and not being fixed by the repair assistant. */
+export const flagged = (c: Card) => !c.fixing && (c.status === 'needs_attention' || c.status === 'failed')
 
 /**
  * The cards the Library can show at all: with `showArchived` off, cards in effectively archived decks are left

@@ -45,11 +45,19 @@ The search box SHALL filter cards whose question or answer contains every whites
 - **THEN** the search box is empty and "A" is still the current deck
 
 ### Requirement: Attention filter
-When any shown card needs attention, the Library SHALL show the count of such cards. Turning on "Needs attention only" SHALL limit the table to `needs_attention` and `failed` cards.
+When any shown card needs attention, the Library SHALL show the count of such cards. Turning on "Needs attention only" SHALL limit the table to `needs_attention` and `failed` cards. A card being fixed by the repair assistant SHALL not count as needing attention, in the Library count and the navigation's Library count, and SHALL not be listed by "Needs attention only". Cards queued or generating checks (after an import, From notes or writing a card) SHALL not count as needing attention.
 
 #### Scenario: Filter to flagged cards
 - **WHEN** two cards need attention and the user turns on "Needs attention only"
 - **THEN** only those two cards are listed
+
+#### Scenario: Fixing card left out
+- **WHEN** two cards need attention and one of them is being fixed
+- **THEN** the Library says one card needs attention, and "Needs attention only" lists only the other
+
+#### Scenario: Queued cards left out
+- **WHEN** imported cards are queued for check generation
+- **THEN** they show as queued and are not counted as needing attention
 
 ### Requirement: Filters persist across navigation
 The Library's current deck, the decks expanded in the panel, search text, attention filter and "Show archived" toggle SHALL be kept while the app is open, so returning to the Library from a card, a repair, or another screen restores them. They SHALL reset when the app restarts.
@@ -530,3 +538,14 @@ When the card search for the current query fails, the panel SHALL show the singl
 - **GIVEN** the panel shows "Search failed" for a query
 - **WHEN** a later card search succeeds
 - **THEN** "Search failed" is replaced by the card matches, or by "No matches" when nothing matches
+
+### Requirement: Fixing tag on card rows
+A Library card row SHALL show "Fixing…" (or "Regenerating…") in its status cell, without the flagged reason, while the card is being fixed, and SHALL switch to the card's status when the fix finishes or expires, without a manual refresh.
+
+#### Scenario: Row while fixing
+- **WHEN** a card that needed attention is being fixed
+- **THEN** its row shows "Fixing…" and not "needs attention"
+
+#### Scenario: Row after the fix
+- **WHEN** the fix finishes and the card becomes ready
+- **THEN** its row shows "ready" without the user reloading the Library

@@ -1,10 +1,12 @@
 import { StrictMode } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { App } from './App'
 import { stubApi, type ApiStubs } from './testing/api'
-import { appConfig, deck } from './testing/fixtures'
+import { EVENTS } from '@shared/ipc'
+import type { Card } from '@shared/types'
+import { appConfig, deck, mcqCard } from './testing/fixtures'
 import { settle } from './testing/settle'
 import { THEME_STORAGE_KEY } from './theme'
 
@@ -94,5 +96,29 @@ describe('App', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(api.callsTo('appearance:setTheme')).toEqual([['system'], ['dark']])
+  })
+
+  it('leaves fixing cards out of the attention counts and updates their row live when the fix finishes', async () => {
+    const free = (over: Partial<Card>): Card => mcqCard({ kind: 'free', mcq: null, status: 'needs_attention', status_reason: 'Hard to mark', ...over })
+    let list: Card[] = [
+      free({ id: 'a', question: 'Still flagged?' }),
+      free({ id: 'b', question: 'Being fixed?', fixing: 'fixing', fixing_since: '2026-01-01T00:00:00.000Z' }),
+      free({ id: 'c', question: 'Imported?', status: 'queued', status_reason: null })
+    ]
+    const api = stubApi(stubs({ 'cards:list': () => list }))
+    mount()
+    const nav = await sidebar()
+    const row = async (q: string) => (await screen.findByText(q)).closest('tr')!
+    await waitFor(async () => expect(within(await row('Being fixed?')).getByText('Fixing…')).toBeTruthy())
+    expect(within(await row('Being fixed?')).queryByText('needs attention')).toBeNull()
+    expect(within(await row('Being fixed?')).queryByText('Hard to mark')).toBeNull()
+    expect(within(await row('Imported?')).getByText('queued')).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: /Library/ }).textContent).toBe('Library1 !')
+    expect(screen.getByText(/1 card needs attention/)).toBeTruthy()
+
+    list = list.map((c) => (c.id === 'b' ? { ...c, status: 'ready', status_reason: null, fixing: null, fixing_since: null } : c))
+    act(() => api.emit(EVENTS.cardsChanged, 'b'))
+    await waitFor(async () => expect(within(await row('Being fixed?')).getByText('ready')).toBeTruthy())
+    expect(within(await row('Being fixed?')).queryByText('Fixing…')).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Card, CardStatus, QuestionReworkContext } from '@shared/types'
+import type { Card, QuestionReworkContext } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
@@ -9,6 +9,7 @@ import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
+import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
 import { QuestionReworkChat } from './Repair'
@@ -22,11 +23,14 @@ const CARD_MODES = [
   { value: 'mcq', label: 'Multiple choice' }
 ] as const
 
-const GROUPS: { title: string; statuses: CardStatus[] }[] = [
-  { title: 'Needs attention', statuses: ['needs_attention'] },
-  { title: 'Failed', statuses: ['failed'] },
-  { title: 'Still generating', statuses: ['queued', 'generating'] },
-  { title: 'Ready', statuses: ['ready'] }
+/** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
+const inProgress = (c: Card) => !!c.fixing || c.status === 'queued' || c.status === 'generating'
+
+const GROUPS: { title: string; has: (c: Card) => boolean }[] = [
+  { title: 'Needs attention', has: (c) => flagged(c) && c.status === 'needs_attention' },
+  { title: 'Failed', has: (c) => flagged(c) && c.status === 'failed' },
+  { title: 'Still generating', has: inProgress },
+  { title: 'Ready', has: (c) => !c.fixing && c.status === 'ready' }
 ]
 
 export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVersion: number; /** Rows a new multiple-choice draft starts with (the setting). */ mcqRows: number }) {
@@ -77,7 +81,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   })
 
   const cards = session.data ?? []
-  const pending = cards.filter((c) => c.status === 'queued' || c.status === 'generating').length
+  const pending = cards.filter(inProgress).length
 
   // Back on the form (first load or after the session review): start in the Question.
   useEffect(() => {
@@ -230,7 +234,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
 
       <ErrorNotice error={retry.error} />
       {GROUPS.map((g) => {
-        const list = cards.filter((c) => g.statuses.includes(c.status))
+        const list = cards.filter(g.has)
         if (!list.length) return null
         return (
           <Panel

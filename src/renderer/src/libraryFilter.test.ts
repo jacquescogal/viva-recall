@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deckPaths } from '@shared/deckTree'
 import type { Card, Deck } from '@shared/types'
-import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
+import { EMPTY_FILTERS, filterCards, flagged, visibleCards } from './libraryFilter'
 
 const card = (id: string, deck_id: string, question: string, answer: string, status: Card['status'] = 'ready'): Card =>
   ({ id, deck_id, question, answer, status, status_reason: null, manual_marking: false, active_check_set_id: null, created_at: '', updated_at: '' }) as Card
@@ -69,4 +69,24 @@ describe('Show archived', () => {
   it('on, with Physics selected: its own and its subdeck’s cards', () =>
     expect(ids(filterCards(cs, { ...EMPTY_FILTERS, showArchived: true, deckId: 'phys' }, decks))).toEqual(['p1', 'm1']))
   it('visibleCards ignores decks without states', () => expect(ids(visibleCards(cs, [], false))).toEqual(['p1', 'm1', 'c1', 'b1']))
+})
+
+describe('flagged', () => {
+  const c = (status: Card['status'], fixing: Card['fixing'] = null) => ({ ...card('1', 'd', 'q', 'a', status), fixing }) as Card
+  it('counts needs_attention and failed cards', () => {
+    expect(flagged(c('needs_attention'))).toBe(true)
+    expect(flagged(c('failed'))).toBe(true)
+  })
+  it('leaves out cards being fixed', () => {
+    expect(flagged(c('needs_attention', 'fixing'))).toBe(false)
+    expect(flagged(c('queued', 'regenerating'))).toBe(false)
+  })
+  it('leaves out cards queued or generating checks, e.g. after an import', () => {
+    expect(flagged(c('queued'))).toBe(false)
+    expect(flagged(c('generating'))).toBe(false)
+  })
+  it('attention only leaves out a fixing card', () => {
+    const list = [c('needs_attention'), { ...c('needs_attention', 'fixing'), id: '2' }]
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, attentionOnly: true }, []))).toEqual(['1'])
+  })
 })

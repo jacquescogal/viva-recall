@@ -9,6 +9,7 @@ import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { Segmented } from '../components/Segmented'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
+import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { QuestionReworkChat, RepairChat } from './Repair'
 
@@ -116,7 +117,7 @@ export function CardDetail({
       </button>
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>
-        <StatusBadge status={c.status} manual={c.manual_marking} />
+        <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
@@ -181,7 +182,7 @@ export function CardDetail({
           onCancel={() => setPanel('none')}
         />
       )}
-      {!isMcq && (c.status === 'needs_attention' || c.status === 'failed') && (
+      {!isMcq && flagged(c) && (
         <div className="notice bad spread">
           <span>
             {c.status === 'needs_attention' && <span className="bang">!</span>} {c.status_reason}

@@ -12,6 +12,7 @@ import type {
   CardSearchHit,
   CardSearchResults,
   CardStatus,
+  FixingKind,
   ChatMessage,
   CheckResult,
   CheckSetRow,
@@ -33,7 +34,7 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
-import { DECK_STATES } from '@shared/types'
+import { DECK_STATES, FIX_UNFINISHED_REASON } from '@shared/types'
 import type { DB } from './connection'
 
 const now = () => new Date().toISOString()
@@ -450,10 +451,48 @@ export class Repo {
       .all(since, since)
       .map((r) => this.card(r))
   }
+  /** A result status (ready, needs_attention, failed) also clears the card's fixing marker; queued/generating keep it. */
   setCardStatus(cardId: string, status: CardStatus, reason: string | null = null): void {
+    const result = status !== 'queued' && status !== 'generating'
     this.db
-      .prepare('UPDATE cards SET status = ?, status_reason = ?, updated_at = ? WHERE id = ?')
-      .run(status, reason, now(), cardId)
+      .prepare(
+        `UPDATE cards SET status = ?, status_reason = ?, updated_at = ?,
+           fixing = CASE WHEN ? THEN NULL ELSE fixing END,
+           fixing_since = CASE WHEN ? THEN NULL ELSE fixing_since END
+         WHERE id = ?`
+      )
+      .run(status, reason, now(), result ? 1 : 0, result ? 1 : 0, cardId)
+  }
+  /** Marks a card as being fixed by the repair assistant, from now. */
+  setFixing(cardId: string, kind: FixingKind): void {
+    const t = now()
+    this.db.prepare('UPDATE cards SET fixing = ?, fixing_since = ?, updated_at = ? WHERE id = ?').run(kind, t, t, cardId)
+  }
+  /** Cards marked as being fixed, oldest first. */
+  listFixing(): { id: string; fixing_since: string }[] {
+    return this.db.prepare('SELECT id, fixing_since FROM cards WHERE fixing IS NOT NULL ORDER BY fixing_since').all() as {
+      id: string
+      fixing_since: string
+    }[]
+  }
+  /**
+   * Expires fixes applied at or before `before`: the card needs attention with FIX_UNFINISHED_REASON and its
+   * pending generation jobs are dropped, so a late job can't start. Returns the expired card ids.
+   */
+  expireFixing(before: string): string[] {
+    return this.tx(() => {
+      const ids = (this.db.prepare('SELECT id FROM cards WHERE fixing IS NOT NULL AND fixing_since <= ?').all(before) as { id: string }[]).map(
+        (r) => r.id
+      )
+      const failJobs = this.db.prepare(
+        "UPDATE generation_jobs SET status = 'failed', error = ?, updated_at = ? WHERE card_id = ? AND status IN ('queued','generating')"
+      )
+      for (const cardId of ids) {
+        this.setCardStatus(cardId, 'needs_attention', FIX_UNFINISHED_REASON)
+        failJobs.run(FIX_UNFINISHED_REASON, now(), cardId)
+      }
+      return ids
+    })
   }
   updateCardText(cardId: string, question: string, answer: string): void {
     this.db

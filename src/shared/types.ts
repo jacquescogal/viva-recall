@@ -1,6 +1,10 @@
 import type { CheckSet } from './checkSet'
 
 export type CardStatus = 'queued' | 'generating' | 'ready' | 'needs_attention' | 'failed'
+/** A repair assistant fix being processed: 'regenerating' for a regenerate option, 'fixing' otherwise. */
+export type FixingKind = 'fixing' | 'regenerating'
+/** The reason a card needs attention again when its fix failed or expired. */
+export const FIX_UNFINISHED_REASON = "Fix didn't finish"
 export type Verdict = 'correct' | 'wrong' | 'unsure'
 export type VerdictSubtype =
   | 'blank'
@@ -141,6 +145,10 @@ export interface Card {
   kind: CardKind
   /** Set only for kind 'mcq'. */
   mcq: McqOptions | null
+  /** Set while a repair assistant fix is processed; the views show it instead of the status. */
+  fixing: FixingKind | null
+  /** When the fix was applied; it expires FIX_TIMEOUT_MS later. */
+  fixing_since: string | null
 }
 
 /** One card the Library's panel search matched (see `cards:search`). */

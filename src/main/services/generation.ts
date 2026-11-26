@@ -1,5 +1,5 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import type { ChatMessage } from '@shared/types'
+import { FIX_UNFINISHED_REASON, type ChatMessage } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
@@ -125,7 +125,9 @@ export class GenerationQueue {
     } catch (e) {
       const msg = (e as Error).message
       repo.setJobStatus(jobId, 'failed', msg)
-      repo.setCardStatus(cardId, 'failed', msg)
+      // A repair assistant fix that fails goes back to needing attention, so it can be fixed again.
+      if (repo.getCard(cardId)?.fixing) repo.setCardStatus(cardId, 'needs_attention', `${FIX_UNFINISHED_REASON}: ${msg}`)
+      else repo.setCardStatus(cardId, 'failed', msg)
     } finally {
       this.d.onChange(cardId)
     }

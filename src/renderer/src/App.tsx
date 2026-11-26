@@ -48,7 +48,7 @@ export function App() {
   const status = useAsync(() => call('marker:status'), [route.name === 'calibration', config.data?.marker.kind])
   const cardsVersion = useCardsVersion()
   const cards = useAsync(() => call('cards:list', undefined), [cardsVersion])
-  const attention = cards.data?.filter((c) => c.status === 'needs_attention').length ?? 0
+  const attention = cards.data?.filter((c) => c.status === 'needs_attention' && !c.fixing).length ?? 0
 
   if (config.error) return <ErrorNotice error={config.error} />
   if (!config.data) return null

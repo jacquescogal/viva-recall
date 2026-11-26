@@ -95,7 +95,7 @@ export function CardTable({
               </td>
             )}
             <td>
-              <StatusBadge status={c.status} manual={c.manual_marking} />
+              <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
             </td>
           </tr>
         ))}

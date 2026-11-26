@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { validateCheckSet } from '@shared/checkSet'
 import {
+  FIX_UNFINISHED_REASON,
   REPAIR_ACTIONS,
   type Card,
   type ChatMessage,
@@ -18,6 +19,8 @@ import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
 export const MAX_OPTION_RETRIES = 2
+/** A fix still marked as fixing this long after it was applied expires (the card needs attention again). */
+export const FIX_TIMEOUT_MS = 5 * 60_000
 
 const OptionSchema = z.object({
   label: z.string().min(1).max(80),
@@ -111,8 +114,12 @@ export class RepairService {
     private llm: () => LlmClient,
     private cards: CardService,
     private queue: GenerationQueue,
-    private marking: MarkingService
+    private marking: MarkingService,
+    /** Tells the renderer a card changed (the fixing marker set or expired). */
+    private onChange: (cardId: string | null) => void = () => {}
   ) {}
+
+  private expiryTimer: ReturnType<typeof setTimeout> | null = null
 
   /** Returns the card's open session, or starts one with the assistant's diagnosis. */
   async open(cardId: string): Promise<RepairSession> {
@@ -160,27 +167,35 @@ export class RepairService {
     const card = this.repo.getCard(s.card_id)!
     const active = this.repo.activeCheckSet(card.id)
 
+    // The fixing marker is set with the change, so the card never shows as needing attention in between.
+    const fixing = <T>(kind: 'fixing' | 'regenerating', fn: () => T): T =>
+      this.repo.tx(() => {
+        this.repo.setFixing(card.id, kind)
+        return fn()
+      })
     switch (option.action) {
       case 'correct_answer':
-        this.cards.editText(card.id, card.question, option.new_answer!, true)
+        fixing('fixing', () => this.cards.editText(card.id, card.question, option.new_answer!, true))
         break
       case 'rewrite_question':
-        this.cards.editText(card.id, option.new_question!, option.new_answer ?? card.answer, true)
+        fixing('fixing', () => this.cards.editText(card.id, option.new_question!, option.new_answer ?? card.answer, true))
         break
       case 'regenerate':
-        this.cards.regenerate(card.id)
+        fixing('regenerating', () => this.cards.regenerate(card.id))
         break
       case 'manual_marking':
         await this.cards.setManual(card.id, true)
         break
       case 'keep_answer': {
         if (!active) throw new Error('card has no check set')
-        const row = this.cards.activate(card.id, { ...active.json, accuracy_warnings: [] }, active.id, {
-          author: 'user',
-          fixType: 'repair:keep_answer',
-          savedAnyway: false
-        })
-        await this.queue.assess(card.id, row.id)
+        const row = fixing('fixing', () =>
+          this.cards.activate(card.id, { ...active.json, accuracy_warnings: [] }, active.id, {
+            author: 'user',
+            fixType: 'repair:keep_answer',
+            savedAnyway: false
+          })
+        )
+        await this.retest(card.id, row.id)
         break
       }
       case 'edit_checks': {
@@ -188,18 +203,61 @@ export class RepairService {
         const own = this.repo.listBank(card.id).filter((b) => b.source !== 'seeded')
         const gate = own.length ? await this.marking.regression(card.question, cs, own, active?.json) : { passed: true, entries: [] }
         if (!gate.passed && !opts.applyAnyway) return { status: 'blocked', regression: gate }
-        const row = this.cards.activate(card.id, cs, active?.id ?? null, {
-          author: 'user',
-          fixType: 'repair:edit_checks',
-          savedAnyway: !gate.passed
+        const row = fixing('fixing', () => {
+          const r = this.cards.activate(card.id, cs, active?.id ?? null, {
+            author: 'user',
+            fixType: 'repair:edit_checks',
+            savedAnyway: !gate.passed
+          })
+          this.repo.replaceSeededBank(card.id, cs.test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
+          return r
         })
-        this.repo.replaceSeededBank(card.id, cs.test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
-        await this.queue.assess(card.id, row.id)
+        await this.retest(card.id, row.id)
         break
       }
     }
     this.repo.closeRepairSession(sessionId, option.action)
+    this.armExpiry()
     return { status: 'applied', session: this.repo.getRepairSession(sessionId)!, card: this.repo.getCard(card.id)! }
+  }
+
+  /** Reruns the markability test for a fixing card (assess clears the marker); a test that can't run ends the fix. */
+  private async retest(cardId: string, checkSetId: string): Promise<void> {
+    this.onChange(cardId)
+    try {
+      await this.queue.assess(cardId, checkSetId)
+    } catch (e) {
+      this.repo.setCardStatus(cardId, 'needs_attention', `${FIX_UNFINISHED_REASON}: ${(e as Error).message}`)
+      this.onChange(cardId)
+      throw e
+    }
+  }
+
+  /** At startup: expires fixes older than FIX_TIMEOUT_MS (e.g. the app closed mid-fix) and watches the rest. */
+  startFixWatch(): void {
+    this.expireFixes()
+  }
+
+  stopFixWatch(): void {
+    if (this.expiryTimer) clearTimeout(this.expiryTimer)
+    this.expiryTimer = null
+  }
+
+  /** Expires every overdue fix, notifies the renderer, then waits for the next one to fall due. */
+  expireFixes(): void {
+    const expired = this.repo.expireFixing(new Date(Date.now() - FIX_TIMEOUT_MS).toISOString())
+    for (const id of expired) this.onChange(id)
+    this.armExpiry()
+  }
+
+  /** One timer, for the oldest fix still marked; finished fixes are simply not found when it fires. */
+  private armExpiry(): void {
+    this.stopFixWatch()
+    const oldest = this.repo.listFixing()[0]
+    if (!oldest) return
+    const delay = Math.max(0, Date.parse(oldest.fixing_since) + FIX_TIMEOUT_MS - Date.now())
+    this.expiryTimer = setTimeout(() => this.expireFixes(), delay)
+    this.expiryTimer.unref?.()
   }
 
 }

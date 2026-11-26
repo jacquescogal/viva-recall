@@ -34,7 +34,9 @@ describe('mcq_cards migration', () => {
       created_at: t,
       updated_at: t,
       kind: 'free',
-      mcq: null
+      mcq: null,
+      fixing: null,
+      fixing_since: null
     })
     expect(repo.getFsrsState('c')!.due_at).toBe(t)
     expect(() => db.prepare("UPDATE cards SET kind = 'other' WHERE id = 'c'").run()).toThrow(/CHECK/)

@@ -27,6 +27,8 @@ export const mcqCard = (over: Partial<Card> = {}): Card => ({
   updated_at: '2026-01-01T00:00:00.000Z',
   kind: 'mcq',
   mcq: { options: ['1945', '1918'], correct: 0 },
+  fixing: null,
+  fixing_since: null,
   ...over
 })
 

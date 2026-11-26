@@ -66,7 +66,7 @@ export class AppContext {
     this.exams = new ExamService(this.repo, () => this.marker(), () => this.activeProfile())
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
-    this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking)
+    this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
   }
 
@@ -77,6 +77,8 @@ export class AppContext {
     } catch (e) {
       console.error('Could not seed the Solar System deck:', (e as Error).message)
     }
+    // Before the queue resumes interrupted jobs, so a fix that expired while the app was closed isn't restarted.
+    this.repair.startFixWatch()
     if (this.config.get().setupComplete) this.queue.start()
   }
 

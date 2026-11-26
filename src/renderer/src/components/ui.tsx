@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { Band, CardStatus, CheckResult, Verdict, VerdictSubtype } from '@shared/types'
+import type { Band, CardStatus, CheckResult, FixingKind, Verdict, VerdictSubtype } from '@shared/types'
 import { parseInline, type Span } from '../inlineFormat'
 
-export function StatusBadge({ status, manual }: { status: CardStatus; manual?: boolean }) {
+/** A card's status, or "Fixing…"/"Regenerating…" while a repair assistant fix is processed. */
+export function StatusBadge({ status, manual, fixing }: { status: CardStatus; manual?: boolean; fixing?: FixingKind | null }) {
+  if (fixing) return <span className="badge info">{fixing === 'regenerating' ? 'Regenerating…' : 'Fixing…'}</span>
   const map: Record<CardStatus, [string, string]> = {
     queued: ['info', 'queued'],
     generating: ['info', 'generating…'],
