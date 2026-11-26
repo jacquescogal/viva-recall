@@ -5,18 +5,7 @@
     "T": 33,
     "S": 8
   },
-  "sprint": {
-    "id": "S-008",
-    "status": "running",
-    "goal": "S-007 review follow-ups: rework chat polish and theme setting polish",
-    "tasks": [
-      "T-032",
-      "T-033"
-    ],
-    "created": "2026-11-26T01:00Z",
-    "approved": "2026-11-26T01:00Z",
-    "started": "2026-11-26T01:00Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -200,6 +189,28 @@
         "done": [
           "T-030",
           "T-031"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-008",
+      "status": "done",
+      "goal": "S-007 review follow-ups: rework chat polish and theme setting polish",
+      "tasks": [
+        "T-032",
+        "T-033"
+      ],
+      "created": "2026-11-26T01:00Z",
+      "approved": "2026-11-26T01:00Z",
+      "started": "2026-11-26T01:00Z",
+      "closed": "2026-11-26T01:06Z",
+      "summary": {
+        "done": [
+          "T-032",
+          "T-033"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -4360,7 +4371,7 @@
       "branch": "foreman/T-032",
       "head": "7d9f21c051835ad71164008bdb176812e14dde41",
       "base_synced_at": "cd673bc412291715a903bdaf82bdc10a013635f2",
-      "merge_commit": "pending",
+      "merge_commit": "c4d44933cd92c7d95be071a01738b9402ade6ce3",
       "approved": true,
       "approved_head": "e1695006a664d60b956db7f44d6382600679620d",
       "verify_iterations": 2,
