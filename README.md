@@ -144,6 +144,7 @@ Other commands:
 ```bash
 npm test           # 102 unit tests, run under Electron's Node
 npm run typecheck
+npm run lint      # ESLint: TypeScript + React hooks rules
 npm run dist:mac   # unpacked macOS build in dist/
 
 # opt-in live checks against real services

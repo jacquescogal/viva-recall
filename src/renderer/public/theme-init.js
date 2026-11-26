@@ -4,7 +4,7 @@
   try {
     var choice = localStorage.getItem('viva-recall.theme')
     if (choice === 'light' || choice === 'dark') document.documentElement.setAttribute('data-theme', choice)
-  } catch (e) {
+  } catch {
     // Storage unavailable: stay on System.
   }
 })()

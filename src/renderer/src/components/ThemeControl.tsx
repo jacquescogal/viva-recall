@@ -42,6 +42,7 @@ export function ThemeControl() {
     if (mirroredOnMount.current) return
     mirroredOnMount.current = true
     mirror(choice)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only by design: pick() mirrors later changes
   }, [])
 
   const pick = (next: ThemeChoice) => {

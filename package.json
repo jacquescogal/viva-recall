@@ -14,7 +14,8 @@
     "postinstall": "electron-builder install-app-deps",
     "dist:mac": "electron-vite build && electron-builder --mac --dir",
     "licenses": "node scripts/third-party-notices.mjs",
-    "licenses:check": "node scripts/third-party-notices.mjs --check"
+    "licenses:check": "node scripts/third-party-notices.mjs --check",
+    "lint": "eslint ."
   },
   "build": {
     "appId": "com.vivarecall.app",
@@ -52,6 +53,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
@@ -64,10 +66,14 @@
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
     "jsdom": "^25.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "5.6",
+    "typescript-eslint": "^8.74.0",
     "undici": "^6.29.1",
     "vite": "^5.4.21",
     "vitest": "^2.1.9"

@@ -4614,7 +4614,7 @@
       "branch": "foreman/T-034",
       "head": "5cef96488947609b7b85a115eb0b5fb9bebb6f32",
       "base_synced_at": "e1eebe553d9d40da48f3fafec74697c6578beb2d",
-      "merge_commit": "pending",
+      "merge_commit": "70f6b05a099eeb1d92463430fc560ecc878410f6",
       "approved": true,
       "approved_head": "5cef96488947609b7b85a115eb0b5fb9bebb6f32",
       "verify_iterations": 2,
@@ -4750,21 +4750,36 @@
         "Given the ESLint config, then every rule turned down from the presets has a short comment explaining why",
         "Given the change, then `npm test` and `npm run typecheck` still pass and no runtime behaviour changes"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-009",
-      "change": null,
-      "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "change": "t035-eslint-setup",
+      "followup_changes": [
+        "t035-eslint-setup-r1"
+      ],
+      "worktree": ".foreman/worktrees/T-035",
+      "branch": "foreman/T-035",
+      "head": "9c539f55619efa3b0c4b3abfc1cdfc726632bcda",
+      "base_synced_at": "70f6b05a099eeb1d92463430fc560ecc878410f6",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "9c539f55619efa3b0c4b3abfc1cdfc726632bcda",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-035-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "eec0300b993c69530fa023743a9e91e3747f7b5b",
+          "at": "2026-11-26T01:34Z"
+        },
+        {
+          "path": ".foreman/reviews/T-035-r2.md",
+          "verdict": "APPROVED",
+          "head": "9c539f55619efa3b0c4b3abfc1cdfc726632bcda",
+          "at": "2026-11-26T01:37Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4776,6 +4791,72 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-009"
+        },
+        {
+          "at": "2026-11-26T01:27Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T01:31Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T01:31Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T01:32Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T01:32Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T01:32Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T01:34Z",
+          "from": "in_review",
+          "to": "applying",
+          "note": "amend: reviewer minors 1-3 taken pre-merge"
+        },
+        {
+          "at": "2026-11-26T01:35Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T01:36Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T01:36Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T01:36Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T01:37Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T01:37Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

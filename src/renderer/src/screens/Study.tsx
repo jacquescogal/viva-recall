@@ -55,6 +55,7 @@ export function StudyScreen({
   const deckIds = selected
   // Ratings don't announce card changes, so returning to the lobby bumps this to refetch its figures.
   const [lobbyVersion, setLobbyVersion] = useState(0)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stats and lobbyVersion are refetch triggers, not inputs
   const statsVersion = useMemo(() => ({}), [stats, lobbyVersion])
   const lobbyStats = useAsync(
     () => (decks ? call('study:stats', deckIds, tz()) : Promise.resolve(undefined)),
@@ -184,6 +185,7 @@ export function StudyScreen({
   // A fresh answer box (or the option list) for every card.
   useEffect(() => {
     if (item && !result && !appealId) (choices ? choicesRef.current : answerRef.current)?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- choices is derived from item, already a dependency
   }, [i, item, result, appealId])
 
   // Multiple choice, before submitting: number keys choose an option and Enter submits the choice.

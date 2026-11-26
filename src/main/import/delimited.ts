@@ -61,7 +61,7 @@ export function parseDelimited(input: string): ParsedFile {
   if (Buffer.byteLength(input, 'utf8') > MAX_IMPORT_BYTES) {
     throw new ImportFileError('This file is larger than 5 MB. Split it and import each part.')
   }
-  const text = input.replace(/^﻿/, '')
+  const text = input.replace(/^\uFEFF/, '')
 
   // Consume `#key:value` lines at the very top.
   const raw: Record<string, string> = {}

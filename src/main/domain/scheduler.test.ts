@@ -29,7 +29,7 @@ describe('Scheduler', () => {
   })
 
   it('writes a log entry with before/after state', () => {
-    const { repo, card, s } = setup()
+    const { card, s } = setup()
     s.ensureScheduled(card.id, t0)
     const log = s.apply(card.id, 3, 'auto', null, t0)
     expect(log.source).toBe('auto')
