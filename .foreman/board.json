@@ -5,20 +5,7 @@
     "T": 47,
     "S": 13
   },
-  "sprint": {
-    "id": "S-013",
-    "status": "running",
-    "goal": "S-012 screenshot follow-ups: card search results, study panels sizing, settings polish, summary marker count",
-    "tasks": [
-      "T-044",
-      "T-045",
-      "T-046",
-      "T-047"
-    ],
-    "created": "2026-11-26T15:10Z",
-    "approved": "2026-11-26T15:10Z",
-    "started": "2026-11-26T15:10Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -316,6 +303,32 @@
           "T-041",
           "T-042",
           "T-043"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-013",
+      "status": "done",
+      "goal": "S-012 screenshot follow-ups: card search results, study panels sizing, settings polish, summary marker count",
+      "tasks": [
+        "T-044",
+        "T-045",
+        "T-046",
+        "T-047"
+      ],
+      "created": "2026-11-26T15:10Z",
+      "approved": "2026-11-26T15:10Z",
+      "started": "2026-11-26T15:10Z",
+      "closed": "2026-11-26T15:37Z",
+      "summary": {
+        "done": [
+          "T-044",
+          "T-045",
+          "T-046",
+          "T-047"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -6503,7 +6516,7 @@
       "branch": "foreman/T-047",
       "head": "61b647fbeee9ae2b302283a4c0972abd09022378",
       "base_synced_at": "f2080ebaaedac6d5a3dfa252998a8d4efd724820",
-      "merge_commit": "pending",
+      "merge_commit": "b652a0d7eae42239c3e51b701cc0bc990023790f",
       "approved": true,
       "approved_head": "61b647fbeee9ae2b302283a4c0972abd09022378",
       "verify_iterations": 1,
