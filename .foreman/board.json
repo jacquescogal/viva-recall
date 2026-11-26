@@ -1,11 +1,22 @@
 {
   "version": 1,
   "counters": {
-    "R": 16,
-    "T": 35,
-    "S": 9
+    "R": 17,
+    "T": 37,
+    "S": 10
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-010",
+    "status": "running",
+    "goal": "Testing feedback: theme to Settings, trimmed hints, forecast calendar height and next-due jump",
+    "tasks": [
+      "T-036",
+      "T-037"
+    ],
+    "created": "2026-11-26T01:55Z",
+    "approved": "2026-11-26T01:55Z",
+    "started": "2026-11-26T01:55Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -435,6 +446,18 @@
         "T-035"
       ],
       "created": "2026-11-26T01:08Z"
+    },
+    {
+      "id": "R-017",
+      "title": "UI tidy-ups and forecast calendar navigation from testing",
+      "detail": "User testing feedback: drop the System hint, move theme to Settings, drop Marker line from sidebar, trim two authoring hints, fixed forecast height, and a jump to the next due date (approach C chosen over a card-count session)",
+      "source": "human testing feedback, items 1-7",
+      "priority": 2,
+      "tasks": [
+        "T-036",
+        "T-037"
+      ],
+      "created": "2026-11-26T01:55Z"
     }
   ],
   "tasks": [
@@ -4868,6 +4891,125 @@
           "at": "2026-11-26T01:37Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-036",
+      "requirement": "R-017",
+      "title": "Move theme to Settings and trim sidebar and authoring hints",
+      "description": "From user testing. (1) Remove the 'Following OS: Dark/Light' hint under the theme control (and systemHint if it becomes unused, with its tests). (2) Move the Light/Dark/System theme control out of the sidebar bottom into the Settings page (Setup screen in settings mode), as an Appearance section; it must keep applying immediately, persisting, and mirroring to the main process (appearance:setTheme) exactly as now. It should not appear in the first-run setup wizard unless that's trivially natural \u2014 settings mode only. (3) Remove the 'Marker: Jev jev-1.14.0' / 'Laya \u2026 (local)' line from the sidebar (App.tsx); the Settings page already shows marker config. (4) In Write cards, MCQ hint: remove the sentence '\u21b5 in an empty option submits.' keeping 'Multiple-choice cards need no generated checks.' (the Enter-to-submit behaviour itself stays). (5) Free-text hint: change to just 'Checks are generated in the background.' (drop '; keep writing. Shift+\u21b5 for a new line.'; the keyboard behaviour stays). Update affected specs (appearance requires the control 'at the bottom of the sidebar' \u2014 change to the Settings page) and the ThemeControl component test.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "appearance",
+        "card-authoring",
+        "setup-wizard"
+      ],
+      "paths": [
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/components/ThemeControl.tsx",
+        "src/renderer/src/components/ThemeControl.test.tsx",
+        "src/renderer/src/theme.ts",
+        "src/renderer/src/theme.test.ts",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given System theme, then no 'Following OS' hint is shown",
+        "Given the sidebar, then it shows neither the theme control nor the 'Marker:' line",
+        "Given the Settings page, then it has the Light/Dark/System control, and picking one applies at once, persists across restarts and is sent to the main process once per pick",
+        "Given the first-run setup wizard, then the theme control is not shown",
+        "Given Write cards in Multiple choice, then the hint reads 'Multiple-choice cards need no generated checks.' with no Enter hint, and Enter in an empty option still submits",
+        "Given Write cards in Free text, then the hint reads 'Checks are generated in the background.' and Shift+Enter still adds a new line",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-010",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T01:55Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:55Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-010"
+        }
+      ]
+    },
+    {
+      "id": "T-037",
+      "requirement": "R-017",
+      "title": "Forecast calendar: fixed height and jump to next due date",
+      "description": "From user testing. (6) The study forecast calendar changes height month to month because months span 4, 5 or 6 week rows; always lay it out with 6 week rows (pad with blank/out-of-month cells) so its height is constant, including while loading/switching months (no layout jump). (7) When the next due cards are months away, the user has to click through month after month. Add a 'Next due \u2192' control to the calendar that jumps straight to the month containing the next local date after the current view (or after today, if viewing the current month) that has due cards, and focuses that day so one more click/Enter studies ahead to it as today. Hide or disable it, with a clear label, when nothing is due later. Getting that date needs data the forecast doesn't return today (it is per-month): add it server-side, e.g. a nextDueDate in the study:forecast result or a small new IPC channel computed from readySchedules for the same decks and tz; keep it respecting deck states like the rest of the forecast. Keyboard-accessible. Add unit tests for the date computation and a component test (the repo now has a jsdom component harness, see README 'Renderer component tests') for the jump and the fixed row count.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "study-stats",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/components/StudyStats.test.tsx",
+        "src/main/services/studyStats.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/styles.css"
+      ],
+      "acceptance": [
+        "Given months spanning 4, 5 and 6 weeks, then the forecast calendar renders 6 week rows each time and its height doesn't change between them",
+        "Given the next due cards are three months ahead, when the user presses 'Next due \u2192', then the calendar shows that month with that day focused, and choosing it starts a study-ahead session to that day",
+        "Given nothing is due after the current view, then 'Next due \u2192' is hidden or disabled",
+        "Given archived or inactive decks have due cards, then they don't count toward the next due date unless they'd count in the forecast today",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-010",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T01:55Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T01:55Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-010"
         }
       ]
     }
