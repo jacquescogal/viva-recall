@@ -5,21 +5,7 @@
     "T": 55,
     "S": 14
   },
-  "sprint": {
-    "id": "S-014",
-    "status": "running",
-    "goal": "Month-grouped history, segmented radios, shared progress tracker, exam navigation, card-search edge cases",
-    "tasks": [
-      "T-048",
-      "T-049",
-      "T-050",
-      "T-051",
-      "T-052"
-    ],
-    "created": "2026-11-26T15:45Z",
-    "approved": "2026-11-26T15:45Z",
-    "started": "2026-11-26T15:45Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -343,6 +329,34 @@
           "T-045",
           "T-046",
           "T-047"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-014",
+      "status": "done",
+      "goal": "Month-grouped history, segmented radios, shared progress tracker, exam navigation, card-search edge cases",
+      "tasks": [
+        "T-048",
+        "T-049",
+        "T-050",
+        "T-051",
+        "T-052"
+      ],
+      "created": "2026-11-26T15:45Z",
+      "approved": "2026-11-26T15:45Z",
+      "started": "2026-11-26T15:45Z",
+      "closed": "2026-11-26T16:30Z",
+      "summary": {
+        "done": [
+          "T-048",
+          "T-049",
+          "T-050",
+          "T-051",
+          "T-052"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -7140,7 +7154,7 @@
       "branch": "foreman/T-052",
       "head": "acd500b0d600f04f99aa1e2bce733ee289a9eef5",
       "base_synced_at": "adc1d3f0c046f199fe337dda2934aeb58e78d1f8",
-      "merge_commit": "pending",
+      "merge_commit": "87b566dfc2df50ffefe0b1aea2e4f0df499ed401",
       "approved": true,
       "approved_head": "acd500b0d600f04f99aa1e2bce733ee289a9eef5",
       "verify_iterations": 1,
