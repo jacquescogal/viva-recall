@@ -75,6 +75,31 @@
       ]
     },
     {
+      "name": "Exam practice",
+      "cards": [
+        {
+          "question": "What is at the centre of an atom?",
+          "answer": "The nucleus, made of protons and neutrons.",
+          "keyPoints": ["Does `learner_answer` name the nucleus as the centre of the atom?"],
+          "testAnswers": ["The nucleus.", "Its nucleus of protons and neutrons.", "The electrons."],
+          "dueInHours": 3600
+        },
+        {
+          "question": "Which gas do plants take in for photosynthesis?",
+          "answer": "Carbon dioxide (CO2).",
+          "keyPoints": ["Does `learner_answer` name carbon dioxide (CO2) as the gas taken in?"],
+          "testAnswers": ["Carbon dioxide.", "CO2 from the air.", "Oxygen."],
+          "dueInHours": 3600
+        },
+        {
+          "question": "What is the chemical symbol for sodium?",
+          "options": ["Na", "So", "S", "Sd"],
+          "correct": 0,
+          "dueInHours": 3600
+        }
+      ]
+    },
+    {
       "name": "Spanish",
       "state": "inactive",
       "cards": [

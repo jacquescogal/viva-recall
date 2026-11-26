@@ -171,6 +171,13 @@ describe('e2e fixture seeding', () => {
     expect(byName('Old exams').state).toBe('archived')
     expect(byName('Spanish').state).toBe('inactive')
     expect(ctx.config.get().setupComplete).toBe(true)
+    // The e2e exam's deck: always 1 multiple-choice and 2 free-text cards an exam can use.
+    const examCards = ctx.repo.listCards(byName('Exam practice').id)
+    expect(byName('Exam practice').parent_id).toBeNull()
+    expect(examCards.filter((c) => c.kind === 'mcq')).toHaveLength(1)
+    const examFree = examCards.filter((c) => c.kind === 'free')
+    expect(examFree).toHaveLength(2)
+    expect(examFree.every((c) => c.status === 'ready' && !c.manual_marking && c.active_check_set_id)).toBe(true)
 
     const cards = ctx.repo.listCards(undefined, { includeArchived: true })
     expect(cards.some((c) => c.kind === 'mcq')).toBe(true)

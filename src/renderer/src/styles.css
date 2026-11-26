@@ -497,6 +497,9 @@ button.exam-review-row:hover { border-color: var(--accent); }
 .exam-marking-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exam-mark { flex: none; min-width: 2ch; text-align: center; font-size: 15px; font-weight: 700; }
 .exam-mark.pending { color: var(--muted); font-weight: 400; font-size: 13px; }
+/* Not answered: never marked, so muted rather than a ✗ (it still scores as wrong). */
+.exam-tally-item.muted, .exam-mark.muted { color: var(--muted); }
+.exam-mark.muted { font-weight: 400; }
 /* Motion is decoration here: none of it plays when the system asks for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .exam-mark.settled { animation: exam-mark-in 0.25s ease-out; }

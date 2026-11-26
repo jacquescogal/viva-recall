@@ -63,7 +63,8 @@ const EXPECTED_SHOTS = [
   'exam-review',
   'exam-marking',
   'exam-marked',
-  'exam-review-dispute'
+  'exam-review-dispute',
+  'exam-not-answered'
 ]
 const THEMES = ['light', 'dark']
 
@@ -327,14 +328,42 @@ async function answerFree(page, text) {
 }
 const next = (page) => page.getByRole('button', { name: /^Next/ }).click()
 
+/** Chooses "Na", the right option of the exam deck's one multiple-choice card (its options are shuffled). */
+const chooseNa = (page) => page.getByRole('radio', { name: /Na$/ }).click()
+
 /** Answers the exam question shown and saves it; true when it was free text (the marker will see it at submit). */
 async function answerExamQuestion(page) {
   const free = (await page.locator('.mcq-choices').count()) === 0
   if (free) await page.locator('.panel textarea').fill('The nucleus.')
-  else await page.locator('.mcq-choice').first().click()
+  else await chooseNa(page)
   await page.getByRole('button', { name: /^Save/ }).click()
   return free
 }
+
+/** On the exam setup screen: choose only the seeded "Exam practice" deck (1 multiple-choice, 2 free-text cards). */
+async function chooseExamDeck(page) {
+  const chips = page.locator('.picker-button .chip')
+  if ((await chips.count()) === 1 && (await chips.first().textContent()).includes('Exam practice')) return
+  for (let n = await chips.count(); n > 0; n--) await page.locator('.picker-button .chip-x').first().click()
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name: 'Exam practice' }).click()
+  await page.keyboard.press('Escape')
+  const chosen = await page.locator('.picker-button .chip').allTextContents()
+  check(chosen.length === 1 && chosen[0].includes('Exam practice'), `exam setup uses the "Exam practice" deck (${chosen.join(', ') || 'none'})`)
+}
+
+/**
+ * Waits until the marking screen is still: every mark's animation (animationend) and the progress fill's
+ * transition (transitionend) have finished. Read through getAnimations(), so one that ended before the wait
+ * started doesn't hang it; gives up after 3 s. True when nothing was left running.
+ */
+const marksSettled = (page) =>
+  page.evaluate(async () => {
+    const running = () => [...document.querySelectorAll('.exam-mark, .session-progress-fill')].flatMap((el) => el.getAnimations())
+    const pending = running().filter((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)
+    await Promise.race([Promise.all(pending.map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 3000))])
+    return running().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity)
+  })
 
 const markerCalls = (app) => app.evaluate(() => globalThis.__vivaRecallE2e?.markerCalls() ?? null)
 
@@ -344,12 +373,14 @@ const markerCalls = (app) => app.evaluate(() => globalThis.__vivaRecallE2e?.mark
  * keyboard, flag it, answer it and question 2; shoot the review step; check the marker saw nothing yet;
  * hold the stub marker and submit (confirming the flag): shoot the marking screen with the free-text answers
  * still "marking…", release, shoot it finished, check reduced motion stops its animations, open the results
- * and check every free-text answer was marked once. Questions are random, so returns how many free-text
- * answers the marker saw.
+ * and check every free-text answer was marked once. The exam uses the seeded "Exam practice" deck, so it
+ * always has 1 multiple-choice and 2 free-text questions (in random order); returns how many free-text answers
+ * the marker saw (2).
  */
 async function examChecks(app, page, theme) {
   const before = await markerCalls(app)
   await nav(page, 'Exam')
+  await chooseExamDeck(page)
   await page.locator('label', { hasText: 'Questions' }).locator('input').fill('3')
   await page.getByRole('button', { name: /^Start exam/ }).click()
   const bar = page.getByRole('progressbar', { name: 'Exam progress' })
@@ -401,22 +432,29 @@ async function examChecks(app, page, theme) {
   const pending = await page.locator('.exam-mark.pending').count()
   const settled = await page.locator('.exam-mark.settled').count()
   const held = await seeResults.isDisabled()
+  const progress = await page.locator('.session-progress-text').textContent()
   check(
-    pending === free && settled === 3 - free && (free === 0 || held),
-    `${theme}: marking screen shows the ${free} free-text answers marking and the rest marked (${pending} marking, ${settled} marked, See results ${held ? 'disabled' : 'enabled'})`
+    free === 2 && pending === 2 && settled === 1 && held && progress === '1 of 3 answers marked',
+    `${theme}: marking screen shows the 2 free-text answers marking and the multiple-choice one marked (${free} free text; ${pending} marking, ${settled} marked, "${progress}", See results ${held ? 'disabled' : 'enabled'})`
   )
   await shot(page, theme, 'exam-marking')
   await app.evaluate(() => globalThis.__vivaRecallE2e.releaseMarker())
   await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
   const marked = await page.locator('.exam-mark.settled').count()
   const tally = await page.locator('.exam-tally').textContent()
+  const tallied = await page.locator('.exam-tally-item').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+  // "The nucleus." is right for the atom card and wrong for the photosynthesis one; "Na" is right.
+  check(tallied.join(', ') === '2 correct, 1 wrong', `${theme}: the tally reads 2 correct, 1 wrong (${tallied.join(', ')})`)
   check(marked === 3 && (await page.locator('.exam-mark.pending').count()) === 0, `${theme}: every question shows its mark (${marked}; tally "${tally}")`)
   const motion = () =>
     page.evaluate(() => ({
       mark: getComputedStyle(document.querySelector('.exam-mark.settled')).animationName,
       fill: getComputedStyle(document.querySelector('.session-progress-fill')).transitionDuration
     }))
+  const finalText = await page.locator('.session-progress-text').textContent()
+  check(finalText === '3 of 3 answers marked', `${theme}: marking progress reads "3 of 3 answers marked" ("${finalText}")`)
   const moving = await motion()
+  check(await marksSettled(page), `${theme}: the progress fill's transition and the marks' animations ended before "exam-marked"`)
   await shot(page, theme, 'exam-marked')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const still = await motion()
@@ -428,14 +466,71 @@ async function examChecks(app, page, theme) {
   await seeResults.click()
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
   const after = await markerCalls(app)
-  check(after === before + free, `${theme}: submitting marked the ${free} free-text exam answers once (${before} → ${after})`)
+  check(after === before + 2, `${theme}: the marker was asked exactly twice, for the 2 free-text exam answers (${before} → ${after})`)
   await examReviewChecks(page, theme, free)
+  await notAnsweredChecks(app, page, theme)
   return free
 }
 
 /**
+ * A second 3-question exam on the same deck that answers only the multiple-choice question: on submit the two
+ * free-text questions show the muted "not answered" mark (not ✗), the progress reads out of the 1 answered
+ * question, the tally counts "2 not answered" on its own, and the marker is never asked. Shot "exam-not-answered".
+ */
+async function notAnsweredChecks(app, page, theme) {
+  const before = await markerCalls(app)
+  // From the first exam's results, Back returns to exam setup.
+  await page.getByRole('button', { name: /^Back/ }).click()
+  await page.getByRole('button', { name: /^Start exam/ }).waitFor()
+  await chooseExamDeck(page)
+  await page.locator('label', { hasText: 'Questions' }).locator('input').fill('3')
+  await page.getByRole('button', { name: /^Start exam/ }).click()
+  await page.getByRole('progressbar', { name: 'Exam progress' }).waitFor()
+  for (let k = 0; k < 3; k++) {
+    if (await page.locator('.mcq-choices').count()) {
+      await chooseNa(page)
+      await page.getByRole('button', { name: /^Save/ }).click()
+      // The next unanswered question is free text.
+      await page.locator('.panel textarea').waitFor()
+      break
+    }
+    const shown = await page.locator('.question').textContent()
+    await page.getByRole('button', { name: 'Skip for now' }).click()
+    await page.waitForFunction((q) => document.querySelector('.question')?.textContent !== q, shown)
+  }
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('heading', { name: 'Review' }).waitFor()
+  await page.getByRole('button', { name: 'Submit exam' }).click()
+  await page.locator('.confirm').getByRole('button', { name: 'Submit exam' }).click()
+  await page.getByRole('heading', { name: 'Marking' }).waitFor()
+  await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
+  const labels = await page.locator('.exam-mark').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+  const glyphs = await page.locator('.exam-mark.muted').allTextContents()
+  const progress = await page.locator('.session-progress-text').textContent()
+  const notAnswered = await page.getByRole('img', { name: '2 not answered' }).count()
+  check(
+    labels.filter((l) => l === 'not answered').length === 2 && labels.filter((l) => l === 'correct').length === 1,
+    `${theme}: the 2 unanswered questions show "not answered" and the answered one its mark (${labels.join(', ')})`
+  )
+  check(glyphs.length === 2 && glyphs.every((g) => g === '–'), `${theme}: not-answered marks are a muted – (${glyphs.join(' ')})`)
+  check(progress === '1 of 1 answers marked', `${theme}: marking progress counts only the answered question ("${progress}")`)
+  check(notAnswered === 1, `${theme}: the tally shows "2 not answered" on its own (${await page.locator('.exam-tally').textContent()})`)
+  check((await markerCalls(app)) === before, `${theme}: no marker call for an exam with no free-text answer`)
+  check(await marksSettled(page), `${theme}: marks settled before "exam-not-answered"`)
+  await shot(page, theme, 'exam-not-answered')
+  await page.getByRole('button', { name: /See results/ }).click()
+  await page.getByRole('heading', { name: 'Exam results' }).waitFor()
+  const badges = await page.locator('.exam-results .badge').allTextContents()
+  const muted = await page.locator('.exam-results .badge.muted', { hasText: 'not answered' }).count()
+  check(
+    muted === 2 && !badges.includes('wrong'),
+    `${theme}: results show the 2 unanswered questions as a muted "not answered", not wrong (${badges.join(', ')})`
+  )
+}
+
+/**
  * From the results, Review questions: every question again with its verdict and correct answer. Moves to the
- * first free-text question (questions are random) and shoots it with its Dispute action; Dispute opens the
+ * first free-text question (the question order is random) and shoots it with its Dispute action; Dispute opens the
  * appeal chat on the exam answer (the e2e appeal agent is stubbed to fail, so nothing is sent), and closing
  * it returns to the same question. With no free-text question, shoots the first one (no Dispute).
  */
@@ -534,7 +629,8 @@ async function run(theme) {
     await page.locator('.confirm').getByRole('button', { name: 'Cancel' }).click()
     await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
     await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
-    await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
+    // Two cards mention the nucleus: Cells' DNA card and the Exam practice atom card.
+    await page.getByRole('heading', { name: /^Cards · 2 of \d+$/ }).waitFor()
     await shot(page, theme, 'library-search')
     await page.getByPlaceholder('Search questions and answers…').fill('')
     await cardSearchChecks(page, theme)

@@ -476,6 +476,34 @@ describe('ExamService live marking', () => {
     expect(done.results!.some((r) => r.marking)).toBe(false)
   })
 
+  it('starts queued free-text answers first come, first served as slots free up', async () => {
+    const g = gated()
+    const asked: string[] = []
+    const marker = g.marker()
+    const noul = marker.noul.bind(marker)
+    marker.noul = (st, checks) => {
+      asked.push(st.question)
+      return noul(st, checks)
+    }
+    const { exams, deck, free } = setup({ marker: () => marker })
+    for (let i = 0; i < 5; i++) free(deck.id, `Q${i}`)
+    const exam = await exams.start([deck.id], 5)
+    for (const q of exam.questions) await exams.answer(exam.id, q.position, RIGHT, 1_000)
+    // Answers queue in position order.
+    const queued = [...exam.questions].sort((a, b) => a.position - b.position).map((q) => q.question)
+    exams.submit(exam.id)
+    await flush()
+    expect(asked).toEqual(queued.slice(0, 3))
+    g.next()
+    await flush()
+    expect(asked).toEqual(queued.slice(0, 4))
+    g.next()
+    await flush()
+    expect(asked).toEqual(queued)
+    g.releaseAll()
+    await exams.finish(exam.id)
+  })
+
   it('reports every mark to every listener, also for a submit that joined a run in progress', async () => {
     const g = gated()
     const { exams, deck, free } = setup({ marker: g.marker })

@@ -18,6 +18,15 @@ function AdjustedBadge({ r }: { r: ExamResult }) {
   )
 }
 
+/**
+ * A question's mark: "not answered" (muted, as on the marking screen) when it was left unanswered, though it
+ * still counts as wrong in the score; "not marked" when its marking failed; otherwise its verdict.
+ */
+function MarkBadge({ r }: { r: ExamResult }) {
+  if (r.learner_answer === null) return <span className="badge muted">not answered</span>
+  return r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>
+}
+
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
 
 /**
@@ -82,7 +91,7 @@ export function ExamResultsView({
                 <span className="row" style={{ gap: 6, flex: 'none' }}>
                   {r.flagged && <span className="badge warn">⚑ flagged</span>}
                   <AdjustedBadge r={r} />
-                  {r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>}
+                  <MarkBadge r={r} />
                 </span>
               </div>
               <dl>
@@ -183,7 +192,7 @@ export function ExamReviewView({
           <span className="row" style={{ gap: 6, flex: 'none' }}>
             {r.flagged && <span className="badge warn">⚑ flagged</span>}
             <AdjustedBadge r={r} />
-            {notMarked ? <span className="badge">not marked</span> : <VerdictBadge verdict={r.verdict!} />}
+            <MarkBadge r={r} />
           </span>
         </div>
         {r.choices ? (

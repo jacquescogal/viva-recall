@@ -7711,7 +7711,7 @@
       "branch": "foreman/T-056",
       "head": "b3fcf561a671461fec64ca87d4497a1c5a68471c",
       "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
-      "merge_commit": "pending",
+      "merge_commit": "133f831ec30c39dbe910825ab56e6c1ec501dba9",
       "approved": true,
       "approved_head": "49c0f75c017dd6af6180757fc0796e6113d093e8",
       "verify_iterations": 1,
@@ -7917,21 +7917,28 @@
         "Given the exam-mode spec, then 'Parallel marking' states that queued answers start in first-come, first-served order",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-016",
       "change": "t058-marking-not-answered",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-058",
       "branch": "foreman/T-058",
-      "head": "7323463401fade54b9d1e7d763661223c4cf6162",
+      "head": "18a72058b555d0e27a290aafbbef03f746e5b6e8",
       "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "18a72058b555d0e27a290aafbbef03f746e5b6e8",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-058-r1.md",
+          "verdict": "APPROVED",
+          "head": "18a72058b555d0e27a290aafbbef03f746e5b6e8",
+          "at": "2026-11-26T17:59Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7963,6 +7970,46 @@
           "at": "2026-11-26T17:48Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:54Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:55Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:57Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T17:57Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T17:57Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T17:59Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T17:59Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -7999,18 +8046,18 @@
         "Given the user switches section from the sidebar with Enter, then focus moves to the new screen's heading (or its documented default control) and the active sidebar item has aria-current=page",
         "Given any sidebar or tab button receives keyboard focus in light or dark theme, then a visible focus ring is shown; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-016",
       "change": "t059-keyboard-foundation",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-059",
       "branch": "foreman/T-059",
-      "head": null,
+      "head": "40bed9380744fe4bfef801a2ee069ea592dc6130",
       "base_synced_at": "e6b8cc09f97d9c86a0834f71c8ce871fa3b274b1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -8030,6 +8077,16 @@
           "at": "2026-11-26T17:47Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T17:59Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:59Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

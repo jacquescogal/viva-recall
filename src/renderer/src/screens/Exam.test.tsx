@@ -520,6 +520,23 @@ describe('Reviewing a finished exam and disputing answers', () => {
     expect(await screen.findByText('Exam results')).toBeTruthy()
   })
 
+  it('shows an unanswered question as a muted "not answered" (not wrong) in the results and the review; it still scores wrong', async () => {
+    const detail = mixed({}, { learner_answer: null, answer: null, answered: false, verdict: 'wrong', reason: 'not answered', disputable: false })
+    detail.answered = 1
+    const { user } = await openPast(detail)
+    const first = within(document.querySelectorAll('.exam-results > li')[0] as HTMLElement)
+    const badge = first.getAllByText('not answered').find((el) => el.classList.contains('badge'))!
+    expect(badge.classList.contains('muted')).toBe(true)
+    expect(first.queryByText('wrong')).toBeNull()
+    expect(screen.getByText(/1 \/ 2/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    const one = within(panel())
+    expect(one.getAllByText('not answered').some((el) => el.classList.contains('badge') && el.classList.contains('muted'))).toBe(true)
+    expect(one.queryByText('wrong')).toBeNull()
+    expect(screen.getByText('Score 1 / 2')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
+  })
+
   it('offers Dispute on a marked free-text answer only, never on multiple choice', async () => {
     const { user } = await openPast(mixed())
     await user.click(screen.getByRole('button', { name: 'Review questions' }))

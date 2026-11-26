@@ -7,19 +7,24 @@ import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from './keyboard'
 import { SessionProgress } from './SessionProgress'
 import { ErrorNotice, useAction } from './ui'
 
-export type MarkState = 'marking' | 'correct' | 'wrong' | 'unsure' | 'failed'
+export type MarkState = 'marking' | 'correct' | 'wrong' | 'unsure' | 'not_answered' | 'failed'
 
-/** Where a question of a submitted exam is in marking: being marked, its verdict, or failed (unmarked, not marking). */
+/**
+ * Where a question of a submitted exam is in marking: not answered (stored as wrong, but never marked), being
+ * marked, its verdict, or failed (unmarked, not marking).
+ */
 export function markState(r: ExamResult): MarkState {
+  if (r.learner_answer === null) return 'not_answered'
   if (r.verdict) return r.verdict
   return r.marking ? 'marking' : 'failed'
 }
 
-const MARKS: Record<Exclude<MarkState, 'marking'>, { glyph: string; cls: string }> = {
-  correct: { glyph: '✓', cls: 'ok' },
-  wrong: { glyph: '✗', cls: 'bad' },
-  unsure: { glyph: '?', cls: 'warn' },
-  failed: { glyph: '!', cls: 'bad' }
+const MARKS: Record<Exclude<MarkState, 'marking'>, { glyph: string; cls: string; label: string }> = {
+  correct: { glyph: '✓', cls: 'ok', label: 'correct' },
+  wrong: { glyph: '✗', cls: 'bad', label: 'wrong' },
+  unsure: { glyph: '?', cls: 'warn', label: 'unsure' },
+  not_answered: { glyph: '–', cls: 'muted', label: 'not answered' },
+  failed: { glyph: '!', cls: 'bad', label: 'not marked' }
 }
 
 /**
@@ -77,7 +82,9 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
   const count = (s: MarkState) => states.filter((x) => x === s).length
   const marking = count('marking')
   const failed = count('failed')
-  const marked = results.length - marking - failed
+  // Only answered questions need marking: unanswered ones are out of the progress (they still score as wrong).
+  const answered = results.length - count('not_answered')
+  const marked = answered - marking - failed
   const done = marking === 0
   const firstError = results.find((r, k) => states[k] === 'failed' && r.mark_error)?.mark_error
 
@@ -93,16 +100,16 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
   })
 
   const busy = retryOne.busy || retryAll.busy
-  const tally = (['correct', 'wrong', 'unsure', 'failed'] as const).filter((s) => s === 'correct' || s === 'wrong' || count(s) > 0)
+  const tally = (['correct', 'wrong', 'unsure', 'not_answered', 'failed'] as const).filter((s) => s === 'correct' || s === 'wrong' || count(s) > 0)
 
   return (
     <div>
       <h1>Marking</h1>
-      <SessionProgress done={marked} current={marked} total={exam.size} label="Marking progress" text={`${marked} of ${exam.size} marked`} />
+      <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={answered ? `${marked} of ${answered} answers marked` : 'No answers to mark'} />
       <div className="panel" aria-busy={!done}>
         <p className="exam-tally" aria-live="polite">
           {tally.map((s) => (
-            <span key={s} className={`exam-tally-item ${MARKS[s].cls}`} role="img" aria-label={`${count(s)} ${s}`}>
+            <span key={s} className={`exam-tally-item ${MARKS[s].cls}`} role="img" aria-label={`${count(s)} ${s === 'failed' ? 'failed' : MARKS[s].label}`}>
               {MARKS[s].glyph} {count(s)}
             </span>
           ))}
@@ -120,7 +127,7 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
                   <span
                     className={`exam-mark settled ${MARKS[st].cls}`}
                     role="img"
-                    aria-label={st === 'failed' ? 'not marked' : st}
+                    aria-label={MARKS[st].label}
                     title={st === 'failed' ? (r.mark_error ?? undefined) : undefined}
                   >
                     {MARKS[st].glyph}
