@@ -5,19 +5,7 @@
     "T": 55,
     "S": 15
   },
-  "sprint": {
-    "id": "S-015",
-    "status": "running",
-    "goal": "Live exam marking, exam review with disputes, 'Fixing\u2026' tag for cards being repaired",
-    "tasks": [
-      "T-053",
-      "T-054",
-      "T-055"
-    ],
-    "created": "2026-11-26T16:31Z",
-    "approved": "2026-11-26T16:31Z",
-    "started": "2026-11-26T16:31Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -369,6 +357,30 @@
           "T-050",
           "T-051",
           "T-052"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-015",
+      "status": "done",
+      "goal": "Live exam marking, exam review with disputes, 'Fixing\u2026' tag for cards being repaired",
+      "tasks": [
+        "T-053",
+        "T-054",
+        "T-055"
+      ],
+      "created": "2026-11-26T16:31Z",
+      "approved": "2026-11-26T16:31Z",
+      "started": "2026-11-26T16:31Z",
+      "closed": "2026-11-26T17:16Z",
+      "summary": {
+        "done": [
+          "T-053",
+          "T-054",
+          "T-055"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -7423,7 +7435,7 @@
       "branch": "foreman/T-054",
       "head": "f4c1bac43a99524c2cf0ecdec671b3aa22ccaad6",
       "base_synced_at": "39a47438b2f5f870049e5e6ecb163eb88f034a6e",
-      "merge_commit": "pending",
+      "merge_commit": "102892b7aecc5a7f648ac40bca05d1e5898f7d3b",
       "approved": true,
       "approved_head": "f4c1bac43a99524c2cf0ecdec671b3aa22ccaad6",
       "verify_iterations": 1,
