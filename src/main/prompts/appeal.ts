@@ -1,6 +1,6 @@
 import type { AppealRow, BankEntry, Card, CheckSetRow, DisputedAnswer, RegressionResult } from '@shared/types'
 
-export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-23.1'
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-26.1'
 
 export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
 
@@ -44,20 +44,22 @@ export function appealContext(input: {
   card: Card
   checkSet: CheckSetRow
   mark: Pick<DisputedAnswer, 'learner_answer' | 'verdict' | 'subtype' | 'reason' | 'results'> & { source?: DisputedAnswer['source'] }
+  /** For an exam dispute, the question as it was asked in the exam (the card's may have been edited since). */
+  examQuestion?: string | null
   bank: BankEntry[]
   pastAppeals: AppealRow[]
 }): string {
-  const { card, checkSet, mark, bank, pastAppeals } = input
+  const { card, checkSet, mark, examQuestion, bank, pastAppeals } = input
   const results = Object.entries(mark.results)
     .map(([id, r]) => `- ${id}: p=${r.p.toFixed(2)} (${r.band})`)
     .join('\n')
   return `${APPEAL_SYSTEM_BASE}
 
 ## This card
-<question>${card.question}</question>
+${questionSection(card.question, examQuestion)}
 <answer_key>${card.answer}</answer_key>
 
-## Active check set (version ${checkSet.version})
+## Check set used for marking (version ${checkSet.version})
 \`\`\`json
 ${JSON.stringify(checkSet.json, null, 2)}
 \`\`\`
@@ -73,6 +75,12 @@ ${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${b.answer}`).join('\
 
 ## Past appeals on this card
 ${pastAppeals.filter((a) => a.closed_at).map((a) => `- ${a.fix_type}: ${a.proposal?.explanation ?? ''}`).join('\n') || '(none)'}`
+}
+
+function questionSection(current: string, asked: string | null | undefined): string {
+  if (asked == null) return `<question>${current}</question>`
+  const edited = asked !== current ? `\nThe card's question has since been edited to:\n<current_question>${current}</current_question>` : ''
+  return `Question as asked in the exam:\n<question>${asked}</question>${edited}`
 }
 
 export function gateFeedback(r: RegressionResult): string {

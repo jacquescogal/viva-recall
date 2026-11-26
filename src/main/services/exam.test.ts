@@ -5,6 +5,7 @@ import { Scheduler } from '../domain/scheduler'
 import { MarkerError, type Marker } from '../marker/marker'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
+import { undisputable } from './appeals'
 import { ExamService, MARK_CONCURRENCY } from './exam'
 
 const rules = { kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }
@@ -730,6 +731,45 @@ describe('ExamService review data and carry-overs', () => {
 })
 
 describe('ExamService history', () => {
+  it('decides which answers can be disputed with one card and one check-set lookup per call', async () => {
+    const { repo, exams, deck, free, mcq } = setup()
+    for (let i = 0; i < 4; i++) free(deck.id, `Q${i}`)
+    mcq()
+    for (let e = 0; e < 3; e++) {
+      const exam = await exams.start([deck.id], 5)
+      // Leave one question unanswered in each exam, answer the rest.
+      for (const q of exam.questions.slice(1)) await exams.answer(exam.id, q.position, q.kind === 'mcq' ? 'Mars' : RIGHT, 1_000)
+      await exams.finish(exam.id)
+    }
+    // One card deleted and one check set gone, so both lookups matter.
+    const [gone, noChecks] = repo.examAnswers(repo.listExamSessions()[0].id).filter((r) => r.kind === 'free').map((r) => r.card_id)
+    repo.deleteCard(gone)
+    repo.db.prepare('UPDATE exam_answers SET check_set_id = ? WHERE card_id = ?').run('missing', noChecks)
+    // What the per-answer lookups would say.
+    const expected = repo
+      .listExamSessions()
+      .map((s) => repo.examAnswers(s.id).map((r) => undisputable(r, (id) => !!repo.getCard(id), (id) => !!repo.getCheckSet(id)) === null))
+    expect(expected.flat().filter(Boolean).length).toBeGreaterThan(0)
+    expect(expected.flat().some((d) => !d)).toBe(true)
+
+    const getCard = vi.spyOn(repo, 'getCard')
+    const getCheckSet = vi.spyOn(repo, 'getCheckSet')
+    const cards = vi.spyOn(repo, 'existingCardIds')
+    const checkSets = vi.spyOn(repo, 'existingCheckSetIds')
+    const list = exams.list()
+    expect(list).toHaveLength(3)
+    expect(list.map((e) => e.results!.map((r) => r.disputable))).toEqual(expected)
+    expect(cards).toHaveBeenCalledTimes(1)
+    expect(checkSets).toHaveBeenCalledTimes(1)
+    expect(getCard).not.toHaveBeenCalled()
+    expect(getCheckSet).not.toHaveBeenCalled()
+
+    exams.get(list[0].id)
+    expect(cards).toHaveBeenCalledTimes(2)
+    expect(checkSets).toHaveBeenCalledTimes(2)
+    expect(getCard).not.toHaveBeenCalled()
+  })
+
   it('lists finished exams newest first with date, decks, score and per-question verdicts and reasons', async () => {
     const { repo, exams, deck, free, mcq, setNow } = setup()
     const sub = repo.createDeck('Macro', deck.id)

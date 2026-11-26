@@ -175,8 +175,8 @@ export const CHANNELS = {
   'appeals:open': z.tuple([id]),
   // Exam id, 0-based position: an appeal on that marked free-text answer of a finished exam (an open one is reused).
   'appeals:openExam': z.tuple([id, z.number().int().min(0)]),
-  // The disputed answer (a study mark or an exam answer), the card and the check set it was marked against.
   'appeals:get': z.tuple([id]),
+  // The disputed answer (a study mark or an exam answer), the card and the check set it was marked against.
   'appeals:context': z.tuple([id]),
   'appeals:send': z.tuple([id, z.string().min(1)]),
   'appeals:confirm': z.tuple([id, z.boolean()]),

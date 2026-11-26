@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type AppealRow, type DisputedAnswer, type RegressionResult } from '@shared/types'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type RegressionResult } from '@shared/types'
 import type { ExamAnswerRow, Repo } from '../db/repo'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
@@ -9,6 +9,8 @@ import type { CardService } from './cards'
 import type { MarkingService } from './marking'
 
 export const MAX_AUTO_REVISIONS = 3
+/** The bank id saveChecks gives the disputed answer, its first (and only) extra bank entry. */
+const DISPUTED_BANK_ID = 'new0'
 
 const ProposalSchema = z.object({
   fix_type: z.enum(FIX_TYPES),
@@ -30,6 +32,8 @@ export interface AppealTurn {
 export interface Disputed extends DisputedAnswer {
   card_id: string
   check_set_id: string
+  /** The question as it was asked in the exam; null for a study mark. */
+  exam_question: string | null
 }
 
 export function parseProposal(text: string): { proposal: AppealProposal | null; errors: string[] } {
@@ -107,6 +111,7 @@ export class AppealService {
         source: 'exam',
         card_id: q.card_id,
         check_set_id: q.check_set_id!,
+        exam_question: q.question,
         learner_answer: q.answer,
         verdict: q.verdict,
         subtype: null,
@@ -116,7 +121,7 @@ export class AppealService {
     }
     const mark = this.repo.getMark(a.mark_id!)
     if (!mark) throw new Error('mark not found')
-    return { ...mark, source: 'study', check_set_id: mark.check_set_id! }
+    return { ...mark, source: 'study', check_set_id: mark.check_set_id!, exam_question: null }
   }
 
   /** Learner message → agent reply. Proposals that edit checks are gated; failures go back to the agent (max 3). */
@@ -128,6 +133,7 @@ export class AppealService {
       card,
       checkSet,
       mark: disputed,
+      examQuestion: disputed.exam_question,
       bank: this.repo.listBank(card.id),
       pastAppeals: this.repo.listAppealsForCard(card.id)
     })
@@ -175,6 +181,8 @@ export class AppealService {
     if (!p) throw new Error('there is no proposal to confirm')
     const { disputed, card } = this.context(a)
     let newCheckSetId: string | null = null
+    /** The disputed answer marked by the new check set, from the save's regression run. */
+    let newResults: Record<string, CheckResult> | null = null
 
     if (p.fix_type === 'ambiguous_question' && p.new_question) {
       this.repo.updateCardText(card.id, p.new_question, card.answer)
@@ -192,6 +200,7 @@ export class AppealService {
       }
       if (res.status === 'invalid') throw new Error(`proposal check set is invalid: ${res.errors.join('; ')}`)
       newCheckSetId = res.checkSet.id
+      newResults = res.regression.entries.find((e) => e.entry.id === DISPUTED_BANK_ID)?.results ?? null
     }
     if (p.fix_type === 'ambiguous_question') this.repo.flagMarksSuspect(card.id, new Date().toISOString())
     if (p.fix_type === 'answer_key_wrong' && p.new_answer) {
@@ -200,7 +209,7 @@ export class AppealService {
 
     if (a.exam_id !== null && a.exam_position !== null) {
       // Only this exam answer and the exam's score change: exams never touch FSRS or the review log.
-      this.repo.overrideExamVerdict(a.exam_id, a.exam_position, p.final_verdict, p.explanation, newCheckSetId)
+      this.repo.overrideExamVerdict(a.exam_id, a.exam_position, p.final_verdict, p.explanation, newCheckSetId, newResults)
     } else {
       this.applyVerdict(a.mark_id!, card.id, disputed.verdict, p.final_verdict)
     }

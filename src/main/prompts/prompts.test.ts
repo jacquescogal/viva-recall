@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Card } from '@shared/types'
-import { APPEAL_SYSTEM_BASE } from './appeal'
+import type { Card, CheckSetRow } from '@shared/types'
+import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
 import { escapeTagged, questionReworkContext, repairContext } from './repair'
 
@@ -16,6 +16,41 @@ describe('agent formatting instructions', () => {
     const prompt = repairContext({ card, checkSet: undefined, ownBank: [] })
     expect(prompt).toContain('Plain sentences: no headings or tables.')
     expect(prompt).toContain("Use **bold** only to quote the card's text or name a check.")
+  })
+})
+
+describe('appeal agent context', () => {
+  const card = { id: 'c', question: 'Why do rate hikes slow inflation?', answer: 'Borrowing costs more.' } as unknown as Card
+  const checkSet = { version: 2, json: { key_points: [] } } as unknown as CheckSetRow
+  const mark = { learner_answer: 'loans cost more', verdict: 'wrong' as const, subtype: null, reason: 'r', results: {} }
+  const build = (o: { examQuestion?: string | null; source?: 'study' | 'exam' }) =>
+    appealContext({ card, checkSet, mark: { ...mark, source: o.source }, examQuestion: o.examQuestion, bank: [], pastAppeals: [] })
+
+  it('has a bumped version', () => {
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-26.1')
+  })
+
+  it('labels the check set as the one used for marking, for study and exam disputes', () => {
+    for (const p of [build({ source: 'study' }), build({ source: 'exam', examQuestion: card.question })]) {
+      expect(p).toContain('## Check set used for marking (version 2)')
+      expect(p).not.toContain('Active check set')
+    }
+  })
+
+  it('a study dispute shows the card question only', () => {
+    const p = build({ source: 'study' })
+    expect(p).toContain(`<question>${card.question}</question>`)
+    expect(p).not.toContain('Question as asked in the exam')
+  })
+
+  it('an exam dispute shows the exam question, plus the current one when it was edited', () => {
+    const same = build({ source: 'exam', examQuestion: card.question })
+    expect(same).toContain(`Question as asked in the exam:\n<question>${card.question}</question>`)
+    expect(same).not.toContain('<current_question>')
+
+    const edited = build({ source: 'exam', examQuestion: 'How do rate hikes cut inflation?' })
+    expect(edited).toContain('Question as asked in the exam:\n<question>How do rate hikes cut inflation?</question>')
+    expect(edited).toContain(`The card's question has since been edited to:\n<current_question>${card.question}</current_question>`)
   })
 })
 

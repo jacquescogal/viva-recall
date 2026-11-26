@@ -63,4 +63,38 @@ describe('exam_appeals migration', () => {
     // A study mark is never touched by it.
     expect(repo.getMark('m')!.verdict).toBe('wrong')
   })
+
+  it('moves the answer to a new check set with its results even when the verdict is kept', () => {
+    const db = v12()
+    migrate(db)
+    db.exec(`
+      UPDATE exam_answers SET results_json = '{"kp1":{"p":0.1,"band":"no"}}';
+      INSERT INTO check_sets (id, card_id, version, author, json, created_at) VALUES ('cs2', 'c', 2, 'appeal_agent', '{}', '${t}');
+      INSERT INTO check_sets (id, card_id, version, author, json, created_at) VALUES ('cs3', 'c', 3, 'appeal_agent', '{}', '${t}');
+    `)
+    const repo = new Repo(db)
+    const results = { kp1: { p: 0.2, band: 'no' as const }, kp3: { p: 0.1, band: 'no' as const } }
+    expect(repo.overrideExamVerdict('e', 0, 'wrong', 'kept', 'cs2', results)).toBe(true)
+    expect(repo.examAnswers('e')[0]).toMatchObject({ check_set_id: 'cs2', results, verdict: 'wrong', reason: 'r', adjusted_from: null })
+    expect(repo.getExamSession('e')!.score).toBe(0)
+    // Same set again with the same verdict: nothing to change.
+    expect(repo.overrideExamVerdict('e', 0, 'wrong', 'kept', 'cs2', results)).toBe(false)
+    // Without the new set's results, the old set's results are dropped rather than kept.
+    expect(repo.overrideExamVerdict('e', 0, 'wrong', 'kept', 'cs3', null)).toBe(true)
+    expect(repo.examAnswers('e')[0]).toMatchObject({ check_set_id: 'cs3', results: null, verdict: 'wrong', adjusted_from: null })
+    // A verdict change with no new set keeps the set and its results.
+    db.exec(`UPDATE exam_answers SET results_json = '{"kp1":{"p":0.9,"band":"yes"}}'`)
+    expect(repo.overrideExamVerdict('e', 0, 'correct', 'misjudged', null)).toBe(true)
+    expect(repo.examAnswers('e')[0]).toMatchObject({ check_set_id: 'cs3', results: { kp1: { p: 0.9, band: 'yes' } }, verdict: 'correct', adjusted_from: 'wrong' })
+    expect(repo.getExamSession('e')!.score).toBe(1)
+  })
+
+  it('looks up which card and check-set ids still exist in bulk', () => {
+    const db = v12()
+    migrate(db)
+    const repo = new Repo(db)
+    expect(repo.existingCardIds(['c', 'gone', 'c'])).toEqual(new Set(['c']))
+    expect(repo.existingCheckSetIds(['cs', 'gone'])).toEqual(new Set(['cs']))
+    expect(repo.existingCardIds([])).toEqual(new Set())
+  })
 })

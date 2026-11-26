@@ -262,13 +262,25 @@ export class ExamService {
   /** One exam. A running exam past its deadline is finished first. */
   get(examId: string): ExamDetail {
     this.finishIfExpired(this.session(examId))
-    return this.detail(this.session(examId))
+    const s = this.session(examId)
+    const rows = this.repo.examAnswers(s.id)
+    return this.detail(s, rows, this.refs(rows))
   }
 
   /** Every exam, newest first. Expired running exams are finished first. */
   list(): ExamDetail[] {
     for (const s of this.repo.listExamSessions()) this.finishIfExpired(s)
-    return this.repo.listExamSessions().map((s) => this.detail(s))
+    const sessions = this.repo.listExamSessions()
+    const rows = new Map(sessions.map((s) => [s.id, this.repo.examAnswers(s.id)]))
+    const refs = this.refs([...rows.values()].flat())
+    return sessions.map((s) => this.detail(s, rows.get(s.id)!, refs))
+  }
+
+  /** Which of the answers' cards and check sets still exist: one lookup of each for the whole call. */
+  private refs(rows: ExamAnswerRow[]): ExamRefs {
+    const cards = this.repo.existingCardIds(rows.map((r) => r.card_id))
+    const checkSets = this.repo.existingCheckSetIds(rows.flatMap((r) => (r.check_set_id ? [r.check_set_id] : [])))
+    return { card: (id) => cards.has(id), checkSet: (id) => checkSets.has(id) }
   }
 
   private session(examId: string): ExamSessionRow {
@@ -287,8 +299,7 @@ export class ExamService {
     if (!s.finished_at && this.expired(s, this.now(), GRACE_MS)) this.repo.finishExam(s.id, deadlineOf(s)!, NOT_ANSWERED)
   }
 
-  private detail(s: ExamSessionRow): ExamDetail {
-    const rows = this.repo.examAnswers(s.id)
+  private detail(s: ExamSessionRow, rows: ExamAnswerRow[], refs: ExamRefs): ExamDetail {
     const questions = rows.map(toQuestion)
     return {
       id: s.id,
@@ -306,7 +317,7 @@ export class ExamService {
       results: s.finished_at
         ? rows.map((r) => {
             const marking = this.inflight.get(s.id)?.has(r.position) ?? false
-            const disputable = !marking && undisputable(r, (id) => !!this.repo.getCard(id), (id) => !!this.repo.getCheckSet(id)) === null
+            const disputable = !marking && undisputable(r, refs.card, refs.checkSet) === null
             return toResult(r, marking, disputable)
           })
         : null
@@ -326,6 +337,9 @@ function finishedAtDeadline(s: ExamSessionRow): boolean {
 
 /** A free-text mark carries its check results; a multiple-choice one doesn't. */
 type ExamMark = { verdict: Verdict; reason: string; results?: Record<string, CheckResult> }
+
+/** Whether an exam answer's card and check set still exist (see ExamService.refs). */
+type ExamRefs = { card: (id: string) => boolean; checkSet: (id: string) => boolean }
 
 /** A saved answer still waiting for its mark. */
 const isUnmarked = (r: ExamAnswerRow): boolean => r.answered_at !== null && r.verdict === null

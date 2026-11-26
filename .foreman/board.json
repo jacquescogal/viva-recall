@@ -7703,18 +7703,18 @@
         "Given a card being fixed, when it is duplicated, then the copy is queued for generation with no status reason and no fixing marker, and the source is unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-016",
-      "change": null,
+      "change": "t056-fix-tag-hardening",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-056",
+      "branch": "foreman/T-056",
+      "head": "49c0f75c017dd6af6180757fc0796e6113d093e8",
+      "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -7729,6 +7729,36 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-016"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T17:43Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:43Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:46Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T17:46Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T17:46Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -7767,21 +7797,28 @@
         "Given 3 finished exams of 5 answers, when exams are listed, then disputable is computed with one card lookup and one check-set lookup per call, not per answer, and its values are unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-016",
-      "change": null,
+      "change": "t057-exam-dispute-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-057",
+      "branch": "foreman/T-057",
+      "head": "e23fc680131e7f64f6958407f06ce7c9122c04f5",
+      "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "e23fc680131e7f64f6958407f06ce7c9122c04f5",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-057-r1.md",
+          "verdict": "APPROVED",
+          "head": "e23fc680131e7f64f6958407f06ce7c9122c04f5",
+          "at": "2026-11-26T17:47Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7793,6 +7830,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-016"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T17:42Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:42Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T17:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T17:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T17:45Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T17:47Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T17:47Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -7823,18 +7900,18 @@
         "Given the exam-mode spec, then 'Parallel marking' states that queued answers start in first-come, first-served order",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-016",
-      "change": null,
+      "change": "t058-marking-not-answered",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-058",
+      "branch": "foreman/T-058",
+      "head": "7323463401fade54b9d1e7d763661223c4cf6162",
+      "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -7849,6 +7926,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-016"
+        },
+        {
+          "at": "2026-11-26T17:33Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T17:45Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T17:45Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -7887,12 +7979,12 @@
       ],
       "state": "ready",
       "sprint": "S-016",
-      "change": null,
+      "change": "t059-keyboard-foundation",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-059",
+      "branch": "foreman/T-059",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "b169ebf1cc5f093273f0ebf7e3968a30309964a5",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,

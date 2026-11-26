@@ -865,6 +865,7 @@ function Appeals({ cardId, nav }: { cardId: string; nav: Nav }) {
         <thead>
           <tr>
             <th>Opened</th>
+            <th>Source</th>
             <th>Outcome</th>
             <th>Explanation</th>
             <th>Checks</th>
@@ -875,6 +876,9 @@ function Appeals({ cardId, nav }: { cardId: string; nav: Nav }) {
           {appeals.data.map((a) => (
             <tr key={a.id}>
               <td className="small">{fmtDate(a.created_at)}</td>
+              <td>
+                <span className="badge">{a.exam_id ? 'Exam' : 'Study'}</span>
+              </td>
               <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">open</span>}</td>
               <td className="small">{a.proposal?.explanation}</td>
               <td className="small">{a.new_check_set_id ? 'new version' : '—'}</td>

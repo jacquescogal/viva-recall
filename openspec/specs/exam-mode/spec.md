@@ -579,7 +579,7 @@ Multiple-choice answers, unanswered questions, answers not marked yet and questi
 - **THEN** it fails and no appeal is created
 
 ### Requirement: Adjusted exam marks
-When an appeal on an exam answer closes with a verdict different from the answer's, that answer's verdict SHALL change to the appeal's, its reason SHALL become the appeal's explanation, the exam's score SHALL be recounted, and the answer and exam SHALL show as adjusted. An appeal that keeps the verdict SHALL leave the exam unchanged. Other answers, in this or any other exam, SHALL keep the marks they were given against their check set.
+When an appeal on an exam answer closes with a verdict different from the answer's, that answer's verdict SHALL change to the appeal's, its reason SHALL become the appeal's explanation, the exam's score SHALL be recounted, and the answer and exam SHALL show as adjusted. An appeal that keeps the verdict SHALL leave the verdict, reason and score as they were. Other answers, in this or any other exam, SHALL keep the marks they were given against their check set.
 
 #### Scenario: Verdict changed by an appeal
 - **GIVEN** a finished exam scored 1 of 2, whose free-text answer at question 2 was marked wrong
@@ -607,3 +607,19 @@ When an appeal changed any verdict of an exam, its score SHALL read as adjusted 
 - **GIVEN** a finished exam of 10 whose score an appeal changed to 8
 - **WHEN** the past exams list shows it
 - **THEN** it reads "8 / 10 · adjusted"
+
+### Requirement: Disputed exam answer follows a new check set
+When an exam appeal saves a new check-set version, the disputed answer SHALL move to that version whether or not its verdict changed. Its stored check results SHALL become its results against the new version from the confirm-time regression run, or none when that run has none, and SHALL NOT stay the old version's.
+
+#### Scenario: New check set with the verdict kept
+- **GIVEN** a finished exam answer marked wrong against check-set version 1
+- **WHEN** an appeal on it closes as `paraphrase_rejected` with final verdict wrong and saves version 2
+- **THEN** the answer's check set is version 2 and its check results are not version 1's results, while its verdict, reason, the exam's score and `adjusted_from` are unchanged and the exam is not adjusted
+
+### Requirement: Disputability is looked up once per exam list
+When exams are listed or one exam is opened, whether each finished answer can be disputed SHALL be decided with one lookup of the cards and one lookup of the check sets for the whole call, not one lookup per answer. The outcome SHALL be the same as checking each answer on its own.
+
+#### Scenario: Listing several finished exams
+- **GIVEN** 3 finished exams of 5 answers each
+- **WHEN** exams are listed
+- **THEN** the cards are looked up once and the check sets once for the whole list, and each answer's disputable value is what it was before

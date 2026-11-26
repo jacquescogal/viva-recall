@@ -1073,6 +1073,21 @@ export class Repo {
         choices: choices_json ? JSON.parse(choices_json) : null
       }))
   }
+  /** Which of these card ids still exist, in one query (for deciding which exam answers can be disputed). */
+  existingCardIds(ids: string[]): Set<string> {
+    return this.existingIds('cards', ids)
+  }
+  /** Which of these check-set ids still exist, in one query. */
+  existingCheckSetIds(ids: string[]): Set<string> {
+    return this.existingIds('check_sets', ids)
+  }
+  private existingIds(table: 'cards' | 'check_sets', ids: string[]): Set<string> {
+    if (!ids.length) return new Set()
+    const rows = this.db
+      .prepare(`SELECT id FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`)
+      .all(JSON.stringify([...new Set(ids)])) as { id: string }[]
+    return new Set(rows.map((r) => r.id))
+  }
   /**
    * Saves (or replaces) the answer to a question of a running exam; false when the exam is finished or the
    * question doesn't exist. Think time is added to any earlier visits'. A changed answer loses any mark it
@@ -1126,24 +1141,48 @@ export class Repo {
   }
   /**
    * An appeal's final verdict for a marked answer of a finished exam (never one still unmarked: see
-   * recordExamMark). A changed verdict takes `reason`, remembers the verdict from before the first change in
-   * `adjusted_from` (cleared when the appeal restores it), moves the answer to `checkSetId` when the appeal
-   * saved one, and rescores the exam. False when nothing changed.
+   * recordExamMark). When the appeal saved a check set (`checkSetId`), the answer moves to it, verdict kept
+   * or not, and its results become `results` (the answer marked by that set; null when unknown), so the old
+   * set's results never sit next to the new set. A changed verdict takes `reason`, remembers the verdict
+   * from before the first change in `adjusted_from` (cleared when the appeal restores it) and rescores the
+   * exam. False when nothing changed.
    */
-  overrideExamVerdict(examId: string, position: number, verdict: Verdict, reason: string, checkSetId: string | null): boolean {
+  overrideExamVerdict(
+    examId: string,
+    position: number,
+    verdict: Verdict,
+    reason: string,
+    checkSetId: string | null,
+    results: Record<string, CheckResult> | null = null
+  ): boolean {
     return this.tx(() => {
-      const res = this.db
+      const row = this.db
         .prepare(
-          `UPDATE exam_answers SET
-             adjusted_from = CASE WHEN coalesce(adjusted_from, verdict) = @verdict THEN NULL ELSE coalesce(adjusted_from, verdict) END,
-             verdict = @verdict, reason = @reason, check_set_id = coalesce(@cs, check_set_id)
-           WHERE exam_id = @exam AND position = @position AND answered_at IS NOT NULL AND verdict IS NOT NULL AND verdict <> @verdict
-             AND (SELECT finished_at FROM exam_sessions WHERE id = @exam) IS NOT NULL`
+          `SELECT verdict, check_set_id FROM exam_answers
+           WHERE exam_id = ? AND position = ? AND answered_at IS NOT NULL AND verdict IS NOT NULL
+             AND (SELECT finished_at FROM exam_sessions WHERE id = ?) IS NOT NULL`
         )
-        .run({ verdict, reason, cs: checkSetId, exam: examId, position })
-      if (!res.changes) return false
-      this.rescoreExam(examId)
-      return true
+        .get(examId, position, examId) as { verdict: Verdict; check_set_id: string | null } | undefined
+      if (!row) return false
+      const moves = checkSetId !== null && checkSetId !== row.check_set_id
+      const verdictChanged = row.verdict !== verdict
+      if (moves) {
+        this.db
+          .prepare('UPDATE exam_answers SET check_set_id = ?, results_json = ? WHERE exam_id = ? AND position = ?')
+          .run(checkSetId, results ? JSON.stringify(results) : null, examId, position)
+      }
+      if (verdictChanged) {
+        this.db
+          .prepare(
+            `UPDATE exam_answers SET
+               adjusted_from = CASE WHEN coalesce(adjusted_from, verdict) = @verdict THEN NULL ELSE coalesce(adjusted_from, verdict) END,
+               verdict = @verdict, reason = @reason
+             WHERE exam_id = @exam AND position = @position`
+          )
+          .run({ verdict, reason, exam: examId, position })
+        this.rescoreExam(examId)
+      }
+      return moves || verdictChanged
     })
   }
   private rescoreExam(examId: string): void {

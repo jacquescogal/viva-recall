@@ -281,7 +281,56 @@ describe('appeals on exam answers', () => {
     expect(systems[0]).toContain('(from a practice exam)')
     expect(systems[0]).toContain(`Verdict: wrong. Reason: ${exam.results![0].reason}`)
     expect(systems[0]).toMatch(/- kp1: p=\d\.\d\d \(yes\)/)
-    expect(systems[0]).toContain('Active check set (version 1)')
+    expect(systems[0]).toContain('Check set used for marking (version 1)')
+    expect(systems[0]).toContain(`Question as asked in the exam:\n<question>${t.card.question}</question>`)
+    expect(systems[0]).not.toContain('<current_question>')
+  })
+
+  it('shows the agent the question as asked in the exam when the card question was edited since', async () => {
+    const t = await examSetup([])
+    const systems: string[] = []
+    const llm: LlmClient = {
+      chat: async (_m, o) => {
+        systems.push(o?.system ?? '')
+        return 'Tell me more.'
+      }
+    }
+    const appeals = new AppealService(t.repo, () => llm, new MarkingService(t.repo, () => new KeywordMarker(rules), async () => undefined), t.cards, new Scheduler(t.repo))
+    const exam = await t.examWith('loans cost more')
+    const asked = t.card.question
+    t.repo.updateCardText(t.card.id, 'How do rate hikes cut inflation?', t.card.answer)
+    const a = appeals.openExam(exam.id, 0)
+    await appeals.send(a.id, 'why?')
+    expect(systems[0]).toContain(`Question as asked in the exam:\n<question>${asked}</question>`)
+    expect(systems[0]).toContain("The card's question has since been edited to:\n<current_question>How do rate hikes cut inflation?</current_question>")
+    expect(systems[0]).toContain('Check set used for marking (version 1)')
+    expect(systems[0]).not.toContain('Active check set')
+  })
+
+  it('a check fix that keeps the verdict still moves the answer to the new check set, with its results', async () => {
+    const broadened = sampleCheckSet()
+    broadened.key_points.push({ id: 'kp3', instructions: 'Does `learner_answer` say demand drops?', criteria: { true: 'Any wording, e.g. "demand falls".', false: 'Says nothing about demand.' }, grounded: true })
+    broadened.rule = { groups: [{ any_of: ['kp1'] }, { any_of: ['kp2', 'kp3'] }] }
+    const t = await examSetup(
+      [proposal({ fix_type: 'paraphrase_rejected', final_verdict: 'wrong', explanation: 'Broadened kp2, but your answer still misses it.', check_set: broadened })],
+      { kp3: ['demand drops'] }
+    )
+    const exam = await t.examWith('loans cost more')
+    const [before] = t.repo.examAnswers(exam.id)
+    expect(before).toMatchObject({ verdict: 'wrong', check_set_id: t.cs.id })
+    expect(Object.keys(before.results!)).not.toContain('kp3')
+    const a = t.appeals.openExam(exam.id, 0)
+    expect((await t.appeals.send(a.id, 'that was a paraphrase')).gate?.passed).toBe(true)
+    const done = await t.appeals.confirm(a.id)
+    const active = t.repo.activeCheckSet(t.card.id)!
+    expect(active.id).not.toBe(t.cs.id)
+    expect(done.appeal.new_check_set_id).toBe(active.id)
+    const [after] = t.repo.examAnswers(exam.id)
+    expect(after).toMatchObject({ check_set_id: active.id, verdict: 'wrong', reason: before.reason, adjusted_from: null })
+    // The results are the disputed answer marked by the new set at confirm, not the old set's.
+    expect(after.results).not.toEqual(before.results)
+    expect(after.results).toMatchObject({ kp1: { band: 'yes' }, kp2: { band: 'no' }, kp3: { band: 'no' } })
+    expect(t.exams.get(exam.id)).toMatchObject({ score: 0, adjusted: false })
   })
 
   it('refuses multiple choice, unanswered, unmarked and running-exam answers; reopens an open appeal', async () => {

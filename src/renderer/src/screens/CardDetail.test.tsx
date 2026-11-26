@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { Card } from '@shared/types'
+import type { AppealRow, Card } from '@shared/types'
 import { stubApi } from '../testing/api'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { CardDetail } from './CardDetail'
@@ -73,5 +73,42 @@ describe('CardDetail while a fix is processed', () => {
     expect(await screen.findByRole('button', { name: 'Fix with assistant' })).toBeTruthy()
     expect(screen.getByText('needs attention')).toBeTruthy()
     expect(screen.getByText(/Fix didn't finish/)).toBeTruthy()
+  })
+})
+
+describe('CardDetail appeals tab', () => {
+  const appeal = (over: Partial<AppealRow>): AppealRow => ({
+    id: 'a',
+    mark_id: null,
+    exam_id: null,
+    exam_position: null,
+    transcript: [],
+    proposal: { fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'x' },
+    fix_type: 'learner_wrong',
+    final_verdict: 'wrong',
+    old_check_set_id: 'cs',
+    new_check_set_id: null,
+    created_at: '2026-11-26T10:00:00.000Z',
+    closed_at: '2026-11-26T10:05:00.000Z',
+    ...over
+  })
+
+  it('labels each appeal by where the disputed answer was given', async () => {
+    stubApi({
+      'cards:get': () => mcqCard({ kind: 'free', mcq: null }),
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:appeals': () => [
+        appeal({ id: 'study', mark_id: 'm', proposal: { fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'From study' } }),
+        appeal({ id: 'exam', exam_id: 'e', exam_position: 0, proposal: { fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'From an exam' } })
+      ]
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="appeals" />)
+    expect(await screen.findByRole('columnheader', { name: 'Source' })).toBeTruthy()
+    const row = (text: string) => screen.getByText(text).closest('tr')!
+    expect(await screen.findByText('From study')).toBeTruthy()
+    expect(within(row('From study')).getByText('Study')).toBeTruthy()
+    expect(within(row('From an exam')).getByText('Exam')).toBeTruthy()
   })
 })
