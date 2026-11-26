@@ -5389,7 +5389,8 @@
       "estimate": "M",
       "depends_on": [],
       "capabilities": [
-        "review-scheduling"
+        "review-scheduling",
+        "study-stats"
       ],
       "paths": [
         "src/renderer/src/screens/Study.tsx",
@@ -5409,18 +5410,18 @@
         "Given the session summary, then each card counts once and retries are shown",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-012",
-      "change": null,
+      "change": "t039-study-retry-missed",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-039",
+      "branch": "foreman/T-039",
+      "head": "1a709e38933a183ba7c28303980861f193e3ba6f",
+      "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -5435,6 +5436,58 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-012"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T14:12Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:12Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:15Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify FAIL 1: summary rule contradicts study-stats spec"
+        },
+        {
+          "at": "2026-11-26T14:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:21Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS 2; MCQ retry must reshuffle options per existing spec"
+        },
+        {
+          "at": "2026-11-26T14:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:25Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:25Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:25Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -5469,21 +5522,36 @@
         "Given malformed generator output or a failure, then a readable error is shown with a way to retry",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-012",
-      "change": null,
-      "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "change": "t040-cards-from-notes",
+      "followup_changes": [
+        "t040-cards-from-notes-r1"
+      ],
+      "worktree": ".foreman/worktrees/T-040",
+      "branch": "foreman/T-040",
+      "head": "b46c1e840a2d51f61c1884ab33410754f1495a10",
+      "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "b46c1e840a2d51f61c1884ab33410754f1495a10",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-040-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "37fd0dc69df382d40a128b8e9bef037f0559fece",
+          "at": "2026-11-26T14:21Z"
+        },
+        {
+          "path": ".foreman/reviews/T-040-r2.md",
+          "verdict": "APPROVED",
+          "head": "b46c1e840a2d51f61c1884ab33410754f1495a10",
+          "at": "2026-11-26T14:28Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5495,6 +5563,72 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-012"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T14:16Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:16Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:19Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:19Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:19Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:21Z",
+          "from": "in_review",
+          "to": "applying",
+          "note": "amend: undo for Discard all, single deck message, prompt line, live test per kind"
+        },
+        {
+          "at": "2026-11-26T14:25Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:28Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:28Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:28Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:28Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T14:28Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -5527,21 +5661,30 @@
         "Given the user selects a card result, then that card opens",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-012",
-      "change": null,
-      "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "change": "t041-card-text-search",
+      "followup_changes": [
+        "t041-card-text-search-r1"
+      ],
+      "worktree": ".foreman/worktrees/T-041",
+      "branch": "foreman/T-041",
+      "head": "91788febd774c11b27b9da6f880c062a69e3c651",
+      "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-041-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "76ac137446d2b484e720cf3b8f730e13ae97a68d",
+          "at": "2026-11-26T14:20Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5553,6 +5696,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-012"
+        },
+        {
+          "at": "2026-11-26T14:06Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T14:16Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:16Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:18Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:18Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:18Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:20Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:25Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

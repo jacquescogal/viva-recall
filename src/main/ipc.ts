@@ -2,9 +2,10 @@ import { writeFile } from 'node:fs/promises'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
-import type { AppConfig, McqGeneratedOptions } from '@shared/types'
+import type { AppConfig, McqGeneratedOptions, NotesGenerated } from '@shared/types'
 import type { AppContext } from './context'
 import { generateMcqOptions } from './services/mcqOptions'
+import { generateCardsFromNotes } from './services/notesCards'
 import { reworkQuestionTurn } from './services/repair'
 import { isWindowTheme, WINDOW_THEME_SETTING, windowBackground } from './windowTheme'
 
@@ -157,7 +158,10 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'repair:open': (cardId) => ctx.repair.open(cardId),
     'repair:send': (sessionId, text) => ctx.repair.send(sessionId, text),
     'repair:apply': (sessionId, index, applyAnyway) => ctx.repair.apply(sessionId, index, { applyAnyway }),
-    'repair:reworkQuestion': (context, transcript) => reworkQuestionTurn(ctx.llm('appeal'), context, transcript)
+    'repair:reworkQuestion': (context, transcript) => reworkQuestionTurn(ctx.llm('appeal'), context, transcript),
+
+    'notes:generateCards': (request): Promise<NotesGenerated> =>
+      generateCardsFromNotes(ctx.llm('generator'), request, ctx.config.get().mcqDefaultOptions)
   } satisfies Handlers
 }
 

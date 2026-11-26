@@ -107,7 +107,13 @@ Each reworded question must ask one thing, make sense on its own weeks from now,
  * replaced, so the rest of the text is kept as written.
  */
 export function escapeTagged(value: string): string {
-  return value.replace(/<(?=\s*\/?\s*(?:question|answer|option|reason)\b)/gi, '&lt;')
+  return escapeTags(value, ['question', 'answer', 'option', 'reason'])
+}
+
+/** Neutralises any opening or closing tag with one of `names` (case and spacing ignored) by escaping its '<'. */
+export function escapeTags(value: string, names: readonly string[]): string {
+  const alt = names.map((n) => n.replace(/[^a-z0-9_-]/gi, '')).join('|')
+  return value.replace(new RegExp(`<(?=\\s*\\/?\\s*(?:${alt})\\b)`, 'gi'), '&lt;')
 }
 
 /** The question rework chat's system prompt: the draft and the generator's reason for declining it. */

@@ -108,6 +108,25 @@ export interface McqGeneratedOptions {
   wrong: string[]
 }
 
+/** Which kinds of draft cards to make from pasted notes. */
+export type NotesCardKind = 'free' | 'mcq' | 'mix'
+
+/** A request to draft cards from pasted notes (notes:generateCards). */
+export interface NotesGenerateRequest {
+  notes: string
+  kind: NotesCardKind
+}
+
+/** One unsaved draft card made from notes. Multiple-choice drafts have the correct answer plus wrong options. */
+export type NoteDraft = { kind: 'free'; question: string; answer: string } | { kind: 'mcq'; question: string; answer: string; wrong: string[] }
+
+/** Draft cards made from notes; nothing is saved. */
+export interface NotesGenerated {
+  drafts: NoteDraft[]
+  /** The generator returned more than NOTES_MAX_DRAFTS drafts and the rest were dropped. */
+  capped: boolean
+}
+
 export interface Card {
   id: string
   deck_id: string

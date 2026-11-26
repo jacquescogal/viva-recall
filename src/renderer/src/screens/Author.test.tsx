@@ -90,3 +90,39 @@ describe('AuthorScreen hints', () => {
     expect(api.callsTo('cards:createMcq')[0].slice(0, 2)).toEqual(['deck-1', 'When did it end?'])
   })
 })
+
+describe('AuthorScreen From notes', () => {
+  it('drafts cards from notes into the chosen deck, keeping unsaved drafts across switching to Write', async () => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'notes:generateCards': () => ({ drafts: [{ kind: 'free', question: 'Q1?', answer: 'A1' }, { kind: 'free', question: 'Q2?', answer: 'A2' }], capped: false })
+    })
+    const user = userEvent.setup()
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+
+    await user.click(screen.getByRole('radio', { name: 'From notes' }))
+    expect(screen.queryByLabelText('Question')).toBeNull()
+    await user.click(screen.getByLabelText('Notes'))
+    await user.paste('Some notes')
+    await user.click(screen.getByRole('button', { name: 'Generate' }))
+    expect(await screen.findByText('2 drafts')).toBeTruthy()
+
+    await user.click(screen.getByRole('radio', { name: 'Write' }))
+    expect(screen.getByLabelText('Question')).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: 'From notes' }))
+    expect(screen.getByText('2 drafts')).toBeTruthy()
+
+    const since = api.callsTo('cards:since').length
+    await user.click(screen.getByRole('button', { name: 'Keep draft 1' }))
+    expect(await screen.findByText('1 draft')).toBeTruthy()
+    expect(api.callsTo('cards:create')).toEqual([[deck().id, 'Q1?', 'A1']])
+    expect(api.callsTo('cards:since').length).toBeGreaterThan(since)
+  })
+})

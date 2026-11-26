@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
+import { NOTES_MAX_CHARS } from './notes'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -35,6 +36,11 @@ const questionReworkContext = z.object({
   answer: optionText.nullable(),
   wrong: z.array(optionText).max(4),
   reason: z.string().min(1).max(4000)
+})
+/** Pasted notes and the kinds of draft cards to make from them. */
+const notesGenerateRequest = z.object({
+  notes: z.string().max(NOTES_MAX_CHARS * 5),
+  kind: z.enum(['free', 'mcq', 'mix'])
 })
 /** Most messages a renderer-held chat transcript may carry over IPC. */
 export const CHAT_TRANSCRIPT_MAX = 40
@@ -166,7 +172,10 @@ export const CHANNELS = {
   'repair:send': z.tuple([id, z.string().min(1)]),
   'repair:apply': z.tuple([id, z.number().int().min(0).max(3), z.boolean()]),
   // One turn of the question rework chat for an unsaved MCQ draft; returns QuestionReworkTurn, stores nothing.
-  'repair:reworkQuestion': z.tuple([questionReworkContext, chatTranscript])
+  'repair:reworkQuestion': z.tuple([questionReworkContext, chatTranscript]),
+
+  // Draft cards from pasted notes; returns NotesGenerated, saves nothing. The notes limit is checked in main so the error is readable.
+  'notes:generateCards': z.tuple([notesGenerateRequest])
 } as const
 
 export type Channel = keyof typeof CHANNELS

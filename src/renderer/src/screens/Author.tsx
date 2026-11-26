@@ -5,6 +5,7 @@ import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
+import { NotesDrafts } from '../components/NotesDrafts'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
@@ -25,6 +26,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [mode, setMode] = useState<'free' | 'mcq'>('free')
+  // Write one card at a time, or draft cards from pasted notes.
+  const [source, setSource] = useState<'write' | 'notes'>('write')
   const [mcq, setMcq] = useState(() => newDraft(mcqRows))
   const [ended, setEnded] = useState(false)
   // Generate is filling the multiple-choice rows: the question, card type and Submit are locked.
@@ -100,12 +103,16 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     else formRef.current?.requestSubmit()
   }
 
-  const reworking = mode === 'mcq' && !ended && rework !== null
+  const reworking = source === 'write' && mode === 'mcq' && !ended && rework !== null
   // The rework chat belongs to the question it was opened for: switching card type or editing the
   // question discards it, so switching back can't start a new chat and a late choice can't overwrite an edit.
   const switchMode = (m: 'free' | 'mcq') => {
     pane({ type: 'modeSwitch', from: mode, to: m })
     setMode(m)
+  }
+  const switchSource = (s: 'write' | 'notes') => {
+    if (s === 'notes') pane({ type: 'close' })
+    setSource(s)
   }
   const editQuestion = (q: string) => {
     setQuestion(q)
@@ -117,6 +124,30 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     <div className="pane-main">
       <h1>Write cards</h1>
       {!ended && (
+        <div className="mode-switch" role="radiogroup" aria-label="Source" style={{ marginBottom: 8 }}>
+          <label className="inline">
+            <input type="radio" name="author-source" checked={source === 'write'} disabled={generating} onChange={() => switchSource('write')} /> Write
+          </label>
+          <label className="inline">
+            <input type="radio" name="author-source" checked={source === 'notes'} disabled={generating} onChange={() => switchSource('notes')} /> From notes
+          </label>
+        </div>
+      )}
+      {/* Hidden rather than unmounted, so unkept drafts survive switching to Write or ending the session. */}
+      <div hidden={ended || source !== 'notes'}>
+        <Panel>
+          <div className="col">
+            {source === 'notes' && (
+              <div className="field">
+                <span className="field-label">Deck</span>
+                <DeckPicker mode="single" value={deckId} onChange={setDeckId} create />
+              </div>
+            )}
+            <NotesDrafts deckId={deckId} onSaved={session.reload} />
+          </div>
+        </Panel>
+      </div>
+      {!ended && source === 'write' && (
         <Panel>
             <form
               ref={formRef}
