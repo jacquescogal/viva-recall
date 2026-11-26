@@ -5,18 +5,7 @@
     "T": 37,
     "S": 10
   },
-  "sprint": {
-    "id": "S-010",
-    "status": "running",
-    "goal": "Testing feedback: theme to Settings, trimmed hints, forecast calendar height and next-due jump",
-    "tasks": [
-      "T-036",
-      "T-037"
-    ],
-    "created": "2026-11-26T01:55Z",
-    "approved": "2026-11-26T01:55Z",
-    "started": "2026-11-26T01:55Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -244,6 +233,28 @@
         "done": [
           "T-034",
           "T-035"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-010",
+      "status": "done",
+      "goal": "Testing feedback: theme to Settings, trimmed hints, forecast calendar height and next-due jump",
+      "tasks": [
+        "T-036",
+        "T-037"
+      ],
+      "created": "2026-11-26T01:55Z",
+      "approved": "2026-11-26T01:55Z",
+      "started": "2026-11-26T01:55Z",
+      "closed": "2026-11-26T02:22Z",
+      "summary": {
+        "done": [
+          "T-036",
+          "T-037"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -5052,7 +5063,7 @@
       "branch": "foreman/T-037",
       "head": "d639dda4e4a569257c832d962fda501fad20eb36",
       "base_synced_at": "ee6bf5699471e966fdacb7e73114f71854fae9f5",
-      "merge_commit": "pending",
+      "merge_commit": "cfa0c267220454d1dba124c095c3530fe3c0df43",
       "approved": true,
       "approved_head": "d639dda4e4a569257c832d962fda501fad20eb36",
       "verify_iterations": 2,
