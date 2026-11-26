@@ -110,11 +110,13 @@ export function groupCardHits(hits: readonly CardSearchHit[], decks: Deck[]): Ca
 const asciiLower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase())
 
 /**
- * Card text as a one-line snippet split around the first match of the query (whitespace collapsed in both):
- * [before, match, after]. At most `lead` characters (`lead` + 2 when uncut) are kept before the match, so it stays in
- * view on a narrow single-line row, and `trail` after it; "…" marks a cut. With no match, the start of the text.
+ * Card text as a snippet for a two-line result in the deck panel, split around the first match of the query
+ * (whitespace collapsed in both): [before, match, after]. When the match ends within `fit` characters (what two lines
+ * of the 240px panel can show) the snippet starts at the beginning of the text; otherwise it keeps a word-aligned lead
+ * of up to `lead` characters, fewer for a long match so lead and match still fit (never below 10), marked "…". At
+ * most `trail` characters follow the match. With no match, the start of the text.
  */
-export function textSnippet(text: string, query: string, lead = 10, trail = 40): [string, string, string] {
+export function textSnippet(text: string, query: string, lead = 40, trail = 80, fit = 52): [string, string, string] {
   const line = text.replace(/\s+/g, ' ').trim()
   const q = query.replace(/\s+/g, ' ').trim()
   // Cut points never split a surrogate pair (e.g. an emoji): a start moves past a low surrogate, an end before it.
@@ -122,14 +124,18 @@ export function textSnippet(text: string, query: string, lead = 10, trail = 40):
   const startAt = (i: number) => (low(i) ? i + 1 : i)
   const endAt = (i: number) => (low(i) ? i - 1 : i)
   const at = q ? asciiLower(line).indexOf(asciiLower(q)) : -1
-  if (at < 0) return [line.length > lead + trail ? `${line.slice(0, endAt(lead + trail))}…` : line, '', '']
+  if (at < 0) return [line.length > fit + trail ? `${line.slice(0, endAt(fit + trail))}…` : line, '', '']
   const end = at + q.length
-  // Cut only when that saves more than the "…" costs, starting the lead at a word when one begins inside it.
-  const from = startAt(at - lead)
-  const cut = line.slice(from, at)
-  const rest = cut.slice(cut.indexOf(' ') + 1)
-  const word = /\S/.test(line[from - 1] ?? '') && cut.includes(' ') && rest.trim() ? rest : cut
-  const before = at > lead + 2 ? `…${word.trimStart()}` : line.slice(0, at)
+  const keep = Math.max(Math.min(10, lead), Math.min(lead, fit - 1 - q.length))
+  let before = line.slice(0, at)
+  // Cut only when the match would not show within two lines, starting the lead at a word when one begins inside it.
+  if (end > fit && at > keep + 2) {
+    const from = startAt(at - keep)
+    const cut = line.slice(from, at)
+    const rest = cut.slice(cut.indexOf(' ') + 1)
+    const word = /\S/.test(line[from - 1] ?? '') && cut.includes(' ') && rest.trim() ? rest : cut
+    before = `…${word.trimStart()}`
+  }
   const after = line.length - end > trail ? `${line.slice(end, endAt(end + trail)).trimEnd()}…` : line.slice(end)
   return [before, line.slice(at, end), after]
 }

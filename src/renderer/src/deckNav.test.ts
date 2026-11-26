@@ -242,10 +242,36 @@ describe('groupCardHits', () => {
 })
 
 describe('textSnippet', () => {
-  it('splits around the first match, ignoring case', () => {
-    expect(textSnippet('Powerhouse of the Cell?', 'cell')).toEqual(['…of the ', 'Cell', '?'])
+  it('shows a short text whole, split around the first match, ignoring case', () => {
+    expect(textSnippet('Powerhouse of the Cell?', 'cell')).toEqual(['Powerhouse of the ', 'Cell', '?'])
     expect(textSnippet('The Cell', 'cell')).toEqual(['The ', 'Cell', ''])
     expect(textSnippet('100% sure', ' 0% ')).toEqual(['10', '0%', ' sure'])
+  })
+
+  it('starts at the beginning when the match ends within what two lines can show', () => {
+    const question = 'Which molecule carries amino acids to the ribosome?'
+    expect(textSnippet(question, 'ribosome')).toEqual(['Which molecule carries amino acids to the ', 'ribosome', '?'])
+    // The same match one character past the two-line budget gets a lead instead.
+    expect(textSnippet(`x${question}`, 'ribosome', 40, 80, question.length - 1)[0].startsWith('…')).toBe(true)
+  })
+
+  it('keeps a word-aligned lead of about 40 characters when the match is late in a long question', () => {
+    const question = 'In the standard model of particle physics, which boson gives the other particles their mass and why is it so hard to find?'
+    const [before, hit, after] = textSnippet(question, 'PARTICLES')
+    expect(hit).toBe('particles')
+    expect(before).toBe('…physics, which boson gives the other ')
+    expect(before.length).toBeGreaterThanOrEqual(30)
+    expect(before.length).toBeLessThanOrEqual(42)
+    expect(after).toBe(' their mass and why is it so hard to find?')
+  })
+
+  it('shortens the lead for a long match so both fit two lines, but keeps at least 10 characters', () => {
+    const text = `${'word '.repeat(20)}a rather long matching phrase here`
+    const [before] = textSnippet(text, 'a rather long matching phrase')
+    expect(before.length).toBeLessThanOrEqual(1 + 52 - 1 - 'a rather long matching phrase'.length)
+    const [shortest] = textSnippet(text, `${'word '.repeat(2)}a rather long matching phrase here`)
+    expect(shortest.length).toBeGreaterThanOrEqual(8)
+    expect(shortest.length).toBeLessThanOrEqual(12)
   })
 
   it('clips long text around the match and flattens line breaks', () => {
@@ -256,28 +282,16 @@ describe('textSnippet', () => {
     expect(after).toBe(` ${'b'.repeat(9)}…`)
   })
 
-  it('keeps a short lead so a match far into a long question starts near the start of the line', () => {
-    const question = 'In the standard model of particle physics, which boson gives the other particles their mass?'
-    expect(question.indexOf('boson')).toBeGreaterThan(30)
-    const [before, hit, after] = textSnippet(question, 'BOSON')
-    expect(hit).toBe('boson')
-    expect(before.startsWith('…')).toBe(true)
-    // The panel shows ~32–35 characters per line: the match must begin within the first 13.
-    expect(before.length).toBeLessThanOrEqual(13)
-    expect(after).toBe(' gives the other particles their mass?')
-    expect(textSnippet('What is the boiling point of water?', 'water')).toEqual(['…point of ', 'water', '?'])
-  })
-
   it('never splits an emoji at a cut', () => {
     const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
     // "🧪" is two UTF-16 units; place one across each cut point.
     for (let pad = 0; pad < 4; pad++) {
       const text = `${'x'.repeat(pad)}🧪🧪🧪🧪🧪🧪 match ${'🧪'.repeat(30)}`
-      const parts = textSnippet(text, 'match', 10, 10)
+      const parts = textSnippet(text, 'match', 10, 10, 10)
       expect(parts[1]).toBe('match')
       for (const p of parts) expect(p).not.toMatch(lone)
     }
-    for (let n = 9; n < 12; n++) expect(textSnippet('a'.repeat(n) + '🧪'.repeat(10), 'zzz', 5, 5)[0]).not.toMatch(lone)
+    for (let n = 9; n < 12; n++) expect(textSnippet('a'.repeat(n) + '🧪'.repeat(10), 'zzz', 5, 5, 5)[0]).not.toMatch(lone)
   })
 
   it('collapses whitespace in the query like in the text', () => {
@@ -287,6 +301,6 @@ describe('textSnippet', () => {
 
   it('returns the start of the text when the query is not in it', () => {
     expect(textSnippet('Short', 'zzz')).toEqual(['Short', '', ''])
-    expect(textSnippet('x'.repeat(30), 'zzz', 5, 5)).toEqual([`${'x'.repeat(10)}…`, '', ''])
+    expect(textSnippet('x'.repeat(30), 'zzz', 5, 5, 5)).toEqual([`${'x'.repeat(10)}…`, '', ''])
   })
 })

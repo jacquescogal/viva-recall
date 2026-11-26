@@ -73,7 +73,7 @@ describe('Library panel card search', () => {
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Chemistry', 'Science / Biology'])
 
     const [first, second] = within(groups[1]).getAllByRole('button')
-    expect(first.textContent).toBe('…of the cell?Answer: Cell mitochondria')
+    expect(first.textContent).toBe('Powerhouse of the cell?Answer: Cell mitochondria')
     expect([...first.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['cell', 'Cell'])
     expect(second.textContent).toBe('Which organelle?Option: Cell membrane')
     expect([...second.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['Cell'])
@@ -93,6 +93,32 @@ describe('Library panel card search', () => {
     expect(within(nav).getByText('Bio', { selector: 'mark' }).closest('button')!.textContent).toBe('Biology')
     expect(screen.queryByRole('region', { name: 'Matching cards' })).toBeNull()
     expect(await screen.findByRole('region', { name: 'Matching cards' })).toBeTruthy()
+  })
+
+  it('shows only the card matches when no deck name matches, with no no-match line', async () => {
+    const question = 'In the cell, which molecule carries amino acids from the cytoplasm to the ribosome?'
+    const { user } = setup(() => ({ hits: [hit({ question })], more: 0 }))
+    await loaded()
+    await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'ribosome')
+    const results = await screen.findByRole('region', { name: 'Matching cards' })
+    const result = within(results).getByRole('button')
+    expect(result.textContent).toBe('…amino acids from the cytoplasm to the ribosome?')
+    expect(result.querySelector('mark')!.textContent).toBe('ribosome')
+    expect(screen.queryByText(/No matches|No decks match/)).toBeNull()
+  })
+
+  it('says "No matches" once neither decks nor cards match', async () => {
+    let answer: (r: CardSearchResults) => void = () => {}
+    const { api, user } = setup(() => new Promise<CardSearchResults>((r) => (answer = r)))
+    await loaded()
+    await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'zzz')
+    // Not while the card search is still on its way.
+    await vi.waitFor(() => expect(api.callsTo('cards:search')).toHaveLength(1))
+    await settle()
+    expect(screen.queryByText('No matches')).toBeNull()
+    await act(async () => answer({ hits: [], more: 0 }))
+    expect((await screen.findByText('No matches')).getAttribute('role')).toBe('status')
+    expect(screen.queryByRole('region', { name: 'Matching cards' })).toBeNull()
   })
 
   it('asks for archived cards only while Show archived is on', async () => {

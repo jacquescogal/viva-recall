@@ -340,7 +340,7 @@ On narrow windows (900px wide or less) the Library SHALL stack the deck navigati
 - **THEN** the deck navigation panel is shown above the content pane rather than beside it
 
 ### Requirement: Search decks in the panel
-The deck navigation panel SHALL have a labelled search box that searches deck names, ignoring case, or full paths when the query contains "/", and also card text (see "Search card text in the panel"). While the box has text, the panel SHALL list at once, in tree order, the listed decks that match and all their ancestors, the ancestors expanded and the matches highlighted. When no deck matches, the panel SHALL say that no decks match.
+The deck navigation panel SHALL have a labelled search box that searches deck names, ignoring case, or full paths when the query contains "/", and also card text (see "Search card text in the panel"). While the box has text, the panel SHALL list at once, in tree order, the listed decks that match and all their ancestors, the ancestors expanded and the matches highlighted. When nothing matches, the panel SHALL say so (see "Panel no-match line").
 
 #### Scenario: Search by name
 - **GIVEN** decks "A" (containing "B", which contains "Planets") and "C"
@@ -353,8 +353,8 @@ The deck navigation panel SHALL have a labelled search box that searches deck na
 - **THEN** the panel lists "B" and its ancestor "A", matching "B" by its full path, and not "C"
 
 #### Scenario: No matches
-- **WHEN** the user types "zzz" and no deck matches
-- **THEN** the panel says that no decks match
+- **WHEN** the user types "zzz" and no deck or card matches
+- **THEN** the panel shows the single line "No matches"
 
 #### Scenario: Deck matches do not wait for card matches
 - **GIVEN** a deck "Planets"
@@ -466,9 +466,36 @@ Selecting a card match SHALL open that card's detail screen. Its deck SHALL beco
 - **THEN** the card's detail screen opens, and "Biology" is the current deck when the user goes back
 
 ### Requirement: Match visible in card snippets
-Each card match's question, answer or option snippet SHALL keep only a short lead before the matched text, marked "…" when cut, so the highlighted match is visible in the panel however far into the text it falls.
+Each card match's question, answer or option snippet SHALL be shown on up to two lines. It SHALL start at the beginning of the text when the match falls within what two lines can show; otherwise it SHALL keep a word-aligned lead of about 40 characters before the match, marked "…", so the question is recognisable and the highlighted match is fully visible in the 240px panel. Text short enough SHALL be shown whole. Cuts SHALL NOT split an emoji.
 
 #### Scenario: Match late in a long question
-- **GIVEN** a card "In the standard model of particle physics, which boson gives mass?"
-- **WHEN** the user types "boson"
-- **THEN** the snippet starts with "…" and a few characters of lead, and the highlighted "boson" falls within the first characters of the line
+- **GIVEN** a card "In the standard model of particle physics, which boson gives the other particles their mass and why is it so hard to find?"
+- **WHEN** the user types "particles"
+- **THEN** the snippet starts with "…" followed by a lead of whole words of about 40 characters, then the highlighted "particles"
+
+#### Scenario: Match within two lines
+- **GIVEN** a card "Which molecule carries amino acids to the ribosome?"
+- **WHEN** the user types "ribosome"
+- **THEN** the snippet starts at "Which" with "ribosome" highlighted
+
+#### Scenario: Short question shown whole
+- **GIVEN** a card "Powerhouse of the cell?"
+- **WHEN** the user types "cell"
+- **THEN** the snippet is "Powerhouse of the cell?" with "cell" highlighted
+
+#### Scenario: Highlight fully visible at 240px
+- **GIVEN** the end-to-end run with the deck panel at its 240px width
+- **WHEN** the user searches card text for "ribosome"
+- **THEN** every highlighted match lies inside its two-line result box and the panel's visible width
+
+### Requirement: Panel no-match line
+When the panel's search matches neither a deck nor a card, the panel SHALL show one short line, "No matches", once the card search has answered. When cards match but no deck does, it SHALL show only the card matches, with no no-match line.
+
+#### Scenario: Only cards match
+- **GIVEN** no deck name contains "ribosome" and a card question does
+- **WHEN** the user types "ribosome"
+- **THEN** the panel lists the card match and shows no "No matches" or "No decks match" line
+
+#### Scenario: Nothing matches
+- **WHEN** the user types "zzz" and no deck or card matches
+- **THEN** the panel shows the single line "No matches" and no card section

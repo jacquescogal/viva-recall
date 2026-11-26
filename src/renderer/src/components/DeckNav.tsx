@@ -205,9 +205,9 @@ export function DeckNav({
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={onKey}
       />
-      {searching && !rows.length && (
+      {searching && !rows.length && cardResults && !cardResults.hits.length && !cardResults.more && (
         <p className="deck-nav-empty" role="status">
-          No decks match
+          No matches
         </p>
       )}
       <ul>

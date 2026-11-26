@@ -163,36 +163,76 @@ const inside = (inner, outer) =>
   inner.y + inner.height <= outer.y + outer.height + 0.5
 
 /**
- * Card search from the deck panel: grouped card results with the match highlighted. Every highlight must be
- * drawn inside both its result row and the panel, i.e. not clipped off the panel's right edge.
+ * Card search from the deck panel: grouped card results with the match highlighted, each result line clamped to
+ * two lines. Every highlight must be drawn, line box by line box, inside its two-line box (not in the clamped-off
+ * part), its result row and the panel's visible width. Cards match each query but no deck does, so no "no match"
+ * line may show.
  */
 async function cardSearchChecks(page, theme) {
   const box = page.getByRole('searchbox', { name: 'Search decks and cards' })
   if (!(await box.count())) return check(false, `${theme}: deck panel card search box (searchbox "Search decks and cards") not found`)
-  // "ribosome" ends a long question and sits in an answer, so it shows where clipping would.
-  await box.fill('ribosome')
-  const results = page.locator('.deck-nav-cards')
-  await results.locator('mark').first().waitFor()
-  await shot(page, theme, 'library-card-search')
+  // "ribosome" ends a question that fits two lines, so it is shown from its start (the screenshot); "cell have" ends
+  // past what two lines can show, so it gets a "…" lead. Neither matches a deck name.
+  for (const [query, label, start] of [
+    ['ribosome', 'library-card-search', 'Which molecule'],
+    ['cell have', null, '…']
+  ]) {
+    await box.fill(query)
+    const results = page.locator('.deck-nav-cards')
+    await results.locator('mark', { hasText: new RegExp(query, 'i') }).first().waitFor()
+    if (label) await shot(page, theme, label)
+    const first = await results.locator('.deck-nav-card-q', { has: page.locator('mark') }).first().textContent()
+    check(first.startsWith(start), `${theme}: "${query}" question snippet starts with "${start}" ("${first}")`)
+    await cardSearchMarkChecks(page, `${theme} "${query}"`)
+  }
+  await box.fill('')
+}
+
+/** The highlight and no-match checks for the card search results on screen (see cardSearchChecks). */
+async function cardSearchMarkChecks(page, theme) {
   const marks = await page.evaluate(() => {
-    const nav = document.querySelector('.deck-nav').getBoundingClientRect()
+    const panel = document.querySelector('.deck-nav')
+    const nav = panel.getBoundingClientRect()
     const rect = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })
-    return [...document.querySelectorAll('.deck-nav-cards mark')].map((m) => ({
-      text: m.textContent,
-      mark: rect(m.getBoundingClientRect()),
-      row: rect(m.closest('button').getBoundingClientRect()),
-      nav: rect(nav),
-      // The panel's visible width: its box minus a vertical scrollbar.
-      navVisibleRight: nav.x + document.querySelector('.deck-nav').clientWidth
-    }))
+    const lineHeight = (el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getClientRects()[0]?.height || Infinity
+    }
+    return [...document.querySelectorAll('.deck-nav-cards mark')].map((m) => {
+      const clamp = m.closest('.deck-nav-card-q, .deck-nav-card-note')
+      const style = getComputedStyle(clamp)
+      return {
+        text: m.textContent,
+        // One box per line the highlight is drawn on (it may wrap).
+        lines: [...m.getClientRects()].map(rect),
+        clamp: rect(clamp.getBoundingClientRect()),
+        // Rendered lines: the box's height over one line's (line-height, or a drawn line's height when "normal").
+        clampLines: Math.round(clamp.getBoundingClientRect().height / (parseFloat(style.lineHeight) || lineHeight(clamp))),
+        lineClamp: style.webkitLineClamp,
+        row: rect(m.closest('button').getBoundingClientRect()),
+        nav: rect(nav),
+        // The panel's visible width: its box minus a vertical scrollbar.
+        navVisibleRight: nav.x + panel.clientWidth
+      }
+    })
   })
   check(marks.length > 0, `${theme}: card search shows highlighted card results (${marks.length})`)
-  const clipped = marks.filter((m) => !inside(m.mark, m.row) || m.mark.x + m.mark.width > m.navVisibleRight + 0.5 || m.mark.x < m.nav.x)
+  check(
+    marks.every((m) => m.lineClamp === '2' && m.clampLines <= 2),
+    `${theme}: card-search result lines are clamped to two lines (${marks.map((m) => `${m.lineClamp}/${m.clampLines}`).join(', ')})`
+  )
+  const clipped = marks.filter(
+    (m) =>
+      !m.lines.length ||
+      m.lines.some((l) => !inside(l, m.clamp) || !inside(l, m.row) || l.x + l.width > m.navVisibleRight + 0.5 || l.x < m.nav.x)
+  )
   check(
     clipped.length === 0,
-    `${theme}: every card-search highlight is within its row and the panel's visible width${clipped.length ? ` (clipped: ${clipped.map((m) => `"${m.text}" at ${Math.round(m.mark.x + m.mark.width)} > ${Math.round(m.navVisibleRight)}`).join(', ')})` : ''}`
+    `${theme}: every card-search highlight is within its two-line box, its row and the panel's visible width${clipped.length ? ` (clipped: ${clipped.map((m) => `"${m.text}" lines ${m.lines.map((l) => `${Math.round(l.x)},${Math.round(l.y)}+${Math.round(l.width)}x${Math.round(l.height)}`).join(' ')} vs box ${Math.round(m.clamp.x)},${Math.round(m.clamp.y)}+${Math.round(m.clamp.width)}x${Math.round(m.clamp.height)}, visible right ${Math.round(m.navVisibleRight)}`).join('; ')})` : ''}`
   )
-  await box.fill('')
+  const noMatch = await page.locator('.deck-nav').getByText(/No decks match|No matches/).count()
+  check(noMatch === 0, `${theme}: no "No decks match"/"No matches" line while cards match (${noMatch} found)`)
 }
 
 /** The Study history panel sits below the fold: scroll it in, check it's in the window, shoot, scroll back. */
