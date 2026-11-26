@@ -5418,7 +5418,7 @@
       "branch": "foreman/T-039",
       "head": "ec442e18c3e082119f1b562f165a4083f9929225",
       "base_synced_at": "b607360f1f59edb2ded9e3d59d5b9eba7b460475",
-      "merge_commit": "pending",
+      "merge_commit": "dfbce9f200016ecc5ca242cad9c94fc929de2551",
       "approved": true,
       "approved_head": "1a709e38933a183ba7c28303980861f193e3ba6f",
       "verify_iterations": 1,
@@ -5701,7 +5701,7 @@
         "Given the user selects a card result, then that card opens",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-012",
       "change": "t041-card-text-search",
       "followup_changes": [
@@ -5709,12 +5709,12 @@
       ],
       "worktree": ".foreman/worktrees/T-041",
       "branch": "foreman/T-041",
-      "head": "b94144801e18264e82cfbff14ccf18f20b749fb2",
-      "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "4b6a5ff1bee50f4cac93908b73222d8f43fbf5bb",
+      "base_synced_at": "dfbce9f200016ecc5ca242cad9c94fc929de2551",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "4b6a5ff1bee50f4cac93908b73222d8f43fbf5bb",
+      "verify_iterations": 3,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -5723,6 +5723,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "76ac137446d2b484e720cf3b8f730e13ae97a68d",
           "at": "2026-11-26T14:20Z"
+        },
+        {
+          "path": ".foreman/reviews/T-041-r2.md",
+          "verdict": "APPROVED",
+          "head": "4b6a5ff1bee50f4cac93908b73222d8f43fbf5bb",
+          "at": "2026-11-26T14:43Z"
         }
       ],
       "blocked_reason": null,
@@ -5787,6 +5793,36 @@
           "at": "2026-11-26T14:34Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:38Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:38Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:38Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T14:42Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:43Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T14:43Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -5821,7 +5857,7 @@
         "Given light and dark themes, then the panel is legible and stays a fixed size",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-012",
       "change": "t042-study-history",
       "followup_changes": [],
@@ -5862,6 +5898,12 @@
           "at": "2026-11-26T14:37Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:39Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS; clarify per-deck retention label vs Progress retention, drop needless ORDER BY, spec wording"
         }
       ]
     },
@@ -5894,14 +5936,14 @@
         "Given the README, then it explains how to run e2e and where screenshots go",
         "Given the change, then npm test, typecheck and lint still pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-012",
-      "change": null,
+      "change": "t043-e2e-screenshots",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-043",
+      "branch": "foreman/T-043",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "dfbce9f200016ecc5ca242cad9c94fc929de2551",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -5920,6 +5962,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-012"
+        },
+        {
+          "at": "2026-11-26T14:37Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     }

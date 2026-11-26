@@ -1,6 +1,6 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
 import { validateMcq } from '@shared/mcq'
-import type { Card, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
+import type { Card, CardSearchResults, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { toCsv } from '../import/csv'
@@ -13,6 +13,9 @@ export type SaveChecksResult =
   | { status: 'invalid'; errors: string[] }
   | { status: 'blocked'; regression: RegressionResult }
   | { status: 'saved'; checkSet: CheckSetRow; regression: RegressionResult }
+
+/** Most card matches the Library's panel search lists; the rest are only counted. */
+export const CARD_SEARCH_LIMIT = 50
 
 export class CardService {
   constructor(
@@ -29,6 +32,15 @@ export class CardService {
     const card = this.repo.createCard(deckId, question.trim(), answer.trim())
     this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
+  }
+
+  /**
+   * The Library panel's card search: cards whose question, answer or option text contains the trimmed query
+   * literally (see Repo.searchCards), outside effectively archived decks unless `includeArchived`; at most
+   * CARD_SEARCH_LIMIT, with the count of the rest. A blank query matches nothing.
+   */
+  search(query: string, opts: { includeArchived?: boolean } = {}): CardSearchResults {
+    return this.repo.searchCards(query.trim(), { includeArchived: opts.includeArchived, limit: CARD_SEARCH_LIMIT })
   }
 
   /** Moves cards to another deck, keeping all their history and schedules. */

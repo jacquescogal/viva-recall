@@ -108,6 +108,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       await writeFile(res.filePath, csv, 'utf8')
       return { saved: true, count }
     },
+    'cards:search': (query: string, opts?: { includeArchived?: boolean }) => ctx.cards.search(query, opts),
 
     'checks:versions': (cardId) => ctx.repo.listCheckSets(cardId),
     'checks:bank': (cardId) => ctx.repo.listBank(cardId),

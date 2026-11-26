@@ -1,5 +1,5 @@
 import { deckTree, descendantIds, matchesDeck, normaliseDeckQuery, shortPath } from '@shared/deckTree'
-import type { Card, Deck } from '@shared/types'
+import type { Card, CardSearchHit, Deck } from '@shared/types'
 import { isArchived } from './deckStates'
 
 /** One deck as the deck navigation panel lists it. */
@@ -87,6 +87,51 @@ export function nameHighlight(name: string, query: string): [string, string, str
   // Lower-casing can change a name's length (e.g. "İ"), so the index only holds when the slice really is the match.
   if (at < 0 || name.slice(at, at + q.length).toLowerCase() !== q) return ['', name, '']
   return [name.slice(0, at), name.slice(at, at + q.length), name.slice(at + q.length)]
+}
+
+/** Card search matches under one deck, as the panel lists them (see `groupCardHits`). */
+export interface CardHitGroup {
+  deck: Deck
+  /** The deck's full " / " path. */
+  path: string
+  hits: CardSearchHit[]
+}
+
+/** Card search matches grouped by deck, groups in deck tree order, each keeping the hits' order. Unknown decks are dropped. */
+export function groupCardHits(hits: readonly CardSearchHit[], decks: Deck[]): CardHitGroup[] {
+  const byDeck = new Map<string, CardSearchHit[]>()
+  for (const h of hits) byDeck.set(h.deck_id, [...(byDeck.get(h.deck_id) ?? []), h])
+  return deckTree(decks)
+    .filter((r) => byDeck.has(r.deck.id))
+    .map((r) => ({ deck: r.deck, path: r.path, hits: byDeck.get(r.deck.id)! }))
+}
+
+/** Lower-cases ASCII letters only, as the main process's card search compares them; keeps the length. */
+const asciiLower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase())
+
+/**
+ * Card text as a one-line snippet split around the first match of the query (whitespace collapsed in both):
+ * [before, match, after]. At most `lead` characters (`lead` + 2 when uncut) are kept before the match, so it stays in
+ * view on a narrow single-line row, and `trail` after it; "…" marks a cut. With no match, the start of the text.
+ */
+export function textSnippet(text: string, query: string, lead = 10, trail = 40): [string, string, string] {
+  const line = text.replace(/\s+/g, ' ').trim()
+  const q = query.replace(/\s+/g, ' ').trim()
+  // Cut points never split a surrogate pair (e.g. an emoji): a start moves past a low surrogate, an end before it.
+  const low = (i: number) => /[\uDC00-\uDFFF]/.test(line[i] ?? '')
+  const startAt = (i: number) => (low(i) ? i + 1 : i)
+  const endAt = (i: number) => (low(i) ? i - 1 : i)
+  const at = q ? asciiLower(line).indexOf(asciiLower(q)) : -1
+  if (at < 0) return [line.length > lead + trail ? `${line.slice(0, endAt(lead + trail))}…` : line, '', '']
+  const end = at + q.length
+  // Cut only when that saves more than the "…" costs, starting the lead at a word when one begins inside it.
+  const from = startAt(at - lead)
+  const cut = line.slice(from, at)
+  const rest = cut.slice(cut.indexOf(' ') + 1)
+  const word = /\S/.test(line[from - 1] ?? '') && cut.includes(' ') && rest.trim() ? rest : cut
+  const before = at > lead + 2 ? `…${word.trimStart()}` : line.slice(0, at)
+  const after = line.length - end > trail ? `${line.slice(end, endAt(end + trail)).trimEnd()}…` : line.slice(end)
+  return [before, line.slice(at, end), after]
 }
 
 /**

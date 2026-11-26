@@ -1,7 +1,135 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Deck } from '@shared/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { shortPath } from '@shared/deckTree'
+import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
+import { call } from '../api'
 import { badgeText, stateBadge } from '../deckStates'
-import { enterTarget, moveHighlight, nameHighlight, type NavRow } from '../deckNav'
+import { enterTarget, groupCardHits, moveHighlight, nameHighlight, textSnippet, type NavRow } from '../deckNav'
+
+/** How long the panel waits after the last keystroke before searching card text. */
+export const CARD_SEARCH_DELAY_MS = 200
+/** At most one refetch per this many ms while cards keep changing (generation sends several changes per card). */
+export const CARD_REFRESH_MS = 250
+
+/**
+ * The panel's card text search: `cards:search` for the trimmed query once typing pauses or Show archived flips, and
+ * again (throttled, not debounced) when cards change (`version`). Null while the query is blank or results for the
+ * current query and Show archived setting haven't arrived. While a refetch for changed cards is on its way the
+ * previous results stay, so the list doesn't flash; a reply older than one already shown is dropped.
+ */
+export function useCardSearch(query: string, includeArchived: boolean, version: number): CardSearchResults | null {
+  const q = query.trim()
+  // Results are kept with the inputs they answer, so they show only while those are still current.
+  const [found, setFound] = useState<{ q: string; includeArchived: boolean; results: CardSearchResults } | null>(null)
+  const current = useRef({ q, includeArchived })
+  current.current = { q, includeArchived }
+  const mounted = useRef(false)
+  // Requests are numbered; a reply is applied only if no later request's reply has been applied already.
+  const sent = useRef(0)
+  const applied = useRef(0)
+  const fetchNow = useRef(() => {})
+  fetchNow.current = () => {
+    const key = current.current
+    if (!key.q) return
+    const n = ++sent.current
+    const apply = (results: CardSearchResults | null) => {
+      if (!mounted.current || n < applied.current) return
+      applied.current = n
+      setFound(results && { ...key, results })
+    }
+    call('cards:search', key.q, { includeArchived: key.includeArchived }).then(apply, () => apply(null))
+  }
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!q) {
+      setFound(null)
+      return
+    }
+    const timer = setTimeout(() => fetchNow.current(), CARD_SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [q, includeArchived])
+
+  // Changed cards: refetch at most once per CARD_REFRESH_MS, however often changes arrive.
+  const seenVersion = useRef(version)
+  const refresh = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (seenVersion.current === version) return
+    seenVersion.current = version
+    refresh.current ??= setTimeout(() => {
+      refresh.current = null
+      fetchNow.current()
+    }, CARD_REFRESH_MS)
+  }, [version])
+  useEffect(
+    () => () => {
+      if (refresh.current) clearTimeout(refresh.current)
+      refresh.current = null
+    },
+    []
+  )
+
+  return found && found.q === q && found.includeArchived === includeArchived ? found.results : null
+}
+
+function Snippet({ text, query }: { text: string; query: string }) {
+  const [before, hit, after] = textSnippet(text, query)
+  return (
+    <>
+      {before}
+      {hit && <mark>{hit}</mark>}
+      {after}
+    </>
+  )
+}
+
+/** The panel's card matches, grouped under their decks, with the count of matches beyond those listed. */
+function CardResults({ results, decks, query, onOpen }: { results: CardSearchResults; decks: Deck[]; query: string; onOpen: (hit: CardSearchHit) => void }) {
+  const groups = useMemo(() => groupCardHits(results.hits, decks), [results, decks])
+  if (!groups.length) return null
+  return (
+    <section className="deck-nav-cards" aria-label="Matching cards">
+      <h3 className="deck-nav-heading">Cards</h3>
+      {groups.map((g) => (
+        <div key={g.deck.id} role="group" aria-label={g.path} className="deck-nav-card-group">
+          <div className="deck-nav-card-deck" title={g.path}>
+            {shortPath(g.path)}
+          </div>
+          <ul>
+            {g.hits.map((h) => (
+              <li key={h.id}>
+                <button className="deck-nav-card" onClick={() => onOpen(h)} title={h.question}>
+                  <span className="deck-nav-card-q">
+                    <Snippet text={h.question} query={query} />
+                  </span>
+                  {h.in_answer && (
+                    <span className="deck-nav-card-note">
+                      Answer: <Snippet text={h.answer} query={query} />
+                    </span>
+                  )}
+                  {h.option !== null && (
+                    <span className="deck-nav-card-note">
+                      Option: <Snippet text={h.option} query={query} />
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {results.more > 0 && (
+        <p className="deck-nav-more" role="status">
+          {results.more} more card{results.more === 1 ? '' : 's'} match
+        </p>
+      )}
+    </section>
+  )
+}
 
 /**
  * The Library's deck navigation panel: a deck-name search box, an "All decks" root and the deck tree. Rows, counts and
@@ -17,7 +145,9 @@ export function DeckNav({
   onSelect,
   onToggle,
   query,
-  onQuery
+  onQuery,
+  cardResults = null,
+  onOpenCard = () => {}
 }: {
   rows: NavRow[]
   /** Every deck (archived ones included), for inherited state badges. */
@@ -33,6 +163,9 @@ export function DeckNav({
   /** The deck search; rows are its results while it has text. */
   query: string
   onQuery: (q: string) => void
+  /** Card text matches for the search (see `useCardSearch`), listed below the decks; null for none yet. */
+  cardResults?: CardSearchResults | null
+  onOpenCard?: (hit: CardSearchHit) => void
 }) {
   const searching = !!query.trim()
   // The matching deck the arrow keys have reached; Enter selects it.
@@ -66,9 +199,8 @@ export function DeckNav({
       <input
         type="search"
         className="deck-nav-search"
-        aria-label="Search deck names"
-        placeholder="Search decks"
-        title="Deck names; use / to search full paths"
+        aria-label="Search decks and cards"
+        placeholder="Search decks and cards"
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={onKey}
@@ -143,6 +275,7 @@ export function DeckNav({
           )
         })}
       </ul>
+      {searching && cardResults && <CardResults results={cardResults} decks={decks} query={query} onOpen={onOpenCard} />}
     </nav>
   )
 }

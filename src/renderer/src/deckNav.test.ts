@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Card, Deck } from '@shared/types'
+import type { Card, CardSearchHit, Deck } from '@shared/types'
 import {
   ancestorIds,
   commonAncestor,
   currentDeck,
   enterTarget,
   expandTo,
+  groupCardHits,
   importedInto,
   moveHighlight,
   nameHighlight,
@@ -13,6 +14,7 @@ import {
   searchRows,
   selectFromSearch,
   subtreeCounts,
+  textSnippet,
   toggleExpanded
 } from './deckNav'
 import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
@@ -218,5 +220,73 @@ describe('deck search in the panel', () => {
     expect(nameHighlight('B', 'a / b')).toEqual(['', 'B', ''])
     // "İ" lower-cases to two characters, so the index found in the lower-cased name is off: highlight the whole name.
     expect(nameHighlight('İstanbul', 'stan')).toEqual(['', 'İstanbul', ''])
+  })
+})
+
+describe('groupCardHits', () => {
+  const hit = (id: string, deck_id: string): CardSearchHit =>
+    ({ id, deck_id, kind: 'free', question: id, answer: '', in_question: true, in_answer: false, option: null })
+
+  it('groups hits under their decks in tree order, keeping hit order, and drops unknown decks', () => {
+    const groups = groupCardHits([hit('c1', 'c'), hit('b1', 'b'), hit('x1', 'gone'), hit('c2', 'c'), hit('a1', 'a')], decks)
+    expect(groups.map((g) => [g.path, g.hits.map((h) => h.id)])).toEqual([
+      ['A', ['a1']],
+      ['A / B', ['b1']],
+      ['C', ['c1', 'c2']]
+    ])
+  })
+
+  it('is empty for no hits', () => {
+    expect(groupCardHits([], decks)).toEqual([])
+  })
+})
+
+describe('textSnippet', () => {
+  it('splits around the first match, ignoring case', () => {
+    expect(textSnippet('Powerhouse of the Cell?', 'cell')).toEqual(['…of the ', 'Cell', '?'])
+    expect(textSnippet('The Cell', 'cell')).toEqual(['The ', 'Cell', ''])
+    expect(textSnippet('100% sure', ' 0% ')).toEqual(['10', '0%', ' sure'])
+  })
+
+  it('clips long text around the match and flattens line breaks', () => {
+    const text = `${'a'.repeat(50)} needle\n${'b'.repeat(50)}`
+    const [before, hit, after] = textSnippet(text, 'needle', 10, 10)
+    expect(hit).toBe('needle')
+    expect(before).toBe(`…${'a'.repeat(9)} `)
+    expect(after).toBe(` ${'b'.repeat(9)}…`)
+  })
+
+  it('keeps a short lead so a match far into a long question starts near the start of the line', () => {
+    const question = 'In the standard model of particle physics, which boson gives the other particles their mass?'
+    expect(question.indexOf('boson')).toBeGreaterThan(30)
+    const [before, hit, after] = textSnippet(question, 'BOSON')
+    expect(hit).toBe('boson')
+    expect(before.startsWith('…')).toBe(true)
+    // The panel shows ~32–35 characters per line: the match must begin within the first 13.
+    expect(before.length).toBeLessThanOrEqual(13)
+    expect(after).toBe(' gives the other particles their mass?')
+    expect(textSnippet('What is the boiling point of water?', 'water')).toEqual(['…point of ', 'water', '?'])
+  })
+
+  it('never splits an emoji at a cut', () => {
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+    // "🧪" is two UTF-16 units; place one across each cut point.
+    for (let pad = 0; pad < 4; pad++) {
+      const text = `${'x'.repeat(pad)}🧪🧪🧪🧪🧪🧪 match ${'🧪'.repeat(30)}`
+      const parts = textSnippet(text, 'match', 10, 10)
+      expect(parts[1]).toBe('match')
+      for (const p of parts) expect(p).not.toMatch(lone)
+    }
+    for (let n = 9; n < 12; n++) expect(textSnippet('a'.repeat(n) + '🧪'.repeat(10), 'zzz', 5, 5)[0]).not.toMatch(lone)
+  })
+
+  it('collapses whitespace in the query like in the text', () => {
+    expect(textSnippet('Powerhouse of\nthe  cell', 'of   the')).toEqual(['Powerhouse ', 'of the', ' cell'])
+    expect(textSnippet('a  b', 'a b')).toEqual(['', 'a b', ''])
+  })
+
+  it('returns the start of the text when the query is not in it', () => {
+    expect(textSnippet('Short', 'zzz')).toEqual(['Short', '', ''])
+    expect(textSnippet('x'.repeat(30), 'zzz', 5, 5)).toEqual([`${'x'.repeat(10)}…`, '', ''])
   })
 })

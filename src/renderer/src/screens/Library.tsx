@@ -3,7 +3,7 @@ import { deckPaths, shortPath } from '@shared/deckTree'
 import type { Card, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
-import { DeckNav } from '../components/DeckNav'
+import { DeckNav, useCardSearch } from '../components/DeckNav'
 import { DeckHeader, SubdeckList, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
@@ -216,6 +216,14 @@ export function LibraryScreen({
     [decks, expanded, filters.showArchived, deckQuery]
   )
   const counts = subtreeCounts(all, decks ?? [])
+  // Card text matches for the panel search arrive from main a moment after typing pauses; deck matches don't wait.
+  const cardResults = useCardSearch(deckQuery, filters.showArchived, cardsVersion)
+  // A card picked from the search opens; its deck becomes current (and stays listed), so Back shows it with the card.
+  const openCard = (cardId: string, deckId: string) => {
+    setFilters({ ...filters, deckId })
+    setExpanded(selectFromSearch(decks ?? [], expanded, deckId, true))
+    nav({ name: 'card', id: cardId })
+  }
   const subRows = subdeckRows(decks ?? [], current, filters.showArchived, counts, stats)
   // A deck action form belongs to the deck it was opened on; the import panel stays open.
   useEffect(() => setPanel((p) => (p === 'import' ? p : 'none')), [current])
@@ -295,6 +303,8 @@ export function LibraryScreen({
         onToggle={(id) => setExpanded(toggleExpanded(expanded, id))}
         query={deckQuery}
         onQuery={setDeckQuery}
+        cardResults={cardResults}
+        onOpenCard={(hit) => openCard(hit.id, hit.deck_id)}
       />
       <div className="library-pane">
         <DeckHeader

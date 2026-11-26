@@ -9,6 +9,8 @@ import type {
   CalibrationReport,
   Card,
   CardKind,
+  CardSearchHit,
+  CardSearchResults,
   CardStatus,
   ChatMessage,
   CheckResult,
@@ -43,6 +45,11 @@ const bool = (v: unknown) => v === 1 || v === true
  * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
  */
 const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
+
+/** Escapes LIKE's wildcards (and the escape character itself) so the text matches literally with ESCAPE '\'. */
+export const likeEscape = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`)
+/** Lower-cases ASCII letters only, as SQLite's LIKE compares them. */
+const asciiLower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase())
 
 /** Deck states by strictness: index 0 (active) < 1 (inactive) < 2 (archived). */
 const STATE_RANKS: readonly DeckState[] = ['active', 'inactive', 'archived']
@@ -376,6 +383,57 @@ export class Repo {
           )
           .all()
     return rows.map((r) => this.card(r))
+  }
+  /**
+   * Cards whose question, answer or any multiple-choice option contains `query` as a literal substring (SQLite LIKE,
+   * so ASCII letters ignore case; `%`, `_` and `\` match only themselves). Cards in effectively archived decks are
+   * left out unless `includeArchived`. Question matches first, then newest first; at most `limit`, with the count of
+   * the rest. An empty query matches nothing.
+   */
+  searchCards(query: string, opts: { includeArchived?: boolean; limit: number }): CardSearchResults {
+    if (!query) return { hits: [], more: 0 }
+    const pattern = `%${likeEscape(query)}%`
+    const like = (col: string) => `${col} LIKE @p ESCAPE '\\'`
+    const archived = opts.includeArchived ? '' : `AND c.deck_id IN (SELECT id FROM eff WHERE rank < ${ARCHIVED_RANK})`
+    const rows = this.db
+      .prepare(
+        `WITH RECURSIVE ${EFFECTIVE_CTE}
+         SELECT c.id, c.deck_id, c.kind, c.question, c.answer, c.options_json,
+           ${like('c.question')} AS in_question, ${like('c.answer')} AS in_answer, COUNT(*) OVER () AS total
+         FROM cards c
+         WHERE (${like('c.question')} OR ${like('c.answer')}
+           OR (c.options_json IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(c.options_json, '$.options') o WHERE ${like('o.value')})))
+           ${archived}
+         ORDER BY in_question DESC, c.created_at DESC, c.id
+         LIMIT @limit`
+      )
+      .all({ p: pattern, limit: opts.limit }) as {
+      id: string
+      deck_id: string
+      kind: CardKind | null
+      question: string
+      answer: string
+      options_json: string | null
+      in_question: number
+      in_answer: number
+      total: number
+    }[]
+    const needle = asciiLower(query)
+    const hits = rows.map((r): CardSearchHit => {
+      const mcq = r.options_json ? (JSON.parse(r.options_json) as McqOptions) : null
+      const option = mcq?.options.find((o, i) => i !== mcq.correct && asciiLower(o).includes(needle)) ?? null
+      return {
+        id: r.id,
+        deck_id: r.deck_id,
+        kind: r.kind ?? 'free',
+        question: r.question,
+        answer: r.answer,
+        in_question: bool(r.in_question),
+        in_answer: bool(r.in_answer),
+        option
+      }
+    })
+    return { hits, more: rows.length ? rows[0].total - rows.length : 0 }
   }
   /** Every card's deck and question, for spotting duplicates on import. */
   listQuestions(): { deck_id: string; question: string }[] {

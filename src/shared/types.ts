@@ -143,6 +143,26 @@ export interface Card {
   mcq: McqOptions | null
 }
 
+/** One card the Library's panel search matched (see `cards:search`). */
+export interface CardSearchHit {
+  id: string
+  deck_id: string
+  kind: CardKind
+  question: string
+  answer: string
+  /** Where the query matched: the question, the answer (for multiple choice, the correct option). */
+  in_question: boolean
+  in_answer: boolean
+  /** Multiple choice only: the first wrong option that matched, or null. */
+  option: string | null
+}
+
+/** Card search results: the first `limit` matches, and how many more matched beyond them. */
+export interface CardSearchResults {
+  hits: CardSearchHit[]
+  more: number
+}
+
 export interface CheckSetRow {
   id: string
   card_id: string

@@ -128,6 +128,8 @@ export const CHANNELS = {
   'cards:importPreview': z.tuple([importText, importOptions]),
   'cards:import': z.tuple([importText, importOptions, z.enum(['manual', 'generate'])]),
   'cards:export': z.tuple([z.array(id).max(50_000)]),
+  // The Library panel's card text search: query, then options; returns CardSearchResults (capped, with a count of the rest).
+  'cards:search': z.union([z.tuple([z.string().max(1000)]), z.tuple([z.string().max(1000), z.object({ includeArchived: z.boolean().optional() })])]),
 
   'checks:versions': z.tuple([id]),
   'checks:bank': z.tuple([id]),
