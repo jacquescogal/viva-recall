@@ -156,12 +156,15 @@ export const CHANNELS = {
   // Deck ids (empty = every active deck), number of questions, then an overall time limit in ms or null.
   'exam:start': z.tuple([z.array(id), z.number().int().min(1).max(1000), z.number().int().min(1000).max(24 * 3_600_000).nullable()]),
   // Exam id, 0-based question position, the answer (option text for multiple choice), thinkMs.
-  // Saves (or replaces) the answer; nothing is marked until 'exam:finish'.
+  // Saves (or replaces) the answer; nothing is marked until 'exam:submit'.
   'exam:answer': z.tuple([id, z.number().int().min(0), z.string(), ms]),
   // Exam id, 0-based question position, flagged ("come back to this").
   'exam:flag': z.tuple([id, z.number().int().min(0), z.boolean()]),
-  // Submits the exam and marks its saved, unmarked answers; on a submitted exam, retries the ones that failed.
-  'exam:finish': z.tuple([id]),
+  // Submits the exam and starts marking its saved, unmarked answers; returns at once (marks arrive as
+  // EVENTS.examMarkProgress). On a submitted exam, retries the ones that failed.
+  'exam:submit': z.tuple([id]),
+  // Exam id, 0-based position: marks that answer of a submitted exam again, in the background.
+  'exam:retryMark': z.tuple([id, z.number().int().min(0)]),
   'exam:list': z.tuple([]),
   'exam:get': z.tuple([id]),
 
@@ -190,7 +193,9 @@ export type Args<C extends Channel> = z.infer<(typeof CHANNELS)[C]>
 
 export const EVENTS = {
   cardsChanged: 'event:cards-changed',
-  calibrationProgress: 'event:calibration-progress'
+  calibrationProgress: 'event:calibration-progress',
+  // ExamMarkProgress: one answer of a submitted exam marked or failed.
+  examMarkProgress: 'event:exam-mark-progress'
 } as const
 
 /** Serialized error shape returned to the renderer. */

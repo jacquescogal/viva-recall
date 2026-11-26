@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { ExamDetail, ExamQuestion } from '@shared/types'
-import { stubApi, type ApiStubs } from '../testing/api'
+import { ipcError, stubApi, type ApiStubs } from '../testing/api'
 import { deck } from '../testing/fixtures'
 import { ExamScreen } from './Exam'
 
@@ -34,7 +34,7 @@ const exam = (size: number, answered: number, extra: (q: ExamQuestion) => Partia
   })
 })
 
-/** The finished exam `exam:finish` returns: every question marked correct. */
+/** The submitted exam `exam:submit` returns: every question marked correct. */
 const finished = (detail: ExamDetail): ExamDetail => ({
   ...detail,
   finished_at: '2026-01-01T00:10:00.000Z',
@@ -47,7 +47,8 @@ const finished = (detail: ExamDetail): ExamDetail => ({
     verdict: 'correct',
     reason: 'Chose "1945"',
     answer_ms: 1000,
-    mark_error: null
+    mark_error: null,
+    marking: false
   }))
 })
 
@@ -61,12 +62,20 @@ const start = async (detail: ExamDetail, stubs: ApiStubs = {}) => {
     'exam:start': () => detail,
     'exam:answer': () => ({ kind: 'recorded', answered: Math.min(detail.size, ++answered), size: detail.size }),
     'exam:flag': () => undefined,
-    'exam:finish': () => finished(detail),
+    'exam:submit': () => finished(detail),
+    'exam:get': () => finished(detail),
     ...stubs
   })
   render(<ExamScreen nav={() => undefined} calibrated />)
   await user.click(await screen.findByRole('button', { name: /Start exam/ }))
   return { user, api }
+}
+
+/** From the marking screen, once nothing is marking, to the results. */
+const seeResults = async (user: ReturnType<typeof userEvent.setup>) => {
+  await screen.findByRole('heading', { name: 'Marking' })
+  await user.click(screen.getByRole('button', { name: /See results/ }))
+  await screen.findByText('Exam results')
 }
 
 const bar = () => screen.getByRole('progressbar', { name: 'Exam progress' })
@@ -207,7 +216,7 @@ describe('Review step and submitting', () => {
       '4Q4?No answerunanswered',
       '5Q5?No answerunanswered'
     ])
-    expect(api.callsTo('exam:finish')).toEqual([])
+    expect(api.callsTo('exam:submit')).toEqual([])
     await user.click(rows[1])
     expect(await screen.findByText('Q2?')).toBeTruthy()
     expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
@@ -219,11 +228,11 @@ describe('Review step and submitting', () => {
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     await user.click(screen.getByRole('button', { name: 'Submit exam' }))
     expect(screen.getByText('Submit the exam? 2 unanswered questions will count as wrong. 1 question is flagged to come back to.')).toBeTruthy()
-    expect(api.callsTo('exam:finish')).toEqual([])
+    expect(api.callsTo('exam:submit')).toEqual([])
     const confirm = screen.getAllByRole('button', { name: 'Submit exam' }).at(-1)!
     await user.click(confirm)
-    expect(await screen.findByText('Exam results')).toBeTruthy()
-    expect(api.callsTo('exam:finish')).toEqual([['exam-1']])
+    await seeResults(user)
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
     expect(screen.getByText('⚑ flagged')).toBeTruthy()
   })
 
@@ -231,17 +240,17 @@ describe('Review step and submitting', () => {
     let release: () => void = () => undefined
     const detail = exam(2, 1)
     const { user, api } = await start(detail, {
-      'exam:finish': () => new Promise((r) => (release = () => r(finished(detail))))
+      'exam:submit': () => new Promise((r) => (release = () => r(finished(detail))))
     })
     await screen.findByText('Q2?')
     await user.keyboard('1{Enter}')
     expect(await screen.findByRole('heading', { name: 'Review' })).toBeTruthy()
-    expect(api.callsTo('exam:finish')).toEqual([])
+    expect(api.callsTo('exam:submit')).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Submit exam' }))
-    expect(await screen.findByText('Marking answers…')).toBeTruthy()
+    expect(await screen.findByText('Submitting…')).toBeTruthy()
     await act(async () => release())
-    expect(await screen.findByText('Exam results')).toBeTruthy()
-    expect(api.callsTo('exam:finish')).toEqual([['exam-1']])
+    await seeResults(user)
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
   })
 
   it('a fully answered exam resumes at the review step', async () => {
@@ -262,25 +271,84 @@ describe('Review step and submitting', () => {
     const detail = { ...exam(3, 0), deadline: new Date(Date.now() + 400).toISOString(), time_limit_ms: 60_000 }
     const { api } = await start(detail)
     await screen.findByText('Q1?')
-    expect(await screen.findByText('Exam results', {}, { timeout: 3000 })).toBeTruthy()
-    expect(api.callsTo('exam:finish')).toEqual([['exam-1']])
+    expect(await screen.findByRole('heading', { name: 'Marking' }, { timeout: 3000 })).toBeTruthy()
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
     expect(screen.queryByRole('heading', { name: 'Review' })).toBeNull()
   })
 
-  it('results show answers that could not be marked, and Try again marks them', async () => {
+  it('results show answers that could not be marked, and Try again marks them on the marking screen', async () => {
     const detail = exam(2, 2)
     const failed = finished(detail)
     failed.unmarked = 1
     failed.score = 1
     failed.results![1] = { ...failed.results![1], verdict: null, reason: 'not marked yet', mark_error: 'Jev is down' }
-    let calls = 0
-    const { user } = await start(detail, { 'exam:finish': () => (++calls === 1 ? failed : finished(detail)) })
+    let fixed = false
+    const { user, api } = await start(detail, {
+      'exam:submit': () => (api.callsTo('exam:submit').length > 1 ? ((fixed = true), finished(detail)) : failed),
+      'exam:get': () => (fixed ? finished(detail) : failed)
+    })
     await user.click(await screen.findByRole('button', { name: 'Submit exam' }))
-    expect(await screen.findByText(/1 answer couldn.t be marked: Jev is down/)).toBeTruthy()
+    await seeResults(user)
+    expect(screen.getByText(/1 answer couldn.t be marked: Jev is down/)).toBeTruthy()
     expect(screen.getByText('not marked')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await seeResults(user)
     await screen.findByText(`${detail.size} / ${detail.size}`)
     expect(screen.queryByText('not marked')).toBeNull()
+  })
+})
+
+describe('Opening finished exams and time-up drafts', () => {
+  /** A finished exam whose second answer was never marked (its deadline passed while the app was closed). */
+  const unmarkedExam = (): ExamDetail => {
+    const f = finished(exam(2, 2))
+    f.unmarked = 1
+    f.score = 1
+    f.results![1] = { ...f.results![1], verdict: null, reason: 'not marked yet' }
+    return f
+  }
+
+  it('lists a finished exam with unmarked answers as "· N not marked", and opening it marks them', async () => {
+    const detail = unmarkedExam()
+    const user = userEvent.setup()
+    const api = stubApi({
+      'exam:list': () => [detail],
+      'exam:get': () => detail,
+      'exam:submit': () => ({ ...detail, results: detail.results!.map((r) => ({ ...r, marking: r.verdict === null })) }),
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({})
+    })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    expect(await screen.findByText('1 / 2 · 1 not marked')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('heading', { name: 'Marking' })).toBeTruthy()
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+  })
+
+  it('opens a finished exam with every answer marked straight at its results', async () => {
+    const detail = finished(exam(2, 2))
+    const user = userEvent.setup()
+    const api = stubApi({ 'exam:list': () => [detail], 'exam:get': () => detail, 'decks:list': () => [deck()], 'decks:stats': () => ({}) })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    expect(await screen.findByText('2 / 2')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    expect(await screen.findByText('Exam results')).toBeTruthy()
+    expect(api.callsTo('exam:submit')).toEqual([])
+  })
+
+  it('saves a typed draft when time runs out, before submitting', async () => {
+    const detail = {
+      ...exam(2, 0, () => ({ kind: 'free' as const, choices: null })),
+      deadline: new Date(Date.now() + 1500).toISOString(),
+      time_limit_ms: 60_000
+    }
+    const { user, api } = await start(detail)
+    await screen.findByText('Q1?')
+    await user.type(screen.getByRole('textbox'), 'Typed in time')
+    await screen.findByRole('heading', { name: 'Marking' }, { timeout: 3000 })
+    expect(api.callsTo('exam:answer')).toEqual([['exam-1', 0, 'Typed in time', expect.any(Number)]])
+    const order = api.calls.map((c) => c.channel).filter((c) => c === 'exam:answer' || c === 'exam:submit')
+    expect(order).toEqual(['exam:answer', 'exam:submit'])
   })
 })
 
@@ -319,6 +387,39 @@ describe('Leaving a question saves its draft', () => {
     expect(api.callsTo('exam:answer')).toEqual([['exam-1', 0, 'Half an answer', expect.any(Number)]])
   })
 
+  it('stays on the question with the error when saving the draft fails', async () => {
+    const { user, api } = await start(freeExam(0), { 'exam:answer': () => ipcError('Database is locked') })
+    await screen.findByText('Q1?')
+    await user.type(screen.getByRole('textbox'), 'Mitochondria')
+    await user.click(trigger())
+    await user.click(options()[2])
+    expect(await screen.findByText('Database is locked')).toBeTruthy()
+    expect(screen.getByText('Q1?')).toBeTruthy()
+    expect(trigger().textContent).toContain('Question 1 of 4')
+    expect(api.callsTo('exam:answer')).toHaveLength(1)
+  })
+
+  it('a jump whose save answers the last question still goes to the chosen question', async () => {
+    const { user, api } = await start(exam(3, 2))
+    await screen.findByText('Q3?')
+    await user.click(screen.getByRole('radio', { name: /1918/ }))
+    await user.click(trigger())
+    await user.click(options()[0])
+    expect(await screen.findByText('Q1?')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Review' })).toBeNull()
+    expect(api.callsTo('exam:answer')).toEqual([['exam-1', 2, '1918', expect.any(Number)]])
+  })
+
+  it('a whitespace-only draft counts as empty and sends nothing', async () => {
+    const { user, api } = await start(freeExam(0))
+    await screen.findByText('Q1?')
+    await user.type(screen.getByRole('textbox'), '   ')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await screen.findByRole('heading', { name: 'Review' })
+    expect(api.callsTo('exam:answer')).toEqual([])
+    expect(screen.getAllByText('unanswered')).toHaveLength(4)
+  })
+
   it('an unchanged or emptied draft sends nothing and keeps the saved answer', async () => {
     const { user, api } = await start(freeExam(2))
     await screen.findByText('Q3?')
@@ -346,7 +447,7 @@ describe('Review step focus and flag requests', () => {
     const heading = await screen.findByRole('heading', { name: 'Review' })
     expect(document.activeElement).toBe(heading)
     await user.keyboard('{Enter}')
-    expect(api.callsTo('exam:finish')).toEqual([])
+    expect(api.callsTo('exam:submit')).toEqual([])
     expect(screen.getByRole('heading', { name: 'Review' })).toBeTruthy()
   })
 

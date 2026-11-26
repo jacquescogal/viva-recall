@@ -7303,21 +7303,28 @@
         "Given prefers-reduced-motion, then no non-essential animation plays",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-015",
       "change": "t053-live-exam-marking",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-053",
       "branch": "foreman/T-053",
-      "head": "e824f80426352e7dc613136757305c426a75791e",
+      "head": "4de14f9e620a2e266f30f5442ea519616bc8c554",
       "base_synced_at": "30e0375b7affbf87b64ae21751b6da112363a3db",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "4de14f9e620a2e266f30f5442ea519616bc8c554",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-053-r1.md",
+          "verdict": "APPROVED",
+          "head": "4de14f9e620a2e266f30f5442ea519616bc8c554",
+          "at": "2026-11-26T16:55Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7344,6 +7351,31 @@
           "at": "2026-11-26T16:47Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T16:51Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T16:51Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T16:52Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T16:55Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T16:55Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -7453,7 +7485,7 @@
       "branch": "foreman/T-055",
       "head": "b7aa0b815094f5867c1f43f456ff5718aa58be7a",
       "base_synced_at": "30e0375b7affbf87b64ae21751b6da112363a3db",
-      "merge_commit": "pending",
+      "merge_commit": "2a169b75eaf41e2c5c364c0f7df11780e9e62d0d",
       "approved": true,
       "approved_head": "b7aa0b815094f5867c1f43f456ff5718aa58be7a",
       "verify_iterations": 1,

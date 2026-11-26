@@ -482,3 +482,24 @@ button.exam-review-row:hover { border-color: var(--accent); }
 .exam-review-q, .exam-review-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exam-review-a { font-size: 13px; color: var(--muted); }
 .exam-review-a.muted { font-style: italic; }
+/* Exam marking screen: each question flips from "marking…" to its mark. */
+.exam-tally { display: flex; gap: 14px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.exam-tally-item { font-weight: 600; }
+.exam-tally-item.ok, .exam-mark.ok { color: var(--ok); }
+.exam-tally-item.bad, .exam-mark.bad { color: var(--bad); }
+.exam-tally-item.warn, .exam-mark.warn { color: var(--warn); }
+.exam-marking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.exam-marking-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.exam-marking-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exam-mark { flex: none; min-width: 2ch; text-align: center; font-size: 15px; font-weight: 700; }
+.exam-mark.pending { color: var(--muted); font-weight: 400; font-size: 13px; }
+/* Motion is decoration here: none of it plays when the system asks for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .exam-mark.settled { animation: exam-mark-in 0.25s ease-out; }
+  .exam-mark.pending { animation: exam-mark-pulse 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-progress-fill { transition: none; }
+}
+@keyframes exam-mark-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes exam-mark-pulse { 50% { opacity: 0.45; } }

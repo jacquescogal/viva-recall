@@ -7,7 +7,7 @@ const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math
 
 /**
  * A finished exam: score, when, which decks, and every question against the key. Answers that couldn't
- * be marked yet show as "not marked", with `retry` to mark them.
+ * be marked yet show as "not marked", with `retry` to mark them again on the marking screen.
  */
 export function ExamResultsView({
   exam,
@@ -95,7 +95,7 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
             <td title={deckTitle(e.decks)}>{deckLabel(e.decks)}</td>
             <td>
               {e.finished_at ? (
-                `${e.score ?? 0} / ${e.size}`
+                `${e.score ?? 0} / ${e.size}${e.unmarked > 0 ? ` · ${e.unmarked} not marked` : ''}`
               ) : (
                 <span className="badge info">
                   in progress · {e.answered} / {e.size} answered

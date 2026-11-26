@@ -575,15 +575,19 @@ export interface ExamResult extends ExamQuestion {
   answer_ms: number | null
   /** Why marking this answer last failed, while it is unmarked. */
   mark_error: string | null
+  /** True while this answer is being marked (after submit or a retry). */
+  marking: boolean
 }
 
-/** One answer marked (or failed) while a submitted exam is marked; `done` of `total` so far. */
+/** One answer of a submitted exam marked, or failed to mark; sent to every listener. */
 export interface ExamMarkProgress {
+  exam_id: string
   position: number
-  done: number
-  total: number
+  /** Null when marking failed (see `error`). */
   verdict: Verdict | null
   error: string | null
+  /** How many of this exam's answers are still being marked. */
+  pending: number
 }
 
 export interface ExamDetail extends ExamSummary {

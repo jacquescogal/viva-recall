@@ -8,6 +8,9 @@ export interface E2eProbe {
   blocked: BlockedRequest[]
   markerCalls: () => number
   llmCalls: () => number
+  /** Holds the stub marker's requests until released (the exam marking screen mid-way). */
+  holdMarker: () => void
+  releaseMarker: () => void
 }
 
 export interface E2eRun {
@@ -30,7 +33,13 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   const blocked: BlockedRequest[] = []
   guardMainFetch(host, blocked)
   const stubs = { marker: new StubMarker(), llm: new StubLlm() }
-  host.__vivaRecallE2e = { blocked, markerCalls: () => stubs.marker.calls, llmCalls: () => stubs.llm.calls }
+  host.__vivaRecallE2e = {
+    blocked,
+    markerCalls: () => stubs.marker.calls,
+    llmCalls: () => stubs.llm.calls,
+    holdMarker: () => stubs.marker.hold(),
+    releaseMarker: () => stubs.marker.release()
+  }
   return {
     blockExternal(url) {
       blocked.push({ via: 'external', url })

@@ -6,16 +6,25 @@ import { markWith, thresholdsOf } from './marking'
 
 export const NOT_ANSWERED = 'not answered'
 export const NOT_MARKED = 'not marked yet'
+/** Most free-text answers marked at once, across every exam. */
+export const MARK_CONCURRENCY = 3
+/** How long after the deadline an answer to a still-running exam is accepted (a draft saved as time runs out). */
+export const GRACE_MS = 5_000
 const UNCALIBRATED = 'The active marker is not calibrated. Run calibration first.'
 
 /**
  * Practice exams: a random sample of ready cards from the chosen decks, due or not, marked like study
  * but never written to marks, the FSRS schedule or the review log (this service has no scheduler and
- * never inserts marks). Answers are only saved during the exam and marked once it is submitted.
+ * never inserts marks). Answers are only saved during the exam and marked once it is submitted, free-text
+ * ones in parallel (at most MARK_CONCURRENCY at a time).
  */
 export class ExamService {
-  /** The marking run of each exam being marked, so concurrent submits share it. */
-  private marking = new Map<string, Promise<void>>()
+  /** Per exam, the answers being marked now (by position), so overlapping submits and retries mark each once. */
+  private inflight = new Map<string, Map<number, Promise<void>>>()
+  private listeners = new Set<(p: ExamMarkProgress) => void>()
+  /** Marker requests in flight across every exam, and the jobs waiting for a slot. */
+  private active = 0
+  private waiting: (() => void)[] = []
 
   constructor(
     private repo: Repo,
@@ -76,7 +85,7 @@ export class ExamService {
       if (finishedAtDeadline(session)) return { kind: 'time_up', exam: this.get(examId) }
       throw new Error('This exam is finished')
     }
-    if (this.expired(session, arrived)) {
+    if (this.expired(session, arrived, GRACE_MS)) {
       this.repo.finishExam(examId, deadlineOf(session)!, NOT_ANSWERED)
       return { kind: 'time_up', exam: this.get(examId) }
     }
@@ -104,13 +113,28 @@ export class ExamService {
   }
 
   /**
-   * Submits the exam, then marks every saved answer that has no verdict yet, one at a time in position
-   * order; unanswered questions count as wrong. Answers marked before (older exams) keep their marks.
-   * A failed mark is recorded on its answer and the exam stays submitted; calling this again on the
-   * submitted exam retries just those. Concurrent calls share one marking run, so each answer is marked
-   * once. `onProgress` hears about each answer as it is marked (for a live marking screen).
+   * Submits the exam (when it is still running) and marks every saved answer that has no verdict yet;
+   * unanswered questions count as wrong. Answers marked before (older exams) keep their marks. A failed
+   * mark is recorded on its answer and the exam stays submitted; calling this again retries just those.
+   * Answers already being marked are not marked again, so overlapping calls mark each answer once.
+   * Resolves once nothing of this exam is being marked; `onProgress` hears each of its marks meanwhile.
    */
   async finish(examId: string, onProgress?: (p: ExamMarkProgress) => void): Promise<ExamDetail> {
+    const off = onProgress ? this.onMarkProgress((p) => p.exam_id === examId && onProgress(p)) : undefined
+    try {
+      this.submit(examId)
+      await this.settled(examId)
+    } finally {
+      off?.()
+    }
+    return this.get(examId)
+  }
+
+  /**
+   * Like `finish`, but returns at once: multiple-choice answers are already marked in the reply, free-text
+   * ones are marked in the background (see `onMarkProgress`).
+   */
+  submit(examId: string): ExamDetail {
     const session = this.session(examId)
     if (!session.finished_at) {
       const now = this.now()
@@ -118,41 +142,106 @@ export class ExamService {
       const at = this.expired(session, now) ? deadlineOf(session)! : now.toISOString()
       this.repo.finishExam(examId, at, NOT_ANSWERED)
     }
-    let run = this.marking.get(examId)
-    if (!run) {
-      run = this.markSaved(examId, onProgress).finally(() => this.marking.delete(examId))
-      this.marking.set(examId, run)
-    }
-    await run
+    this.startMarking(examId)
     return this.get(examId)
   }
 
-  private async markSaved(examId: string, onProgress?: (p: ExamMarkProgress) => void): Promise<void> {
-    const pending = this.repo.examAnswers(examId).filter(isUnmarked)
-    if (!pending.length) return
-    const needsMarker = pending.some((q) => q.kind !== 'mcq')
-    const profile = needsMarker ? await this.profileFactory() : undefined
-    let done = 0
+  /** Marks one unmarked answer of a submitted exam again (after it failed), in the background. */
+  retryMark(examId: string, position: number): ExamDetail {
+    const session = this.session(examId)
+    if (!session.finished_at) throw new Error('This exam has not been submitted')
+    if (!this.repo.examAnswers(examId).some((a) => a.position === position)) throw new Error('No such question in this exam')
+    this.startMarking(examId, position)
+    return this.get(examId)
+  }
+
+  /** Hears every answer marked (or failed) in any exam, whichever call started it. Returns the unsubscribe. */
+  onMarkProgress(listener: (p: ExamMarkProgress) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** Waits until none of the exam's answers is being marked (also ones queued while waiting). */
+  private async settled(examId: string): Promise<void> {
+    for (let m = this.inflight.get(examId); m?.size; m = this.inflight.get(examId)) await Promise.all(m.values())
+  }
+
+  /**
+   * Starts marking the exam's unmarked answers (or only `only`) that aren't being marked already: multiple
+   * choice at once, free text through the shared limiter. The marker profile is loaded once for the batch.
+   */
+  private startMarking(examId: string, only?: number): void {
+    const flight = this.inflight.get(examId) ?? new Map<number, Promise<void>>()
+    this.inflight.set(examId, flight)
+    const pending = this.repo
+      .examAnswers(examId)
+      .filter((q) => isUnmarked(q) && (only === undefined || q.position === only) && !flight.has(q.position))
+    let profile: Promise<MarkerProfile | undefined> | undefined
     for (const q of pending) {
-      let verdict: Verdict | null = null
-      let error: string | null = null
-      try {
-        const m = await this.markOne(q, profile)
-        if (this.repo.recordExamMark(examId, q.position, m)) verdict = m.verdict
-      } catch (e) {
-        error = e instanceof Error ? e.message : String(e)
-        this.repo.recordExamMarkError(examId, q.position, error)
+      if (q.kind === 'mcq') {
+        this.settle(examId, q, () => markChoice(q.mcq!, q.answer!))
+        continue
       }
-      done++
-      onProgress?.({ position: q.position, done, total: pending.length, verdict, error })
+      profile ??= Promise.resolve().then(() => this.profileFactory())
+      const p = profile
+      flight.set(
+        q.position,
+        this.limited(async () => {
+          let m: { verdict: Verdict; reason: string } | undefined
+          let failure: unknown
+          try {
+            m = await this.markFree(q, await p)
+          } catch (e) {
+            failure = e
+          }
+          flight.delete(q.position)
+          if (!flight.size && this.inflight.get(examId) === flight) this.inflight.delete(examId)
+          this.settle(examId, q, () => {
+            if (!m) throw failure
+            return m
+          })
+        })
+      )
+    }
+    // Each job records a failed profile load as its own error; jobs still queued haven't awaited it yet.
+    profile?.catch(() => {})
+    if (!flight.size) this.inflight.delete(examId)
+  }
+
+  /** Records one answer's mark (or the error `mark` throws) and tells every listener. */
+  private settle(examId: string, q: ExamAnswerRow, mark: () => { verdict: Verdict; reason: string }): void {
+    let verdict: Verdict | null = null
+    let error: string | null = null
+    try {
+      const m = mark()
+      if (this.repo.recordExamMark(examId, q.position, m)) verdict = m.verdict
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+      this.repo.recordExamMarkError(examId, q.position, error)
+    }
+    const p: ExamMarkProgress = { exam_id: examId, position: q.position, verdict, error, pending: this.inflight.get(examId)?.size ?? 0 }
+    for (const l of [...this.listeners]) {
+      try {
+        l(p)
+      } catch {
+        // A listener's failure (e.g. a closed window) must not stop the marking.
+      }
     }
   }
 
-  private async markOne(q: ExamAnswerRow, profile: MarkerProfile | undefined): Promise<{ verdict: Verdict; reason: string }> {
-    if (q.kind === 'mcq') {
-      const m = markChoice(q.mcq!, q.answer!)
-      return { verdict: m.verdict, reason: m.reason }
+  /** Runs `job` once fewer than MARK_CONCURRENCY marker requests are in flight, in the order asked. */
+  private async limited(job: () => Promise<void>): Promise<void> {
+    while (this.active >= MARK_CONCURRENCY) await new Promise<void>((r) => this.waiting.push(r))
+    this.active++
+    try {
+      await job()
+    } finally {
+      this.active--
+      this.waiting.shift()?.()
     }
+  }
+
+  private async markFree(q: ExamAnswerRow, profile: MarkerProfile | undefined): Promise<{ verdict: Verdict; reason: string }> {
     const cs = q.check_set_id ? this.repo.getCheckSet(q.check_set_id) : undefined
     if (!cs) throw new Error('This card’s checks no longer exist, so the answer can’t be marked')
     if (!profile) throw new Error(UNCALIBRATED)
@@ -178,9 +267,9 @@ export class ExamService {
     return s
   }
 
-  private expired(s: ExamSessionRow, at: Date): boolean {
+  private expired(s: ExamSessionRow, at: Date, graceMs = 0): boolean {
     const d = deadlineOf(s)
-    return d !== null && at.getTime() > Date.parse(d)
+    return d !== null && at.getTime() > Date.parse(d) + graceMs
   }
 
   private finishIfExpired(s: ExamSessionRow): void {
@@ -202,7 +291,7 @@ export class ExamService {
       answered: questions.filter((q) => q.answered).length,
       unmarked: rows.filter(isUnmarked).length,
       questions,
-      results: s.finished_at ? rows.map(toResult) : null
+      results: s.finished_at ? rows.map((r) => toResult(r, this.inflight.get(s.id)?.has(r.position) ?? false)) : null
     }
   }
 }
@@ -233,7 +322,7 @@ function toQuestion(r: ExamAnswerRow): ExamQuestion {
   }
 }
 
-function toResult(r: ExamAnswerRow): ExamResult {
+function toResult(r: ExamAnswerRow, marking: boolean): ExamResult {
   return {
     ...toQuestion(r),
     learner_answer: r.answer,
@@ -241,6 +330,7 @@ function toResult(r: ExamAnswerRow): ExamResult {
     verdict: isUnmarked(r) ? null : (r.verdict ?? 'wrong'),
     reason: r.reason ?? (isUnmarked(r) ? NOT_MARKED : NOT_ANSWERED),
     answer_ms: r.answer_ms,
-    mark_error: isUnmarked(r) ? r.mark_error : null
+    mark_error: isUnmarked(r) ? r.mark_error : null,
+    marking
   }
 }

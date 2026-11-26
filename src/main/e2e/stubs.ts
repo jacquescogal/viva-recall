@@ -21,11 +21,25 @@ function words(s: string): Set<string> {
 export class StubMarker implements Marker {
   readonly kind = 'jev' as const
   calls = 0
+  /** Set while held: requests wait on it, so the e2e run can see marking mid-way. */
+  private gate: { promise: Promise<void>; open: () => void } | null = null
+  /** Makes later requests wait (each is still counted when it arrives) until `release`. */
+  hold() {
+    if (this.gate) return
+    let open = () => {}
+    const promise = new Promise<void>((r) => (open = r))
+    this.gate = { promise, open }
+  }
+  release() {
+    this.gate?.open()
+    this.gate = null
+  }
   async modelVersion() {
     return STUB_MARKER_VERSION
   }
   async noul(state: MarkerState, checks: MarkerChecks) {
     this.calls++
+    if (this.gate) await this.gate.promise
     const a = state.learner_answer
     const q = words(state.question)
     const aw = [...words(a)].filter((w) => !q.has(w))

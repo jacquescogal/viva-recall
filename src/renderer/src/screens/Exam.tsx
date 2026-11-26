@@ -3,6 +3,7 @@ import type { ExamAnswerReply, ExamDetail, ExamQuestion } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker } from '../components/DeckPicker'
+import { ExamMarkingView } from '../components/ExamMarking'
 import { QuestionNavigator } from '../components/QuestionNavigator'
 import { SessionProgress } from '../components/SessionProgress'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
@@ -27,9 +28,13 @@ import { choiceKey } from '../keys'
 import { ExamResultsView, PastExamsList } from './ExamResults'
 
 /** `position` null: every question is answered, so the exam opens at its review step. */
-type Phase = { name: 'setup' } | { name: 'running'; exam: ExamDetail; position: number | null } | { name: 'results'; exam: ExamDetail }
+type Phase =
+  | { name: 'setup' }
+  | { name: 'running'; exam: ExamDetail; position: number | null }
+  | { name: 'marking'; exam: ExamDetail }
+  | { name: 'results'; exam: ExamDetail }
 
-/** Exam mode: setup and past exams, then the running exam, then its results. */
+/** Exam mode: setup and past exams, then the running exam, its marking, then its results. */
 export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean }) {
   const [phase, setPhase] = useState<Phase>({ name: 'setup' })
   const [selected, setSelected] = useState<string[]>([])
@@ -40,14 +45,15 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
 
   /**
    * A running exam opens at its first unanswered question, or its review step when none is left; a finished
-   * one at its results, after marking any answers it still has unmarked.
+   * one at its results, or at the marking screen (marking them) while it has unmarked answers.
    */
   const show = async (exam: ExamDetail) => {
     if (!exam.finished_at) return setPhase({ name: 'running', exam, position: resumePosition(exam) })
-    setPhase({ name: 'results', exam: exam.unmarked > 0 ? await call('exam:finish', exam.id) : exam })
+    if (exam.unmarked > 0) return setPhase({ name: 'marking', exam: await call('exam:submit', exam.id) })
+    setPhase({ name: 'results', exam })
   }
-  /** Marks the answers that failed to mark last time. */
-  const retry = useAction(async (id: string) => setPhase({ name: 'results', exam: await call('exam:finish', id) }))
+  /** Marks the answers that failed to mark last time, on the marking screen. */
+  const retry = useAction(async (id: string) => setPhase({ name: 'marking', exam: await call('exam:submit', id) }))
   const start = useAction(async () => {
     const s = parseExamSetup(sizeText, limitText)
     if (!s.ok) return setInvalid(s.error)
@@ -58,14 +64,16 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
   const back = () => setPhase({ name: 'setup' })
 
   // Enter starts from setup and leaves the results, when nothing in particular has focus.
-  useKey(phase.name !== 'running', (e) => {
+  useKey(phase.name === 'setup' || phase.name === 'results', (e) => {
     if (keyAction(e) !== 'enter' || !nothingFocused()) return
     e.preventDefault()
     if (phase.name === 'results') back()
     else if (!start.busy) start.run()
   })
 
-  if (phase.name === 'running') return <ExamRun key={phase.exam.id} exam={phase.exam} initialPosition={phase.position} onDone={(exam) => setPhase({ name: 'results', exam })} />
+  if (phase.name === 'running')
+    return <ExamRun key={phase.exam.id} exam={phase.exam} initialPosition={phase.position} onDone={(exam) => setPhase({ name: 'marking', exam })} />
+  if (phase.name === 'marking') return <ExamMarkingView key={phase.exam.id} exam={phase.exam} onResults={(exam) => setPhase({ name: 'results', exam })} />
   if (phase.name === 'results')
     return <ExamResultsView exam={phase.exam} onBack={back} retry={{ run: () => void retry.run(phase.exam.id), busy: retry.busy, error: retry.error }} />
 
@@ -145,7 +153,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
-  /** True while `exam:finish` runs; the last failure, if finishing failed. */
+  /** True while the exam is being submitted; the last failure, if submitting failed. */
   const [finishing, setFinishing] = useState(false)
   const [finishError, setFinishError] = useState<{ error: unknown } | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -181,7 +189,10 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit, view])
 
-  /** Waits for any answer still being saved, then submits the exam: its answers are marked, then the results show. */
+  /**
+   * Waits for any answer still being saved and saves a changed, non-empty draft on the question shown (time
+   * ran out while typing), then submits the exam and shows its marking.
+   */
   const finish = async () => {
     if (ending.current) return
     ending.current = true
@@ -189,7 +200,13 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     setFinishError(null)
     try {
       await inflight.current?.catch(() => {})
-      onDone(await call('exam:finish', exam.id))
+      const d = view === 'question' ? draft() : null
+      if (d !== null && d !== q.answer) {
+        const thinkMs = Math.max(0, Math.round(performance.now() - shownAt.current))
+        // Within the grace window it counts; past it (or on failure) the exam is submitted without it.
+        await call('exam:answer', exam.id, position, d, thinkMs).catch(() => {})
+      }
+      onDone(await call('exam:submit', exam.id))
     } catch (e) {
       ending.current = false
       setFinishing(false)
@@ -345,7 +362,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
         {view === 'question' && !finishing && !finishError ? (
           <QuestionNavigator items={qs} current={position} onJump={jump} />
         ) : (
-          <span className="session-progress-text">{finishing || finishError ? 'Marking' : 'Review'}</span>
+          <span className="session-progress-text">{finishing || finishError ? 'Submitting' : 'Review'}</span>
         )}
       </SessionProgress>
     </>
@@ -356,7 +373,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
       <div>
         {header}
         <div className="panel" aria-busy={finishing}>
-          {finishing && <p className="muted">Marking answers…</p>}
+          {finishing && <p className="muted">Submitting…</p>}
           {finishError && (
             <div className="notice bad">
               The exam could not be finished: {finishError.error instanceof Error ? finishError.error.message : String(finishError.error)}{' '}

@@ -132,6 +132,18 @@ describe('e2e stubs', () => {
     expect(await m.modelVersion()).toBe(STUB_MARKER_VERSION)
   })
 
+  it('hold marker requests (counted on arrival) until released', async () => {
+    const m = new StubMarker()
+    m.hold()
+    let done = false
+    const p = m.noul({ question: 'q', learner_answer: 'a' }, {}).then(() => (done = true))
+    await new Promise((r) => setTimeout(r, 10))
+    expect([m.calls, done]).toEqual([1, false])
+    m.release()
+    await p
+    expect(done).toBe(true)
+  })
+
   it('never answer from an agent', async () => {
     await expect(new StubLlm().chat([], { system: 'x' })).rejects.toThrow(/e2e stub/)
   })

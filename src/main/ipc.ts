@@ -135,7 +135,8 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
     'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),
     'exam:flag': (examId, position, flagged) => ctx.exams.flag(examId, position, flagged),
-    'exam:finish': (examId) => ctx.exams.finish(examId),
+    'exam:submit': (examId) => ctx.exams.submit(examId),
+    'exam:retryMark': (examId, position) => ctx.exams.retryMark(examId, position),
     'exam:list': () => ctx.exams.list(),
     'exam:get': (examId) => ctx.exams.get(examId),
 
@@ -178,6 +179,7 @@ export function toIpcError(e: unknown): IpcError {
 /** Registers every channel; payloads are zod-validated and errors are returned as values. */
 export function registerIpc(ctx: AppContext, sender: () => WebContents | undefined): void {
   const handlers = buildHandlers(ctx, sender)
+  ctx.exams.onMarkProgress((p) => sender()?.send(EVENTS.examMarkProgress, p))
   for (const channel of Object.keys(CHANNELS) as Channel[]) {
     ipcMain.handle(channel, async (_e, args: unknown) => {
       const parsed = CHANNELS[channel].safeParse(args)

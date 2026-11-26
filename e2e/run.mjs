@@ -60,7 +60,9 @@ const EXPECTED_SHOTS = [
   'study-summary',
   'exam-question',
   'exam-navigator',
-  'exam-review'
+  'exam-review',
+  'exam-marking',
+  'exam-marked'
 ]
 const THEMES = ['light', 'dark']
 
@@ -339,8 +341,10 @@ const markerCalls = (app) => app.evaluate(() => globalThis.__vivaRecallE2e?.mark
  * A 3-question exam with deferred marking: answer question 1, check and shoot the shared tracker on
  * question 2 (1/3 filled, "Question 2 of 3"); open the navigator and shoot it; jump to question 3 with the
  * keyboard, flag it, answer it and question 2; shoot the review step; check the marker saw nothing yet;
- * submit (confirming the flag) and check every free-text answer was marked once. Questions are random,
- * so returns how many free-text answers the marker saw.
+ * hold the stub marker and submit (confirming the flag): shoot the marking screen with the free-text answers
+ * still "marking…", release, shoot it finished, check reduced motion stops its animations, open the results
+ * and check every free-text answer was marked once. Questions are random, so returns how many free-text
+ * answers the marker saw.
  */
 async function examChecks(app, page, theme) {
   const before = await markerCalls(app)
@@ -388,8 +392,39 @@ async function examChecks(app, page, theme) {
   const during = await markerCalls(app)
   check(during === before, `${theme}: no marker call while the exam runs (${before} → ${during})`)
 
+  await app.evaluate(() => globalThis.__vivaRecallE2e.holdMarker())
   await page.getByRole('button', { name: 'Submit exam' }).click()
   await page.locator('.confirm').getByRole('button', { name: 'Submit exam' }).click()
+  await page.getByRole('heading', { name: 'Marking' }).waitFor()
+  const seeResults = page.getByRole('button', { name: /See results/ })
+  const pending = await page.locator('.exam-mark.pending').count()
+  const settled = await page.locator('.exam-mark.settled').count()
+  const held = await seeResults.isDisabled()
+  check(
+    pending === free && settled === 3 - free && (free === 0 || held),
+    `${theme}: marking screen shows the ${free} free-text answers marking and the rest marked (${pending} marking, ${settled} marked, See results ${held ? 'disabled' : 'enabled'})`
+  )
+  await shot(page, theme, 'exam-marking')
+  await app.evaluate(() => globalThis.__vivaRecallE2e.releaseMarker())
+  await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
+  const marked = await page.locator('.exam-mark.settled').count()
+  const tally = await page.locator('.exam-tally').textContent()
+  check(marked === 3 && (await page.locator('.exam-mark.pending').count()) === 0, `${theme}: every question shows its mark (${marked}; tally "${tally}")`)
+  const motion = () =>
+    page.evaluate(() => ({
+      mark: getComputedStyle(document.querySelector('.exam-mark.settled')).animationName,
+      fill: getComputedStyle(document.querySelector('.session-progress-fill')).transitionDuration
+    }))
+  const moving = await motion()
+  await shot(page, theme, 'exam-marked')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const still = await motion()
+  await page.emulateMedia({ reducedMotion: null })
+  check(
+    moving.mark === 'exam-mark-in' && moving.fill !== '0s' && still.mark === 'none' && still.fill === '0s',
+    `${theme}: marks animate only without reduced motion (${JSON.stringify(moving)} → ${JSON.stringify(still)})`
+  )
+  await seeResults.click()
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
   const after = await markerCalls(app)
   check(after === before + free, `${theme}: submitting marked the ${free} free-text exam answers once (${before} → ${after})`)

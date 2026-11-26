@@ -54,4 +54,11 @@ describe('SessionProgress', () => {
     await user.tab()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'after' }))
   })
+
+  it('can show its own text, as the visible and the value text', () => {
+    render(<SessionProgress done={1} current={1} total={4} label="Marking progress" text="1 of 4 marked" />)
+    const bar = screen.getByRole('progressbar', { name: 'Marking progress' })
+    expect(bar.getAttribute('aria-valuetext')).toBe('1 of 4 marked')
+    expect(bar.nextElementSibling!.textContent).toBe('1 of 4 marked')
+  })
 })
