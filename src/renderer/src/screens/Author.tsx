@@ -175,10 +175,10 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   !deckId || mcqErrors.length ? (
                     <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...mcqErrors]} />
                   ) : (
-                    <span className="muted small">Multiple-choice cards need no generated checks. ↵ in an empty option submits.</span>
+                    <span className="muted small">Multiple-choice cards need no generated checks.</span>
                   )
                 ) : (
-                  <span className="muted small">Checks are generated in the background; keep writing. Shift+↵ for a new line.</span>
+                  <span className="muted small">Checks are generated in the background.</span>
                 )}
               </div>
             </form>

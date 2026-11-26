@@ -1,5 +1,5 @@
 import { mcqUnclearMessage, MCQ_UNCLEAR_CODE } from '@shared/mcq'
-import type { Card, Deck, QuestionReworkTurn } from '@shared/types'
+import type { AppConfig, Card, Deck, QuestionReworkTurn } from '@shared/types'
 import { ipcError } from './api'
 
 /** A top-level, active deck for screens that load the deck list. */
@@ -38,3 +38,17 @@ export const reworkTurn = (newQuestion = 'When did the Second World War end?'): 
   transcript: [{ role: 'assistant', content: 'Which war do you mean?' }],
   options: [{ label: 'Name the war', explanation: 'Says which war is meant.', action: 'rewrite_question', new_question: newQuestion }]
 })
+
+/** A finished setup with Jev as the marker and one shared generator agent. */
+export const appConfig = (over: Partial<AppConfig> = {}): AppConfig => {
+  const agent = { provider: 'openai_compat' as const, baseUrl: 'https://api.openai.com/v1', model: 'gpt-test' }
+  return {
+    marker: { kind: 'jev', jevModel: 'jev-1.14.0', layaUrl: 'http://localhost:8000', layaModel: 'english' },
+    agents: { generator: agent, appeal: agent },
+    shareAgentConfig: true,
+    generationConcurrency: 2,
+    mcqDefaultOptions: 4,
+    setupComplete: true,
+    ...over
+  }
+}

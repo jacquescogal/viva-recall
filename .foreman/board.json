@@ -4926,21 +4926,28 @@
         "Given Write cards in Free text, then the hint reads 'Checks are generated in the background.' and Shift+Enter still adds a new line",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-010",
-      "change": null,
+      "change": "t036-theme-settings-tidy",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-036",
+      "branch": "foreman/T-036",
+      "head": "963a7203b26cab90e77be857dadb2bee4f5f6c58",
+      "base_synced_at": "3102ea65e99a8089f4001c5e3c7d96b6f0a90b6e",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "963a7203b26cab90e77be857dadb2bee4f5f6c58",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-036-r1.md",
+          "verdict": "APPROVED",
+          "head": "963a7203b26cab90e77be857dadb2bee4f5f6c58",
+          "at": "2026-11-26T02:14Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4952,6 +4959,57 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-010"
+        },
+        {
+          "at": "2026-11-26T01:55Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T02:00Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T02:00Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T02:09Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS; user asked to keep a sidebar warning shown only when the marker is unreachable"
+        },
+        {
+          "at": "2026-11-26T02:10Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T02:14Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T02:14Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -4984,21 +5042,28 @@
         "Given archived or inactive decks have due cards, then they don't count toward the next due date unless they'd count in the forecast today",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "applying",
       "sprint": "S-010",
-      "change": null,
+      "change": "t037-forecast-next-due",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-037",
+      "branch": "foreman/T-037",
+      "head": "e7a8e6084a10a00a99472f73489a09965edf0a8f",
+      "base_synced_at": "3102ea65e99a8089f4001c5e3c7d96b6f0a90b6e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
       "verify_iterations": 0,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-037-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "e7a8e6084a10a00a99472f73489a09965edf0a8f",
+          "at": "2026-11-26T02:13Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5010,6 +5075,42 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-010"
+        },
+        {
+          "at": "2026-11-26T01:55Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T02:09Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T02:09Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T02:11Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T02:13Z",
+          "from": "in_review",
+          "to": "applying",
+          "note": "amend: visible study-ahead focus, fixed header width, fixed details height, doc alignment"
         }
       ]
     }

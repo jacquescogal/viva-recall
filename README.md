@@ -174,11 +174,11 @@ it('sends each pick to main once', async () => {
   const api = stubApi({ 'appearance:setTheme': () => undefined })
   render(<StrictMode><ThemeControl /></StrictMode>) // the app renders under StrictMode too
   await userEvent.setup().click(screen.getByRole('radio', { name: 'Light' }))
-  expect(api.callsTo('appearance:setTheme')).toEqual([['system'], ['light']])
+  expect(api.callsTo('appearance:setTheme')).toEqual([['light']])
 })
 ```
 
-The shared setup (`src/renderer/src/testing/setup.ts`) unmounts everything, removes the `window.api` stub and clears `localStorage` after each test, and stands in for `matchMedia` and `scrollTo`, which jsdom lacks. Screens need no providers beyond the stub: mount them with their props, and stub the channels they load on mount (for example `decks:list` and `decks:stats` for anything with a deck picker). `src/renderer/src/testing/fixtures.ts` has small builders for decks, multiple-choice cards and rework-chat replies. Query by role and label as a user would, and drive input with `userEvent`.
+The shared setup (`src/renderer/src/testing/setup.ts`) unmounts everything, removes the `window.api` stub and clears `localStorage` after each test, and stands in for `matchMedia` and `scrollTo`, which jsdom lacks. Screens need no providers beyond the stub: mount them with their props, and stub the channels they load on mount (for example `decks:list` and `decks:stats` for anything with a deck picker). `src/renderer/src/testing/fixtures.ts` has small builders for the app config, decks, multiple-choice cards and rework-chat replies. Query by role and label as a user would, and drive input with `userEvent`.
 
 Before a negative assertion ("nothing more was sent", "the pane stayed closed"), `await settle()` from `src/renderer/src/testing/settle.ts`: it flushes React work and pending IPC promises, then waits one macrotask, so a stray effect has had its chance to send. Don't use ad hoc `setTimeout` waits. A test that uses fake timers (`vi.useFakeTimers()`) must create its user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`, or user-event's internal delays never resolve; advance the timers yourself there rather than calling `settle()`.
 

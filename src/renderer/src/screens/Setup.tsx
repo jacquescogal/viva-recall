@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult } from '@shared/types'
 import { call } from '../api'
+import { ThemeControl } from '../components/ThemeControl'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
 
 const PRESETS: { label: string; provider: AgentConfig['provider']; baseUrl: string; model: string }[] = [
@@ -250,6 +251,10 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     return (
       <div>
         <h1>Settings</h1>
+        {/* Applies on pick; not part of the saved app config, so Save settings isn't needed. */}
+        <Panel title="Appearance">
+          <ThemeControl />
+        </Panel>
         {markerStep}
         {agentsStep}
         {testStep}

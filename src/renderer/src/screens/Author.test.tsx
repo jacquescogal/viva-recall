@@ -43,3 +43,50 @@ describe('AuthorScreen question rework pane', () => {
     expect(api.callsTo('repair:reworkQuestion')).toHaveLength(turns)
   })
 })
+
+describe('AuthorScreen hints', () => {
+  const mount = () => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => undefined,
+      'cards:createMcq': () => undefined
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    return api
+  }
+
+  it('Free text: shows only the background-generation hint, and Shift+Enter still adds a new line', async () => {
+    const api = mount()
+    const user = userEvent.setup()
+    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    expect(screen.queryByText(/keep writing|Shift\+/)).toBeNull()
+
+    const question = screen.getByLabelText('Question') as HTMLTextAreaElement
+    await user.type(question, 'Line one{Shift>}{Enter}{/Shift}line two')
+    expect(question.value).toBe('Line one\nline two')
+    expect(document.activeElement).toBe(question)
+    expect(api.callsTo('cards:create')).toEqual([])
+  })
+
+  it('Multiple choice: shows only the no-checks hint, and Enter in an empty option still submits', async () => {
+    const api = mount()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    await user.type(screen.getByLabelText('Question'), 'When did it end?')
+    await user.type(screen.getByLabelText('Answer'), '1945')
+    await user.type(screen.getByLabelText('Wrong option 1'), '1918')
+    expect(await screen.findByText('Multiple-choice cards need no generated checks.')).toBeTruthy()
+    expect(screen.queryByText(/empty option submits/)).toBeNull()
+
+    await user.click(screen.getByLabelText('Wrong option 2'))
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:createMcq')).toHaveLength(1))
+    expect(api.callsTo('cards:createMcq')[0].slice(0, 2)).toEqual(['deck-1', 'When did it end?'])
+  })
+})

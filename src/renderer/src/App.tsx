@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { call, on } from './api'
 import { useBlockHeldEnter } from './components/keyboard'
-import { ThemeControl } from './components/ThemeControl'
+import { useMirrorSavedTheme } from './components/ThemeControl'
 import { ErrorNotice, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
@@ -36,6 +36,8 @@ export function useCardsVersion(): number {
 export function App() {
   const [route, setRoute] = useState<Route>({ name: 'library' })
   useBlockHeldEnter()
+  // The theme control only mounts on the Settings page, so the once-per-load send to main lives here.
+  useMirrorSavedTheme()
   // Kept here so the Library's filters survive navigating away and back (reset on restart).
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
   // Decks expanded in the Library's deck navigation panel, kept alongside the filters.
@@ -88,11 +90,12 @@ export function App() {
             {hint && <span className={`badge ${name === 'library' ? 'bad' : 'warn'}`}>{hint}</span>}
           </button>
         ))}
-        <p className="small muted" style={{ padding: '14px 10px 0' }}>
-          Marker: {config.data.marker.kind === 'jev' ? `Jev ${config.data.marker.jevModel}` : `Laya ${config.data.marker.layaModel} (local)`}
-          {status.data?.error && <span style={{ color: 'var(--bad)' }}> · unreachable</span>}
-        </p>
-        <ThemeControl />
+        {/* Nothing marker-related shows normally; only a failed status check is worth the space. */}
+        {status.data?.error && (
+          <p className="small" style={{ padding: '14px 10px 0', margin: 0, color: 'var(--bad)' }}>
+            Marker unreachable
+          </p>
+        )}
       </nav>
       <main className="main">
         {route.name === 'library' && (

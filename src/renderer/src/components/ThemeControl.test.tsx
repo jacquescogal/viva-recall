@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { stubApi } from '../testing/api'
@@ -15,28 +15,36 @@ const mount = () =>
   )
 
 describe('ThemeControl', () => {
-  it('sends the saved choice to main exactly once on mount under StrictMode', async () => {
+  it('shows the saved choice and sends nothing to main on mount (the app root does that)', async () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
     const api = stubApi({ 'appearance:setTheme': () => undefined })
     mount()
-    await waitFor(() => expect(api.callsTo('appearance:setTheme')).toEqual([['dark']]))
-    // Let any second StrictMode effect pass run before checking nothing more was sent.
+    expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
+    // Let any StrictMode effect pass run before checking nothing was sent.
     await settle()
-    expect(api.callsTo('appearance:setTheme')).toEqual([['dark']])
+    expect(api.callsTo('appearance:setTheme')).toEqual([])
   })
 
-  it('sends each pick once', async () => {
+  it('applies, saves and sends each pick once', async () => {
     const api = stubApi({ 'appearance:setTheme': () => undefined })
     const user = userEvent.setup()
     mount()
-    await waitFor(() => expect(api.callsTo('appearance:setTheme')).toEqual([['system']]))
 
     await user.click(screen.getByRole('radio', { name: 'Light' }))
-    expect(api.callsTo('appearance:setTheme')).toEqual([['system'], ['light']])
+    expect(api.callsTo('appearance:setTheme')).toEqual([['light']])
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
 
     await user.click(screen.getByRole('radio', { name: 'System' }))
-    expect(api.callsTo('appearance:setTheme')).toEqual([['system'], ['light'], ['system']])
+    expect(api.callsTo('appearance:setTheme')).toEqual([['light'], ['system']])
+    expect(document.documentElement.getAttribute('data-theme')).toBeNull()
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
+  })
+
+  it('shows no "Following OS" hint under System', async () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    mount()
+    expect((screen.getByRole('radio', { name: 'System' }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByText(/Following OS/)).toBeNull()
   })
 })

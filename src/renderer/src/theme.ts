@@ -19,8 +19,6 @@ export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
 /** localStorage key holding the user's choice. */
 export const THEME_STORAGE_KEY = 'viva-recall.theme'
 export const DEFAULT_THEME: ThemeChoice = 'system'
-/** Media query reporting whether the OS prefers dark colours. */
-export const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 /** A stored value as a choice; anything missing or unrecognised is System. */
 export function parseThemeChoice(raw: unknown): ThemeChoice {
@@ -31,12 +29,6 @@ export function parseThemeChoice(raw: unknown): ThemeChoice {
 export function resolveTheme(choice: ThemeChoice, osPrefersDark: boolean): ResolvedTheme {
   if (choice === 'system') return osPrefersDark ? 'dark' : 'light'
   return choice
-}
-
-/** The System hint: the theme the OS gives, by its control label ("Following OS: Dark"). */
-export function systemHint(osPrefersDark: boolean): string {
-  const resolved = resolveTheme('system', osPrefersDark)
-  return `Following OS: ${THEME_CHOICES.find((c) => c.value === resolved)!.label}`
 }
 
 /** The `data-theme` value for a choice; null means no attribute (follow the OS). */

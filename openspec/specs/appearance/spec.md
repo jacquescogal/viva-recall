@@ -55,24 +55,6 @@ The app SHALL remember the user's theme choice on this machine and use it the ne
 - **WHEN** the app restarts
 - **THEN** the theme choice is System and follows the OS
 
-### Requirement: Theme control at the sidebar bottom
-The main app sidebar SHALL show a theme control at its bottom, below the navigation items. The control SHALL show which of Light, Dark and System is currently chosen. It SHALL be usable with the keyboard alone: it can be reached with Tab, the choice can be changed with the arrow keys, and focus is visible.
-
-#### Scenario: Control shows the current choice
-- **GIVEN** the saved theme choice is Dark
-- **WHEN** the main app is shown
-- **THEN** the sidebar's theme control shows Dark as selected and exposes it as the checked option to assistive technology
-
-#### Scenario: Keyboard-only change
-- **GIVEN** keyboard focus is on the theme control with System selected
-- **WHEN** the user presses an arrow key
-- **THEN** the selection moves to the neighbouring choice, that theme is applied immediately, and the focused option has a visible focus outline
-
-#### Scenario: Control stays at the bottom of the window
-- **GIVEN** a screen whose content is taller than the window
-- **WHEN** the user views it
-- **THEN** the theme control stays visible at the bottom of the sidebar without scrolling the page
-
 ### Requirement: Native window background follows the theme
 The app window SHALL be created with a background colour matching the theme the user last chose: dark for Dark, light for Light, and the OS colour scheme's for System. The background SHALL be set before the page paints and SHALL follow later theme changes, including OS scheme changes under System.
 
@@ -95,19 +77,6 @@ The app window SHALL be created with a background colour matching the theme the 
 - **GIVEN** no theme choice has reached the main process yet
 - **WHEN** the app starts
 - **THEN** the native window background follows the OS colour scheme
-
-### Requirement: System hint names the OS theme
-While the theme choice is System, the theme control SHALL show a hint naming the theme the OS currently gives, capitalised as "Following OS: Dark" or "Following OS: Light".
-
-#### Scenario: OS prefers dark
-- **GIVEN** the theme choice is System and the OS prefers dark
-- **WHEN** the theme control is shown
-- **THEN** the hint reads "Following OS: Dark"
-
-#### Scenario: OS prefers light
-- **GIVEN** the theme choice is System and the OS prefers light
-- **WHEN** the theme control is shown
-- **THEN** the hint reads "Following OS: Light"
 
 ### Requirement: Main process keeps a validated copy of the theme choice
 The main process SHALL keep its copy of the theme choice, used for the native window background, under the namespaced setting `appearance.theme`. When that setting is absent but a choice saved under the legacy `theme` setting exists, the legacy choice SHALL be used. A theme value other than light, dark or system SHALL be rejected and nothing SHALL be stored. Each time the main window loads, the renderer SHALL send its saved choice to the main process once.
@@ -138,14 +107,45 @@ The main process SHALL keep its copy of the theme choice, used for the native wi
 - **THEN** the renderer sends that choice to the main process exactly once for that load
 
 ### Requirement: Theme mirror wiring is covered by a component test
-The project SHALL have a renderer component test that mounts the theme control under React StrictMode with a stubbed preload bridge and checks how often the theme choice is sent to the main process. It SHALL run under `npm test`.
+The project SHALL have renderer component tests, run under `npm test` with React StrictMode and a stubbed preload bridge, that check how often the theme choice is sent to the main process: the app sends the saved choice once when it loads, whichever screen is shown, and the theme control sends once per pick and nothing when it mounts.
 
 #### Scenario: One send on mount under StrictMode
 - **GIVEN** a saved theme choice of Dark
-- **WHEN** the theme control mounts under React StrictMode
+- **WHEN** the app mounts under React StrictMode
 - **THEN** the preload bridge receives `appearance:setTheme` with `dark` exactly once
 
 #### Scenario: One send per pick
 - **GIVEN** the theme control is mounted under React StrictMode
 - **WHEN** the user picks Light and then System
-- **THEN** the preload bridge receives one further `appearance:setTheme` for each pick, with `light` and then `system`
+- **THEN** the preload bridge receives exactly one `appearance:setTheme` for each pick, with `light` and then `system`, and none when the control mounts
+
+### Requirement: Theme control on the Settings page
+The Settings page SHALL have an Appearance section with the theme control, showing which of Light, Dark and System is chosen. Picking a choice SHALL apply it immediately, save it for the next start, and send it to the main process exactly once per pick, without pressing Save settings. The control SHALL be usable with the keyboard alone: reachable with Tab, changed with the arrow keys, with visible focus.
+
+#### Scenario: Control shows the current choice
+- **GIVEN** the saved theme choice is Dark
+- **WHEN** the user opens the Settings page
+- **THEN** its Appearance section's theme control shows Dark as selected and exposes it as the checked option to assistive technology
+
+#### Scenario: Picking applies, persists and is sent once
+- **GIVEN** the Settings page is open with System chosen
+- **WHEN** the user picks Light
+- **THEN** the app switches to light colours immediately, Light is used on the next start, and the main process receives Light exactly once
+
+#### Scenario: Keyboard-only change
+- **GIVEN** keyboard focus is on the theme control with System selected
+- **WHEN** the user presses an arrow key
+- **THEN** the selection moves to the neighbouring choice, that theme is applied immediately, and the focused option has a visible focus outline
+
+### Requirement: No theme control in the sidebar or the setup wizard
+The main app sidebar SHALL NOT show a theme control, and the first-run setup wizard SHALL NOT show one.
+
+#### Scenario: Not in the sidebar
+- **GIVEN** setup is complete
+- **WHEN** the main app is shown on any screen
+- **THEN** the sidebar shows no theme control
+
+#### Scenario: Not in the first-run wizard
+- **GIVEN** setup is not complete
+- **WHEN** the first-run setup wizard is shown
+- **THEN** no theme control is shown
