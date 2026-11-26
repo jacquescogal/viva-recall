@@ -130,6 +130,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:stats': (deckIds, tz) => ctx.studyStats.stats(deckIds, tz),
     'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
     'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
+    'study:history': (deckIds, tz) => ctx.studyStats.history(deckIds, tz),
 
     'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
     'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),

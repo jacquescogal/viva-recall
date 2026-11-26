@@ -252,6 +252,26 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
   flex: 1; min-width: 0; line-height: 1.35; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
+
+/* Study history: fixed 26 × 7 heatmap, one streak line, a fixed-height deck list.
+   Steps mix the accent into the panel at 40/60/80/100%; contrast vs panel (light/dark):
+   empty 1.29/1.27, s1 1.85/1.96, s2 2.61/2.79, s3 3.79/3.93, s4 5.52/5.38. */
+.heat-wrap { --heat-cell: 11px; --heat-gap: 3px; width: max-content; }
+.heat-months, .heat { display: grid; grid-template-columns: repeat(26, var(--heat-cell)); column-gap: var(--heat-gap); }
+.heat-months { height: 16px; line-height: 16px; }
+.heat-months > span { white-space: nowrap; overflow: visible; }
+.heat { grid-template-rows: repeat(7, var(--heat-cell)); grid-auto-flow: column; row-gap: var(--heat-gap); }
+.heat-day { width: var(--heat-cell); height: var(--heat-cell); border-radius: 2px; background: var(--line); }
+.heat-day.blank { visibility: hidden; }
+.heat-day.s1 { background: color-mix(in srgb, var(--accent) 40%, var(--panel)); }
+.heat-day.s2 { background: color-mix(in srgb, var(--accent) 60%, var(--panel)); }
+.heat-day.s3 { background: color-mix(in srgb, var(--accent) 80%, var(--panel)); }
+.heat-day.s4 { background: var(--accent); }
+.heat-day.today { outline: 1px solid var(--ink); outline-offset: 1px; }
+.heat-streak { height: 1.4em; line-height: 1.4; margin: 10px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heat-decks { list-style: none; margin: 0; padding: 0; max-width: 640px; height: calc(6 * 1.6em); overflow-y: auto; }
+.heat-decks > li { height: 1.6em; line-height: 1.6; white-space: nowrap; }
+.heat-deck { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .summary-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 8px 0; }
 .summary-bar span { display: block; height: 100%; }
 .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }

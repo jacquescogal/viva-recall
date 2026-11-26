@@ -5711,7 +5711,7 @@
       "branch": "foreman/T-041",
       "head": "4b6a5ff1bee50f4cac93908b73222d8f43fbf5bb",
       "base_synced_at": "dfbce9f200016ecc5ca242cad9c94fc929de2551",
-      "merge_commit": "pending",
+      "merge_commit": "55e6b784421ec92ddcb9b9998bd5328127bdbbfd",
       "approved": true,
       "approved_head": "4b6a5ff1bee50f4cac93908b73222d8f43fbf5bb",
       "verify_iterations": 3,
@@ -5857,21 +5857,28 @@
         "Given light and dark themes, then the panel is legible and stays a fixed size",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-012",
       "change": "t042-study-history",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-042",
       "branch": "foreman/T-042",
-      "head": "210bdd075aca16d3e62aae8e96b21e394d9b24e8",
-      "base_synced_at": "b607360f1f59edb2ded9e3d59d5b9eba7b460475",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "3349eb596e42aa0484da71d73e84d6204ae865a0",
+      "base_synced_at": "55e6b784421ec92ddcb9b9998bd5328127bdbbfd",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "3349eb596e42aa0484da71d73e84d6204ae865a0",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-042-r1.md",
+          "verdict": "APPROVED",
+          "head": "3349eb596e42aa0484da71d73e84d6204ae865a0",
+          "at": "2026-11-26T14:48Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5904,6 +5911,36 @@
           "from": "verifying",
           "to": "applying",
           "note": "verify PASS; clarify per-deck retention label vs Progress retention, drop needless ORDER BY, spec wording"
+        },
+        {
+          "at": "2026-11-26T14:43Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:45Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T14:45Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:45Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:48Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T14:48Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

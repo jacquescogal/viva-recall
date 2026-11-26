@@ -1,14 +1,17 @@
-import type { Forecast, StudyStats } from '@shared/types'
+import type { Forecast, StudyHistory, StudyStats } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { addDays, monthDays, monthOf } from '@shared/dates'
 import {
   bucketByLocalDate,
+  deckRetention,
   lastDays,
   localDate,
   localDayStart,
   maturity,
   perCardTime,
   retention,
+  reviewHeatmap,
+  streaks,
   TIMED_WINDOW
 } from '../domain/stats'
 
@@ -80,5 +83,18 @@ export class StudyStatsService {
     let week = 0
     for (let k = 1; k <= 7; k++) week += buckets.get(addDays(today, k))?.count ?? 0
     return { tomorrow: buckets.get(addDays(today, 1))?.count ?? 0, week }
+  }
+
+  /** Heatmap, streaks and per-deck retention, from counted reviews in the same decks as the forecast. */
+  history(selected: string[], tz: number): StudyHistory {
+    const deckIds = this.repo.studyDecks(selected)
+    const now = this.now()
+    const entries = this.repo.countedReviewDays(deckIds)
+    return {
+      today: localDate(now, tz),
+      days: reviewHeatmap(entries, now, tz),
+      streak: streaks(entries, now, tz),
+      decks: deckRetention(entries, now, tz)
+    }
   }
 }

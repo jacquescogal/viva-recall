@@ -139,7 +139,7 @@ export const CHANNELS = {
   'checks:run': z.tuple([id, z.unknown(), z.string()]),
   'checks:validate': z.tuple([z.unknown()]),
 
-  // Deck ids: empty means every effectively active deck (also for the study:stats/forecast/dueNext channels).
+  // Deck ids: empty means every effectively active deck (also for the study:stats/forecast/dueNext/history channels).
   // With a local date: study ahead to the end of that day.
   'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
   // thinkMs: question shown → submit, measured in the renderer.
@@ -151,6 +151,7 @@ export const CHANNELS = {
   'study:stats': z.tuple([z.array(id), tz]),
   'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz]),
   'study:dueNext': z.tuple([z.array(id), tz]),
+  'study:history': z.tuple([z.array(id), tz]),
 
   // Deck ids (empty = every active deck), number of questions, then an overall time limit in ms or null.
   'exam:start': z.tuple([z.array(id), z.number().int().min(1).max(1000), z.number().int().min(1000).max(24 * 3_600_000).nullable()]),

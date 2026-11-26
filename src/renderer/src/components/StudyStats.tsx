@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Deck, StudyStats } from '@shared/types'
+import type { Deck, StudyHistory, StudyStats } from '@shared/types'
 import { call } from '../api'
 import { addDays, addMonths, monthOf } from '@shared/dates'
 import { CALENDAR_ROWS, estimateText, fmtDay, fmtMonth, paddedWeeks, pct, rollingRetention, shade } from '../studyStats'
@@ -388,6 +388,89 @@ export function ForecastCalendar({
       ) : (
         <DayDetail />
       )}
+    </Panel>
+  )
+}
+
+// ---------- study history ----------
+
+/** Week columns in the heatmap: the main process sends 26 Monday-first weeks ending today. */
+export const HEAT_WEEKS = 26
+
+/** Days as Monday-first week columns, padded with nulls after today so the grid is always 26 × 7. */
+export function heatWeeks(days: StudyHistory['days']): (StudyHistory['days'][number] | null)[][] {
+  const cells: (StudyHistory['days'][number] | null)[] = days.slice(-HEAT_WEEKS * 7)
+  while (cells.length < HEAT_WEEKS * 7) cells.push(null)
+  return Array.from({ length: HEAT_WEEKS }, (_, w) => cells.slice(w * 7, w * 7 + 7))
+}
+
+const BLANK_HEAT: null[][] = Array.from({ length: HEAT_WEEKS }, () => Array<null>(7).fill(null))
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const fmtShortMonth = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short' })
+
+/**
+ * Review heatmap of the last 26 weeks, current and longest streak, and recall per deck (all reviews) over
+ * 30 days. Fixed size: the grid is always 26 × 7, the streak one line, the deck list a fixed-height box.
+ */
+export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string[]; decks: Deck[]; version: unknown }) {
+  const history = useAsync(() => call('study:history', deckIds, tz()), [deckIds.join(','), version])
+  if (history.error) return <ErrorNotice error={history.error} />
+  const h = history.data
+  const weeks = h ? heatWeeks(h.days) : BLANK_HEAT
+  const max = Math.max(0, ...(h?.days.map((d) => d.count) ?? []))
+  const paths = deckPaths(decks)
+  const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
+
+  return (
+    <Panel title="Study history">
+      <div className="heat-wrap">
+        <div className="heat-months small muted" aria-hidden>
+          {weeks.map((week, w) => {
+            const first = week.find((d) => d && d.date.endsWith('-01'))
+            return <span key={w}>{first ? fmtShortMonth(first.date) : ''}</span>
+          })}
+        </div>
+        <div className="heat" role="group" aria-label="Reviews per day, last 26 weeks" aria-busy={!h || undefined}>
+          {weeks.flat().map((d, k) =>
+            d ? (
+              <span
+                key={d.date}
+                role="img"
+                className={`heat-day s${shade(d.count, max)}${d.date === h?.today ? ' today' : ''}`}
+                title={`${fmtDay(d.date)}: ${plural(d.count, 'review')}`}
+                aria-label={`${fmtDay(d.date)}: ${plural(d.count, 'review')}`}
+              />
+            ) : (
+              <span key={`b${k}`} className={`heat-day${h ? ' blank' : ''}`} aria-hidden />
+            )
+          )}
+        </div>
+      </div>
+      <div className="heat-streak" data-testid="streak">
+        {h ? (
+          <>
+            <span className="muted">Current streak</span> <strong>{plural(h.streak.current, 'day')}</strong>
+            <span className="muted"> · Longest</span> <strong>{plural(h.streak.longest, 'day')}</strong>
+          </>
+        ) : (
+          '\u00a0'
+        )}
+      </div>
+      <div className="stat-label">Recall by deck · all reviews, 30 days</div>
+      <ul className="heat-decks" aria-label="Recall by deck" aria-busy={!h || undefined}>
+        {h && !h.decks.length && <li className="muted">No reviews in the last 30 days</li>}
+        {h?.decks.map((d) => (
+          <li key={d.deckId} className="spread">
+            <span className="heat-deck" title={deckName(d.deckId)}>
+              {shortPath(deckName(d.deckId))}
+            </span>
+            <span>
+              {d.share === null ? <span className="muted">not enough data</span> : <strong>{pct(d.share)}</strong>}{' '}
+              <span className="muted">({plural(d.reviews, 'review')})</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </Panel>
   )
 }

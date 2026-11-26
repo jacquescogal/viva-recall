@@ -3,13 +3,18 @@ import type { Grade, RatingSource, ReviewLogRow } from '@shared/types'
 import { describe, expect, it } from 'vitest'
 import {
   bucketByLocalDate,
+  deckRetention,
+  HISTORY_WEEKS,
+  historyDays,
   FALLBACK_MS_PER_CARD,
   lastDays,
   localDate,
   localDayEndIso,
   maturity,
   perCardTime,
-  retention
+  retention,
+  reviewHeatmap,
+  streaks
 } from './stats'
 
 const UTC8 = -480
@@ -150,5 +155,94 @@ describe('bucketByLocalDate', () => {
     expect(b.get('2026-11-23')).toEqual({ date: '2026-11-23', count: 12, byDeck: { bio: 5, chem: 7 } })
     expect(b.get('2026-11-26')!.count).toBe(1)
     expect(b.has('2026-11-25')).toBe(false)
+  })
+})
+
+describe('study history', () => {
+  const at = (date: string, time = '12:00:00') => ({ reviewed_at: `${date}T${time}Z`, rating: 3 })
+  /** A review at local noon (UTC+8) on each date. */
+  const onDays = (...dates: string[]) => dates.map((d) => at(d, '04:00:00'))
+
+  it('the heatmap window is 26 Monday-first weeks ending today', () => {
+    const d = historyDays(now, UTC8) // Monday 23 Nov
+    expect(d[0]).toBe('2026-06-01')
+    expect(d[d.length - 1]).toBe('2026-11-23')
+    expect(d).toHaveLength((HISTORY_WEEKS - 1) * 7 + 1)
+    // On Sunday 29 Nov the same window holds 26 full weeks.
+    const sun = historyDays(new Date('2026-11-29T04:00:00Z'), UTC8)
+    expect(sun[0]).toBe('2026-06-01')
+    expect(sun).toHaveLength(HISTORY_WEEKS * 7)
+    // Late on Sunday 22 Nov UTC is already Monday 23 Nov at UTC+8.
+    expect(historyDays(new Date('2026-11-22T20:00:00Z'), UTC8).at(-1)).toBe('2026-11-23')
+  })
+
+  it('buckets reviews by local date and ignores days outside the window', () => {
+    const h = reviewHeatmap(
+      [
+        at('2026-11-22', '20:00:00'), // 04:00 on 23 Nov local
+        at('2026-11-23', '01:00:00'),
+        at('2026-11-23', '03:00:00'),
+        at('2026-11-22', '15:00:00'), // 23:00 on 22 Nov local
+        at('2026-07-15'),
+        at('2026-05-31') // before the window
+      ],
+      now,
+      UTC8
+    )
+    const count = (d: string) => h.find((x) => x.date === d)?.count
+    expect(count('2026-11-23')).toBe(3)
+    expect(count('2026-11-22')).toBe(1)
+    expect(count('2026-07-15')).toBe(1)
+    expect(count('2026-05-31')).toBeUndefined()
+    expect(h.reduce((a, d) => a + d.count, 0)).toBe(5)
+  })
+
+  it('current streak counts back from today', () => {
+    const s = streaks(onDays('2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23'), now, UTC8)
+    expect(s).toEqual({ current: 5, longest: 5 })
+  })
+
+  it('no review yet today does not break the streak until today ends', () => {
+    const e = onDays('2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22')
+    expect(streaks(e, now, UTC8).current).toBe(5)
+    // 23:59 on 23 Nov local: still counting from yesterday.
+    expect(streaks(e, new Date('2026-11-23T15:59:00Z'), UTC8).current).toBe(5)
+    // Once 24 Nov starts locally, the streak is broken.
+    expect(streaks(e, new Date('2026-11-23T16:00:00Z'), UTC8)).toEqual({ current: 0, longest: 5 })
+  })
+
+  it('streak days are local days', () => {
+    // 20:00 UTC on 21 Nov is 22 Nov at UTC+8; at UTC the same reviews fall on 21 and 22 Nov.
+    const e = [at('2026-11-21', '20:00:00'), at('2026-11-23', '01:00:00')]
+    expect(streaks(e, now, UTC8)).toEqual({ current: 2, longest: 2 })
+    expect(streaks(e, now, 0)).toEqual({ current: 1, longest: 1 })
+  })
+
+  it('longest streak covers all history', () => {
+    const e = onDays('2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2026-11-21', '2026-11-23')
+    expect(streaks(e, now, UTC8)).toEqual({ current: 1, longest: 4 })
+    expect(streaks([], now, UTC8)).toEqual({ current: 0, longest: 0 })
+  })
+
+  it('recall per deck: share not rated Again over the last 30 days', () => {
+    const e = [
+      ...Array.from({ length: 16 }, () => ({ ...at('2026-11-20'), deck_id: 'bio' })),
+      ...Array.from({ length: 4 }, () => ({ ...at('2026-11-21'), rating: 1, deck_id: 'bio' })),
+      ...Array.from({ length: 6 }, () => ({ ...at('2026-11-21'), deck_id: 'chem' })),
+      { ...at('2026-10-24'), rating: 1, deck_id: 'bio' }, // before the window
+      { ...at('2026-10-01'), deck_id: 'old' }
+    ]
+    expect(deckRetention(e, now, UTC8)).toEqual([
+      { deckId: 'bio', reviews: 20, recalled: 16, share: 0.8 },
+      { deckId: 'chem', reviews: 6, recalled: 6, share: null }
+    ])
+  })
+
+  it('a miss and its retry count as one miss and one pass', () => {
+    const e = Array.from({ length: 5 }, () => [
+      { ...at('2026-11-22'), rating: 1, deck_id: 'bio' },
+      { ...at('2026-11-22', '12:05:00'), rating: 3, deck_id: 'bio' }
+    ]).flat()
+    expect(deckRetention(e, now, UTC8)).toEqual([{ deckId: 'bio', reviews: 10, recalled: 5, share: 0.5 }])
   })
 })

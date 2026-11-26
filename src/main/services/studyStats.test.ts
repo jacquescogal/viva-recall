@@ -201,3 +201,71 @@ describe('deck states', () => {
     expect(svc.stats([chem.id], UTC8).due).toBe(0)
   })
 })
+
+describe('StudyStatsService.history', () => {
+  /** Decks with one card each; `log` writes counted review entries at local noon (UTC+8) on a date. */
+  function history() {
+    const repo = memoryRepo()
+    const svc = new StudyStatsService(repo, () => now)
+    const card = (deckId: string) => repo.createCard(deckId, 'q', 'a').id
+    const log = (cardId: string, date: string, rating: 1 | 2 | 3 | 4 = 3) =>
+      repo.appendReviewLog({ card_id: cardId, mark_id: null, rating, source: 'manual', state_before: null, state_after: null, reviewed_at: `${date}T04:00:00Z` })
+    return { repo, svc, card, log }
+  }
+
+  it('heatmap, streak and per-deck retention for the selected decks', () => {
+    const { repo, svc, card, log } = history()
+    const bio = repo.createDeck('Biology')
+    const sub = repo.createDeck('Cells', bio.id)
+    const c = card(bio.id)
+    const s = card(sub.id)
+    for (let k = 0; k < 16; k++) log(c, '2026-11-2' + (k % 4)) // 20–23 Nov
+    for (let k = 0; k < 4; k++) log(c, '2026-11-19', 1)
+    log(s, '2026-11-23')
+    log(c, '2026-06-10') // in the heatmap, outside the retention window
+    const h = svc.history([bio.id], UTC8)
+    expect(h.today).toBe('2026-11-23')
+    expect(h.days[0].date).toBe('2026-06-01')
+    expect(h.days.at(-1)).toEqual({ date: '2026-11-23', count: 5 })
+    expect(h.days.find((d) => d.date === '2026-06-10')!.count).toBe(1)
+    expect(h.streak).toEqual({ current: 5, longest: 5 })
+    expect(h.decks).toEqual([
+      { deckId: bio.id, reviews: 20, recalled: 16, share: 0.8 },
+      { deckId: sub.id, reviews: 1, recalled: 1, share: null }
+    ])
+  })
+
+  it('does not count superseded entries, only their replacements', () => {
+    const { repo, svc, card, log } = history()
+    const bio = repo.createDeck('Biology')
+    const c = card(bio.id)
+    const old = log(c, '2026-11-22', 1)
+    const replacement = log(c, '2026-11-22', 3)
+    repo.supersede(old.id, replacement.id)
+    const h = svc.history([], UTC8)
+    expect(h.days.find((d) => d.date === '2026-11-22')!.count).toBe(1)
+    expect(h.decks).toEqual([{ deckId: bio.id, reviews: 1, recalled: 1, share: null }])
+  })
+
+  it('follows the forecast deck rules: archived decks are excluded', () => {
+    const { repo, svc, card, log } = history()
+    const active = repo.createDeck('Active')
+    const inactive = repo.createDeck('Inactive')
+    const archived = repo.createDeck('Archived')
+    log(card(active.id), '2026-11-23')
+    log(card(inactive.id), '2026-11-22')
+    log(card(archived.id), '2026-11-21')
+    repo.setDeckState(inactive.id, 'inactive')
+    repo.setDeckState(archived.id, 'archived')
+    const all = svc.history([], UTC8)
+    expect(all.decks.map((d) => d.deckId)).toEqual([active.id])
+    expect(all.streak.current).toBe(1)
+    expect(all.days.reduce((a, d) => a + d.count, 0)).toBe(1)
+    const none = svc.history([archived.id], UTC8)
+    expect(none.decks).toEqual([])
+    expect(none.streak).toEqual({ current: 0, longest: 0 })
+    expect(none.days.every((d) => d.count === 0)).toBe(true)
+    // A chosen inactive deck counts, as in the forecast.
+    expect(svc.history([inactive.id], UTC8).decks.map((d) => d.deckId)).toEqual([inactive.id])
+  })
+})

@@ -122,3 +122,75 @@ export function bucketByLocalDate(rows: { due_at: string; deck_id: string }[], n
   }
   return out
 }
+
+/** Weeks the study history heatmap covers, Monday first, ending with the current week. */
+export const HISTORY_WEEKS = 26
+
+/** ISO weekday index, Monday 0 … Sunday 6, of a YYYY-MM-DD date. */
+const weekdayOf = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
+
+/** The heatmap's local dates, oldest first: from the Monday `HISTORY_WEEKS - 1` weeks before this week's, through today. */
+export function historyDays(now: Date, tz: number): string[] {
+  const today = localDate(now, tz)
+  const start = addDays(today, -weekdayOf(today) - (HISTORY_WEEKS - 1) * 7)
+  const out: string[] = []
+  for (let d = start; d <= today; d = addDays(d, 1)) out.push(d)
+  return out
+}
+
+type DatedReview = { reviewed_at: string; rating: number }
+
+/** Counted reviews per local day of the heatmap window. */
+export function reviewHeatmap(entries: DatedReview[], now: Date, tz: number): { date: string; count: number }[] {
+  const days = historyDays(now, tz)
+  const counts = new Map(days.map((d) => [d, 0]))
+  for (const e of entries) {
+    const d = localDate(e.reviewed_at, tz)
+    const c = counts.get(d)
+    if (c !== undefined) counts.set(d, c + 1)
+  }
+  return days.map((date) => ({ date, count: counts.get(date)! }))
+}
+
+/**
+ * Runs of local days with at least one review. The current run ends today, or yesterday when
+ * today has no review yet, so today never breaks it before it ends. The longest covers all entries.
+ */
+export function streaks(entries: DatedReview[], now: Date, tz: number): { current: number; longest: number } {
+  const dates = new Set(entries.map((e) => localDate(e.reviewed_at, tz)))
+  const today = localDate(now, tz)
+  let current = 0
+  for (let d = dates.has(today) ? today : addDays(today, -1); dates.has(d); d = addDays(d, -1)) current++
+  let longest = 0
+  for (const d of dates) {
+    if (dates.has(addDays(d, -1))) continue // not the start of a run
+    let len = 0
+    for (let k = d; dates.has(k); k = addDays(k, 1)) len++
+    longest = Math.max(longest, len)
+  }
+  return { current, longest }
+}
+
+/**
+ * Per-deck retention over the last 30 local days: every counted review (any card state; a retry is
+ * its own review) and the share not rated Again. Null share below `MIN_RETENTION_REVIEWS`.
+ * Only decks with reviews in the window, most reviews first.
+ */
+export function deckRetention(
+  entries: (DatedReview & { deck_id: string })[],
+  now: Date,
+  tz: number
+): { deckId: string; reviews: number; recalled: number; share: number | null }[] {
+  const days = new Set(lastDays(now, tz))
+  const by = new Map<string, { deckId: string; reviews: number; recalled: number }>()
+  for (const e of entries) {
+    if (!days.has(localDate(e.reviewed_at, tz))) continue
+    const d = by.get(e.deck_id) ?? { deckId: e.deck_id, reviews: 0, recalled: 0 }
+    d.reviews++
+    if (e.rating >= 2) d.recalled++
+    by.set(e.deck_id, d)
+  }
+  return [...by.values()]
+    .sort((a, b) => b.reviews - a.reviews || a.deckId.localeCompare(b.deckId))
+    .map((d) => ({ ...d, share: d.reviews >= MIN_RETENTION_REVIEWS ? d.recalled / d.reviews : null }))
+}

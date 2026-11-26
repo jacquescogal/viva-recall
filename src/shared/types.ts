@@ -417,6 +417,18 @@ export interface StudyStats {
   maturity: MaturityStats
 }
 
+/** Study history for the Study screen's deck view: what was reviewed, how consistently, and per-deck recall. */
+export interface StudyHistory {
+  /** Local date of today, YYYY-MM-DD. */
+  today: string
+  /** Counted reviews per local date, oldest first: from the Monday 25 weeks before this week's, through today. */
+  days: { date: string; count: number }[]
+  /** Days in a row with at least one counted review; `current` ends today, or yesterday if today has none yet. */
+  streak: { current: number; longest: number }
+  /** Decks with counted reviews in the last 30 days, most reviews first. `share` is null below the minimum. */
+  decks: { deckId: string; reviews: number; recalled: number; share: number | null }[]
+}
+
 export interface ForecastDay {
   date: string
   count: number

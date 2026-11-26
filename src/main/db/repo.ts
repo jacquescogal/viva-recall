@@ -829,6 +829,18 @@ export class Repo {
       .map((r) => this.log(r))
   }
 
+  /** Every counted review in these decks (same filter as `countedReviews`), with its card's deck, unordered: for study history. */
+  countedReviewDays(deckIds: string[]): { reviewed_at: string; rating: Grade; deck_id: string }[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    return this.db
+      .prepare(
+        `SELECT l.reviewed_at, l.rating, c.deck_id FROM review_log l JOIN cards c ON c.id = l.card_id
+         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id) AND c.deck_id IN (${placeholders})`
+      )
+      .all(...deckIds) as { reviewed_at: string; rating: Grade; deck_id: string }[]
+  }
+
   /** Durations of the latest timed counted reviews across all decks, newest first. */
   recentAnswerDurations(limit: number): number[] {
     return (

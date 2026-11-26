@@ -4,7 +4,7 @@ import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { ForecastCalendar, ProgressPanel } from '../components/StudyStats'
+import { ForecastCalendar, ProgressPanel, StudyHistoryPanel } from '../components/StudyStats'
 import { SessionProgress } from '../components/SessionProgress'
 import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
@@ -288,6 +288,7 @@ export function StudyScreen({
         <ErrorNotice error={lobbyStats.error} />
         {st && <ProgressPanel stats={st} />}
         {decks && <ForecastCalendar deckIds={deckIds} decks={decks} version={statsVersion} onStudyAhead={(d) => start.run(d)} />}
+        {decks && <StudyHistoryPanel deckIds={deckIds} decks={decks} version={statsVersion} />}
       </div>
     )
   }

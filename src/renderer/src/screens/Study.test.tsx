@@ -21,6 +21,7 @@ const setup = () => {
     'decks:stats': () => ({}),
     'study:stats': () => undefined,
     'study:forecast': () => undefined,
+    'study:history': () => undefined,
     'study:dueNext': () => null,
     'study:due': () => cards.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] })),
     'study:submit': (cardId) => ({
