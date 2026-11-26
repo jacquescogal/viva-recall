@@ -5,6 +5,7 @@ import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ForecastCalendar, ProgressPanel } from '../components/StudyStats'
+import { SessionProgress } from '../components/SessionProgress'
 import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
@@ -191,7 +192,9 @@ export function StudyScreen({
   // Multiple choice, before submitting: number keys choose an option and Enter submits the choice.
   // Once the result shows, the action row takes over and number keys rate again.
   useKey(!!choices && !result && !appealId, (e) => {
-    const inCard = nothingFocused() || !!cardPanelRef.current?.contains(document.activeElement)
+    // The progress bar counts as in-card: it is the Shift+Tab stop just before the options.
+    const active = document.activeElement
+    const inCard = nothingFocused() || !!cardPanelRef.current?.contains(active) || !!active?.closest('.session-progress')
     if (!inCard) return
     const k = choiceKey(e, choices!.length)
     if (k !== null) {
@@ -300,15 +303,12 @@ export function StudyScreen({
 
   return (
     <div>
-      <div className="spread">
-        <h1 style={{ margin: 0 }}>
-          Study
-          {aheadTo && <span className="badge info" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Studying ahead to {fmtDay(aheadTo)}</span>}
-        </h1>
-        <span className="muted">
-          {i + 1} / {queue.length}
-        </span>
-      </div>
+      <h1 style={{ margin: 0 }}>
+        Study
+        {aheadTo && <span className="badge info" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Studying ahead to {fmtDay(aheadTo)}</span>}
+      </h1>
+      {/* A card is finished once its outcome is recorded (rated), so the last card fills the bar before the summary. */}
+      <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
       <div className="panel" ref={cardPanelRef}>
         <div className="question">{item.card.question}</div>
         {choices ? (

@@ -5221,21 +5221,36 @@
         "Given light and dark themes, then the bar and popup are legible in both",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-011",
-      "change": null,
-      "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "change": "t038-study-progress-bar",
+      "followup_changes": [
+        "t038-study-progress-bar-r1"
+      ],
+      "worktree": ".foreman/worktrees/T-038",
+      "branch": "foreman/T-038",
+      "head": "c8b2ef49e92e4b04d4088ae753286bc56a877883",
+      "base_synced_at": "deed94caeb1f51e4774099a8f30ef19eb1bc63c3",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "c8b2ef49e92e4b04d4088ae753286bc56a877883",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-038-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "0df287f86289f473fd2cde3c3a9c1bded01a57bf",
+          "at": "2026-11-26T10:24Z"
+        },
+        {
+          "path": ".foreman/reviews/T-038-r2.md",
+          "verdict": "APPROVED",
+          "head": "c8b2ef49e92e4b04d4088ae753286bc56a877883",
+          "at": "2026-11-26T10:29Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5247,6 +5262,82 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-011"
+        },
+        {
+          "at": "2026-11-26T10:14Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T10:18Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T10:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T10:20Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS; empty track too faint (1.2:1 light / 1.39:1 dark) \u2014 bar invisible on card 1"
+        },
+        {
+          "at": "2026-11-26T10:21Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T10:23Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T10:23Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T10:23Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T10:24Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T10:26Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T10:28Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T10:28Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T10:28Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T10:29Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T10:29Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }
