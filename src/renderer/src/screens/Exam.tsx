@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ExamAnswerReply, ExamDetail } from '@shared/types'
+import type { ExamAnswerReply, ExamDetail, ExamQuestion } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker } from '../components/DeckPicker'
+import { QuestionNavigator } from '../components/QuestionNavigator'
 import { SessionProgress } from '../components/SessionProgress'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { ConfirmPanel, ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
@@ -17,12 +18,16 @@ import {
   parseExamSetup,
   remainingMs,
   replyAction,
-  resumePosition
+  resumePosition,
+  type ReplyAction,
+  snippet,
+  submitConfirmText
 } from '../exam'
 import { choiceKey } from '../keys'
 import { ExamResultsView, PastExamsList } from './ExamResults'
 
-type Phase = { name: 'setup' } | { name: 'running'; exam: ExamDetail; position: number } | { name: 'results'; exam: ExamDetail }
+/** `position` null: every question is answered, so the exam opens at its review step. */
+type Phase = { name: 'setup' } | { name: 'running'; exam: ExamDetail; position: number | null } | { name: 'results'; exam: ExamDetail }
 
 /** Exam mode: setup and past exams, then the running exam, then its results. */
 export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean }) {
@@ -33,12 +38,16 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
   const [invalid, setInvalid] = useState<string | null>(null)
   const past = useAsync(() => (phase.name === 'setup' ? call('exam:list') : Promise.resolve(undefined)), [phase])
 
-  /** A running exam opens at its first unanswered question; a finished one (or one with none left) at its results. */
+  /**
+   * A running exam opens at its first unanswered question, or its review step when none is left; a finished
+   * one at its results, after marking any answers it still has unmarked.
+   */
   const show = async (exam: ExamDetail) => {
-    const p = exam.finished_at ? null : resumePosition(exam)
-    if (p !== null) return setPhase({ name: 'running', exam, position: p })
-    setPhase({ name: 'results', exam: exam.finished_at ? exam : await call('exam:finish', exam.id) })
+    if (!exam.finished_at) return setPhase({ name: 'running', exam, position: resumePosition(exam) })
+    setPhase({ name: 'results', exam: exam.unmarked > 0 ? await call('exam:finish', exam.id) : exam })
   }
+  /** Marks the answers that failed to mark last time. */
+  const retry = useAction(async (id: string) => setPhase({ name: 'results', exam: await call('exam:finish', id) }))
   const start = useAction(async () => {
     const s = parseExamSetup(sizeText, limitText)
     if (!s.ok) return setInvalid(s.error)
@@ -57,7 +66,8 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
   })
 
   if (phase.name === 'running') return <ExamRun key={phase.exam.id} exam={phase.exam} initialPosition={phase.position} onDone={(exam) => setPhase({ name: 'results', exam })} />
-  if (phase.name === 'results') return <ExamResultsView exam={phase.exam} onBack={back} />
+  if (phase.name === 'results')
+    return <ExamResultsView exam={phase.exam} onBack={back} retry={{ run: () => void retry.run(phase.exam.id), busy: retry.busy, error: retry.error }} />
 
   const onFieldKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()
@@ -117,16 +127,24 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
   )
 }
 
-/** The running exam: one question at a time, no verdicts, ending on the last answer, at the deadline or on request. */
-function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialPosition: number; onDone: (exam: ExamDetail) => void }) {
-  const [position, setPosition] = useState(initialPosition)
-  const [answered, setAnswered] = useState(() => exam.questions.map((q) => q.answered))
+/** Local view of a question while the exam runs: answers and flags change as the learner goes. */
+type RunQuestion = ExamQuestion
+
+/**
+ * The running exam: one question at a time, no verdicts. Answers are only saved (and can be changed)
+ * until the exam is submitted from the review step; the countdown submits it directly.
+ */
+function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialPosition: number | null; onDone: (exam: ExamDetail) => void }) {
+  const [position, setPosition] = useState(initialPosition ?? 0)
+  const [view, setView] = useState<'question' | 'review'>(initialPosition === null ? 'review' : 'question')
+  /** Bumped each time a question is shown (also the same one again), to pre-fill and focus it. */
+  const [visit, setVisit] = useState(0)
+  const [qs, setQs] = useState<RunQuestion[]>(exam.questions)
   const [answer, setAnswer] = useState('')
   const [choice, setChoice] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
-  const [markerError, setMarkerError] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [confirmSubmit, setConfirmSubmit] = useState(false)
   /** True while `exam:finish` runs; the last failure, if finishing failed. */
   const [finishing, setFinishing] = useState(false)
   const [finishError, setFinishError] = useState<{ error: unknown } | null>(null)
@@ -135,26 +153,35 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   const choicesRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const shownAt = useRef(performance.now())
-  /** The answer being marked, so finishing can wait for it. */
+  /** The answer being saved, so finishing can wait for it. */
   const inflight = useRef<Promise<unknown> | null>(null)
   /** Set once the exam is ending; later replies are ignored. */
   const ending = useRef(false)
 
-  const q = exam.questions[position]
-  const choices = q.choices
+  const q = qs[position]
+  const choices = view === 'question' ? q.choices : null
   const left = remainingMs(exam.deadline, now)
+  const answered = qs.map((x) => x.answered)
 
-  // A fresh question: restart its clock and focus its answer box or options.
+  const goTo = (p: number) => {
+    setPosition(p)
+    setView('question')
+    setVisit((v) => v + 1)
+  }
+
+  // A question shown: restart its clock, pre-fill its saved answer and focus its answer box or options.
   useEffect(() => {
+    if (view !== 'question') return
     shownAt.current = performance.now()
-    setAnswer('')
-    setChoice(null)
-    setMarkerError(null)
-    ;(choices ? choicesRef.current : answerRef.current)?.focus()
+    setAnswer(q.choices ? '' : (q.answer ?? ''))
+    const k = q.choices && q.answer !== null ? q.choices.indexOf(q.answer) : -1
+    setChoice(k >= 0 ? k : null)
+    setError(null)
+    ;(q.choices ? choicesRef.current : answerRef.current)?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position])
+  }, [visit, view])
 
-  /** Waits for any answer still being marked, so it's in the results, then finishes the exam. */
+  /** Waits for any answer still being saved, then submits the exam: its answers are marked, then the results show. */
   const finish = async () => {
     if (ending.current) return
     ending.current = true
@@ -170,7 +197,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     }
   }
 
-  // The countdown; at zero the exam ends.
+  // The countdown; at zero the exam ends, without the review step.
   useEffect(() => {
     if (!exam.deadline) return
     const t = setInterval(() => setNow(Date.now()), 250)
@@ -181,13 +208,10 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left === 0])
 
-  const submit = async () => {
-    if (busy || ending.current) return
-    const sent = choices ? (choice === null ? null : choices[choice]) : answer.trim() ? answer : null
-    if (sent === null) return
+  /** Stores `sent` as the answer to the question shown; the reply's next step, or null when it failed or the exam is ending. */
+  const store = async (sent: string): Promise<ReplyAction | null> => {
     setBusy(true)
     setError(null)
-    setMarkerError(null)
     const thinkMs = Math.max(0, Math.round(performance.now() - shownAt.current))
     const p = call('exam:answer', exam.id, position, sent, thinkMs)
     inflight.current = p
@@ -196,30 +220,86 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
       reply = await p
     } catch (e) {
       if (!ending.current) setError(e)
-      return
+      return null
     } finally {
       inflight.current = null
       setBusy(false)
     }
-    if (ending.current) return
+    if (ending.current) return null
     const a = replyAction(reply, answered, position)
-    if (a.kind === 'error') return setMarkerError(a.message)
-    if (a.kind === 'results') {
-      ending.current = true
-      return onDone(a.exam)
+    if (a.kind === 'time_up') {
+      void finish()
+      return null
     }
-    setAnswered(answered.map((x, k) => x || k === position))
-    if (a.kind === 'finish') return void finish()
-    setPosition(a.position)
+    setQs((all) => all.map((x) => (x.position === position ? { ...x, answered: true, answer: sent } : x)))
+    return a
   }
 
-  const skip = () => {
-    const n = nextUnanswered(answered, position)
-    if (n !== null && n !== position) setPosition(n)
+  /** What the answer box or options hold; null when empty (an answer can be replaced, not cleared). */
+  const draft = (): string | null => (choices ? (choice === null ? null : choices[choice]) : answer.trim() ? answer : null)
+
+  const save = async () => {
+    if (busy || ending.current || view !== 'question') return
+    const sent = draft()
+    if (sent === null) return
+    const a = await store(sent)
+    if (a?.kind === 'review') setView('review')
+    else if (a?.kind === 'next') goTo(a.position)
   }
 
-  // Multiple choice: number keys choose the option at that position and Enter submits.
-  useKey(!!choices && !confirmEnd, (e) => {
+  /**
+   * Leaves the question shown: a changed, non-empty draft is saved first (staying put if that fails), then
+   * `then` runs with the answered flags as they are after the save.
+   */
+  const leave = async (then: (answeredNow: boolean[]) => void) => {
+    if (busy || ending.current) return
+    const d = view === 'question' ? draft() : null
+    if (d !== null && d !== q.answer) {
+      if (!(await store(d))) return
+      return then(answered.map((x, p) => x || p === position))
+    }
+    then(answered)
+  }
+
+  /** True while a flag is being stored: further toggles are ignored, so a failure can't restore a stale value. */
+  const [flagging, setFlagging] = useState(false)
+  const flagInflight = useRef(false)
+  const toggleFlag = async () => {
+    if (flagInflight.current) return
+    flagInflight.current = true
+    setFlagging(true)
+    const flagged = !q.flagged
+    const at = position
+    const set = (f: boolean) => setQs((all) => all.map((x) => (x.position === at ? { ...x, flagged: f } : x)))
+    set(flagged)
+    try {
+      await call('exam:flag', exam.id, at, flagged)
+    } catch (e) {
+      set(!flagged)
+      setError(e)
+    } finally {
+      flagInflight.current = false
+      setFlagging(false)
+    }
+  }
+
+  const skip = () =>
+    void leave((now) => {
+      const n = nextUnanswered(now, position)
+      if (n === null) setView('review')
+      else if (n !== position) goTo(n)
+    })
+  const jump = (p: number) => void leave(() => goTo(p))
+  const toReview = () => void leave(() => setView('review'))
+
+  // The review step opens with focus on its heading, so a stray Enter can't submit the exam.
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (view === 'review') reviewHeading.current?.focus()
+  }, [view])
+
+  // Multiple choice: number keys choose the option at that position and Enter saves.
+  useKey(!!choices && !finishing, (e) => {
     const inCard = nothingFocused() || !!panelRef.current?.contains(document.activeElement)
     if (!inCard) return
     const k = choiceKey(e, choices!.length)
@@ -230,23 +310,29 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     }
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
+    // A focused button (Skip, Come back to this, Finish) does its own thing on Enter.
+    if (document.activeElement instanceof HTMLButtonElement && document.activeElement.getAttribute('role') !== 'radio') return
     e.preventDefault()
-    if (enterSubmits({ confirming: confirmEnd, busy, finishing })) void submit()
+    if (enterSubmits({ busy, finishing })) void save()
   })
 
   const onAnswerKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()
-    // Not while the End-exam confirmation is open: Enter there must not record an answer.
-    if (enterSubmits({ confirming: confirmEnd, busy, finishing })) void submit()
+    if (enterSubmits({ busy, finishing })) void save()
   }
 
   const unanswered = answered.filter((a) => !a).length
+  const flaggedCount = qs.filter((x) => x.flagged).length
   const canSkip = nextUnanswered(answered, position) !== position
+  const submitExam = () => {
+    if (submitConfirmText(unanswered, flaggedCount) === null) void finish()
+    else setConfirmSubmit(true)
+  }
 
-  return (
-    <div>
+  const header = (
+    <>
       <div className="spread">
         <h1 style={{ margin: 0 }}>Exam</h1>
         {left !== null && (
@@ -255,7 +341,84 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
           </span>
         )}
       </div>
-      <SessionProgress done={answered.length - unanswered} current={position + 1} total={exam.size} label="Exam progress" />
+      <SessionProgress done={qs.length - unanswered} current={position + 1} total={exam.size} label="Exam progress">
+        {view === 'question' && !finishing && !finishError ? (
+          <QuestionNavigator items={qs} current={position} onJump={jump} />
+        ) : (
+          <span className="session-progress-text">{finishing || finishError ? 'Marking' : 'Review'}</span>
+        )}
+      </SessionProgress>
+    </>
+  )
+
+  if (finishing || finishError) {
+    return (
+      <div>
+        {header}
+        <div className="panel" aria-busy={finishing}>
+          {finishing && <p className="muted">Marking answers…</p>}
+          {finishError && (
+            <div className="notice bad">
+              The exam could not be finished: {finishError.error instanceof Error ? finishError.error.message : String(finishError.error)}{' '}
+              <button className="btn small" disabled={finishing} onClick={() => void finish()}>
+                Try again
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (view === 'review') {
+    const confirmText = submitConfirmText(unanswered, flaggedCount)
+    return (
+      <div>
+        {header}
+        <div className="panel">
+          <h3 ref={reviewHeading} tabIndex={-1} className="exam-review-title">
+            Review
+          </h3>
+          <ol className="exam-review">
+            {qs.map((x) => (
+              <li key={x.position}>
+                <button type="button" className="exam-review-row" onClick={() => goTo(x.position)}>
+                  <span className="qnav-num">{x.position + 1}</span>
+                  <span className="exam-review-main">
+                    <span className="exam-review-q">{snippet(x.question, 90)}</span>
+                    <span className={`exam-review-a${x.answer === null ? ' muted' : ''}`}>{x.answer === null ? 'No answer' : snippet(x.answer, 90)}</span>
+                  </span>
+                  {x.flagged && <span className="badge warn">⚑ flagged</span>}
+                  <span className={`badge${x.answered ? ' info' : ''}`}>{x.answered ? 'answered' : 'unanswered'}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn primary" disabled={confirmSubmit} onClick={submitExam}>
+              Submit exam
+            </button>
+            <button className="btn" onClick={() => goTo(position)}>
+              Back
+            </button>
+          </div>
+          {confirmSubmit && confirmText && (
+            <ConfirmPanel
+              message={confirmText}
+              confirmLabel="Submit exam"
+              busy={finishing}
+              onCancel={() => setConfirmSubmit(false)}
+              onConfirm={() => void finish()}
+            />
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      {header}
       <div className="panel" ref={panelRef}>
         <div className="question">{q.question}</div>
         {choices ? (
@@ -287,23 +450,10 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
             autoFocus
           />
         )}
-        {markerError && (
-          <div className="notice bad">
-            The marker could not mark this answer: {markerError}. Nothing was recorded. Press ↵ to retry, or skip it for now.
-          </div>
-        )}
         <ErrorNotice error={error} />
-        {finishError && (
-          <div className="notice bad">
-            The exam could not be finished: {finishError.error instanceof Error ? finishError.error.message : String(finishError.error)}{' '}
-            <button className="btn small" disabled={finishing} onClick={() => void finish()}>
-              Try again
-            </button>
-          </div>
-        )}
         <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn primary" disabled={busy || (choices ? choice === null : !answer.trim())} onClick={() => void submit()}>
-            {busy ? 'Saving…' : 'Submit'}
+          <button className="btn primary" disabled={busy || (choices ? choice === null : !answer.trim())} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save'}
             {!busy && <Kbd>↵</Kbd>}
           </button>
           {canSkip && (
@@ -311,27 +461,16 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
               Skip for now
             </button>
           )}
+          <button type="button" className={`btn flag-toggle${q.flagged ? ' on' : ''}`} aria-pressed={q.flagged} aria-busy={flagging} onClick={() => void toggleFlag()}>
+            <span aria-hidden="true">⚑</span> Come back to this
+          </button>
           {choices && <span className="small muted">Press 1–{choices.length} to choose, then ↵</span>}
           <span className="grow" />
-          <button className="btn" disabled={busy || finishing} onClick={() => setConfirmEnd(true)}>
-            End exam
+          <button className="btn" disabled={busy} onClick={toReview}>
+            Finish
           </button>
         </div>
-        {confirmEnd && (
-          <ConfirmPanel
-            message={
-              unanswered > 0
-                ? `End the exam now? ${unanswered} unanswered question${unanswered === 1 ? '' : 's'} will count as wrong.`
-                : 'End the exam now?'
-            }
-            confirmLabel="End exam"
-            busy={busy || finishing}
-            onCancel={() => setConfirmEnd(false)}
-            onConfirm={() => void finish()}
-          />
-        )}
       </div>
-      <p className="small muted">Answers are saved without a verdict. You&apos;ll see how you did at the end.</p>
     </div>
   )
 }

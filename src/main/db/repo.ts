@@ -97,10 +97,15 @@ export interface ExamAnswerRow extends ExamQuestionInput {
   exam_id: string
   position: number
   answer: string | null
+  /** Null while unanswered, and for a saved answer until it is marked at submit. */
   verdict: Verdict | null
   reason: string | null
   answer_ms: number | null
   answered_at: string | null
+  /** "Come back to this". */
+  flagged: boolean
+  /** Why marking this saved answer last failed; null once marked or never tried. */
+  mark_error: string | null
 }
 
 /** `to` is required for `move` only when the deck has cards of its own. */
@@ -1000,57 +1005,79 @@ export class Repo {
     return this.db
       .prepare('SELECT * FROM exam_answers WHERE exam_id = ? ORDER BY position')
       .all(examId)
-      .map(({ mcq_json, choices_json, ...r }: any) => ({ ...r, mcq: mcq_json ? JSON.parse(mcq_json) : null, choices: choices_json ? JSON.parse(choices_json) : null }))
+      .map(({ mcq_json, choices_json, flagged, ...r }: any) => ({
+        ...r,
+        flagged: flagged === 1,
+        mcq: mcq_json ? JSON.parse(mcq_json) : null,
+        choices: choices_json ? JSON.parse(choices_json) : null
+      }))
   }
   /**
-   * Stores an answer only if the question is unanswered and the exam is still running; false otherwise
-   * (so a double submit or a finish during marking can't overwrite anything).
+   * Saves (or replaces) the answer to a question of a running exam; false when the exam is finished or the
+   * question doesn't exist. Think time is added to any earlier visits'. A changed answer loses any mark it
+   * had (marks from before deferred marking), so it is marked again at submit; an unchanged one keeps it.
    */
-  recordExamAnswer(
-    examId: string,
-    position: number,
-    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
-  ): boolean {
+  saveExamAnswer(examId: string, position: number, a: { answer: string; answer_ms: number | null; answered_at: string }): boolean {
     const res = this.db
       .prepare(
-        `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
-         WHERE exam_id = ? AND position = ? AND answered_at IS NULL
-           AND (SELECT finished_at FROM exam_sessions WHERE id = ?) IS NULL`
+        `UPDATE exam_answers SET
+           verdict = CASE WHEN answer IS @answer THEN verdict ELSE NULL END,
+           reason = CASE WHEN answer IS @answer THEN reason ELSE NULL END,
+           mark_error = NULL,
+           answer = @answer,
+           answer_ms = CASE WHEN @ms IS NULL THEN answer_ms ELSE coalesce(answer_ms, 0) + @ms END,
+           answered_at = @at
+         WHERE exam_id = @exam AND position = @position
+           AND (SELECT finished_at FROM exam_sessions WHERE id = @exam) IS NULL`
       )
-      .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position, examId)
+      .run({ answer: a.answer, ms: a.answer_ms, at: a.answered_at, exam: examId, position })
     return res.changes === 1
   }
-  /**
-   * Stores an answer for a still-unanswered question of an exam that is already finished, and rescores
-   * it. Only for an answer that arrived in time but was still being marked when the exam finished at its
-   * deadline; the caller checks that. False when the question already has an answer.
-   */
-  recordExamAnswerAfterFinish(
-    examId: string,
-    position: number,
-    a: { answer: string; verdict: Verdict; reason: string; answer_ms: number | null; answered_at: string }
-  ): boolean {
+  /** Flags or unflags a question of a running exam; false when the exam is finished or there's no such question. */
+  setExamFlag(examId: string, position: number, flagged: boolean): boolean {
+    const res = this.db
+      .prepare(
+        `UPDATE exam_answers SET flagged = ? WHERE exam_id = ? AND position = ?
+           AND (SELECT finished_at FROM exam_sessions WHERE id = ?) IS NULL`
+      )
+      .run(flagged ? 1 : 0, examId, position, examId)
+    return res.changes === 1
+  }
+  /** Stores the mark of a saved, still unmarked answer and rescores the exam; false when it has a mark already. */
+  recordExamMark(examId: string, position: number, m: { verdict: Verdict; reason: string }): boolean {
     return this.tx(() => {
       const res = this.db
         .prepare(
-          `UPDATE exam_answers SET answer = ?, verdict = ?, reason = ?, answer_ms = ?, answered_at = ?
-           WHERE exam_id = ? AND position = ? AND answered_at IS NULL`
+          `UPDATE exam_answers SET verdict = ?, reason = ?, mark_error = NULL
+           WHERE exam_id = ? AND position = ? AND answered_at IS NOT NULL AND verdict IS NULL`
         )
-        .run(a.answer, a.verdict, a.reason, a.answer_ms, a.answered_at, examId, position)
+        .run(m.verdict, m.reason, examId, position)
       if (res.changes !== 1) return false
-      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
-      this.db.prepare('UPDATE exam_sessions SET score = ? WHERE id = ?').run(n, examId)
+      this.rescoreExam(examId)
       return true
     })
   }
-  /** Marks unanswered questions wrong and scores the exam (correct answers). No-op when already finished. */
+  /** Records why marking a saved answer failed; it stays unmarked. */
+  recordExamMarkError(examId: string, position: number, message: string): void {
+    this.db
+      .prepare('UPDATE exam_answers SET mark_error = ? WHERE exam_id = ? AND position = ? AND answered_at IS NOT NULL AND verdict IS NULL')
+      .run(message, examId, position)
+  }
+  private rescoreExam(examId: string): void {
+    const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
+    this.db.prepare('UPDATE exam_sessions SET score = ? WHERE id = ? AND finished_at IS NOT NULL').run(n, examId)
+  }
+  /**
+   * Ends the exam: marks unanswered questions wrong and scores the correct answers so far (saved answers are
+   * marked afterwards, see recordExamMark). No-op when already finished.
+   */
   finishExam(examId: string, finishedAt: string, unansweredReason: string): void {
     this.tx(() => {
       const s = this.getExamSession(examId)
       if (!s || s.finished_at) return
       this.db.prepare("UPDATE exam_answers SET verdict = 'wrong', reason = ? WHERE exam_id = ? AND answered_at IS NULL").run(unansweredReason, examId)
-      const { n } = this.db.prepare("SELECT count(*) AS n FROM exam_answers WHERE exam_id = ? AND verdict = 'correct'").get(examId) as { n: number }
-      this.db.prepare('UPDATE exam_sessions SET finished_at = ?, score = ? WHERE id = ?').run(finishedAt, n, examId)
+      this.db.prepare('UPDATE exam_sessions SET finished_at = ? WHERE id = ?').run(finishedAt, examId)
+      this.rescoreExam(examId)
     })
   }
 

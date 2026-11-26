@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { ExamDetail } from '@shared/types'
-import { autoFinish, countdownWarning, deckLabel, deckTitle, enterSubmits, formatCountdown, nextUnanswered, parseExamSetup, remainingMs, replyAction, resumePosition } from './exam'
+import {
+  autoFinish,
+  countdownWarning,
+  deckLabel,
+  deckTitle,
+  enterSubmits,
+  formatCountdown,
+  listMove,
+  nextUnanswered,
+  parseExamSetup,
+  remainingMs,
+  replyAction,
+  resumePosition,
+  snippet,
+  submitConfirmText
+} from './exam'
 
 describe('parseExamSetup', () => {
   it('takes 10 questions and no limit', () => {
@@ -56,28 +71,58 @@ describe('next question', () => {
 
 describe('replyAction', () => {
   const exam = { id: 'e1' } as ExamDetail
-  it('a recorded answer moves on without a verdict, and the last one finishes', () => {
+  it('a saved answer moves to the next unanswered question, and the last one opens the review step', () => {
     expect(replyAction({ kind: 'recorded', answered: 1, size: 10 }, Array(10).fill(false), 0)).toEqual({ kind: 'next', position: 1 })
     expect(replyAction({ kind: 'recorded', answered: 2, size: 3 }, [false, true, false], 2)).toEqual({ kind: 'next', position: 0 })
-    expect(replyAction({ kind: 'recorded', answered: 3, size: 3 }, [true, true, false], 2)).toEqual({ kind: 'finish' })
+    expect(replyAction({ kind: 'recorded', answered: 3, size: 3 }, [true, true, false], 2)).toEqual({ kind: 'review' })
+    // Re-saving an answered question when none is left unanswered.
+    expect(replyAction({ kind: 'recorded', answered: 2, size: 2 }, [true, true], 0)).toEqual({ kind: 'review' })
   })
-  it('time up shows the results; a marker error stays on the question', () => {
-    expect(replyAction({ kind: 'time_up', exam }, [false], 0)).toEqual({ kind: 'results', exam })
-    expect(replyAction({ kind: 'marker_error', message: 'Jev is down' }, [false], 0)).toEqual({ kind: 'error', message: 'Jev is down' })
+  it('time up submits the exam', () => {
+    expect(replyAction({ kind: 'time_up', exam }, [false], 0)).toEqual({ kind: 'time_up', exam })
   })
 })
 
 describe('enterSubmits', () => {
-  const idle = { confirming: false, busy: false, finishing: false }
-  it('submits when nothing else is going on', () => {
+  const idle = { busy: false, finishing: false }
+  it('saves when nothing else is going on', () => {
     expect(enterSubmits(idle)).toBe(true)
   })
-  it('does not submit while the End-exam confirmation is open', () => {
-    expect(enterSubmits({ ...idle, confirming: true })).toBe(false)
-  })
-  it('does not submit while saving or finishing', () => {
+  it('does not save while saving or finishing', () => {
     expect(enterSubmits({ ...idle, busy: true })).toBe(false)
     expect(enterSubmits({ ...idle, finishing: true })).toBe(false)
+  })
+})
+
+describe('snippet', () => {
+  it('keeps short text, flattening whitespace', () => {
+    expect(snippet('  What is\n the  cell? ')).toBe('What is the cell?')
+  })
+  it('cuts long text with an ellipsis', () => {
+    expect(snippet('abcdefghij', 6)).toBe('abcde…')
+  })
+})
+
+describe('submitConfirmText', () => {
+  it('submits straight away when everything is answered and nothing flagged', () => {
+    expect(submitConfirmText(0, 0)).toBeNull()
+  })
+  it('counts unanswered and flagged questions', () => {
+    expect(submitConfirmText(2, 1)).toBe('Submit the exam? 2 unanswered questions will count as wrong. 1 question is flagged to come back to.')
+    expect(submitConfirmText(1, 0)).toBe('Submit the exam? 1 unanswered question will count as wrong.')
+    expect(submitConfirmText(0, 3)).toBe('Submit the exam? 3 questions are flagged to come back to.')
+  })
+})
+
+describe('listMove', () => {
+  it('moves with the arrows, Home and End, clamped', () => {
+    expect(listMove(5, 0, 'ArrowDown')).toBe(1)
+    expect(listMove(5, 4, 'ArrowDown')).toBe(4)
+    expect(listMove(5, 0, 'ArrowUp')).toBe(0)
+    expect(listMove(5, 2, 'Home')).toBe(0)
+    expect(listMove(5, 2, 'End')).toBe(4)
+    expect(listMove(5, 2, 'a')).toBeNull()
+    expect(listMove(0, 0, 'ArrowDown')).toBeNull()
   })
 })
 

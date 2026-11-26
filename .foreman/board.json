@@ -7023,7 +7023,7 @@
       "branch": "foreman/T-051",
       "head": "af711f89928209f3249376eb83c6a092496243d2",
       "base_synced_at": "e05e72f68d9751968cb0540e36fe7313fff5daa9",
-      "merge_commit": "pending",
+      "merge_commit": "28d6fbf74e3f3e9830b559b349fdc77d3201f8b9",
       "approved": true,
       "approved_head": "af711f89928209f3249376eb83c6a092496243d2",
       "verify_iterations": 1,
@@ -7130,21 +7130,36 @@
         "Given an answer is saved during the exam, then no marker call is made until the exam is submitted, and the answer can be changed freely until then",
         "Given the exam is submitted, then all unmarked answers are marked once and results show; already-marked answers from older in-progress exams are not re-marked"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-014",
       "change": "t052-exam-navigation",
-      "followup_changes": [],
+      "followup_changes": [
+        "t052-exam-navigation-r1"
+      ],
       "worktree": ".foreman/worktrees/T-052",
       "branch": "foreman/T-052",
-      "head": null,
-      "base_synced_at": "776f5834af1d563acbc45c9576eeadeb7291bb16",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "head": "acd500b0d600f04f99aa1e2bce733ee289a9eef5",
+      "base_synced_at": "adc1d3f0c046f199fe337dda2934aeb58e78d1f8",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "acd500b0d600f04f99aa1e2bce733ee289a9eef5",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-052-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "505162ba3d289c73ab17fbefa3ae76cc72df1475",
+          "at": "2026-11-26T16:23Z"
+        },
+        {
+          "path": ".foreman/reviews/T-052-r2.md",
+          "verdict": "APPROVED",
+          "head": "acd500b0d600f04f99aa1e2bce733ee289a9eef5",
+          "at": "2026-11-26T16:30Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -7161,6 +7176,67 @@
           "at": "2026-11-26T16:00Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T16:18Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T16:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T16:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T16:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T16:21Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T16:23Z",
+          "from": "in_review",
+          "to": "applying",
+          "note": "amend: save drafts on leave, no Submit autofocus, flag toggles, helper line, optionIndex"
+        },
+        {
+          "at": "2026-11-26T16:27Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T16:29Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T16:29Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T16:29Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T16:30Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T16:30Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -7168,7 +7244,7 @@
       "id": "T-053",
       "requirement": "R-021",
       "title": "Live marking screen after exam submit",
-      "description": "Human request: since the grader only grades after the exam is submitted (T-052), show the marking happening so it's not boring. After 'Submit exam' (and after a time-limit end), show a marking screen: the shared progress bar (T-050) filling as answers are marked, plus a list of questions that each flip from 'marking\u2026' to a result mark (\u2713 correct / \u2717 wrong / ? unsure) as soon as that answer's mark arrives, with a short running tally; MCQ answers resolve instantly. Mark free-text answers in parallel with a small concurrency limit (e.g. 3) in the main process, pushing a progress event per answer to the renderer (new IPC event, e.g. exam:markProgress, through the existing preload event mechanism). When all are done, a 'See results' button (or auto-advance after a moment) opens the results screen. Marker failures show as '!' with a Retry for that answer (and 'Retry all failed'); results can be opened anyway with failed answers listed as unmarked. Closing or navigating away mid-marking continues marking in main, and reopening the exam shows the current state (resume). Respect prefers-reduced-motion for any animation. Tests: service tests for concurrent marking, events, failure + retry, resume; component test for the screen; e2e: a marking screenshot mid-way (the e2e stub marker can delay deterministically) and the finished state, light and dark (add names to EXPECTED_SHOTS).",
+      "description": "Human request: since the grader only grades after the exam is submitted (T-052), show the marking happening so it's not boring. After 'Submit exam' (and after a time-limit end), show a marking screen: the shared progress bar (T-050) filling as answers are marked, plus a list of questions that each flip from 'marking\u2026' to a result mark (\u2713 correct / \u2717 wrong / ? unsure) as soon as that answer's mark arrives, with a short running tally; MCQ answers resolve instantly. Mark free-text answers in parallel with a small concurrency limit (e.g. 3) in the main process, pushing a progress event per answer to the renderer (new IPC event, e.g. exam:markProgress, through the existing preload event mechanism). When all are done, a 'See results' button (or auto-advance after a moment) opens the results screen. Marker failures show as '!' with a Retry for that answer (and 'Retry all failed'); results can be opened anyway with failed answers listed as unmarked. Closing or navigating away mid-marking continues marking in main, and reopening the exam shows the current state (resume). Respect prefers-reduced-motion for any animation. Tests: service tests for concurrent marking, events, failure + retry, resume; component test for the screen; e2e: a marking screenshot mid-way (the e2e stub marker can delay deterministically) and the finished state, light and dark (add names to EXPECTED_SHOTS). Carry-overs from the T-052 verify: (1) concurrent exam:finish callers share one marking run, so broadcast progress to all subscribers (not only the first caller's onProgress); (2) if loading the marker profile throws, record mark_error on each pending free-text answer instead of failing the whole run silently; (3) the past exams list shows a partial score for a finished exam with unmarked answers \u2014 show '\u00b7 N not marked'; (4) add an Exam test for opening a finished exam with unmarked answers (deadline passed while closed) triggering marking; (5) qualify the exam-mode 'Reviewing past exams'/'Exam progress' wording now that a verdict can be null. Base for this is T-052's ExamService.finish(examId, onProgress?) which marks answer by answer in position order. (6) From the T-052 r1 verify: when the time limit runs out, a typed-but-unsaved draft is dropped (only an in-flight save is awaited). Save a changed non-empty draft as part of the time-up submit (e.g. let the server accept answers within a short grace window after the deadline, or auto-save drafts a few seconds before it), with a test. (7) From the T-052 round-2 review: add Exam tests for the untested leave paths (save failure keeps the user on the question; a jump whose save fills the last gap still goes to the chosen question; a whitespace-only draft counts as empty), and correct the archived r1 design wording via the exam-mode spec/design of this change (flag button stays enabled with aria-busy; leave(then) rather than a 'where next' override).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

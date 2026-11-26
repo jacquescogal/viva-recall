@@ -537,6 +537,8 @@ export interface ExamSummary {
   /** Correct answers; null until finished. */
   score: number | null
   answered: number
+  /** Saved answers not marked yet: answers are marked when the exam is submitted (0 while running is normal). */
+  unmarked: number
 }
 
 /** A question as shown during an exam: never carries the verdict or answer key. */
@@ -549,15 +551,31 @@ export interface ExamQuestion {
   /** Multiple choice only: the options in this exam's display order. */
   choices: string[] | null
   answered: boolean
+  /** The learner's saved answer (option text for multiple choice); null when unanswered. Editable until submit. */
+  answer: string | null
+  /** "Come back to this". */
+  flagged: boolean
 }
 
 export interface ExamResult extends ExamQuestion {
   /** Null when not answered. */
   learner_answer: string | null
   answer_key: string
-  verdict: Verdict
+  /** Null for a saved answer that couldn't be marked yet (see `mark_error`). */
+  verdict: Verdict | null
   reason: string
   answer_ms: number | null
+  /** Why marking this answer last failed, while it is unmarked. */
+  mark_error: string | null
+}
+
+/** One answer marked (or failed) while a submitted exam is marked; `done` of `total` so far. */
+export interface ExamMarkProgress {
+  position: number
+  done: number
+  total: number
+  verdict: Verdict | null
+  error: string | null
 }
 
 export interface ExamDetail extends ExamSummary {
@@ -570,5 +588,3 @@ export type ExamAnswerReply =
   | { kind: 'recorded'; answered: number; size: number }
   /** The answer arrived after the deadline: it was rejected and the exam is finished. */
   | { kind: 'time_up'; exam: ExamDetail }
-  /** Marking failed; nothing was recorded, so the question can be answered again. */
-  | { kind: 'marker_error'; message: string }

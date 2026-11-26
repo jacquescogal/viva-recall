@@ -134,6 +134,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
 
     'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
     'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),
+    'exam:flag': (examId, position, flagged) => ctx.exams.flag(examId, position, flagged),
     'exam:finish': (examId) => ctx.exams.finish(examId),
     'exam:list': () => ctx.exams.list(),
     'exam:get': (examId) => ctx.exams.get(examId),

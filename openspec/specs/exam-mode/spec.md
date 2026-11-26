@@ -53,23 +53,31 @@ While an exam is running, the system SHALL give each question its position, the 
 - **THEN** the reply says it was recorded and how many questions are answered, without the verdict
 
 ### Requirement: Marking exam answers
-Exam answers SHALL be marked as study marks them: multiple-choice answers by the chosen option, and free-text answers by the configured marker, decided at the active thresholds. Each answer SHALL store the learner's answer, the verdict, the reason and the answer time. A question SHALL take one answer only. A free-text answer whose marking fails SHALL NOT be recorded, and the error SHALL be returned so the learner can retry.
+Exam answers SHALL be marked as study marks them, but only once the exam is submitted: multiple-choice answers by the chosen option, and free-text answers by the configured marker, decided at the active thresholds. Saving an answer during the exam SHALL only store it, with its answer time, and SHALL make no marker request. Each marked answer SHALL store the verdict and the reason.
+
+#### Scenario: Saving makes no marker request
+- **GIVEN** a running exam with a free-text and a multiple-choice question
+- **WHEN** the learner saves an answer to each
+- **THEN** both are recorded as answered, no marker request is made and neither has a verdict yet
 
 #### Scenario: Free-text answer is marked by the marker
-- **WHEN** the learner answers a free-text question with an answer that meets the card's rule
+- **GIVEN** a saved free-text answer that meets the card's rule
+- **WHEN** the exam is submitted
 - **THEN** the stored verdict is correct, decided at the active marker profile's thresholds
 
 #### Scenario: Multiple-choice answer
-- **WHEN** the learner picks a wrong option on a multiple-choice question
-- **THEN** the stored verdict is wrong, with a reason naming the correct option, and no marker request is made
+- **GIVEN** a saved wrong option on a multiple-choice question
+- **WHEN** the exam is submitted
+- **THEN** the stored verdict is wrong, with a reason naming the correct option, and no marker request is made for it
 
 #### Scenario: Second answer to the same question
-- **WHEN** a question that already has an answer is answered again
-- **THEN** the second answer is refused and the first one stays
+- **GIVEN** a question with a saved answer in a running exam
+- **WHEN** it is answered again
+- **THEN** the second answer replaces the first, and only the second is marked at submit
 
 #### Scenario: Marker failure
-- **WHEN** the marker fails while marking a free-text exam answer
-- **THEN** the reply reports the marker error and the question stays unanswered
+- **WHEN** the marker fails while marking a free-text answer at submit
+- **THEN** the failure is recorded for that answer, which stays unmarked, and the exam stays submitted
 
 ### Requirement: Exams do not affect study
 Taking an exam SHALL NOT create marks or review-log entries and SHALL NOT change any card's FSRS state or due date, whatever the verdicts. Exam results SHALL NOT be open to appeals.
@@ -80,29 +88,44 @@ Taking an exam SHALL NOT create marks or review-log entries and SHALL NOT change
 - **THEN** the card's FSRS state, due date, marks and review log are unchanged
 
 ### Requirement: Finishing and scoring
-Finishing an exam SHALL record when it finished and score it as the number of correct answers out of its size. Unanswered questions SHALL count as wrong, with the reason "not answered". Unsure answers SHALL NOT score. Once finished, an exam SHALL accept no more answers, except a timely answer still being marked when the exam finished at its deadline.
+Submitting (finishing) an exam SHALL record when it finished, then mark every saved answer that has no verdict yet, each exactly once, and score the exam as the number of correct answers out of its size. Answers that already have a verdict SHALL keep it and SHALL NOT be marked again. Unanswered questions SHALL count as wrong, with the reason "not answered". Unsure answers SHALL NOT score. Once finished, an exam SHALL accept no more answers.
 
 #### Scenario: Finish with unanswered questions
 - **GIVEN** an exam of 5 questions with 2 correct answers, 1 wrong and 2 unanswered
 - **WHEN** it finishes
 - **THEN** the score is 2 of 5 and both unanswered questions are wrong with the reason "not answered"
 
+#### Scenario: Each answer is marked once
+- **GIVEN** an exam with three saved free-text answers
+- **WHEN** it is submitted, and then submitted again
+- **THEN** the marker is asked three times in all
+
+#### Scenario: Marks from an older in-progress exam are kept
+- **GIVEN** an in-progress exam from before deferred marking with one answer already marked and one saved but unmarked
+- **WHEN** it is submitted
+- **THEN** only the unmarked answer is marked, and the marked one keeps its verdict
+
 #### Scenario: Answer after finishing
 - **WHEN** an answer arrives for a finished exam
 - **THEN** it is not recorded and the results do not change: an exam the learner ended early refuses it with an error, and an exam finished at its deadline replies that time is up with the finished exam
 
 ### Requirement: Time limit
-When an exam has a time limit, its deadline SHALL be its start time plus the limit. An answer that arrives after the deadline SHALL be rejected, and the exam SHALL be finished and scored, with unanswered questions counted as wrong. A running exam that is past its deadline SHALL be finished when it is next read.
+When an exam has a time limit, its deadline SHALL be its start time plus the limit. An answer that arrives after the deadline SHALL be rejected with the time-up reply carrying the finished exam, and the exam SHALL be finished, with unanswered questions counted as wrong. A running exam that is past its deadline SHALL be finished when it is next read. An answer saved by the deadline SHALL count.
 
 #### Scenario: Answer after the limit
-- **GIVEN** an exam with a 5-minute limit and one question answered correctly
+- **GIVEN** an exam with a 5-minute limit and one question answered
 - **WHEN** an answer arrives 6 minutes after the start
 - **THEN** the answer is rejected, the exam is finished, and every unanswered question counts as wrong
 
 #### Scenario: Expired exam is read later
 - **GIVEN** an exam with a time limit was left running past its deadline
 - **WHEN** the exam is opened or the exams are listed
-- **THEN** it shows as finished and scored
+- **THEN** it shows as finished
+
+#### Scenario: Answer to an exam finished at its deadline
+- **GIVEN** an exam that was finished at its deadline
+- **WHEN** another answer arrives
+- **THEN** the reply says time is up and carries the finished exam, and the results do not change
 
 ### Requirement: Reviewing past exams
 Exams SHALL be saved, and the user SHALL be able to list them newest first and open any one again. A finished exam SHALL show its date, decks, score and, for each question, the question, the learner's answer, the answer key, the verdict and the reason. These details SHALL still show after the card is edited or deleted.
@@ -135,38 +158,39 @@ The app SHALL have an Exam entry in its navigation. Its setup screen SHALL let t
 - **THEN** it says that exams with free-text cards can't start until the marker is calibrated, and offers to calibrate
 
 ### Requirement: Taking an exam in the app
-While an exam runs, the screen SHALL show "Question N of M" (M being the exam size) and the current question, with an answer box for free text or the options in the exam's order for multiple choice. Submitting SHALL record the answer and show the next unanswered question without any verdict, reason or answer key. When every question is answered, the exam SHALL finish and show its results. A marker error SHALL offer retry or skip. The user SHALL be able to end the exam early after confirming.
+While an exam runs, the screen SHALL show "Question N of M" (M being the exam size) and the current question, with an answer box for free text or the options in the exam's order for multiple choice. Saving SHALL record the answer and show the next unanswered question without any verdict, reason or answer key. When every question is answered, the screen SHALL show the review step. The user SHALL be able to finish at any time through the review step.
 
 #### Scenario: Submitting shows no verdict
 - **GIVEN** question 1 of 10 is shown
-- **WHEN** the user submits an answer
+- **WHEN** the user saves an answer
 - **THEN** "Question 2 of 10" is shown and no verdict, reason or answer key appears
 
 #### Scenario: Last answer shows results
 - **GIVEN** every question but one is answered
-- **WHEN** the last answer is submitted
-- **THEN** the exam finishes and the results screen shows the score and every question's verdict, reason and correct answer
+- **WHEN** the last answer is saved, and the user then presses Submit exam on the review step
+- **THEN** the review step lists every question first, with nothing marked yet, and submitting it shows the score and every question's verdict, reason and correct answer
 
 #### Scenario: Marker error during an exam
-- **WHEN** the marker fails on a free-text answer
-- **THEN** the error is shown, the answer stays in the box, and the user can retry or skip to the next unanswered question
+- **GIVEN** the marker is unavailable
+- **WHEN** the user saves a free-text answer during the exam
+- **THEN** the answer is saved with no error, as nothing is marked until the exam is submitted
 
 #### Scenario: End early
-- **WHEN** the user ends the exam and confirms
+- **WHEN** the user presses Finish, then Submit exam on the review step and confirms
 - **THEN** the exam finishes, unanswered questions count as wrong, and the results are shown
 
 ### Requirement: Exam countdown
-With a time limit, the running exam SHALL show the time left, counting down to the deadline. When it reaches zero, the screen SHALL wait for any answer still being marked, then finish the exam and show the results. When finishing the exam fails, the screen SHALL show the error with a retry action that finishes the exam and shows the results.
+With a time limit, the running exam SHALL show the time left, counting down to the deadline. When it reaches zero, the screen SHALL wait for any answer still being saved, then submit the exam without the review step and show the results. When finishing the exam fails, the screen SHALL show the error with a retry action that finishes the exam and shows the results.
 
 #### Scenario: Countdown reaches zero
-- **GIVEN** an exam with a time limit is running
+- **GIVEN** an exam with a time limit is running, on a question or on the review step
 - **WHEN** the countdown reaches zero
-- **THEN** the exam ends and its results are shown
+- **THEN** the exam ends without the review step and its results are shown
 
 #### Scenario: Answer being marked at zero
-- **GIVEN** a free-text answer was submitted before the deadline and is still being marked
+- **GIVEN** an answer was saved before the deadline and its save has not returned yet
 - **WHEN** the countdown reaches zero
-- **THEN** the results are shown after the marking ends, and they include that answer's verdict
+- **THEN** the results are shown after the save ends, and they include that answer's verdict
 
 #### Scenario: Finishing fails at zero
 - **GIVEN** the countdown reached zero and finishing the exam failed
@@ -186,15 +210,20 @@ The exam screens SHALL follow the study keyboard conventions. On setup, Enter SH
 - **THEN** the third option shown is submitted
 
 ### Requirement: Exam results screen
-The results screen SHALL show the exam's score out of its size, its date, its decks ("All decks" when none were chosen), and for each question the question, the learner's answer ("not answered" when there is none), the correct answer, the verdict and the reason.
+The results screen SHALL show the exam's score out of its size, its date, its decks ("All decks" when none were chosen), and for each question the question, the learner's answer ("not answered" when there is none), the correct answer, the verdict and the reason. Questions flagged to come back to SHALL be marked as flagged.
 
 #### Scenario: Results of an exam with an unanswered question
 - **GIVEN** a finished exam of 3 with 2 answers, 1 correct
 - **WHEN** its results are shown
 - **THEN** the score reads 1 / 3 and the unanswered question shows "not answered" as the answer, wrong as the verdict and the correct answer
 
+#### Scenario: Flagged question in the results
+- **GIVEN** a finished exam where question 2 was flagged
+- **WHEN** its results are shown
+- **THEN** question 2 shows a flagged mark
+
 ### Requirement: Past exams list
-The Exam screen SHALL list past exams newest first with their date, decks and score, or "in progress" for a running exam. Opening a finished exam SHALL show its saved results. Opening a running exam SHALL resume it at its first unanswered question.
+The Exam screen SHALL list past exams newest first with their date, decks and score, or "in progress" for a running exam. Opening a finished exam SHALL show its saved results, marking any saved answers not marked yet first. Opening a running exam SHALL resume it at its first unanswered question, or at the review step when every question is answered.
 
 #### Scenario: Open a past exam
 - **GIVEN** a finished exam in the past-exams list
@@ -206,18 +235,10 @@ The Exam screen SHALL list past exams newest first with their date, decks and sc
 - **WHEN** the user opens it from the list
 - **THEN** it shows "Question 2 of" its size
 
-### Requirement: Answers marked across the deadline
-An answer that arrived by the deadline SHALL still be recorded, and the score updated, if the exam was finished at its deadline while the answer was being marked. An answer to an exam already finished at its deadline SHALL get the time-up reply with the finished exam, not an error.
-
-#### Scenario: Deadline passes while an answer is being marked
-- **GIVEN** a free-text answer arrives one second before the deadline and the marker takes two seconds
-- **WHEN** the exam is finished at its deadline while the answer is being marked, and then the marking ends correct
-- **THEN** the answer is recorded with its verdict, and the score counts it
-
-#### Scenario: Answer to an exam finished at its deadline
-- **GIVEN** an exam that was finished at its deadline
-- **WHEN** another answer arrives
-- **THEN** the reply says time is up and carries the finished exam, and the results do not change
+#### Scenario: Resume a fully answered exam
+- **GIVEN** a running exam with every question answered
+- **WHEN** the user opens it from the list
+- **THEN** the review step is shown
 
 ### Requirement: Exam options are checked
 A multiple-choice exam answer that is not one of the question's options SHALL be refused with a message saying so, and nothing SHALL be recorded.
@@ -226,21 +247,8 @@ A multiple-choice exam answer that is not one of the question's options SHALL be
 - **WHEN** a multiple-choice exam answer is not one of the question's options
 - **THEN** it is refused with a message that it is not one of this question's options, and the question stays unanswered
 
-### Requirement: End-exam confirmation while finishing
-While the End-exam confirmation is open, Enter in the answer box SHALL NOT submit an answer. While the exam is finishing, the confirmation SHALL show as busy and SHALL NOT accept another confirm.
-
-#### Scenario: Enter while the End-exam confirmation is open
-- **GIVEN** the End-exam confirmation is open
-- **WHEN** the user presses Enter in the answer box
-- **THEN** no answer is submitted
-
-#### Scenario: Confirmation is busy while finishing
-- **GIVEN** the user has confirmed ending the exam
-- **WHEN** the exam is still finishing
-- **THEN** the confirmation shows as busy and its confirm button can't be pressed again
-
 ### Requirement: Exam progress tracker
-While an exam runs, the screen SHALL show "Question N of M" as the same progress tracker the Study screen uses: a thin bar under the heading with the text "Question <position> of <exam size>" on its right. The bar SHALL fill by the questions answered out of the exam size. It SHALL show no popup.
+While an exam runs, the screen SHALL show "Question N of M" as the same progress tracker the Study screen uses: a thin bar under the heading with the text "Question <position> of <exam size>" on its right. The bar SHALL fill by the questions answered out of the exam size. The text SHALL be the button that opens the question navigator; nothing SHALL pop up on hover.
 
 #### Scenario: Partly through an exam
 - **GIVEN** a 12-question exam with 2 questions answered
@@ -249,7 +257,7 @@ While an exam runs, the screen SHALL show "Question N of M" as the same progress
 
 #### Scenario: Answering advances the tracker
 - **GIVEN** question 1 of 10 is shown with none answered
-- **WHEN** the user submits an answer
+- **WHEN** the user saves an answer
 - **THEN** the bar is 1/10 filled and the text reads "Question 2 of 10"
 
 ### Requirement: Accessible exam progress
@@ -258,3 +266,126 @@ The exam progress bar SHALL expose role `progressbar` with a minimum of 0, a max
 #### Scenario: Screen reader
 - **WHEN** a screen reader reaches the exam's progress bar on question 3 of 12 with 2 answered
 - **THEN** it exposes role progressbar with min 0, max 12, now 2 and value text "Question 3 of 12"
+
+### Requirement: Saved answers and flags in a running exam
+While an exam is running, each question SHALL also carry the learner's saved answer (none when unanswered) and whether it is flagged, so the UI can pre-fill answers and show flags. These SHALL NOT include any verdict, reason or answer key.
+
+#### Scenario: Running exam carries saved answers and flags
+- **GIVEN** a running exam with question 1 answered "Mars" and question 2 flagged
+- **WHEN** the UI reads it
+- **THEN** question 1 carries the answer "Mars" and is not flagged, question 2 carries no answer and is flagged, and neither carries a verdict
+
+### Requirement: Question navigator
+The tracker's "Question N of M ▾" button SHALL open a list of every question of the running exam, showing its number, a short snippet of the question, and marks for answered and flagged. The current question SHALL be indicated. Selecting a question SHALL show it.
+
+#### Scenario: Navigator lists every question
+- **GIVEN** a 12-question exam with questions 1 and 2 answered and question 5 flagged
+- **WHEN** the user opens the navigator
+- **THEN** it lists 12 entries, each with its number and a snippet, questions 1 and 2 marked answered and question 5 marked flagged
+
+#### Scenario: Jump to a question
+- **GIVEN** the navigator is open on question 1
+- **WHEN** the user selects question 7
+- **THEN** the navigator closes and "Question 7 of 12" is shown with question 7
+
+### Requirement: Navigator keyboard use
+The navigator SHALL be operable with the keyboard alone: its button SHALL be reachable with Tab and open with Enter, Space or Down; Up, Down, Home and End SHALL move through the list, Enter SHALL jump to the highlighted question and Escape SHALL close it and return focus to the button. While it is closed, number keys and Enter SHALL act on the question as before.
+
+#### Scenario: Keyboard jump
+- **GIVEN** question 1 of 5 is shown
+- **WHEN** the user focuses the navigator button, presses Enter, Down twice and Enter
+- **THEN** question 3 is shown with focus on its answer box or options
+
+#### Scenario: Escape closes
+- **WHEN** the navigator is open and the user presses Escape
+- **THEN** it closes without jumping and focus is on its button
+
+#### Scenario: Question keys still work
+- **GIVEN** a multiple-choice question after a jump from the navigator
+- **WHEN** the user presses 2 and then Enter
+- **THEN** the second option is saved as the answer
+
+### Requirement: Flag a question to come back to
+The question view SHALL have a "Come back to this" toggle that flags or unflags the current question. The flag SHALL be stored with the exam, so leaving and resuming the exam keeps it, and SHALL be refused once the exam is finished.
+
+#### Scenario: Flag survives resuming
+- **GIVEN** the user toggles "Come back to this" on question 4
+- **WHEN** they leave the exam and resume it from the past-exams list
+- **THEN** the navigator still shows question 4 as flagged
+
+#### Scenario: Unflag
+- **GIVEN** question 4 is flagged
+- **WHEN** the user toggles "Come back to this" again
+- **THEN** question 4 is no longer flagged
+
+### Requirement: Answers stay editable until submit
+Until the exam is submitted, the learner SHALL be able to go back to any answered question, see the saved answer pre-filled (the text, or the chosen option selected) and save a new answer that replaces it. A replaced answer SHALL be marked at submit from its latest text only. Leaving a question by the navigator, Finish or Skip with a changed, non-empty draft SHALL save it first. An answer SHALL NOT be cleared: an emptied draft keeps the saved answer.
+
+#### Scenario: Change an answer
+- **GIVEN** question 2 was answered "Mars"
+- **WHEN** the user jumps back to question 2, sees "Mars" selected, chooses "Jupiter" and saves
+- **THEN** the stored answer is "Jupiter", and at submit "Jupiter" is marked
+
+#### Scenario: Leaving saves a changed draft
+- **GIVEN** the user typed an answer or picked an option on a question without saving
+- **WHEN** they jump to another question with the navigator, press Finish or press Skip for now
+- **THEN** the draft is saved as the answer before the other question or the review step is shown
+
+#### Scenario: Unchanged draft sends nothing
+- **GIVEN** an answered question is shown with its saved answer unchanged
+- **WHEN** the user leaves it
+- **THEN** nothing is saved again
+
+#### Scenario: Emptied draft keeps the answer
+- **GIVEN** question 2 was answered and the user clears its answer box
+- **WHEN** they leave the question
+- **THEN** the saved answer stays and question 2 is still answered
+
+### Requirement: Review step before submitting
+Finishing SHALL first show a review step listing every question with its number, a snippet, its status (answered or unanswered, and flagged) and a short preview of the saved answer. Selecting a question SHALL go back to it with its answer editable. A "Submit exam" button SHALL end the exam and show the results; while marking runs, the screen SHALL show that it is busy. The review step SHALL NOT open with focus on "Submit exam", so a stray Enter can't submit.
+
+#### Scenario: Review lists every question
+- **GIVEN** a 5-question exam with 3 answered and 1 of them flagged
+- **WHEN** the user presses Finish
+- **THEN** the review step lists 5 questions: 3 answered with answer previews, 2 unanswered, and the flagged one marked flagged
+
+#### Scenario: Back from review to a question
+- **GIVEN** the review step is shown
+- **WHEN** the user selects question 4
+- **THEN** question 4 is shown with its saved answer pre-filled
+
+#### Scenario: Submit from review
+- **GIVEN** every question is answered and none is flagged
+- **WHEN** the user presses Submit exam on the review step
+- **THEN** the exam is marked and the results are shown
+
+#### Scenario: Enter after the last answer does not submit
+- **GIVEN** one question is unanswered and none is flagged
+- **WHEN** the user saves the last answer with Enter and presses Enter again
+- **THEN** the review step is shown and the exam is not submitted
+
+### Requirement: Submit confirmation counts
+Submitting from the review step with unanswered or flagged questions SHALL first ask to confirm, saying how many questions are unanswered (they count as wrong) and how many are flagged. While the exam is finishing, the confirmation SHALL show as busy and SHALL NOT accept another confirm.
+
+#### Scenario: Confirmation with unanswered and flagged questions
+- **GIVEN** 2 questions are unanswered and 1 is flagged
+- **WHEN** the user presses Submit exam
+- **THEN** the confirmation says 2 unanswered questions will count as wrong and 1 question is flagged
+
+#### Scenario: Confirmation is busy while finishing
+- **GIVEN** the user has confirmed submitting the exam
+- **WHEN** the exam is still finishing
+- **THEN** the confirmation shows as busy and its confirm button can't be pressed again
+
+### Requirement: Marking failures at submit
+When marking an answer fails at submit, the exam SHALL stay submitted and the failure SHALL be recorded for that answer, which counts toward no score until marked. The results SHALL show such answers as not marked with the error, and offer a retry that marks only the answers still unmarked.
+
+#### Scenario: Marker down at submit
+- **GIVEN** an exam with two saved free-text answers and a marker that fails
+- **WHEN** the exam is submitted
+- **THEN** the exam is finished, both answers show as not marked with the marker's error, and the score counts neither
+
+#### Scenario: Retry marking
+- **GIVEN** a submitted exam with answers that failed to mark
+- **WHEN** the marker works again and the user retries from the results
+- **THEN** only those answers are marked and the score is updated

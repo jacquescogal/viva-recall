@@ -340,5 +340,15 @@ CREATE TABLE exam_answers (
     name: 'mcq_marks',
     // Multiple-choice marks have no check set and no marker profile, so both become nullable.
     run: relaxMarkRefs
+  },
+  {
+    id: 11,
+    name: 'exam_flags_and_deferred_marking',
+    // Answers are marked when the exam is submitted: a saved answer has answered_at and no verdict until then.
+    // flagged = "come back to this"; mark_error = why marking that answer last failed (retried later).
+    sql: `
+ALTER TABLE exam_answers ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE exam_answers ADD COLUMN mark_error TEXT;
+`
   }
 ]

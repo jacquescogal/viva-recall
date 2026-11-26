@@ -444,3 +444,41 @@ button.deck-nav-toggle:hover { background: var(--line); color: var(--ink); }
 .session-progress-track { flex: 1; min-width: 0; box-sizing: border-box; height: 7px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; overflow: hidden; }
 .session-progress-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.2s ease-out; }
 .session-progress-text { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Exam question navigator: the tracker text as a button, with a list of every question under it. */
+.qnav { position: relative; flex: none; }
+button.qnav-trigger {
+  font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; margin: -2px 0;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer;
+}
+button.qnav-trigger:hover, button.qnav-trigger[aria-expanded='true'] { border-color: var(--accent); color: var(--ink); }
+.qnav-trigger .caret { font-size: 11px; }
+.qnav-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(420px, 80vw); max-height: 340px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+.qnav-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qnav-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.qnav-row.hi { background: var(--info-bg); }
+.qnav-row.current { font-weight: 600; }
+.qnav-num { flex: none; min-width: 2ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.qnav-snippet { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qnav-marks { flex: none; display: inline-flex; gap: 6px; align-items: center; }
+.qnav-flag { color: var(--warn); }
+.qnav-dot { color: var(--muted); }
+.qnav-dot.on { color: var(--accent); }
+.btn.flag-toggle.on { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+/* Exam review step */
+.exam-review-title { margin-top: 0; }
+.exam-review-title:focus { outline: none; }
+.exam-review-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exam-review { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+button.exam-review-row {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+button.exam-review-row:hover { border-color: var(--accent); }
+.exam-review-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.exam-review-q, .exam-review-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exam-review-a { font-size: 13px; color: var(--muted); }
+.exam-review-a.muted { font-style: italic; }

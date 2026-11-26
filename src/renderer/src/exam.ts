@@ -67,28 +67,49 @@ export const resumePosition = (exam: Pick<ExamDetail, 'questions'>): number | nu
 export type ReplyAction =
   /** Show this question next. */
   | { kind: 'next'; position: number }
-  /** Every question is answered: finish the exam and show the results. */
-  | { kind: 'finish' }
-  /** Time ran out: show these results. */
-  | { kind: 'results'; exam: ExamDetail }
-  /** Marking failed: keep the question and its answer, show the error. */
-  | { kind: 'error'; message: string }
+  /** Every question is answered: show the review step. */
+  | { kind: 'review' }
+  /** Time ran out: submit the exam (no review step). */
+  | { kind: 'time_up'; exam: ExamDetail }
 
 /** What the run screen does with an `exam:answer` reply for the question at `position`. */
 export function replyAction(reply: ExamAnswerReply, answered: readonly boolean[], position: number): ReplyAction {
-  if (reply.kind === 'time_up') return { kind: 'results', exam: reply.exam }
-  if (reply.kind === 'marker_error') return { kind: 'error', message: reply.message }
-  if (reply.answered >= reply.size) return { kind: 'finish' }
+  if (reply.kind === 'time_up') return { kind: 'time_up', exam: reply.exam }
+  if (reply.answered >= reply.size) return { kind: 'review' }
   const now = answered.map((a, p) => a || p === position)
   const next = nextUnanswered(now, position)
-  return next === null ? { kind: 'finish' } : { kind: 'next', position: next }
+  return next === null ? { kind: 'review' } : { kind: 'next', position: next }
 }
 
-/**
- * Whether Enter in the running exam submits the answer: never while the End-exam confirmation is
- * open, an answer is being saved, or the exam is finishing.
- */
-export const enterSubmits = (s: { confirming: boolean; busy: boolean; finishing: boolean }): boolean => !s.confirming && !s.busy && !s.finishing
+/** Whether Enter in the running exam saves the answer: never while an answer is being saved or the exam is finishing. */
+export const enterSubmits = (s: { busy: boolean; finishing: boolean }): boolean => !s.busy && !s.finishing
+
+/** `text` on one line (whitespace collapsed), cut to `max` characters with "…". */
+export function snippet(text: string, max = 60): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** The Submit-exam confirmation, or null when nothing is unanswered or flagged (then it submits straight away). */
+export function submitConfirmText(unanswered: number, flagged: number): string | null {
+  if (unanswered === 0 && flagged === 0) return null
+  const parts = ['Submit the exam?']
+  if (unanswered > 0) parts.push(`${plural(unanswered, 'unanswered question', 'unanswered questions')} will count as wrong.`)
+  if (flagged > 0) parts.push(`${plural(flagged, 'question is', 'questions are')} flagged to come back to.`)
+  return parts.join(' ')
+}
+
+/** The highlighted row after a list key (↑ ↓ Home End), clamped to the list; null for other keys. */
+export function listMove(count: number, current: number, key: string): number | null {
+  if (count <= 0) return null
+  if (key === 'ArrowDown') return Math.min(count - 1, current + 1)
+  if (key === 'ArrowUp') return Math.max(0, current - 1)
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  return null
+}
 
 /**
  * Whether the countdown finishes the exam now: at zero, unless a finish is already running or the

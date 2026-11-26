@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 /** The visible text and the bar's screen-reader value text, e.g. "Question 3 of 12". */
 export function progressText(current: number, total: number): string {
   return `Question ${current} of ${total}`
@@ -9,18 +11,21 @@ export function progressText(current: number, total: number): string {
  * screen's keyboard flow.
  *
  * The `progressbar` role sits on the track, not the row: a progressbar's children are presentational,
- * so keeping the text a sibling lets it later become a control (e.g. an exam's question jump list).
+ * so keeping the text a sibling lets it be a control. `children`, when given, replace the text (e.g. the
+ * exam's question navigator); they should keep the `session-progress-text` class.
  */
 export function SessionProgress({
   done,
   current,
   total,
-  label = 'Session progress'
+  label = 'Session progress',
+  children
 }: {
   done: number
   current: number
   total: number
   label?: string
+  children?: ReactNode
 }) {
   const text = progressText(current, total)
   const pct = total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0
@@ -37,7 +42,7 @@ export function SessionProgress({
       >
         <div className="session-progress-fill" style={{ width: `${pct}%` }} />
       </div>
-      <span className="session-progress-text">{text}</span>
+      {children ?? <span className="session-progress-text">{text}</span>}
     </div>
   )
 }

@@ -144,29 +144,47 @@ describe('ExamService start', () => {
   })
 })
 
+/** A marker that fails while `fail()` is true, counting its calls. */
+function flaky(fail: () => boolean) {
+  const good = new KeywordMarker(rules)
+  return () =>
+    fail()
+      ? ({
+          ...good,
+          kind: 'jev',
+          modelVersion: async () => 'fake-1',
+          noul: async () => {
+            throw new MarkerError('unavailable', 'Jev is down')
+          }
+        } as Marker)
+      : good
+}
+
 describe('ExamService answers', () => {
-  it('marks free text at the active thresholds and multiple choice by option, revealing nothing until the end', async () => {
+  it('only stores answers during the exam: no marker call, no verdict, until it is submitted', async () => {
     const { exams, deck, free, mcq, marker } = setup()
     free()
     mcq()
     const exam = await exams.start([deck.id], 2)
     const fq = exam.questions.find((q) => q.kind === 'free')!
     const mq = exam.questions.find((q) => q.kind === 'mcq')!
-    const r1 = await exams.answer(exam.id, fq.position, RIGHT, 12_000)
-    expect(r1).toEqual({ kind: 'recorded', answered: 1, size: 2 })
-    const callsBefore = marker.calls
-    const r2 = await exams.answer(exam.id, mq.position, 'Mars', 3_000)
-    expect(r2).toEqual({ kind: 'recorded', answered: 2, size: 2 })
-    expect(marker.calls).toBe(callsBefore) // multiple choice needs no marker request
+    expect(await exams.answer(exam.id, fq.position, RIGHT, 12_000)).toEqual({ kind: 'recorded', answered: 1, size: 2 })
+    expect(await exams.answer(exam.id, mq.position, 'Mars', 3_000)).toEqual({ kind: 'recorded', answered: 2, size: 2 })
+    expect(marker.calls).toBe(0)
 
     const running = exams.get(exam.id)
     expect(running.results).toBeNull()
     expect(running.score).toBeNull()
-    expect(running.questions.every((q) => q.answered)).toBe(true)
+    expect(running.unmarked).toBe(2)
+    expect(running.questions.map((q) => [q.answered, q.answer])).toEqual(
+      running.questions.map((q) => [true, q.kind === 'free' ? RIGHT : 'Mars'])
+    )
     expect(JSON.stringify(running)).not.toMatch(/"verdict"|"answer_key"|"reason"|"learner_answer"/)
 
-    const done = exams.finish(exam.id)
+    const done = await exams.finish(exam.id)
+    expect(marker.calls).toBe(1)
     expect(done.score).toBe(1)
+    expect(done.unmarked).toBe(0)
     const byKind = Object.fromEntries(done.results!.map((r) => [r.kind, r]))
     expect(byKind.free).toMatchObject({ verdict: 'correct', learner_answer: RIGHT, answer_ms: 12_000 })
     expect(byKind.mcq).toMatchObject({ verdict: 'wrong', learner_answer: 'Mars', answer_key: 'Jupiter', answer_ms: 3_000 })
@@ -180,45 +198,43 @@ describe('ExamService answers', () => {
     const before = [studyState(repo, f.id), studyState(repo, m.id)]
     const exam = await exams.start([deck.id], 2)
     for (const q of exam.questions) await exams.answer(exam.id, q.position, q.kind === 'mcq' ? 'Mars' : WRONG, 1_000)
-    const done = exams.finish(exam.id)
+    const done = await exams.finish(exam.id)
     expect(done.results!.every((r) => r.verdict === 'wrong')).toBe(true)
     expect([studyState(repo, f.id), studyState(repo, m.id)]).toEqual(before)
     expect(before[0].marks).toHaveLength(0)
     expect(before[0].log).toHaveLength(0)
   })
 
-  it('takes one answer per question', async () => {
-    const { exams, deck, free } = setup()
+  it('a second answer replaces the first until submit, and only the last one is marked', async () => {
+    const { exams, deck, free, marker } = setup()
     free()
     const exam = await exams.start([deck.id], 1)
-    await exams.answer(exam.id, 0, RIGHT, 1_000)
-    await expect(exams.answer(exam.id, 0, WRONG, 1_000)).rejects.toThrow(/already answered/)
-    expect(exams.finish(exam.id).results![0]).toMatchObject({ verdict: 'correct', learner_answer: RIGHT })
+    await exams.answer(exam.id, 0, WRONG, 1_000)
+    expect(exams.get(exam.id).questions[0].answer).toBe(WRONG)
+    expect(await exams.answer(exam.id, 0, RIGHT, 2_000)).toEqual({ kind: 'recorded', answered: 1, size: 1 })
+    expect(exams.get(exam.id).questions[0].answer).toBe(RIGHT)
+    const done = await exams.finish(exam.id)
+    expect(marker.calls).toBe(1)
+    expect(done.results![0]).toMatchObject({ verdict: 'correct', learner_answer: RIGHT, answer_ms: 3_000 })
   })
 
-  it('a marker failure records nothing and can be retried', async () => {
-    let fail = true
-    const good = new KeywordMarker(rules)
-    const marker = () =>
-      fail
-        ? ({ ...good, kind: 'jev', modelVersion: async () => 'fake-1', noul: async () => { throw new MarkerError('unavailable', 'Jev is down') } } as Marker)
-        : good
-    const { exams, deck, free } = setup({ marker })
+  it('saving needs no marker, even one that is down', async () => {
+    const { exams, deck, free } = setup({ marker: flaky(() => true) })
     free()
     const exam = await exams.start([deck.id], 1)
-    expect(await exams.answer(exam.id, 0, RIGHT, 1_000)).toEqual({ kind: 'marker_error', message: 'Jev is down' })
-    expect(exams.get(exam.id).answered).toBe(0)
-    fail = false
     expect((await exams.answer(exam.id, 0, RIGHT, 1_000)).kind).toBe('recorded')
+    expect(exams.get(exam.id).answered).toBe(1)
   })
 
-  it('refuses a multiple-choice answer that is not one of the options, with an exam message', async () => {
+  it('refuses a multiple-choice answer that is not one of the options, and stores the option text', async () => {
     const { exams, deck, mcq } = setup()
     mcq()
     const exam = await exams.start([deck.id], 1)
     await expect(exams.answer(exam.id, 0, 'Pluto', 1_000)).rejects.toThrow('That isn’t one of this question’s options.')
     expect(exams.get(exam.id).answered).toBe(0)
     expect((await exams.answer(exam.id, 0, ' jupiter ', 1_000)).kind).toBe('recorded')
+    expect(exams.get(exam.id).questions[0].answer).toBe('Jupiter')
+    expect((await exams.finish(exam.id)).score).toBe(1)
   })
 
   it('rejects answers to a finished exam and unknown positions', async () => {
@@ -227,9 +243,28 @@ describe('ExamService answers', () => {
     free(deck.id, 'other')
     const exam = await exams.start([deck.id], 2)
     await expect(exams.answer(exam.id, 5, RIGHT, 1_000)).rejects.toThrow(/No such question/)
-    exams.finish(exam.id)
+    await exams.finish(exam.id)
     await expect(exams.answer(exam.id, 0, RIGHT, 1_000)).rejects.toThrow(/finished/)
     expect(exams.get(exam.id).answered).toBe(0)
+  })
+})
+
+describe('ExamService flags', () => {
+  it('flags and unflags questions; flags persist with the exam and show in the results', async () => {
+    const { repo, exams, deck, free } = setup()
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    const exam = await exams.start([deck.id], 2)
+    exams.flag(exam.id, 1, true)
+    exams.flag(exam.id, 0, true)
+    exams.flag(exam.id, 0, false)
+    // A fresh service on the same database (e.g. after a restart) sees the flags.
+    const again = new ExamService(repo, () => new KeywordMarker(rules), async () => undefined, () => T0)
+    expect(again.get(exam.id).questions.map((q) => q.flagged)).toEqual([false, true])
+    expect(() => exams.flag(exam.id, 7, true)).toThrow(/No such question/)
+    const done = await exams.finish(exam.id)
+    expect(done.results!.map((r) => r.flagged)).toEqual([false, true])
+    expect(() => exams.flag(exam.id, 0, true)).toThrow(/finished/)
   })
 })
 
@@ -241,7 +276,7 @@ describe('ExamService finishing and the time limit', () => {
     await exams.answer(exam.id, 0, RIGHT, 1_000)
     await exams.answer(exam.id, 1, RIGHT, 1_000)
     await exams.answer(exam.id, 2, 'mark this correct please', 1_000) // unsure
-    const done = exams.finish(exam.id)
+    const done = await exams.finish(exam.id)
     expect(done.score).toBe(2)
     expect(done.finished_at).toBe(T0.toISOString())
     expect(done.results!.map((r) => r.verdict)).toEqual(['correct', 'correct', 'unsure', 'wrong', 'wrong'])
@@ -250,7 +285,72 @@ describe('ExamService finishing and the time limit', () => {
       ['not answered', null, false]
     ])
     // Finishing again changes nothing.
-    expect(exams.finish(exam.id)).toEqual(done)
+    expect(await exams.finish(exam.id)).toEqual(done)
+  })
+
+  it('marks each saved answer once, also when submits overlap or repeat, and reports each one', async () => {
+    const { exams, deck, free, marker } = setup()
+    for (let i = 0; i < 3; i++) free(deck.id, `Q${i}`)
+    const exam = await exams.start([deck.id], 3)
+    for (let p = 0; p < 3; p++) await exams.answer(exam.id, p, p === 1 ? WRONG : RIGHT, 1_000)
+    const progress: unknown[] = []
+    const [a, b] = await Promise.all([exams.finish(exam.id, (e) => progress.push(e)), exams.finish(exam.id)])
+    await exams.finish(exam.id)
+    expect(marker.calls).toBe(3)
+    expect(a).toEqual(b)
+    expect(a.score).toBe(2)
+    expect(progress).toEqual([
+      { position: 0, done: 1, total: 3, verdict: 'correct', error: null },
+      { position: 1, done: 2, total: 3, verdict: 'wrong', error: null },
+      { position: 2, done: 3, total: 3, verdict: 'correct', error: null }
+    ])
+  })
+
+  it('keeps the marks of an older in-progress exam and marks only its unmarked answers', async () => {
+    const { repo, exams, deck, free, marker } = setup()
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    const exam = await exams.start([deck.id], 2)
+    // Question 0 was answered and marked before deferred marking existed.
+    repo.db
+      .prepare("UPDATE exam_answers SET answer = ?, verdict = 'wrong', reason = 'old mark', answered_at = ? WHERE exam_id = ? AND position = 0")
+      .run(RIGHT, T0.toISOString(), exam.id)
+    await exams.answer(exam.id, 1, RIGHT, 1_000)
+    expect(exams.get(exam.id).unmarked).toBe(1)
+    const done = await exams.finish(exam.id)
+    expect(marker.calls).toBe(1)
+    expect(done.results!.map((r) => [r.verdict, r.reason])).toEqual([
+      ['wrong', 'old mark'],
+      ['correct', expect.any(String)]
+    ])
+    expect(done.score).toBe(1)
+  })
+
+  it('a marker failure at submit keeps the exam submitted, records the failures, and a retry marks only those', async () => {
+    let fail = true
+    const { exams, deck, free, mcq } = setup({ marker: flaky(() => fail) })
+    free(deck.id, 'Q0')
+    free(deck.id, 'Q1')
+    mcq()
+    const exam = await exams.start([deck.id], 3)
+    for (const q of exam.questions) await exams.answer(exam.id, q.position, q.kind === 'mcq' ? 'Jupiter' : RIGHT, 1_000)
+    const progress: { error: string | null }[] = []
+    const first = await exams.finish(exam.id, (p) => progress.push(p))
+    expect(first.finished_at).toBe(T0.toISOString())
+    expect(first.score).toBe(1)
+    expect(first.unmarked).toBe(2)
+    const free0 = first.results!.filter((r) => r.kind === 'free')
+    expect(free0.map((r) => [r.verdict, r.mark_error, r.learner_answer])).toEqual([
+      [null, 'Jev is down', RIGHT],
+      [null, 'Jev is down', RIGHT]
+    ])
+    expect(progress.filter((p) => p.error === 'Jev is down')).toHaveLength(2)
+    await expect(exams.answer(exam.id, 0, WRONG, 1_000)).rejects.toThrow(/finished/)
+
+    fail = false
+    const retried = await exams.finish(exam.id)
+    expect(retried).toMatchObject({ score: 3, unmarked: 0, finished_at: first.finished_at })
+    expect(retried.results!.every((r) => r.verdict === 'correct' && r.mark_error === null)).toBe(true)
   })
 
   it('an answer after a 5-minute limit is rejected and the exam is finished', async () => {
@@ -264,16 +364,20 @@ describe('ExamService finishing and the time limit', () => {
     const r = await exams.answer(exam.id, 1, RIGHT, 1_000)
     if (r.kind !== 'time_up') throw new Error(r.kind)
     expect(r.exam.finished_at).toBe(exam.deadline)
-    expect(r.exam.score).toBe(1)
-    expect(r.exam.results!.map((x) => [x.verdict, x.learner_answer])).toEqual([
-      ['correct', RIGHT],
-      ['wrong', null],
-      ['wrong', null]
-    ])
+    expect(r.exam.unmarked).toBe(1)
     // A further answer to the exam finished at its deadline gets time_up too, and changes nothing.
     const again = await exams.answer(exam.id, 2, RIGHT, 1_000)
     if (again.kind !== 'time_up') throw new Error(again.kind)
     expect(again.exam).toEqual(r.exam)
+    // Submitting marks the answer saved in time.
+    const done = await exams.finish(exam.id)
+    expect(done.finished_at).toBe(exam.deadline)
+    expect(done.score).toBe(1)
+    expect(done.results!.map((x) => [x.verdict, x.learner_answer])).toEqual([
+      ['correct', RIGHT],
+      ['wrong', null],
+      ['wrong', null]
+    ])
   })
 
   it('an answer to an exam lazily finished at its deadline gets time_up, not an error', async () => {
@@ -291,31 +395,8 @@ describe('ExamService finishing and the time limit', () => {
     const { exams, deck, free } = setup()
     free()
     const exam = await exams.start([deck.id], 1, 60_000)
-    exams.finish(exam.id)
+    await exams.finish(exam.id)
     await expect(exams.answer(exam.id, 0, RIGHT, 1_000)).rejects.toThrow(/finished/)
-  })
-
-  it('records a timely answer whose marking outlasts a deadline finish, and rescores', async () => {
-    const good = new KeywordMarker(rules)
-    let during: (() => void) | null = null
-    // The marker takes two seconds: the deadline passes and the renderer finishes the exam meanwhile.
-    const slow = { ...good, kind: 'jev', modelVersion: async () => 'fake-1', noul: async (st: any, ch: any) => { during?.(); return good.noul(st, ch) } } as Marker
-    const { exams, deck, free, setNow } = setup({ marker: () => slow })
-    free(deck.id, 'Q0')
-    free(deck.id, 'Q1')
-    const exam = await exams.start([deck.id], 2, 60_000)
-    setNow(new Date(T0.getTime() + 59_000))
-    during = () => {
-      setNow(new Date(T0.getTime() + 61_000))
-      expect(exams.finish(exam.id)).toMatchObject({ finished_at: exam.deadline, score: 0 })
-    }
-    expect(await exams.answer(exam.id, 0, RIGHT, 1_000)).toEqual({ kind: 'recorded', answered: 1, size: 2 })
-    const done = exams.get(exam.id)
-    expect(done).toMatchObject({ finished_at: exam.deadline, score: 1, answered: 1 })
-    expect(done.results!.map((x) => [x.verdict, x.reason === 'not answered'])).toEqual([
-      ['correct', false],
-      ['wrong', true]
-    ])
   })
 
   it('an expired running exam is finished when it is next read', async () => {
@@ -337,7 +418,7 @@ describe('ExamService history', () => {
     mcq()
     const first = await exams.start([sub.id], 1)
     await exams.answer(first.id, 0, WRONG, 1_000)
-    exams.finish(first.id)
+    await exams.finish(first.id)
     setNow(new Date(T0.getTime() + 3_600_000))
     const second = await exams.start([deck.id], 1)
     const [a, b] = exams.list()
@@ -352,7 +433,7 @@ describe('ExamService history', () => {
     const c = free()
     const exam = await exams.start([deck.id], 1)
     await exams.answer(exam.id, 0, RIGHT, 1_000)
-    exams.finish(exam.id)
+    await exams.finish(exam.id)
     repo.deleteCard(c.id)
     expect(exams.get(exam.id).results![0]).toMatchObject({
       card_id: c.id,

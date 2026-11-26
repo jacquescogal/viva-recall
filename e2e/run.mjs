@@ -58,7 +58,9 @@ const EXPECTED_SHOTS = [
   'study-mcq',
   'study-retry',
   'study-summary',
-  'exam-question'
+  'exam-question',
+  'exam-navigator',
+  'exam-review'
 ]
 const THEMES = ['light', 'dark']
 
@@ -322,24 +324,33 @@ async function answerFree(page, text) {
 }
 const next = (page) => page.getByRole('button', { name: /^Next/ }).click()
 
+/** Answers the exam question shown and saves it; true when it was free text (the marker will see it at submit). */
+async function answerExamQuestion(page) {
+  const free = (await page.locator('.mcq-choices').count()) === 0
+  if (free) await page.locator('.panel textarea').fill('The nucleus.')
+  else await page.locator('.mcq-choice').first().click()
+  await page.getByRole('button', { name: /^Save/ }).click()
+  return free
+}
+
+const markerCalls = (app) => app.evaluate(() => globalThis.__vivaRecallE2e?.markerCalls() ?? null)
+
 /**
- * A 3-question exam: answer the first question, then check and shoot the shared tracker on question 2
- * (1/3 filled, "Question 2 of 3"). Questions are random, so returns how many free-text answers the marker saw.
+ * A 3-question exam with deferred marking: answer question 1, check and shoot the shared tracker on
+ * question 2 (1/3 filled, "Question 2 of 3"); open the navigator and shoot it; jump to question 3 with the
+ * keyboard, flag it, answer it and question 2; shoot the review step; check the marker saw nothing yet;
+ * submit (confirming the flag) and check every free-text answer was marked once. Questions are random,
+ * so returns how many free-text answers the marker saw.
  */
-async function examChecks(page, theme) {
+async function examChecks(app, page, theme) {
+  const before = await markerCalls(app)
   await nav(page, 'Exam')
   await page.locator('label', { hasText: 'Questions' }).locator('input').fill('3')
   await page.getByRole('button', { name: /^Start exam/ }).click()
   const bar = page.getByRole('progressbar', { name: 'Exam progress' })
   await bar.waitFor()
-  let marked = 0
-  if (await page.locator('.mcq-choices').count()) {
-    await page.locator('.mcq-choice').first().click()
-  } else {
-    await page.locator('.panel textarea').fill('The nucleus.')
-    marked = 1
-  }
-  await page.getByRole('button', { name: /^Submit/ }).click()
+  let free = 0
+  if (await answerExamQuestion(page)) free++
   await page.locator('.session-progress-text', { hasText: 'Question 2 of 3' }).waitFor()
   const now = await bar.getAttribute('aria-valuenow')
   const text = await bar.getAttribute('aria-valuetext')
@@ -347,7 +358,42 @@ async function examChecks(page, theme) {
   const track = await box(page.locator('.session-progress-track'))
   check(!!track && track.width > 0 && track.height > 0, `${theme}: exam progress track visible (${track && `${track.width}x${track.height}`})`)
   await shot(page, theme, 'exam-question')
-  return marked
+
+  // The navigator, from the keyboard: focus its button, open, End, Enter jumps to question 3.
+  await page.locator('.session-progress-text').focus()
+  await page.keyboard.press('Enter')
+  const options = page.getByRole('listbox', { name: 'Questions' }).getByRole('option')
+  await options.first().waitFor()
+  const labels = await options.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+  check(
+    labels.length === 3 && /— answered$/.test(labels[0]) && labels.slice(1).every((l) => /unanswered$/.test(l)),
+    `${theme}: navigator lists 3 questions, the first answered (${labels.join(' | ')})`
+  )
+  const pop = await box(page.locator('.qnav-list'))
+  check(!!pop && pop.width > 0 && pop.height > 0, `${theme}: navigator list visible (${pop && `${pop.width}x${pop.height}`})`)
+  await shot(page, theme, 'exam-navigator')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.locator('.session-progress-text', { hasText: 'Question 3 of 3' }).waitFor()
+
+  await page.getByRole('button', { name: /Come back to this/ }).click()
+  if (await answerExamQuestion(page)) free++
+  await page.locator('.session-progress-text', { hasText: 'Question 2 of 3' }).waitFor()
+  if (await answerExamQuestion(page)) free++
+  await page.getByRole('heading', { name: 'Review' }).waitFor()
+  const rows = await page.locator('.exam-review-row').count()
+  const flagged = await page.locator('.exam-review-row', { hasText: 'flagged' }).count()
+  check(rows === 3 && flagged === 1, `${theme}: review lists 3 questions, 1 flagged (${rows}, ${flagged})`)
+  await shot(page, theme, 'exam-review')
+  const during = await markerCalls(app)
+  check(during === before, `${theme}: no marker call while the exam runs (${before} → ${during})`)
+
+  await page.getByRole('button', { name: 'Submit exam' }).click()
+  await page.locator('.confirm').getByRole('button', { name: 'Submit exam' }).click()
+  await page.getByRole('heading', { name: 'Exam results' }).waitFor()
+  const after = await markerCalls(app)
+  check(after === before + free, `${theme}: submitting marked the ${free} free-text exam answers once (${before} → ${after})`)
+  return free
 }
 
 async function run(theme) {
@@ -490,7 +536,7 @@ async function run(theme) {
     await page.waitForSelector('text=Session complete')
     await shot(page, theme, 'study-summary')
 
-    const examMarked = await examChecks(page, theme)
+    const examMarked = await examChecks(app, page, theme)
 
     // A link the app would open in the browser: in e2e it must be recorded, never opened.
     await page.evaluate(() => window.open('https://example.invalid/e2e-external-link'))

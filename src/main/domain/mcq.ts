@@ -4,7 +4,7 @@ import type { Grade, McqOptions } from '@shared/types'
 const norm = (s: string) => s.trim().toLowerCase()
 
 /** Index of `text` among the options under the option normalisation, or -1. */
-const optionIndex = (options: readonly string[], text: string) => options.findIndex((o) => norm(o) === norm(text))
+export const optionIndex = (options: readonly string[], text: string) => options.findIndex((o) => norm(o) === norm(text))
 
 /** True when `text` is one of the options (trimmed, case-insensitive). */
 export const isOption = (mcq: Pick<McqOptions, 'options'>, text: string): boolean => optionIndex(mcq.options, text) >= 0

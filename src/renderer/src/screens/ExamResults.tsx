@@ -1,13 +1,25 @@
 import type { ExamDetail, ExamSummary } from '@shared/types'
 import { Kbd } from '../components/keyboard'
-import { fmtDate, Panel, VerdictBadge } from '../components/ui'
+import { ErrorNotice, fmtDate, Panel, VerdictBadge } from '../components/ui'
 import { deckLabel, deckTitle } from '../exam'
 
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
 
-/** A finished exam: score, when, which decks, and every question against the key. */
-export function ExamResultsView({ exam, onBack }: { exam: ExamDetail; onBack: () => void }) {
+/**
+ * A finished exam: score, when, which decks, and every question against the key. Answers that couldn't
+ * be marked yet show as "not marked", with `retry` to mark them.
+ */
+export function ExamResultsView({
+  exam,
+  onBack,
+  retry
+}: {
+  exam: ExamDetail
+  onBack: () => void
+  retry?: { run: () => void; busy: boolean; error: unknown }
+}) {
   const results = exam.results ?? []
+  const failed = results.find((r) => r.verdict === null)
   return (
     <div>
       <h1>Exam results</h1>
@@ -26,12 +38,26 @@ export function ExamResultsView({ exam, onBack }: { exam: ExamDetail; onBack: ()
         <p className="small muted">
           {fmtDate(exam.started_at)} · <span title={deckTitle(exam.decks)}>{deckLabel(exam.decks)}</span> · {fmtLimit(exam.time_limit_ms)}
         </p>
+        {failed && (
+          <div className="notice bad">
+            {exam.unmarked} answer{exam.unmarked === 1 ? '' : 's'} couldn&apos;t be marked{failed.mark_error ? `: ${failed.mark_error}` : ''}{' '}
+            {retry && (
+              <button className="btn small" disabled={retry.busy} onClick={retry.run}>
+                {retry.busy ? 'Marking…' : 'Try again'}
+              </button>
+            )}
+          </div>
+        )}
+        {retry && <ErrorNotice error={retry.error} />}
         <ol className="exam-results">
           {results.map((r) => (
             <li key={r.position}>
               <div className="spread">
                 <span className="exam-q">{r.question}</span>
-                <VerdictBadge verdict={r.verdict} />
+                <span className="row" style={{ gap: 6, flex: 'none' }}>
+                  {r.flagged && <span className="badge warn">⚑ flagged</span>}
+                  {r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>}
+                </span>
               </div>
               <dl>
                 <dt>Your answer</dt>
@@ -39,7 +65,7 @@ export function ExamResultsView({ exam, onBack }: { exam: ExamDetail; onBack: ()
                 <dt>Correct answer</dt>
                 <dd className="answer-text">{r.answer_key}</dd>
                 <dt>Reason</dt>
-                <dd>{r.reason}</dd>
+                <dd>{r.verdict === null && r.mark_error ? r.mark_error : r.reason}</dd>
               </dl>
             </li>
           ))}

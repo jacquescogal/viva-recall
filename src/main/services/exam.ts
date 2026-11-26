@@ -1,18 +1,22 @@
-import type { ExamAnswerReply, ExamDeck, ExamDetail, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
+import type { ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
 import type { ExamAnswerRow, ExamQuestionInput, ExamSessionRow, Repo } from '../db/repo'
-import { isOption, markChoice, shuffleOptions } from '../domain/mcq'
-import { MarkerError, type Marker } from '../marker/marker'
+import { isOption, markChoice, optionIndex, shuffleOptions } from '../domain/mcq'
+import type { Marker } from '../marker/marker'
 import { markWith, thresholdsOf } from './marking'
 
 export const NOT_ANSWERED = 'not answered'
+export const NOT_MARKED = 'not marked yet'
 const UNCALIBRATED = 'The active marker is not calibrated. Run calibration first.'
 
 /**
  * Practice exams: a random sample of ready cards from the chosen decks, due or not, marked like study
  * but never written to marks, the FSRS schedule or the review log (this service has no scheduler and
- * never inserts marks). Verdicts stay hidden until the exam is finished.
+ * never inserts marks). Answers are only saved during the exam and marked once it is submitted.
  */
 export class ExamService {
+  /** The marking run of each exam being marked, so concurrent submits share it. */
+  private marking = new Map<string, Promise<void>>()
+
   constructor(
     private repo: Repo,
     private markerFactory: () => Marker,
@@ -60,8 +64,9 @@ export class ExamService {
   }
 
   /**
-   * Answers the question at `position` (0-based). `thinkMs` is question shown → submit, measured by the
-   * renderer. The arrival time is taken before marking, so slow marking can't make a timely answer late.
+   * Saves (or replaces) the answer to the question at `position` (0-based). Nothing is marked here: answers
+   * are marked once, when the exam is submitted (`finish`). `thinkMs` is question shown → save, measured by
+   * the renderer, and adds up over visits.
    */
   async answer(examId: string, position: number, answer: string, thinkMs: number | null = null): Promise<ExamAnswerReply> {
     const arrived = this.now()
@@ -77,45 +82,35 @@ export class ExamService {
     }
     const q = this.repo.examAnswers(examId).find((a) => a.position === position)
     if (!q) throw new Error('No such question in this exam')
-    if (q.answered_at) throw new Error('This question is already answered')
-
-    let marked: { verdict: Verdict; reason: string; answer: string }
+    let saved = answer
     if (q.kind === 'mcq') {
-      // Options are snapshotted when the exam starts, so an unknown option is never a card edit.
+      // Options are snapshotted when the exam starts, so an unknown option is never a card edit. Stored as the
+      // option's own text; whether it's right is only decided at submit.
       if (!isOption(q.mcq!, answer)) throw new Error('That isn’t one of this question’s options.')
-      const m = markChoice(q.mcq!, answer)
-      marked = { verdict: m.verdict, reason: m.reason, answer: q.mcq!.options[m.chosen] }
-    } else {
-      const cs = q.check_set_id ? this.repo.getCheckSet(q.check_set_id) : undefined
-      if (!cs) throw new Error('This card’s checks no longer exist, so the answer can’t be marked')
-      try {
-        const profile = await this.profileFactory()
-        if (!profile) throw new Error(UNCALIBRATED)
-        const { decision } = await markWith(this.markerFactory(), q.question, cs.json, answer, thresholdsOf(profile))
-        marked = { verdict: decision.verdict, reason: decision.reason, answer }
-      } catch (e) {
-        if (e instanceof MarkerError) return { kind: 'marker_error', message: e.message }
-        throw e
-      }
+      saved = q.mcq!.options[optionIndex(q.mcq!.options, answer)]
     }
-    const write = { ...marked, answer_ms: thinkMs === null ? null : Math.round(thinkMs), answered_at: arrived.toISOString() }
-    if (!this.repo.recordExamAnswer(examId, position, write)) {
-      const now = this.session(examId)
-      if (now.finished_at) {
-        // The deadline passed while this answer was being marked, and something finished the exam. The
-        // answer arrived in time (checked above), so it still counts.
-        if (!finishedAtDeadline(now)) throw new Error('This exam is finished')
-        if (!this.repo.recordExamAnswerAfterFinish(examId, position, write)) throw new Error('This question is already answered')
-      } else {
-        throw new Error('This question is already answered')
-      }
-    }
+    const write = { answer: saved, answer_ms: thinkMs === null ? null : Math.round(thinkMs), answered_at: arrived.toISOString() }
+    if (!this.repo.saveExamAnswer(examId, position, write)) throw new Error('This exam is finished')
     const answered = this.repo.examAnswers(examId).filter((a) => a.answered_at).length
     return { kind: 'recorded', answered, size: session.size }
   }
 
-  /** Scores the exam; unanswered questions count as wrong. Finishing a finished exam changes nothing. */
-  finish(examId: string): ExamDetail {
+  /** Flags ("come back to this") or unflags a question of a running exam. */
+  flag(examId: string, position: number, flagged: boolean): void {
+    const session = this.session(examId)
+    this.finishIfExpired(session)
+    if (!this.repo.examAnswers(examId).some((a) => a.position === position)) throw new Error('No such question in this exam')
+    if (!this.repo.setExamFlag(examId, position, flagged)) throw new Error('This exam is finished')
+  }
+
+  /**
+   * Submits the exam, then marks every saved answer that has no verdict yet, one at a time in position
+   * order; unanswered questions count as wrong. Answers marked before (older exams) keep their marks.
+   * A failed mark is recorded on its answer and the exam stays submitted; calling this again on the
+   * submitted exam retries just those. Concurrent calls share one marking run, so each answer is marked
+   * once. `onProgress` hears about each answer as it is marked (for a live marking screen).
+   */
+  async finish(examId: string, onProgress?: (p: ExamMarkProgress) => void): Promise<ExamDetail> {
     const session = this.session(examId)
     if (!session.finished_at) {
       const now = this.now()
@@ -123,7 +118,46 @@ export class ExamService {
       const at = this.expired(session, now) ? deadlineOf(session)! : now.toISOString()
       this.repo.finishExam(examId, at, NOT_ANSWERED)
     }
+    let run = this.marking.get(examId)
+    if (!run) {
+      run = this.markSaved(examId, onProgress).finally(() => this.marking.delete(examId))
+      this.marking.set(examId, run)
+    }
+    await run
     return this.get(examId)
+  }
+
+  private async markSaved(examId: string, onProgress?: (p: ExamMarkProgress) => void): Promise<void> {
+    const pending = this.repo.examAnswers(examId).filter(isUnmarked)
+    if (!pending.length) return
+    const needsMarker = pending.some((q) => q.kind !== 'mcq')
+    const profile = needsMarker ? await this.profileFactory() : undefined
+    let done = 0
+    for (const q of pending) {
+      let verdict: Verdict | null = null
+      let error: string | null = null
+      try {
+        const m = await this.markOne(q, profile)
+        if (this.repo.recordExamMark(examId, q.position, m)) verdict = m.verdict
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e)
+        this.repo.recordExamMarkError(examId, q.position, error)
+      }
+      done++
+      onProgress?.({ position: q.position, done, total: pending.length, verdict, error })
+    }
+  }
+
+  private async markOne(q: ExamAnswerRow, profile: MarkerProfile | undefined): Promise<{ verdict: Verdict; reason: string }> {
+    if (q.kind === 'mcq') {
+      const m = markChoice(q.mcq!, q.answer!)
+      return { verdict: m.verdict, reason: m.reason }
+    }
+    const cs = q.check_set_id ? this.repo.getCheckSet(q.check_set_id) : undefined
+    if (!cs) throw new Error('This card’s checks no longer exist, so the answer can’t be marked')
+    if (!profile) throw new Error(UNCALIBRATED)
+    const { decision } = await markWith(this.markerFactory(), q.question, cs.json, q.answer!, thresholdsOf(profile))
+    return { verdict: decision.verdict, reason: decision.reason }
   }
 
   /** One exam. A running exam past its deadline is finished first. */
@@ -166,6 +200,7 @@ export class ExamService {
       finished_at: s.finished_at,
       score: s.finished_at ? s.score : null,
       answered: questions.filter((q) => q.answered).length,
+      unmarked: rows.filter(isUnmarked).length,
       questions,
       results: s.finished_at ? rows.map(toResult) : null
     }
@@ -182,8 +217,20 @@ function finishedAtDeadline(s: ExamSessionRow): boolean {
   return d !== null && s.finished_at === d
 }
 
+/** A saved answer still waiting for its mark. */
+const isUnmarked = (r: ExamAnswerRow): boolean => r.answered_at !== null && r.verdict === null
+
 function toQuestion(r: ExamAnswerRow): ExamQuestion {
-  return { position: r.position, card_id: r.card_id, kind: r.kind, question: r.question, choices: r.choices, answered: r.answered_at !== null }
+  return {
+    position: r.position,
+    card_id: r.card_id,
+    kind: r.kind,
+    question: r.question,
+    choices: r.choices,
+    answered: r.answered_at !== null,
+    answer: r.answer,
+    flagged: r.flagged
+  }
 }
 
 function toResult(r: ExamAnswerRow): ExamResult {
@@ -191,8 +238,9 @@ function toResult(r: ExamAnswerRow): ExamResult {
     ...toQuestion(r),
     learner_answer: r.answer,
     answer_key: r.answer_key,
-    verdict: r.verdict ?? 'wrong',
-    reason: r.reason ?? NOT_ANSWERED,
-    answer_ms: r.answer_ms
+    verdict: isUnmarked(r) ? null : (r.verdict ?? 'wrong'),
+    reason: r.reason ?? (isUnmarked(r) ? NOT_MARKED : NOT_ANSWERED),
+    answer_ms: r.answer_ms,
+    mark_error: isUnmarked(r) ? r.mark_error : null
   }
 }
