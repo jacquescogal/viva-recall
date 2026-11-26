@@ -266,13 +266,44 @@ async function historyChecks(page, theme) {
   await panel.scrollIntoViewIfNeeded()
   const grid = await page.locator('.heat').boundingBox()
   check(!!grid && inside(grid, { x: 0, y: 0, width: WIDTH, height: HEIGHT }), `${theme}: study history heatmap is inside the window when shot`)
-  const heat = await widthInPanel(page, '.heat', '.heat-day')
+  // Six bordered month blocks, side by side, within the panel's content box; every cell square.
+  const m = await page.evaluate(() => {
+    const heat = document.querySelector('.heat')
+    const panel = heat.closest('.panel')
+    const cs = getComputedStyle(panel)
+    const pr = panel.getBoundingClientRect()
+    const left = pr.left + panel.clientLeft + parseFloat(cs.paddingLeft)
+    const right = pr.left + panel.clientLeft + panel.clientWidth - parseFloat(cs.paddingRight)
+    const blocks = [...heat.querySelectorAll('.heat-month')].map((b) => {
+      const s = getComputedStyle(b)
+      const r = b.getBoundingClientRect()
+      return { left: r.left, right: r.right, top: r.top, border: parseFloat(s.borderTopWidth), radius: parseFloat(s.borderTopLeftRadius), label: b.querySelector('.heat-label')?.textContent ?? '' }
+    })
+    const cells = [...heat.querySelectorAll('.heat-day')].map((c) => c.getBoundingClientRect())
+    const doc = document.scrollingElement
+    return {
+      left,
+      right,
+      blocks,
+      cells: cells.length,
+      unsquare: cells.filter((c) => Math.abs(c.width - c.height) >= 0.5).length,
+      cell: cells.length ? `${cells[0].width.toFixed(1)}x${cells[0].height.toFixed(1)}` : 'none',
+      scroll: `scrollWidth ${doc.scrollWidth}, clientWidth ${doc.clientWidth}`,
+      sideways: doc.scrollWidth > doc.clientWidth + 1
+    }
+  })
+  check(m.blocks.length === 6, `${theme}: study history shows 6 month blocks (${m.blocks.length}: ${m.blocks.map((b) => b.label).join(' ')})`)
   check(
-    heat.width >= 0.7 * heat.content,
-    `${theme}: study history heatmap spans >= 70% of the panel's content width (${Math.round(heat.width)} of ${Math.round(heat.content)})`
+    m.blocks.every((b) => b.border > 0 && b.radius > 0 && b.label.trim()),
+    `${theme}: every study history month block is labelled and has a rounded border`
   )
-  const cell = await box(page.locator('.heat-day').first())
-  check(!!cell && Math.abs(cell.width - cell.height) < 0.5, `${theme}: study history heatmap cells are square (${cell?.width}x${cell?.height})`)
+  check(
+    m.blocks.every((b) => b.left >= m.left - 0.5 && b.right <= m.right + 0.5),
+    `${theme}: study history month blocks are within the panel's content width (${Math.round(m.left)}–${Math.round(m.right)}; blocks ${m.blocks.map((b) => `${Math.round(b.left)}–${Math.round(b.right)}`).join(', ')})`
+  )
+  check(new Set(m.blocks.map((b) => Math.round(b.top))).size === 1, `${theme}: study history month blocks fit in one row`)
+  check(m.cells > 0 && m.unsquare === 0, `${theme}: study history heatmap cells are square (${m.unsquare} of ${m.cells} not; first ${m.cell})`)
+  check(!m.sideways, `${theme}: Study lobby has no horizontal scroll with the history shown (${m.scroll})`)
   await shot(page, theme, 'study-history')
   const a = shotBytes.get(`${theme}-study-lobby`)
   const b = shotBytes.get(`${theme}-study-history`)

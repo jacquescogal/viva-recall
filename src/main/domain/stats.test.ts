@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bucketByLocalDate,
   deckRetention,
-  HISTORY_WEEKS,
+  HISTORY_MONTHS,
   historyDays,
   FALLBACK_MS_PER_CARD,
   lastDays,
@@ -163,17 +163,20 @@ describe('study history', () => {
   /** A review at local noon (UTC+8) on each date. */
   const onDays = (...dates: string[]) => dates.map((d) => at(d, '04:00:00'))
 
-  it('the heatmap window is 26 Monday-first weeks ending today', () => {
+  it('the heatmap window is the current month and the 5 before it, through today', () => {
     const d = historyDays(now, UTC8) // Monday 23 Nov
     expect(d[0]).toBe('2026-06-01')
     expect(d[d.length - 1]).toBe('2026-11-23')
-    expect(d).toHaveLength((HISTORY_WEEKS - 1) * 7 + 1)
-    // On Sunday 29 Nov the same window holds 26 full weeks.
-    const sun = historyDays(new Date('2026-11-29T04:00:00Z'), UTC8)
-    expect(sun[0]).toBe('2026-06-01')
-    expect(sun).toHaveLength(HISTORY_WEEKS * 7)
-    // Late on Sunday 22 Nov UTC is already Monday 23 Nov at UTC+8.
-    expect(historyDays(new Date('2026-11-22T20:00:00Z'), UTC8).at(-1)).toBe('2026-11-23')
+    expect(d).toHaveLength(30 + 31 + 31 + 30 + 31 + 23)
+    expect(new Set(d.map((x) => x.slice(0, 7))).size).toBe(HISTORY_MONTHS)
+    // Across a year end: 1 Aug 2026 – 2 Jan 2027.
+    const jan = historyDays(new Date('2027-01-02T04:00:00Z'), UTC8)
+    expect(jan[0]).toBe('2026-08-01')
+    expect(jan.at(-1)).toBe('2027-01-02')
+    // Late on 30 Nov UTC is already 1 Dec at UTC+8: the window moves to July.
+    const dec = historyDays(new Date('2026-11-30T20:00:00Z'), UTC8)
+    expect(dec[0]).toBe('2026-07-01')
+    expect(dec.at(-1)).toBe('2026-12-01')
   })
 
   it('buckets reviews by local date and ignores days outside the window', () => {

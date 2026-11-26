@@ -2,7 +2,7 @@
   "version": 1,
   "counters": {
     "R": 21,
-    "T": 52,
+    "T": 54,
     "S": 14
   },
   "sprint": {
@@ -609,7 +609,9 @@
         "T-049",
         "T-050",
         "T-051",
-        "T-052"
+        "T-052",
+        "T-053",
+        "T-054"
       ],
       "created": "2026-11-26T15:45Z"
     }
@@ -6682,21 +6684,28 @@
         "Given 1280x800 in light and dark, then the blocks fit the panel with square cells and no horizontal scroll (e2e)",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-014",
-      "change": null,
+      "change": "t048-history-month-blocks",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-048",
+      "branch": "foreman/T-048",
+      "head": "0deb7ecde272484c1d351b6864b1abaf88f5b18d",
+      "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "0deb7ecde272484c1d351b6864b1abaf88f5b18d",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-048-r1.md",
+          "verdict": "APPROVED",
+          "head": "0deb7ecde272484c1d351b6864b1abaf88f5b18d",
+          "at": "2026-11-26T15:57Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6708,6 +6717,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T15:53Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T15:53Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:55Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:55Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:55Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T15:57Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -6744,18 +6793,18 @@
         "Given a disabled option, then it is visibly disabled and can't be selected",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-014",
-      "change": null,
+      "change": "t049-segmented-radios",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-049",
+      "branch": "foreman/T-049",
+      "head": "bdac511846780fd6c94ff6dcf04e3feb734dbf60",
+      "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -6770,6 +6819,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T15:56Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T15:56Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -6802,18 +6866,18 @@
         "Given the Study keyboard flow, then number keys, Enter and rating keys work as before",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-014",
-      "change": null,
+      "change": "t050-shared-progress-tracker",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-050",
+      "branch": "foreman/T-050",
+      "head": "586c1913ae2f2233e78222ff1e21c3f6100ca512",
+      "base_synced_at": "e9fbf3c4451662c2a3c05375d335a9765ba9d22d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -6828,6 +6892,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        },
+        {
+          "at": "2026-11-26T15:45Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T15:53Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T15:53Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -6886,8 +6965,8 @@
     {
       "id": "T-052",
       "requirement": "R-021",
-      "title": "Exam navigation: question jump list with answered and flagged marks",
-      "description": "Human request: exam navigation is hard because only 'Skip for now' (next unanswered) exists. Add a question navigator: a dropdown/list button in the Exam header (next to the shared progress tracker from T-050, e.g. the 'Question 3 of 12' text becomes the trigger with a \u25be) listing every question by number with a short question snippet and marks: answered (attempted) vs not, and flagged ('come back'). Add a 'Come back to this' toggle (flag) on the question view; flags persist for the exam (store server-side with the exam so a resumed exam keeps them \u2014 add a column/migration with the next free id, or a JSON field, as fits the existing exams schema). Selecting a question jumps to it. Answered questions open read-only showing the user's submitted answer (no re-marking \u2014 verdicts stay hidden until results as today), and can still be flagged/unflagged; unanswered ones can be answered. Keep 'Skip for now' (next unanswered) and add keyboard access: the navigator is keyboard-operable (open with a shortcut or Tab+Enter, arrows to move, Enter to jump, Esc to close) without breaking the existing MCQ number keys / Enter submit. Finishing still asks to confirm when questions are unanswered; mention flagged-but-unresolved count there too if any. Results screen can show which were flagged. Update exam-mode spec, service + repo tests for flags, component tests for the navigator, and e2e: an exam flow screenshot with the navigator open (add its name to EXPECTED_SHOTS) in light and dark.",
+      "title": "Exam navigation: jump list, flags, editable answers and a review step",
+      "description": "Human request: exam navigation is hard because only 'Skip for now' (next unanswered) exists. Add a question navigator: a dropdown/list button in the Exam header (next to the shared progress tracker from T-050, e.g. the 'Question 3 of 12' text becomes the trigger with a \u25be) listing every question by number with a short question snippet and marks: answered (attempted) vs not, and flagged ('come back'). Add a 'Come back to this' toggle (flag) on the question view; flags persist for the exam (store server-side with the exam so a resumed exam keeps them \u2014 add a column/migration with the next free id, or a JSON field, as fits the existing exams schema). Selecting a question jumps to it. Human decision: answers stay editable until the whole exam is submitted, like a real exam. Human decision (later): the grader only grades after the exam is submitted. So during the exam exam:answer only STORES the answer (no marker call, no local MCQ check); answers are freely editable until submit (opening an answered question shows it pre-filled; saving replaces it). On 'Submit exam' the exam is marked in one pass (for this task a simple busy state is fine; T-053 adds a live marking screen on top) and then results show. Existing in-progress exams that already have marked answers keep those marks; only unmarked answers are marked at submit. Marker failures on submit: keep the exam submitted, record which answers failed and let the results/marking step retry them (coordinate with T-053; minimal retry here is fine). Keep 'Skip for now' (next unanswered) and add keyboard access: the navigator is keyboard-operable (open with a shortcut or Tab+Enter, arrows to move, Enter to jump, Esc to close) without breaking the existing MCQ number keys / Enter submit. Finishing still asks to confirm when questions are unanswered; mention flagged-but-unresolved count there too if any. Results screen can show which were flagged. Update exam-mode spec, service + repo tests for flags, component tests for the navigator, and e2e: an exam flow screenshot with the navigator open (add its name to EXPECTED_SHOTS) in light and dark. Human request: add a Review step at the end \u2014 when the user presses Finish/Submit (or after answering the last unanswered question), show a review screen listing every question with its status (answered / unanswered / flagged) and a short answer preview; selecting one goes back to it (answers editable); a 'Submit exam' button there ends the exam. Time limit still ends the exam immediately when it runs out (no review step then).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -6913,11 +6992,14 @@
       "acceptance": [
         "Given an exam in progress, when the user opens the question navigator, then every question is listed with its number, a snippet, and marks for answered and flagged",
         "Given the user selects question 7, then the exam jumps to question 7",
-        "Given an answered question is opened, then the submitted answer is shown read-only and it is not re-marked",
         "Given the user toggles 'Come back to this', then the question shows as flagged in the navigator, and the flag survives leaving and resuming the exam",
         "Given only the keyboard, then the navigator can be opened, moved through and used to jump, and MCQ number keys / Enter still work on the question",
         "Given finishing with unanswered or flagged questions, then the confirmation says how many",
-        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass",
+        "Given the user presses Finish, then a review screen lists every question with answered/unanswered/flagged status, lets them go back to any, and 'Submit exam' ends the exam",
+        "Given the time limit runs out, then the exam ends without the review step",
+        "Given an answer is saved during the exam, then no marker call is made until the exam is submitted, and the answer can be changed freely until then",
+        "Given the exam is submitted, then all unmarked answers are marked once and results show; already-marked answers from older in-progress exams are not re-marked"
       ],
       "state": "ready",
       "sprint": "S-014",
@@ -6945,6 +7027,125 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-014"
+        }
+      ]
+    },
+    {
+      "id": "T-053",
+      "requirement": "R-021",
+      "title": "Live marking screen after exam submit",
+      "description": "Human request: since the grader only grades after the exam is submitted (T-052), show the marking happening so it's not boring. After 'Submit exam' (and after a time-limit end), show a marking screen: the shared progress bar (T-050) filling as answers are marked, plus a list of questions that each flip from 'marking\u2026' to a result mark (\u2713 correct / \u2717 wrong / ? unsure) as soon as that answer's mark arrives, with a short running tally; MCQ answers resolve instantly. Mark free-text answers in parallel with a small concurrency limit (e.g. 3) in the main process, pushing a progress event per answer to the renderer (new IPC event, e.g. exam:markProgress, through the existing preload event mechanism). When all are done, a 'See results' button (or auto-advance after a moment) opens the results screen. Marker failures show as '!' with a Retry for that answer (and 'Retry all failed'); results can be opened anyway with failed answers listed as unmarked. Closing or navigating away mid-marking continues marking in main, and reopening the exam shows the current state (resume). Respect prefers-reduced-motion for any animation. Tests: service tests for concurrent marking, events, failure + retry, resume; component test for the screen; e2e: a marking screenshot mid-way (the e2e stub marker can delay deterministically) and the finished state, light and dark (add names to EXPECTED_SHOTS).",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-052"
+      ],
+      "capabilities": [
+        "exam-mode"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/components/",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts",
+        "src/preload/",
+        "src/main/e2e/stubs.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given an exam is submitted, then a marking screen shows each question flipping from 'marking\u2026' to its mark as marks arrive, with the progress bar filling",
+        "Given MCQ answers, then they resolve immediately on the marking screen",
+        "Given free-text answers, then they are marked in parallel with a small concurrency limit",
+        "Given a marker failure, then that question shows a failure mark with Retry, and results can still be opened",
+        "Given the user leaves during marking and comes back, then marking has continued and the screen shows the current state",
+        "Given all answers are marked, then the user can open the results",
+        "Given prefers-reduced-motion, then no non-essential animation plays",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:47Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-054",
+      "requirement": "R-021",
+      "title": "Exam review with disputes after results",
+      "description": "Human decisions: exam results SHALL be disputable (reverses the exam-mode rule 'Exam results SHALL NOT be open to appeals'). After the exam summary/score, the user can step through the exam questions again (a review mode reusing the exam question screens and the T-052 navigator), each showing their answer, the verdict and the expected answer, and dispute any marked free-text answer from there (MCQ stays non-disputable as in study). Disputing opens the existing appeal chat (grade-appeals: seven outcomes, structured proposal, user confirmation, regression-bank gate). Human decision: fixes from an exam dispute SHALL fix the card (check edits, question/answer changes apply to the card as in study), and the disputed exam answer joins the card's regression bank. A changed verdict updates that exam question's mark and the exam score, shown as adjusted (e.g. '8/10 \u00b7 adjusted'); it SHALL NOT touch FSRS or the review log (exams never do). Past exams keep their marks against the check set used when they were marked, except where disputed. Results list/past exams show the adjusted score. Update specs (exam-mode, grade-appeals), service tests (appeal on an exam answer: verdict change updates the exam only; check fix lands on the card; bank grows; no FSRS change), component tests, and e2e (a review-mode screenshot with the Dispute action; the e2e appeal agent is stubbed to fail, so just show the entry point).",
+      "priority": 2,
+      "estimate": "L",
+      "depends_on": [
+        "T-053"
+      ],
+      "capabilities": [
+        "exam-mode",
+        "grade-appeals"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/screens/Appeal.tsx",
+        "src/main/services/exam.ts",
+        "src/main/services/appeals.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/migrations.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given a finished exam, then from the results the user can step through every question again seeing their answer, the verdict and the expected answer",
+        "Given a marked free-text exam answer, when the user disputes it, then the appeal chat opens with the exam answer as the disputed answer",
+        "Given the appeal closes with a changed verdict, then that exam question's mark and the exam score update and show as adjusted, and FSRS and the review log are unchanged",
+        "Given the appeal closes with a check or card fix, then the fix applies to the card as in study and the answer joins the regression bank",
+        "Given an MCQ exam answer, then it is not disputable",
+        "Given the change, then npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T15:53Z",
+          "to": "backlog"
         }
       ]
     }

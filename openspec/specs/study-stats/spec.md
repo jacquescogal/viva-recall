@@ -220,11 +220,15 @@ The Forecast panel SHALL keep the same size across months, selections and loadin
 - **THEN** the header controls and the detail area take the same space as once loaded
 
 ### Requirement: Study history heatmap
-The Study screen's deck view SHALL show a Study history panel directly under the forecast calendar, with a heatmap of one cell per local date for the last 26 weeks, Monday-first, ending with the current week. Days after today SHALL be blank. Each day SHALL be shaded by its counted reviews relative to the busiest day shown, in 4 steps plus empty. Hovering a day SHALL show its date and review count. Local dates SHALL use the forecast's time zone handling.
+The Study screen's deck view SHALL show a Study history panel directly under the forecast, with a heatmap of one cell per local date from the 1st of the month 5 months before today's through today. Days after today SHALL be blank and today SHALL be outlined. Each day SHALL be shaded by its counted reviews relative to the busiest day shown, in 4 steps plus empty. Hovering a day SHALL show its date and review count. Local dates SHALL use the forecast's time zone handling.
 
 #### Scenario: Months of reviews
-- **WHEN** the user has reviewed cards on various days over the last several months
-- **THEN** the heatmap shows one cell for each local day of the last 26 weeks, shaded by that day's review count, and hovering a day with 5 reviews on Monday 23 November shows "Mon 23 Nov: 5 reviews"
+- **WHEN** the user has reviewed cards on various days over the last several months and today is Monday 23 November 2026
+- **THEN** the heatmap shows one cell for each local day from 1 June through 23 November, shaded by that day's review count, and hovering a day with 5 reviews on Monday 23 November shows "Mon 23 Nov: 5 reviews"
+
+#### Scenario: Today and later days
+- **WHEN** today is 23 November
+- **THEN** the 23 November cell is outlined and the cells for 24–30 November are blank
 
 #### Scenario: Local dates
 - **WHEN** the user is at UTC+8 and a review happened at 20:00 UTC on 22 November
@@ -272,11 +276,11 @@ The Study history figures SHALL use counted reviews (superseded entries excluded
 - **THEN** none of its reviews appear in the heatmap, streaks or recall by deck
 
 ### Requirement: Constant study history panel size
-The Study history panel SHALL keep the same size whatever the data, selection or theme: a 26 × 7 heatmap grid whose size depends only on the panel's width, one streak line and a fixed-height deck list that scrolls when long. While loading it SHALL keep the same footprint. Its heatmap steps SHALL be distinguishable from each other and from the panel background in light and dark themes.
+The Study history panel SHALL keep the same size whatever the data, selection or theme: the same month blocks, each a fixed 7 rows tall with a size that depends only on the panel's width and the month's calendar, one streak line and a fixed-height deck list that scrolls when long. While loading it SHALL show the same month blocks with the same footprint. Its heatmap steps SHALL be distinguishable from each other and from the panel background in light and dark themes.
 
 #### Scenario: Loading and loaded
 - **WHEN** the panel loads, then shows a selection with many decks, then one with none
-- **THEN** the heatmap grid and the deck list area keep the same size in each state
+- **THEN** the month blocks and the deck list area keep the same size in each state
 
 ### Requirement: Forecast calendar uses the panel width
 The forecast calendar grid SHALL span the Forecast panel's content width, its 7 day columns sharing that width equally, without making the Study screen scroll horizontally at a 1280×800 window. "Next due →", the day detail area and keyboard navigation SHALL behave as before.
@@ -290,15 +294,15 @@ The forecast calendar grid SHALL span the Forecast panel's content width, its 7 
 - **THEN** the calendar jumps to and selects the next day with cards due, and the day detail shows each selected day in the same fixed-height area as before
 
 ### Requirement: Heatmap scales to the panel width
-The study history heatmap SHALL scale its 26 × 7 grid to the Study history panel's content width, with square cells sized from that width between a minimum and a maximum size, and the month labels aligned with its week columns. At a 1280×800 window it SHALL span at least 70% of the panel's content width. Its size SHALL not depend on the data or on loading.
+The study history month blocks SHALL size their square cells from the Study history panel's content width, between a minimum and a maximum size, so that the blocks fit within the panel. At a 1280×800 window the 6 blocks SHALL fit in one row within the panel, with square cells and no horizontal scroll; only when they can't fit SHALL they wrap to further rows. Their size SHALL not depend on the data or on loading.
 
 #### Scenario: Default window
 - **WHEN** the Study history panel is shown in a 1280×800 window
-- **THEN** the heatmap spans at least 70% of the panel's content width, every cell is square, and the screen has no horizontal scroll
+- **THEN** the 6 month blocks sit within the panel's content width, every block is bordered, every cell is square, and the screen has no horizontal scroll
 
 #### Scenario: Loading and loaded at the same width
 - **WHEN** the panel loads and then shows its data
-- **THEN** the heatmap has the same width and height in both states
+- **THEN** the month blocks have the same width and height in both states
 
 ### Requirement: Marker counts cover only marker-marked answers
 The session summary's marker counts SHALL count each answer the marker marked, retries included, and SHALL NOT count multiple-choice answers, which are checked locally. Multiple-choice answers SHALL still count toward reviewed, recalled and missed. When no answer in the session was marked by the marker, the marker counts SHALL NOT be shown. A count that is zero SHALL be left out of the marker counts.
@@ -318,3 +322,14 @@ The session summary's marker counts SHALL count each answer the marker marked, r
 #### Scenario: Zero counts are left out
 - **WHEN** a session ends whose marker-marked answers were 2 correct and 1 wrong, none unsure
 - **THEN** the marker counts read "2 correct · 1 wrong", with no "0 unsure"
+
+### Requirement: Study history month blocks
+The study history heatmap SHALL be grouped into one block per month, oldest first, laid out in a row. Each block SHALL show the month's name above a calendar-shaped grid of week columns and 7 Monday-first weekday rows, one cell per day of that month, inside a thin rounded border. Cells before the 1st and after the month's last day SHALL be blank.
+
+#### Scenario: Six labelled blocks
+- **WHEN** today is Monday 23 November 2026
+- **THEN** the heatmap shows 6 bordered blocks labelled Jun, Jul, Aug, Sep, Oct and Nov, in that order
+
+#### Scenario: Monday-first block
+- **WHEN** the heatmap shows June 2026, whose 1st is a Monday, and November 2026, whose 1st is a Sunday
+- **THEN** June 1 is in the first row of June's first week column, and November 1 is in the last row of November's first week column, with the six cells above it blank

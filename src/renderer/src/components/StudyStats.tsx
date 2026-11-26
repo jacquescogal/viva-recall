@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Deck, StudyHistory, StudyStats } from '@shared/types'
+import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
-import { addDays, addMonths, monthOf } from '@shared/dates'
+import { addDays, addMonths, monthDays, monthOf } from '@shared/dates'
 import { CALENDAR_ROWS, estimateText, fmtDay, fmtMonth, paddedWeeks, pct, rollingRetention, shade } from '../studyStats'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { ErrorNotice, Panel, useAsync } from './ui'
@@ -402,57 +402,81 @@ export function ForecastCalendar({
 
 // ---------- study history ----------
 
-/** Week columns in the heatmap: the main process sends 26 Monday-first weeks ending today. */
-export const HEAT_WEEKS = 26
+/** Calendar months the heatmap shows: the main process sends every day from the 1st of the oldest through today. */
+export const HISTORY_MONTHS = 6
 
-/** Days as Monday-first week columns, padded with nulls after today so the grid is always 26 × 7. */
-export function heatWeeks(days: StudyHistory['days']): (StudyHistory['days'][number] | null)[][] {
-  const cells: (StudyHistory['days'][number] | null)[] = days.slice(-HEAT_WEEKS * 7)
-  while (cells.length < HEAT_WEEKS * 7) cells.push(null)
-  return Array.from({ length: HEAT_WEEKS }, (_, w) => cells.slice(w * 7, w * 7 + 7))
+/** The `n` YYYY-MM months ending with today's, oldest first. */
+export function historyMonths(today: string, n = HISTORY_MONTHS): string[] {
+  return Array.from({ length: n }, (_, k) => addMonths(monthOf(today), k - n + 1))
 }
 
-const BLANK_HEAT: null[][] = Array.from({ length: HEAT_WEEKS }, () => Array<null>(7).fill(null))
+/**
+ * A month's heatmap cells in column order (Monday-first week columns of 7): nulls before the 1st,
+ * every date, then nulls filling the last column. Its length is the month's week columns × 7.
+ */
+export function monthCells(month: string): (string | null)[] {
+  const dates = monthDays(month)
+  const lead = (new Date(`${dates[0]}T00:00:00Z`).getUTCDay() + 6) % 7
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...dates]
+  while (cells.length % 7) cells.push(null)
+  return cells
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-const fmtShortMonth = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short' })
+const fmtShortMonth = (month: string) => new Date(`${month}-01T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short' })
+/** Today's local date in the renderer, for laying out the blocks before the main process answers. */
+const localToday = () => new Date(Date.now() - tz() * 60_000).toISOString().slice(0, 10)
 
 /**
- * Review heatmap of the last 26 weeks, current and longest streak, and recall per deck (all reviews) over
- * 30 days. Fixed size: the grid is always 26 × 7, the streak one line, the deck list a fixed-height box.
+ * Review heatmap of the last 6 months as bordered month blocks, current and longest streak, and recall per
+ * deck (all reviews) over 30 days. Fixed size: the same blocks while loading, the streak one line, the deck
+ * list a fixed-height box.
  */
 export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string[]; decks: Deck[]; version: unknown }) {
   const history = useAsync(() => call('study:history', deckIds, tz()), [deckIds.join(','), version])
   if (history.error) return <ErrorNotice error={history.error} />
   const h = history.data
-  const weeks = h ? heatWeeks(h.days) : BLANK_HEAT
-  const max = Math.max(0, ...(h?.days.map((d) => d.count) ?? []))
+  const today = h?.today ?? localToday()
+  const counts = new Map(h?.days.map((d) => [d.date, d.count]))
+  const max = Math.max(0, ...counts.values())
+  const blocks = historyMonths(today).map((month) => ({ month, cells: monthCells(month) }))
+  const cols = blocks.reduce((n, b) => n + b.cells.length / 7, 0)
   const paths = deckPaths(decks)
   const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
 
   return (
     <Panel title="Study history">
-      <div className="heat-wrap">
-        <div className="heat-months small muted" aria-hidden>
-          {weeks.map((week, w) => {
-            const first = week.find((d) => d && d.date.endsWith('-01'))
-            return <span key={w}>{first ? fmtShortMonth(first.date) : ''}</span>
-          })}
-        </div>
-        <div className="heat" role="group" aria-label="Reviews per day, last 26 weeks" aria-busy={!h || undefined}>
-          {weeks.flat().map((d, k) =>
-            d ? (
-              <span
-                key={d.date}
-                role="img"
-                className={`heat-day s${shade(d.count, max)}${d.date === h?.today ? ' today' : ''}`}
-                title={`${fmtDay(d.date)}: ${plural(d.count, 'review')}`}
-                aria-label={`${fmtDay(d.date)}: ${plural(d.count, 'review')}`}
-              />
-            ) : (
-              <span key={`b${k}`} className={`heat-day${h ? ' blank' : ''}`} aria-hidden />
-            )
-          )}
-        </div>
+      <div
+        className="heat"
+        role="group"
+        aria-label={`Reviews per day, last ${HISTORY_MONTHS} months`}
+        aria-busy={!h || undefined}
+        style={{ '--heat-cols': cols, '--heat-blocks': blocks.length } as React.CSSProperties}
+      >
+        {blocks.map(({ month, cells }) => (
+          <div key={month} className="heat-month" role="group" aria-label={fmtMonth(month)} style={{ '--cols': cells.length / 7 } as React.CSSProperties}>
+            <div className="heat-label small muted" aria-hidden>
+              {fmtShortMonth(month)}
+            </div>
+            <div className="heat-grid">
+              {cells.map((date, k) => {
+                if (!date || date > today) return <span key={k} className="heat-day blank" aria-hidden />
+                if (!h) return <span key={k} className="heat-day" aria-hidden />
+                const count = counts.get(date) ?? 0
+                const text = `${fmtDay(date)}: ${plural(count, 'review')}`
+                return (
+                  <span
+                    key={k}
+                    role="img"
+                    className={`heat-day s${shade(count, max)}${date === today ? ' today' : ''}`}
+                    title={text}
+                    aria-label={text}
+                  />
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       <div className="heat-streak" data-testid="streak">
         {h ? (

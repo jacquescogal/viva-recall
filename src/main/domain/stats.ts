@@ -1,4 +1,4 @@
-import { addDays } from '@shared/dates'
+import { addDays, addMonths, monthOf } from '@shared/dates'
 import type { ForecastDay, MaturityStats, PerCardTime, RetentionStats, ReviewLogRow } from '@shared/types'
 
 /** Study statistics as pure functions over rows. `tz` is `Date.getTimezoneOffset()` (minutes; UTC+8 is -480). */
@@ -123,16 +123,13 @@ export function bucketByLocalDate(rows: { due_at: string; deck_id: string }[], n
   return out
 }
 
-/** Weeks the study history heatmap covers, Monday first, ending with the current week. */
-export const HISTORY_WEEKS = 26
+/** Calendar months the study history heatmap covers: the current month and the ones before it. */
+export const HISTORY_MONTHS = 6
 
-/** ISO weekday index, Monday 0 … Sunday 6, of a YYYY-MM-DD date. */
-const weekdayOf = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7
-
-/** The heatmap's local dates, oldest first: from the Monday `HISTORY_WEEKS - 1` weeks before this week's, through today. */
+/** The heatmap's local dates, oldest first: from the 1st of the month `HISTORY_MONTHS - 1` months before this one, through today. */
 export function historyDays(now: Date, tz: number): string[] {
   const today = localDate(now, tz)
-  const start = addDays(today, -weekdayOf(today) - (HISTORY_WEEKS - 1) * 7)
+  const start = `${addMonths(monthOf(today), -(HISTORY_MONTHS - 1))}-01`
   const out: string[] = []
   for (let d = start; d <= today; d = addDays(d, 1)) out.push(d)
   return out

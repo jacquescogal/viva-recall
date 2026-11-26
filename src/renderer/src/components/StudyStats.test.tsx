@@ -8,7 +8,7 @@ import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck } from '../testing/fixtures'
 import { fmtDay, fmtMonth } from '../studyStats'
-import { ForecastCalendar, StudyHistoryPanel } from './StudyStats'
+import { ForecastCalendar, StudyHistoryPanel, historyMonths, monthCells } from './StudyStats'
 
 const TODAY = '2026-11-23'
 
@@ -220,16 +220,42 @@ describe('ForecastCalendar', () => {
   })
 })
 
-/** What main's study:history returns: 26 Monday-first weeks from 1 June through today (Monday 23 Nov). */
+/** What main's study:history returns: every day from 1 June through today (Monday 23 Nov). */
 function historyOf(counts: Record<string, number>, over: Partial<StudyHistory> = {}): StudyHistory {
   const days: StudyHistory['days'] = []
   for (let d = '2026-06-01'; d <= TODAY; d = addDays(d, 1)) days.push({ date: d, count: counts[d] ?? 0 })
   return { today: TODAY, days, streak: { current: 0, longest: 0 }, decks: [], ...over }
 }
 
+describe('history month helpers', () => {
+  it('lists the current month and the 5 before it, oldest first, across a year end', () => {
+    expect(historyMonths(TODAY)).toEqual(['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'])
+    expect(historyMonths('2027-02-03')).toEqual(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02'])
+  })
+
+  it('lays a month out in Monday-first week columns, padded before the 1st and after the last day', () => {
+    // June 2026 starts on a Monday: 30 days, 5 columns, 5 blanks at the end.
+    const jun = monthCells('2026-06')
+    expect(jun).toHaveLength(5 * 7)
+    expect(jun[0]).toBe('2026-06-01')
+    expect(jun.filter(Boolean)).toHaveLength(30)
+    expect(jun.slice(30).every((c) => c === null)).toBe(true)
+    // November 2026 starts on a Sunday: 6 blanks, then the 1st in the last row of the first column.
+    const nov = monthCells('2026-11')
+    expect(nov).toHaveLength(6 * 7)
+    expect(nov.slice(0, 6).every((c) => c === null)).toBe(true)
+    expect(nov[6]).toBe('2026-11-01')
+    expect(nov.filter(Boolean)).toHaveLength(30)
+    // February 2027 starts on a Monday: exactly 4 full columns.
+    expect(monthCells('2027-02')).toEqual(monthDays('2027-02'))
+  })
+})
+
 describe('StudyHistoryPanel', () => {
   const bio = deck({ id: 'bio', name: 'Biology' })
   const chem = deck({ id: 'chem', name: 'Chemistry' })
+  const MONTHS = ['June 2026', 'July 2026', 'August 2026', 'September 2026', 'October 2026', 'November 2026']
+  const COLS = [5, 5, 6, 5, 5, 6] // week columns of Jun–Nov 2026
 
   function mountHistory(h: StudyHistory | (() => Promise<StudyHistory>)) {
     const api = stubApi({ 'study:history': typeof h === 'function' ? h : () => h })
@@ -240,10 +266,12 @@ describe('StudyHistoryPanel', () => {
     )
     return api
   }
-  const heatmap = () => screen.getByRole('group', { name: 'Reviews per day, last 26 weeks' })
-  const cells = () => heatmap().children
+  const heatmap = () => screen.getByRole('group', { name: 'Reviews per day, last 6 months' })
+  const blocks = () => within(heatmap()).getAllByRole('group')
+  const cellsOf = (block: HTMLElement) => [...block.querySelectorAll('.heat-day')]
+  const footprint = () => blocks().map((b) => cellsOf(b).length)
 
-  it('shows one cell per day with its date and count, shaded by count, in a fixed 26 × 7 grid', async () => {
+  it('shows one labelled block per month with one cell per day, shaded by count, today outlined', async () => {
     const api = mountHistory(
       historyOf(
         { [TODAY]: 5, '2026-11-20': 1, '2026-08-03': 3, '2026-06-01': 2 },
@@ -258,16 +286,30 @@ describe('StudyHistoryPanel', () => {
     )
     const today = await screen.findByRole('img', { name: /: 5 reviews$/ })
     expect(api.callsTo('study:history')[0]).toEqual([['bio'], new Date().getTimezoneOffset()])
-    expect(cells()).toHaveLength(26 * 7)
-    expect(within(heatmap()).getAllByRole('img')).toHaveLength(176) // 1 Jun – 23 Nov; the rest of this week is blank
+    expect(blocks().map((b) => b.getAttribute('aria-label'))).toEqual(MONTHS)
+    expect(blocks().map((b) => b.querySelector('.heat-label')?.textContent)).toEqual(
+      ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].map((m) =>
+        new Date(`${m}-01T12:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short' })
+      )
+    )
+    expect(footprint()).toEqual(COLS.map((c) => c * 7))
+    const days = blocks().map((b) => within(b).queryAllByRole('img').length)
+    expect(days).toEqual([30, 31, 31, 30, 31, 23]) // November up to today
+    // June starts on a Monday: its 1st is the block's first cell.
+    expect(cellsOf(blocks()[0])[0].getAttribute('aria-label')).toBe(`${fmtDay('2026-06-01')}: 2 reviews`)
+    // November starts on a Sunday: six blanks first; 24–30 Nov are blank too.
+    const nov = cellsOf(blocks()[5])
+    expect(nov.slice(0, 6).every((c) => c.classList.contains('blank'))).toBe(true)
+    expect(nov[6].getAttribute('aria-label')).toBe(`${fmtDay('2026-11-01')}: 0 reviews`)
+    expect(nov.slice(6 + 23).every((c) => c.classList.contains('blank'))).toBe(true)
+
     expect(today.getAttribute('title')).toBe(`${fmtDay(TODAY)}: 5 reviews`)
     expect(today.className).toContain('s4')
     expect(today.className).toContain('today')
+    expect(heatmap().querySelectorAll('.today')).toHaveLength(1)
     const one = screen.getByRole('img', { name: `${fmtDay('2026-11-20')}: 1 review` })
     expect(one.className).toContain('s1')
     expect(screen.getByRole('img', { name: `${fmtDay('2026-11-19')}: 0 reviews` }).className).toContain('s0')
-    // Days after today keep their place but are hidden.
-    expect([...cells()].slice(176).every((c) => c.classList.contains('blank'))).toBe(true)
 
     expect(screen.getByTestId('streak').textContent).toBe('Current streak 5 days · Longest 12 days')
     expect(screen.getByText('Recall by deck · all reviews, 30 days')).toBeTruthy()
@@ -283,18 +325,27 @@ describe('StudyHistoryPanel', () => {
     expect(day.title).toBe(`${fmtDay('2026-08-03')}: 3 reviews`)
   })
 
-  it('keeps the same footprint while loading, and says so when no deck has reviews', async () => {
-    let resolve!: (h: StudyHistory) => void
-    mountHistory(() => new Promise<StudyHistory>((r) => (resolve = r)))
-    await settle()
-    expect(heatmap().getAttribute('aria-busy')).toBe('true')
-    expect(cells()).toHaveLength(26 * 7)
-    expect(screen.getByTestId('streak').textContent?.trim()).toBe('')
-    expect(screen.getByRole('list', { name: 'Recall by deck' })).toBeTruthy()
-    resolve(historyOf({}, { streak: { current: 1, longest: 1 } }))
-    await waitFor(() => expect(heatmap().getAttribute('aria-busy')).toBeNull())
-    expect(cells()).toHaveLength(26 * 7)
-    expect(screen.getByTestId('streak').textContent).toBe('Current streak 1 day · Longest 1 day')
-    expect(screen.getByRole('listitem').textContent).toBe('No reviews in the last 30 days')
+  it('shows the same blocks while loading, and says so when no deck has reviews', async () => {
+    // Before main answers, the blocks come from the renderer's own today.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`))
+    try {
+      let resolve!: (h: StudyHistory) => void
+      mountHistory(() => new Promise<StudyHistory>((r) => (resolve = r)))
+      await settle()
+      expect(heatmap().getAttribute('aria-busy')).toBe('true')
+      expect(blocks().map((b) => b.getAttribute('aria-label'))).toEqual(MONTHS)
+      expect(footprint()).toEqual(COLS.map((c) => c * 7))
+      expect(within(heatmap()).queryAllByRole('img')).toHaveLength(0)
+      expect(screen.getByTestId('streak').textContent?.trim()).toBe('')
+      expect(screen.getByRole('list', { name: 'Recall by deck' })).toBeTruthy()
+      resolve(historyOf({}, { streak: { current: 1, longest: 1 } }))
+      await waitFor(() => expect(heatmap().getAttribute('aria-busy')).toBeNull())
+      expect(footprint()).toEqual(COLS.map((c) => c * 7))
+      expect(screen.getByTestId('streak').textContent).toBe('Current streak 1 day · Longest 1 day')
+      expect(screen.getByRole('listitem').textContent).toBe('No reviews in the last 30 days')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
