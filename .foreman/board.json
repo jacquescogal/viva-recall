@@ -1,11 +1,21 @@
 {
   "version": 1,
   "counters": {
-    "R": 17,
-    "T": 37,
-    "S": 10
+    "R": 18,
+    "T": 38,
+    "S": 11
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-011",
+    "status": "running",
+    "goal": "Study session progress bar",
+    "tasks": [
+      "T-038"
+    ],
+    "created": "2026-11-26T10:14Z",
+    "approved": "2026-11-26T10:14Z",
+    "started": "2026-11-26T10:14Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -469,6 +479,17 @@
         "T-037"
       ],
       "created": "2026-11-26T01:55Z"
+    },
+    {
+      "id": "R-018",
+      "title": "Study session progress bar",
+      "detail": "Replace the small 'i / N' counter with a progress bar; hovering shows the numbers in a popup",
+      "source": "human: progress bar is better and hover will show progress in a hover popup",
+      "priority": 2,
+      "tasks": [
+        "T-038"
+      ],
+      "created": "2026-11-26T10:14Z"
     }
   ],
   "tasks": [
@@ -5172,6 +5193,60 @@
           "at": "2026-11-26T02:22Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-038",
+      "requirement": "R-018",
+      "title": "Study session progress bar with hover popup",
+      "description": "In a study session the only progress cue is a small muted 'i / N' text next to the Study heading (src/renderer/src/screens/Study.tsx ~line 308). Replace it with a thin progress bar under the heading spanning the card panel width. The bar fills by cards finished (answered/rated) out of the session total, so it is empty on the first card and full only when the last card is done; it updates as each card is completed. Hovering the bar (and focusing it with the keyboard) shows a small popup with the numbers, e.g. 'Card 3 of 12 \u00b7 10 left' where 'left' counts the current card. Use a styled popup consistent with the app (light and dark themes), not the slow native title tooltip. Accessible: role=progressbar with aria-valuemin/max/now and an aria-valuetext matching the popup text. Keep the 'Studying ahead to \u2026' badge. No numeric text beside the heading any more. The session total stays fixed (failed cards are rescheduled, not re-queued), so no change to queue logic. Component test with the jsdom harness for fill, popup text on hover/focus, and the aria values.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/components/",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/screens/Study.test.tsx"
+      ],
+      "acceptance": [
+        "Given a 12-card session on card 3 with 2 finished, then the bar is 2/12 filled and no 'i / N' text is shown beside the heading",
+        "Given the user hovers or keyboard-focuses the bar, then a popup reads 'Card 3 of 12 \u00b7 10 left', and it disappears on leave/blur",
+        "Given the last card is finished, then the bar is full",
+        "Given a screen reader, then the bar exposes role progressbar with min 0, max 12, now 2 and valuetext matching the popup",
+        "Given light and dark themes, then the bar and popup are legible in both",
+        "Given the change, then npm test, typecheck and lint pass"
+      ],
+      "state": "ready",
+      "sprint": "S-011",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-26T10:14Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-26T10:14Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-011"
         }
       ]
     }
