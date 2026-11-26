@@ -5,18 +5,7 @@
     "T": 31,
     "S": 7
   },
-  "sprint": {
-    "id": "S-007",
-    "status": "running",
-    "goal": "Review follow-ups: rework chat hardening, dark window background, subdeck due counts",
-    "tasks": [
-      "T-030",
-      "T-031"
-    ],
-    "created": "2026-11-25T17:19Z",
-    "approved": "2026-11-25T17:19Z",
-    "started": "2026-11-25T17:19Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -178,6 +167,28 @@
           "T-023",
           "T-025",
           "T-029"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-007",
+      "status": "done",
+      "goal": "Review follow-ups: rework chat hardening, dark window background, subdeck due counts",
+      "tasks": [
+        "T-030",
+        "T-031"
+      ],
+      "created": "2026-11-25T17:19Z",
+      "approved": "2026-11-25T17:19Z",
+      "started": "2026-11-25T17:19Z",
+      "closed": "2026-11-26T00:51Z",
+      "summary": {
+        "done": [
+          "T-030",
+          "T-031"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -4106,7 +4117,7 @@
       "branch": "foreman/T-030",
       "head": "7ceb95ab3d6f94350a69782e202a57003931d152",
       "base_synced_at": "ace7b151403051c19f0796b9cf7756531af1df6c",
-      "merge_commit": "pending",
+      "merge_commit": "54f2c98d1eff54859f476be355936c7b586f1f84",
       "approved": true,
       "approved_head": "7ceb95ab3d6f94350a69782e202a57003931d152",
       "verify_iterations": 3,
