@@ -57,6 +57,16 @@ export function visibleWeeks(month: string, today: string): (string | null)[][] 
   return calendarWeeks(month).filter((w) => w.some((d) => d !== null && d >= today))
 }
 
+/** Week rows the forecast calendar always lays out, so its height is the same for every month. */
+export const CALENDAR_ROWS = 6
+
+/** `visibleWeeks`, followed by all-blank weeks up to `CALENDAR_ROWS` rows. */
+export function paddedWeeks(month: string, today: string): (string | null)[][] {
+  const weeks = visibleWeeks(month, today)
+  while (weeks.length < CALENDAR_ROWS) weeks.push(Array<string | null>(7).fill(null))
+  return weeks
+}
+
 // ---------- session summary ----------
 
 export interface SessionEntry {

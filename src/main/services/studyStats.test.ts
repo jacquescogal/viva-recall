@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Scheduler } from '../domain/scheduler'
 import { memoryRepo } from '../testing/helpers'
-import { StudyStatsService } from './studyStats'
+import { nextDueDate, StudyStatsService } from './studyStats'
 
 const UTC8 = -480
 const now = new Date('2026-11-23T04:00:00Z') // Mon 23 Nov, 12:00 at UTC+8
@@ -68,6 +68,63 @@ describe('StudyStatsService.forecast', () => {
     const f = svc.forecast([chem.id], '2026-11', UTC8)
     expect(f.aheadCounts['2026-11-30']).toBe(5)
     expect(f.days.find((d) => d.date === '2026-11-26')!.byDeck).toEqual({ [chem.id]: 3 })
+  })
+})
+
+describe('next due date', () => {
+  it('nextDueDate picks the earliest date strictly after the given one', () => {
+    expect(nextDueDate(['2027-02-18', '2026-11-24', '2026-12-03'], '2026-11-23')).toBe('2026-11-24')
+    expect(nextDueDate(['2027-02-18', '2026-12-03'], '2026-12-31')).toBe('2027-02-18')
+    expect(nextDueDate(['2026-12-31'], '2026-12-31')).toBeNull()
+    expect(nextDueDate([], '2026-11-23')).toBeNull()
+  })
+
+  it('from the current month it is the first date after today; from a later month, after that month', () => {
+    const { svc, bio, chem } = seed()
+    expect(svc.forecast([bio.id, chem.id], '2026-11', UTC8).nextDue).toBe('2026-11-24')
+    expect(svc.forecast([chem.id], '2026-11', UTC8).nextDue).toBe('2026-11-26')
+    expect(svc.forecast([bio.id], '2026-11', UTC8).nextDue).toBe('2026-11-24')
+    // December holds the last cards: nothing after it.
+    expect(svc.forecast([bio.id, chem.id], '2026-12', UTC8).nextDue).toBeNull()
+    // Viewing October-or-earlier is treated like the current month.
+    expect(svc.forecast([chem.id], '2026-10', UTC8).nextDue).toBe('2026-11-26')
+  })
+
+  it('finds cards months away, in local dates', () => {
+    const { repo, svc, bio } = seed()
+    const s = new Scheduler(repo)
+    const c = repo.createCard(bio.id, 'q', 'a')
+    repo.setCardStatus(c.id, 'ready')
+    s.ensureScheduled(c.id, now)
+    // 18:00 UTC on 17 Feb is 02:00 on 18 Feb at UTC+8.
+    repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, '2027-02-17T18:00:00Z')
+    expect(svc.forecast([bio.id], '2026-12', UTC8).nextDue).toBe('2027-02-18')
+    expect(svc.forecast([bio.id], '2027-01', UTC8).nextDue).toBe('2027-02-18')
+    expect(svc.forecast([bio.id], '2027-02', UTC8).nextDue).toBeNull()
+  })
+
+  it('only counts decks the forecast counts', () => {
+    const repo = memoryRepo()
+    const s = new Scheduler(repo)
+    const svc = new StudyStatsService(repo, () => now)
+    const active = repo.createDeck('Active')
+    const inactive = repo.createDeck('Inactive')
+    const archived = repo.createDeck('Archived')
+    const add = (deckId: string, dueIso: string) => {
+      const c = repo.createCard(deckId, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      s.ensureScheduled(c.id, now)
+      repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, dueIso)
+    }
+    add(active.id, '2026-11-20T00:00:00Z') // overdue: today only
+    add(inactive.id, '2027-01-10T05:00:00Z')
+    add(archived.id, '2026-12-03T05:00:00Z')
+    repo.setDeckState(inactive.id, 'inactive')
+    repo.setDeckState(archived.id, 'archived')
+    expect(svc.forecast([], '2026-11', UTC8).nextDue).toBeNull()
+    expect(svc.forecast([archived.id], '2026-11', UTC8).nextDue).toBeNull()
+    // A chosen inactive deck counts in the forecast, so it counts here too.
+    expect(svc.forecast([inactive.id], '2026-11', UTC8).nextDue).toBe('2027-01-10')
   })
 })
 

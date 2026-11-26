@@ -1,6 +1,6 @@
 import type { Forecast, StudyStats } from '@shared/types'
 import type { Repo } from '../db/repo'
-import { addDays, monthDays } from '@shared/dates'
+import { addDays, monthDays, monthOf } from '@shared/dates'
 import {
   bucketByLocalDate,
   lastDays,
@@ -11,6 +11,13 @@ import {
   retention,
   TIMED_WINDOW
 } from '../domain/stats'
+
+/** The earliest date strictly after `after` (YYYY-MM-DD) among `dates`, or null. */
+export function nextDueDate(dates: Iterable<string>, after: string): string | null {
+  let best: string | null = null
+  for (const d of dates) if (d > after && (best === null || d < best)) best = d
+  return best
+}
 
 /**
  * Workload and progress figures for the Study screen. `tz` is the renderer's `getTimezoneOffset()`.
@@ -53,11 +60,13 @@ export class StudyStatsService {
       aheadCounts[date] = running
       return day
     })
+    const today = localDate(now, tz)
     return {
-      today: localDate(now, tz),
+      today,
       month,
       days,
       aheadCounts,
+      nextDue: nextDueDate(buckets.keys(), month <= monthOf(today) ? today : dates[dates.length - 1]),
       perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW))
     }
   }

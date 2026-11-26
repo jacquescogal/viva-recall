@@ -391,6 +391,11 @@ export interface Forecast {
   days: ForecastDay[]
   /** For each day of the month: ready cards due on or before the end of that day. */
   aheadCounts: Record<string, number>
+  /**
+   * The first local date with ready cards due after the month (after today when `month` is the
+   * current month), from the same decks as the rest of the forecast; null if there is none.
+   */
+  nextDue: string | null
   perCard: PerCardTime
 }
 

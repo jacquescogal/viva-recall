@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
 import { addDays, addMonths, monthOf } from '@shared/dates'
-import { estimateText, fmtDay, fmtMonth, pct, rollingRetention, shade, visibleWeeks } from '../studyStats'
+import { CALENDAR_ROWS, estimateText, fmtDay, fmtMonth, paddedWeeks, pct, rollingRetention, shade } from '../studyStats'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { ErrorNotice, Panel, useAsync } from './ui'
 
@@ -87,9 +87,99 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
+/** One calendar cell's content. Every cell has both lines, so every week row is the same height. */
+function CellBody({ day, count }: { day: number | null; count?: number }) {
+  return (
+    <>
+      <span className="cal-num">{day ?? '\u00a0'}</span>
+      <span className="cal-count">{count ? count : '\u00a0'}</span>
+    </>
+  )
+}
+
+/** Weekday headings and the 6 week rows: the same footprint while loading and once loaded. */
+function CalendarGrid({
+  weeks,
+  label,
+  busy,
+  gridRef,
+  cell
+}: {
+  weeks: (string | null)[][]
+  label: string
+  busy?: boolean
+  gridRef?: React.Ref<HTMLDivElement>
+  cell: (date: string) => React.ReactNode
+}) {
+  return (
+    <div className="cal" ref={gridRef} role="grid" aria-label={label} aria-busy={busy || undefined}>
+      <div className="cal-week" role="row">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="cal-head small muted">
+            {w}
+          </div>
+        ))}
+      </div>
+      {weeks.map((week, w) => (
+        <div key={w} className="cal-week" role="row">
+          {week.map((date, k) =>
+            date ? (
+              cell(date)
+            ) : (
+              <div key={k} className="cal-day blank" aria-hidden>
+                <CellBody day={null} />
+              </div>
+            )
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Both labels share one grid cell, so the button is as wide as the longer one in either state. */
+function NextDueLabel({ later }: { later: boolean }) {
+  return (
+    <span className="cal-next-label">
+      <span className={later ? undefined : 'off'} aria-hidden={!later || undefined}>
+        Next due →
+      </span>
+      <span className={later ? 'off' : undefined} aria-hidden={later || undefined}>
+        Nothing due later
+      </span>
+    </span>
+  )
+}
+
+/** Small explanatory text in the day detail: at most two lines, the rest in its tooltip. */
+function DetailNote({ text }: { text: string }) {
+  return (
+    <span className="small muted cal-detail-note" title={text}>
+      {text}
+    </span>
+  )
+}
+
 /**
- * Month calendar of due counts. Days from today on are buttons with a roving tab stop:
- * arrows move between days (and across months), Enter/Space selects.
+ * The selected day's detail. Every state has the same three fixed-height lines, so the Forecast
+ * panel's height never changes; with nothing selected they are blank and hidden from assistive tech.
+ */
+function DayDetail({ head, decks, action }: { head?: React.ReactNode; decks?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="cal-detail" data-testid="cal-detail" aria-hidden={head === undefined || undefined}>
+      <div className="spread cal-detail-head">{head ?? '\u00a0'}</div>
+      <div className="small muted cal-detail-decks">{decks ?? '\u00a0'}</div>
+      <div className="cal-detail-action">{action}</div>
+    </div>
+  )
+}
+
+const BLANK_WEEKS: null[][] = Array.from({ length: CALENDAR_ROWS }, () => Array<null>(7).fill(null))
+
+/**
+ * Month calendar of due counts, always 6 week rows tall. Days from today on are buttons with a
+ * roving tab stop: arrows move between days (and across months), Enter/Space selects.
+ * "Next due →" jumps to and selects the next day with cards due and focuses its Study ahead button.
  */
 export function ForecastCalendar({
   deckIds,
@@ -105,8 +195,10 @@ export function ForecastCalendar({
   const [month, setMonth] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [focusDate, setFocusDate] = useState<string | null>(null)
-  const pendingFocus = useRef(false)
+  // Where to move real focus once it is rendered: the focused day (arrows) or the study-ahead button (Next due).
+  const pendingFocus = useRef<'day' | 'ahead' | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  const aheadRef = useRef<HTMLButtonElement>(null)
   const forecast = useAsync(
     () => call('study:forecast', deckIds, month ?? new Date().toISOString().slice(0, 7), tz()),
     [deckIds.join(','), month, version]
@@ -121,18 +213,42 @@ export function ForecastCalendar({
     }
   }, [f, month])
 
-  // Move real focus after an arrow press, once the target day is rendered.
+  // Move real focus after an arrow press or a jump, once the target is rendered.
   useEffect(() => {
     if (!pendingFocus.current || !focusDate) return
-    const el = gridRef.current?.querySelector<HTMLButtonElement>(`button[data-date="${focusDate}"]`)
+    const el =
+      pendingFocus.current === 'ahead' ? aheadRef.current : gridRef.current?.querySelector<HTMLButtonElement>(`button[data-date="${focusDate}"]`)
     if (el) {
       el.focus()
-      pendingFocus.current = false
+      pendingFocus.current = null
     }
   })
 
   if (forecast.error) return <ErrorNotice error={forecast.error} />
-  if (!f || !month || f.month !== month) return <Panel title="Forecast">Loading…</Panel>
+  if (!f || !month || f.month !== month)
+    return (
+      <Panel
+        title="Forecast"
+        actions={
+          <div className="row">
+            <button className="btn small" disabled aria-label="Previous month">
+              ←
+            </button>
+            <span className="cal-month">{month ? fmtMonth(month) : '\u00a0'}</span>
+            <button className="btn small" disabled aria-label="Next month">
+              →
+            </button>
+            <button className="btn small cal-next-due" disabled>
+              <NextDueLabel later />
+            </button>
+          </div>
+        }
+      >
+        <CalendarGrid weeks={BLANK_WEEKS} label="Loading forecast" busy cell={() => null} />
+        <p className="small muted cal-note">Loading…</p>
+        <DayDetail />
+      </Panel>
+    )
 
   const today = f.today
   const thisMonth = monthOf(today)
@@ -141,11 +257,19 @@ export function ForecastCalendar({
   const tabStop = focusDate && monthOf(focusDate) === month && focusDate >= today ? focusDate : month === thisMonth ? today : `${month}-01`
   const paths = deckPaths(decks)
   const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
+  const nextDue = f.nextDue
 
+  const jump = () => {
+    if (!nextDue) return
+    pendingFocus.current = 'ahead'
+    setSelected(nextDue)
+    setFocusDate(nextDue)
+    if (monthOf(nextDue) !== month) setMonth(monthOf(nextDue))
+  }
   const move = (date: string, by: number) => {
     let next = addDays(date, by)
     if (next < today) next = today
-    pendingFocus.current = true
+    pendingFocus.current = 'day'
     setFocusDate(next)
     if (monthOf(next) !== month) setMonth(monthOf(next))
   }
@@ -155,6 +279,11 @@ export function ForecastCalendar({
     e.preventDefault()
     move(date, by)
   }
+  const choose = (date: string) => {
+    setSelected(date)
+    setFocusDate(date)
+  }
+  const after = month === thisMonth ? 'today' : fmtMonth(month)
 
   const sel = selected ? byDate.get(selected) : undefined
   const ahead = selected ? f.aheadCounts[selected] : undefined
@@ -171,87 +300,93 @@ export function ForecastCalendar({
           <button className="btn small" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
             →
           </button>
+          {nextDue ? (
+            <button className="btn small cal-next-due" onClick={jump} aria-label={`Next due: ${fmtDay(nextDue)}`} title={`Go to ${fmtDay(nextDue)}, the next day with cards due`}>
+              <NextDueLabel later />
+            </button>
+          ) : (
+            <button className="btn small cal-next-due" disabled title={`Nothing is due after ${after}`}>
+              <NextDueLabel later={false} />
+            </button>
+          )}
         </div>
       }
     >
-      <div className="cal" ref={gridRef} role="grid" aria-label={`Cards due in ${fmtMonth(month)}`}>
-        {WEEKDAYS.map((w) => (
-          <div key={w} className="cal-head small muted">
-            {w}
-          </div>
-        ))}
-        {visibleWeeks(month, today)
-          .flat()
-          .map((date, k) => {
-            if (!date) return <div key={k} />
-            const count = byDate.get(date)?.count ?? 0
-            const day = Number(date.slice(8))
-            if (date < today)
-              return (
-                <div key={date} className="cal-day past" aria-hidden>
-                  <span className="cal-num">{day}</span>
-                </div>
-              )
+      <CalendarGrid
+        weeks={paddedWeeks(month, today)}
+        label={`Cards due in ${fmtMonth(month)}`}
+        gridRef={gridRef}
+        cell={(date) => {
+          const count = byDate.get(date)?.count ?? 0
+          const day = Number(date.slice(8))
+          if (date < today)
             return (
-              <button
-                key={date}
-                data-date={date}
-                className={`cal-day s${shade(count, max)}${date === today ? ' today' : ''}${date === selected ? ' sel' : ''}`}
-                tabIndex={date === tabStop ? 0 : -1}
-                aria-pressed={date === selected}
-                aria-label={`${fmtDay(date)}${date === today ? ', today' : ''}: ${count} due`}
-                onClick={() => {
-                  setSelected(date)
-                  setFocusDate(date)
-                }}
-                onKeyDown={(e) => onKey(e, date)}
-              >
-                <span className="cal-num">{day}</span>
-                {count > 0 && <span className="cal-count">{count}</span>}
-              </button>
+              <div key={date} className="cal-day past" aria-hidden>
+                <CellBody day={day} />
+              </div>
             )
-          })}
-      </div>
-      {max === 0 && <p className="small muted">Nothing is due in {fmtMonth(month)}.</p>}
+          return (
+            <button
+              key={date}
+              data-date={date}
+              className={`cal-day s${shade(count, max)}${date === today ? ' today' : ''}${date === selected ? ' sel' : ''}`}
+              tabIndex={date === tabStop ? 0 : -1}
+              aria-pressed={date === selected}
+              aria-label={`${fmtDay(date)}${date === today ? ', today' : ''}: ${count} due`}
+              onClick={() => choose(date)}
+              onKeyDown={(e) => onKey(e, date)}
+            >
+              <CellBody day={day} count={count} />
+            </button>
+          )
+        }}
+      />
+      <p className="small muted cal-note">{max === 0 ? `Nothing is due in ${fmtMonth(month)}.` : '\u00a0'}</p>
 
-      {selected && monthOf(selected) === month && (
-        <div className="cal-detail">
-          <div className="spread">
-            <strong>
-              {fmtDay(selected)}
-              {selected === today && ' · today'}
-            </strong>
-            <span className="muted">
-              {sel?.count ? `${sel.count} card${sel.count === 1 ? '' : 's'} · ${estimateText(sel.count, f.perCard)}` : 'No cards due'}
-            </span>
-          </div>
-          {sel?.count ? (
-            <div className="small muted">
-              {Object.entries(sel.byDeck)
-                .sort((a, b) => b[1] - a[1])
-                .map(([id, n], i) => (
-                  <span key={id} title={deckName(id)}>
-                    {i > 0 && ' · '}
-                    {shortPath(deckName(id))} {n}
-                  </span>
-                ))}
-            </div>
-          ) : null}
-          {selected === today ? (
-            sel?.count ? (
-              <p className="small muted">Today&apos;s cards, overdue included. Cards due later today join once their time comes; Start session studies the ones due now.</p>
-            ) : null
-          ) : ahead ? (
-            <div className="row" style={{ marginTop: 8 }}>
-              <button className="btn" onClick={() => onStudyAhead(selected)}>
-                Study ahead: {ahead} card{ahead === 1 ? '' : 's'} · {estimateText(ahead, f.perCard)}
-              </button>
-              <span className="small muted">Everything due by the end of {fmtDay(selected)}, due-now cards first.</span>
-            </div>
-          ) : (
-            <p className="small muted">Nothing is due by then.</p>
-          )}
-        </div>
+      {selected && monthOf(selected) === month ? (
+        <DayDetail
+          head={
+            <>
+              <strong>
+                {fmtDay(selected)}
+                {selected === today && ' · today'}
+              </strong>
+              <span className="muted">
+                {sel?.count ? `${sel.count} card${sel.count === 1 ? '' : 's'} · ${estimateText(sel.count, f.perCard)}` : 'No cards due'}
+              </span>
+            </>
+          }
+          decks={
+            sel?.count
+              ? Object.entries(sel.byDeck)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([id, n], i) => (
+                    <span key={id} title={deckName(id)}>
+                      {i > 0 && ' · '}
+                      {shortPath(deckName(id))} {n}
+                    </span>
+                  ))
+              : null
+          }
+          action={
+            selected === today ? (
+              sel?.count ? (
+                <DetailNote text="Today's cards, overdue included. Cards due later today join once their time comes; Start session studies the ones due now." />
+              ) : null
+            ) : ahead ? (
+              <>
+                <button ref={aheadRef} className="btn" onClick={() => onStudyAhead(selected)}>
+                  Study ahead: {ahead} card{ahead === 1 ? '' : 's'} · {estimateText(ahead, f.perCard)}
+                </button>
+                <DetailNote text={`Everything due by the end of ${fmtDay(selected)}, due-now cards first.`} />
+              </>
+            ) : (
+              <DetailNote text="Nothing is due by then." />
+            )
+          }
+        />
+      ) : (
+        <DayDetail />
       )}
     </Panel>
   )

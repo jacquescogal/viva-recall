@@ -4934,7 +4934,7 @@
       "branch": "foreman/T-036",
       "head": "963a7203b26cab90e77be857dadb2bee4f5f6c58",
       "base_synced_at": "3102ea65e99a8089f4001c5e3c7d96b6f0a90b6e",
-      "merge_commit": "pending",
+      "merge_commit": "ee6bf5699471e966fdacb7e73114f71854fae9f5",
       "approved": true,
       "approved_head": "963a7203b26cab90e77be857dadb2bee4f5f6c58",
       "verify_iterations": 2,
@@ -5042,18 +5042,20 @@
         "Given archived or inactive decks have due cards, then they don't count toward the next due date unless they'd count in the forecast today",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-010",
       "change": "t037-forecast-next-due",
-      "followup_changes": [],
+      "followup_changes": [
+        "t037-forecast-next-due-r1"
+      ],
       "worktree": ".foreman/worktrees/T-037",
       "branch": "foreman/T-037",
-      "head": "e7a8e6084a10a00a99472f73489a09965edf0a8f",
-      "base_synced_at": "3102ea65e99a8089f4001c5e3c7d96b6f0a90b6e",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "head": "d639dda4e4a569257c832d962fda501fad20eb36",
+      "base_synced_at": "ee6bf5699471e966fdacb7e73114f71854fae9f5",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "d639dda4e4a569257c832d962fda501fad20eb36",
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -5062,6 +5064,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "e7a8e6084a10a00a99472f73489a09965edf0a8f",
           "at": "2026-11-26T02:13Z"
+        },
+        {
+          "path": ".foreman/reviews/T-037-r2.md",
+          "verdict": "APPROVED",
+          "head": "d639dda4e4a569257c832d962fda501fad20eb36",
+          "at": "2026-11-26T02:22Z"
         }
       ],
       "blocked_reason": null,
@@ -5111,6 +5119,48 @@
           "from": "in_review",
           "to": "applying",
           "note": "amend: visible study-ahead focus, fixed header width, fixed details height, doc alignment"
+        },
+        {
+          "at": "2026-11-26T02:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T02:20Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS; two stale-wording fixes (comment + tasks.md)"
+        },
+        {
+          "at": "2026-11-26T02:20Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T02:20Z",
+          "from": "verifying",
+          "to": "archiving",
+          "note": "delta from verified 3ba0ca6 is one comment line + one tasks.md line; checked by orchestrator"
+        },
+        {
+          "at": "2026-11-26T02:20Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T02:20Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T02:22Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T02:22Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }
