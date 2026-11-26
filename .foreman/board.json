@@ -5,17 +5,7 @@
     "T": 38,
     "S": 11
   },
-  "sprint": {
-    "id": "S-011",
-    "status": "running",
-    "goal": "Study session progress bar",
-    "tasks": [
-      "T-038"
-    ],
-    "created": "2026-11-26T10:14Z",
-    "approved": "2026-11-26T10:14Z",
-    "started": "2026-11-26T10:14Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -265,6 +255,26 @@
         "done": [
           "T-036",
           "T-037"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-011",
+      "status": "done",
+      "goal": "Study session progress bar",
+      "tasks": [
+        "T-038"
+      ],
+      "created": "2026-11-26T10:14Z",
+      "approved": "2026-11-26T10:14Z",
+      "started": "2026-11-26T10:14Z",
+      "closed": "2026-11-26T10:29Z",
+      "summary": {
+        "done": [
+          "T-038"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -5231,7 +5241,7 @@
       "branch": "foreman/T-038",
       "head": "c8b2ef49e92e4b04d4088ae753286bc56a877883",
       "base_synced_at": "deed94caeb1f51e4774099a8f30ef19eb1bc63c3",
-      "merge_commit": "pending",
+      "merge_commit": "65a6a5112ec4208922b0688a431c85a0b342a909",
       "approved": true,
       "approved_head": "c8b2ef49e92e4b04d4088ae753286bc56a877883",
       "verify_iterations": 1,
