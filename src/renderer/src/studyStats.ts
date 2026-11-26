@@ -78,6 +78,8 @@ export interface SessionEntry {
   grade: Grade | null
   disputed: boolean
   changedByAppeal: boolean
+  /** The card was shown again after being missed earlier in the session. */
+  retry?: boolean
 }
 
 export interface SessionRecord {
@@ -103,6 +105,7 @@ export function appealOutcome(
 }
 
 export interface SessionSummary {
+  /** Distinct cards studied: a card shown again after a miss counts once. */
   reviewed: number
   ms: number
   recalled: number
@@ -111,7 +114,10 @@ export interface SessionSummary {
   wrongBy: [string, number][]
   disputes: number
   changed: number
-  missedList: { cardId: string; question: string }[]
+  /** Answers given to cards shown again after a miss. */
+  retries: number
+  /** Each card missed at least once, in study order, with how many times it was retried. */
+  missedList: { cardId: string; question: string; retries: number }[]
 }
 
 const SUBTYPE_LABEL: Partial<Record<NonNullable<VerdictSubtype>, string>> = {
@@ -133,16 +139,27 @@ export function summarize(s: SessionRecord): SessionSummary {
       wrong.set(label, (wrong.get(label) ?? 0) + 1)
     }
   }
-  const missed = s.entries.filter((e) => e.grade === 1)
+  // One record per card: a retry entry belongs to the latest first showing of the same card.
+  const cards: { cardId: string; question: string; grades: (Grade | null)[]; retries: number }[] = []
+  for (const e of s.entries) {
+    const card = e.retry ? [...cards].reverse().find((c) => c.cardId === e.cardId) : undefined
+    if (card) {
+      card.grades.push(e.grade)
+      card.retries++
+    } else cards.push({ cardId: e.cardId, question: e.question, grades: [e.grade], retries: 0 })
+  }
+  // A card missed on any attempt counts as missed, even if a retry then recalled it.
+  const missed = cards.filter((c) => c.grades.includes(1))
   return {
-    reviewed: s.entries.length,
+    reviewed: cards.length,
     ms: Math.max(0, s.endedAt - s.startedAt),
-    recalled: s.entries.filter((e) => e.grade !== null && e.grade >= 2).length,
+    recalled: cards.filter((c) => !c.grades.includes(1) && c.grades.some((g) => g !== null && g >= 2)).length,
     missed: missed.length,
     verdicts,
     wrongBy: [...wrong.entries()].sort((a, b) => b[1] - a[1]),
     disputes: s.entries.filter((e) => e.disputed).length,
     changed: s.entries.filter((e) => e.changedByAppeal).length,
-    missedList: missed.map(({ cardId, question }) => ({ cardId, question }))
+    retries: s.entries.filter((e) => e.retry).length,
+    missedList: missed.map(({ cardId, question, retries }) => ({ cardId, question, retries }))
   }
 }

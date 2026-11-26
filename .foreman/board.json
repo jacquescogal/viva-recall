@@ -5410,21 +5410,28 @@
         "Given the session summary, then each card counts once and retries are shown",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-012",
       "change": "t039-study-retry-missed",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-039",
       "branch": "foreman/T-039",
-      "head": "1a709e38933a183ba7c28303980861f193e3ba6f",
-      "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 3,
+      "head": "ec442e18c3e082119f1b562f165a4083f9929225",
+      "base_synced_at": "b607360f1f59edb2ded9e3d59d5b9eba7b460475",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "1a709e38933a183ba7c28303980861f193e3ba6f",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-039-r1.md",
+          "verdict": "APPROVED",
+          "head": "1a709e38933a183ba7c28303980861f193e3ba6f",
+          "at": "2026-11-26T14:29Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -5488,8 +5495,41 @@
           "at": "2026-11-26T14:25Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T14:29Z",
+          "from": "in_review",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T14:30Z",
+          "from": "syncing_base",
+          "to": "blocked",
+          "note": "approved; clean base sync (T-040, disjoint files); reverify needs a 4th verify slot. Orchestrator ran full checks on merged head ec442e1: 736 tests pass, typecheck, lint 0 errors, 18/18 specs"
+        },
+        {
+          "at": "2026-11-26T14:35Z",
+          "from": "blocked",
+          "to": "syncing_base",
+          "note": "human approved counter reset"
+        },
+        {
+          "at": "2026-11-26T14:35Z",
+          "from": "syncing_base",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T14:37Z",
+          "from": "reverifying",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T14:37Z",
+          "from": "merging",
+          "to": "done"
         }
-      ]
+      ],
+      "blocked_from": "syncing_base"
     },
     {
       "id": "T-040",
@@ -5532,7 +5572,7 @@
       "branch": "foreman/T-040",
       "head": "b46c1e840a2d51f61c1884ab33410754f1495a10",
       "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
-      "merge_commit": "pending",
+      "merge_commit": "b607360f1f59edb2ded9e3d59d5b9eba7b460475",
       "approved": true,
       "approved_head": "b46c1e840a2d51f61c1884ab33410754f1495a10",
       "verify_iterations": 1,
@@ -5669,12 +5709,12 @@
       ],
       "worktree": ".foreman/worktrees/T-041",
       "branch": "foreman/T-041",
-      "head": "91788febd774c11b27b9da6f880c062a69e3c651",
+      "head": "b94144801e18264e82cfbff14ccf18f20b749fb2",
       "base_synced_at": "12c6f361e9500291b3d8154d180fe4627a2a83a0",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -5736,6 +5776,17 @@
           "at": "2026-11-26T14:25Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T14:29Z",
+          "from": "verifying",
+          "to": "applying",
+          "note": "verify PASS but amend introduced blank-results-on-cardsChanged regression"
+        },
+        {
+          "at": "2026-11-26T14:34Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -5770,18 +5821,18 @@
         "Given light and dark themes, then the panel is legible and stays a fixed size",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-012",
-      "change": null,
+      "change": "t042-study-history",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-042",
+      "branch": "foreman/T-042",
+      "head": "210bdd075aca16d3e62aae8e96b21e394d9b24e8",
+      "base_synced_at": "b607360f1f59edb2ded9e3d59d5b9eba7b460475",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -5796,6 +5847,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-012"
+        },
+        {
+          "at": "2026-11-26T14:29Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T14:37Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T14:37Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '@shared/types'
 import type { SessionRecord } from '../studyStats'
-import { stubApi } from '../testing/api'
+import { stubApi, type ApiStubs } from '../testing/api'
 import { deck, mcqCard } from '../testing/fixtures'
 import { StudyScreen } from './Study'
 
@@ -95,5 +95,280 @@ describe('Study session progress bar', () => {
     await user.keyboard('{Enter}')
     await screen.findByRole('button', { name: /Next/ })
     expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number)]])
+  })
+})
+
+/** A session of `n` MCQ cards; `wrong(cardId, attempt)` decides which answers are marked wrong (rating 1). */
+const setupRetry = (n: number, wrong: (cardId: string, attempt: number) => boolean, extra: ApiStubs = {}) => {
+  const deckCards = Array.from({ length: n }, (_, k) => mcqCard({ id: `card-${k + 1}`, question: `Question ${k + 1}?` }))
+  const attempts = new Map<string, number>()
+  const api = stubApi({
+    'decks:list': () => [deck()],
+    'decks:stats': () => ({}),
+    'study:stats': () => undefined,
+    'study:forecast': () => undefined,
+    'study:dueNext': () => null,
+    'study:due': () => deckCards.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] })),
+    'study:submit': (cardId) => {
+      const attempt = (attempts.get(cardId) ?? 0) + 1
+      attempts.set(cardId, attempt)
+      const bad = wrong(cardId, attempt)
+      return {
+        kind: 'choice',
+        verdict: bad ? 'wrong' : 'correct',
+        mark: { id: `mark-${cardId}-${attempt}` },
+        log: { id: `log-${cardId}-${attempt}`, rating: bad ? 1 : 3 },
+        chosen: '1945',
+        correct: bad ? '1918' : '1945'
+      }
+    },
+    ...extra
+  })
+  render(<Harness />)
+  return api
+}
+
+const badge = () => screen.queryByText('Retry', { selector: '.badge' })
+const answerAndNext = async (user: ReturnType<typeof userEvent.setup>, question: string) => {
+  await screen.findByText(question)
+  await answer(user)
+  await user.click(screen.getByRole('button', { name: /Next/ }))
+}
+const submitted = (api: ReturnType<typeof setupRetry>) => api.callsTo('study:submit').map(([id]) => id)
+
+describe('Study session retries of missed cards', () => {
+  it('brings a wrong card back after three more cards, grows the total, and shows a Retry badge', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(5, (id, attempt) => id === 'card-1' && attempt === 1)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    expect(badge()).toBeNull()
+    expect(bar().getAttribute('aria-valuemax')).toBe('5')
+    await answerAndNext(user, 'Question 1?')
+
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('6')
+    expect(bar().getAttribute('aria-valuenow')).toBe('1')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Card 2 of 6 · 5 left')
+    await user.hover(bar())
+    expect(screen.getByRole('tooltip').textContent).toBe('Card 2 of 6 · 5 left')
+    await user.unhover(bar())
+    expect(badge()).toBeNull()
+
+    await answerAndNext(user, 'Question 2?')
+    await answerAndNext(user, 'Question 3?')
+    await answerAndNext(user, 'Question 4?')
+    // The retry: a normal review through study:submit, with a Retry badge.
+    await screen.findByText('Question 1?')
+    expect(badge()).not.toBeNull()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Card 5 of 6 · 2 left')
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 5?')
+    expect(badge()).toBeNull()
+    await answerAndNext(user, 'Question 5?')
+
+    // Correct on its retry, so it did not come back; the session ends after 6 answers.
+    await screen.findByText(/Session complete · 5 cards/)
+    expect(submitted(api)).toEqual(['card-1', 'card-2', 'card-3', 'card-4', 'card-1', 'card-5'])
+    expect(screen.getByText(/recalled ·/).textContent).toBe('4 recalled · 1 missed')
+    expect(screen.getByText(/1 retry of missed cards/)).toBeTruthy()
+    const missed = screen.getAllByRole('listitem')
+    expect(missed).toHaveLength(1)
+    expect(missed[0].textContent).toBe('Question 1? · 1 retry')
+  })
+
+  it('brings a card back again each time its retry is rated Again, and a missed last card comes back at the end', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(2, (id, attempt) => id === 'card-2' && attempt <= 2)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    // The last card is missed: it comes back at the end.
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText('Question 2?')
+    expect(badge()).not.toBeNull()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Card 3 of 3 · 1 left')
+    // Missed again on its retry: it comes back once more.
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Card 4 of 4 · 1 left')
+    await answerAndNext(user, 'Question 2?')
+
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(submitted(api)).toEqual(['card-1', 'card-2', 'card-2', 'card-2'])
+    expect(screen.getByRole('listitem').textContent).toBe('Question 2? · 2 retries')
+  })
+
+  it('does not bring back cards rated Hard, Good or Easy', async () => {
+    const user = userEvent.setup()
+    const manual = [1, 2, 3].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null, manual_marking: true }))
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => manual.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': () => ({ kind: 'manual', answerKey: '1945' }),
+      'study:manualRate': (cardId, grade) => ({ id: `log-${cardId}`, rating: grade })
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    for (const [n, label] of [
+      [1, 'Hard'],
+      [2, 'Good'],
+      [3, 'Easy']
+    ] as const) {
+      await screen.findByText(`Question ${n}?`)
+      await user.type(screen.getByRole('textbox'), 'in 1945')
+      await user.click(screen.getByRole('button', { name: /Submit/ }))
+      await user.click(await screen.findByRole('button', { name: new RegExp(label) }))
+      await user.click(await screen.findByRole('button', { name: /Next/ }))
+    }
+    await screen.findByText(/Session complete · 3 cards/)
+    expect(api.callsTo('study:manualRate').map(([id, g]) => [id, g])).toEqual([
+      ['card-1', 2],
+      ['card-2', 3],
+      ['card-3', 4]
+    ])
+    expect(api.callsTo('study:submit')).toHaveLength(3)
+  })
+
+  it('brings an unsure card back only once it is self-rated Again', async () => {
+    const user = userEvent.setup()
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'unsure', subtype: null, reason: 'unclear wording' },
+        log: null,
+        answerKey: '1945'
+      }),
+      'study:selfRate': (cardId, _markId, grade) => ({ id: `log-${cardId}`, rating: grade })
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    const answerUnsure = async (question: string, label: string) => {
+      await screen.findByText(question)
+      await user.type(screen.getByRole('textbox'), 'in 1945')
+      await user.click(screen.getByRole('button', { name: /Submit/ }))
+      await user.click(await screen.findByRole('button', { name: new RegExp(label) }))
+      await user.click(await screen.findByRole('button', { name: /Next/ }))
+    }
+    await answerUnsure('Question 1?', 'Again')
+    await answerUnsure('Question 2?', 'Good')
+    await screen.findByText('Question 1?')
+    expect(badge()).not.toBeNull()
+    await answerUnsure('Question 1?', 'Good')
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(api.callsTo('study:selfRate').map(([id, , g]) => [id, g])).toEqual([
+      ['card-1', 1],
+      ['card-2', 3],
+      ['card-1', 3]
+    ])
+  })
+
+  it('does not bring back a wrong answer whose appeal resolves to Good', async () => {
+    const user = userEvent.setup()
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'wrong', subtype: null, reason: 'Not the right year.' },
+        log: { id: `log-${cardId}`, rating: 1 },
+        answerKey: '1945'
+      }),
+      'appeals:open': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: null, closed_at: '2026-01-01T00:00:00.000Z' }),
+      'appeals:context': () => ({ card: null, mark: null }),
+      // The overturn supersedes the Again entry with a Good one for the same mark.
+      'history:log': (cardId) => [
+        { mark_id: `mark-${cardId}`, superseded_by: null, rating: 3 },
+        { mark_id: `mark-${cardId}`, superseded_by: 'later', rating: 1 }
+      ]
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.type(screen.getByRole('textbox'), 'in 1918')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Dispute/ }))
+    await user.click(await screen.findByRole('button', { name: /Done/ }))
+    await user.click(await screen.findByRole('button', { name: /Next/ }))
+
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('2')
+    await user.type(screen.getByRole('textbox'), 'in 1918')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Next/ }))
+    // Card 2 was missed, so it is the only one that comes back.
+    await screen.findByText('Question 2?')
+    expect(badge()).not.toBeNull()
+    expect(api.callsTo('study:submit').map(([id]) => id)).toEqual(['card-1', 'card-2'])
+    expect(api.callsTo('history:log')).toEqual([['card-1']])
+  })
+
+  it('retries missed cards in a study-ahead session', async () => {
+    const user = userEvent.setup()
+    // A forecast with cards due on 2 Jan, so the calendar offers to study ahead to it.
+    const api = setupRetry(2, (id, attempt) => id === 'card-1' && attempt === 1, {
+      'study:forecast': (_deckIds, month) => ({
+        today: '2030-01-01',
+        month,
+        days: [{ date: '2030-01-02', count: 2, byDeck: { 'deck-1': 2 } }],
+        aheadCounts: { '2030-01-02': 2 },
+        nextDue: null,
+        perCard: { ms: 45_000, estimated: false }
+      })
+    })
+    await user.click(await screen.findByRole('button', { name: /: 2 due$/ }))
+    await user.click(await screen.findByRole('button', { name: /Study ahead: 2 cards/ }))
+    await screen.findByText(/Studying ahead to/)
+    expect(api.callsTo('study:due')[0][1]).toBe('2030-01-02')
+
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    // Missed card 1 comes back at the end, with fewer than three cards left.
+    await screen.findByText('Question 1?')
+    expect(badge()).not.toBeNull()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Card 3 of 3 · 1 left')
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(submitted(api)).toEqual(['card-1', 'card-2', 'card-1'])
+  })
+
+  it('reshuffles a retried multiple-choice card, and its number keys choose the option shown', async () => {
+    const user = userEvent.setup()
+    // With random() = 0 the two options swap, so the retry shows 1918 first.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    try {
+      const api = setupRetry(2, (id, attempt) => id === 'card-1' && attempt === 1)
+      await user.click(await screen.findByRole('button', { name: /Start session/ }))
+      await answerAndNext(user, 'Question 1?')
+      await answerAndNext(user, 'Question 2?')
+      await screen.findByText('Question 1?')
+      expect(badge()).not.toBeNull()
+      expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['11918', '21945'])
+      await user.keyboard('2')
+      expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
+      await user.keyboard('{Enter}')
+      await screen.findByRole('button', { name: /Next/ })
+      expect(api.callsTo('study:submit')[2]).toEqual(['card-1', '1945', expect.any(Number)])
+    } finally {
+      random.mockRestore()
+    }
   })
 })

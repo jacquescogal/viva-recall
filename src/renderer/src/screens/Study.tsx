@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Grade, StudyItem } from '@shared/types'
+import type { Grade } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
@@ -11,6 +11,7 @@ import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { choiceKey, RESULT_GUARD_MS } from '../keys'
+import { requeue, type QueueItem } from '../studyQueue'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -62,7 +63,7 @@ export function StudyScreen({
     () => (decks ? call('study:stats', deckIds, tz()) : Promise.resolve(undefined)),
     [deckIds.join(','), statsVersion]
   )
-  const [queue, setQueue] = useState<StudyItem[] | null>(null)
+  const [queue, setQueue] = useState<QueueItem[] | null>(null)
   const [aheadTo, setAheadTo] = useState<string | null>(null)
   const [i, setI] = useState(0)
   const [answer, setAnswer] = useState('')
@@ -116,9 +117,13 @@ export function StudyScreen({
               : null,
         grade: cur.current.grade,
         disputed: cur.current.disputed,
-        changedByAppeal: cur.current.changed
+        changedByAppeal: cur.current.changed,
+        retry: !!item.retry
       })
-      if (i + 1 >= queue.length) {
+      // A card that ends on Again comes back a few cards later, as a normal review; the total grows by one.
+      const q = cur.current.grade === 1 ? requeue(queue, i) : queue
+      if (q !== queue) setQueue(q)
+      if (i + 1 >= q.length) {
         setSession({ entries: entries.current, startedAt: startedAt.current, endedAt: Date.now(), aheadTo, deckIds })
       }
     }
@@ -310,6 +315,13 @@ export function StudyScreen({
       {/* A card is finished once its outcome is recorded (rated), so the last card fills the bar before the summary. */}
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
       <div className="panel" ref={cardPanelRef}>
+        {!!item.retry && (
+          <div style={{ marginBottom: 6 }}>
+            <span className="badge warn" title="You missed this card earlier in this session">
+              Retry
+            </span>
+          </div>
+        )}
         <div className="question">{item.card.question}</div>
         {choices ? (
           <div className="mcq-choices" ref={choicesRef} tabIndex={-1} role="radiogroup" aria-label="Options">

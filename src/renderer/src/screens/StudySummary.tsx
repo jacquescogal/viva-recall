@@ -38,6 +38,11 @@ export function SessionSummaryView({ session, nav, onBack }: { session: SessionR
             )}
           </p>
         )}
+        {s.retries > 0 && (
+          <p className="small">
+            {s.retries} retr{s.retries === 1 ? 'y' : 'ies'} of missed cards (each card is counted once above)
+          </p>
+        )}
         {s.disputes > 0 && (
           <p className="small">
             Disputed: {s.disputes} ({s.changed} changed the outcome)
@@ -53,6 +58,12 @@ export function SessionSummaryView({ session, nav, onBack }: { session: SessionR
                   <button className="link" onClick={() => nav({ name: 'card', id: m.cardId, back: { name: 'study' } })}>
                     {m.question}
                   </button>
+                  {m.retries > 0 && (
+                    <span className="small muted">
+                      {' '}
+                      · {m.retries} retr{m.retries === 1 ? 'y' : 'ies'}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

@@ -131,4 +131,21 @@ describe('summarize', () => {
     expect(s.verdicts).toEqual({ correct: 0, wrong: 0, unsure: 0 })
     expect(s.missed).toBe(1)
   })
+  it('counts a retried card once, as missed, and counts its retries', () => {
+    const s = summarize({
+      entries: [
+        e({ cardId: 'a', question: 'a?', auto: { verdict: 'wrong', subtype: null }, grade: 1 }),
+        e({ cardId: 'b', question: 'b?' }),
+        e({ cardId: 'a', question: 'a?', auto: { verdict: 'wrong', subtype: null }, grade: 1, retry: true }),
+        e({ cardId: 'a', question: 'a?', grade: 3, retry: true }),
+        e({ cardId: 'c', question: 'c?', auto: null, grade: 2 })
+      ],
+      startedAt: 0,
+      endedAt: 1,
+      aheadTo: null,
+      deckIds: []
+    })
+    expect(s).toMatchObject({ reviewed: 3, recalled: 2, missed: 1, retries: 2, verdicts: { correct: 2, wrong: 2, unsure: 0 } })
+    expect(s.missedList).toEqual([{ cardId: 'a', question: 'a?', retries: 2 }])
+  })
 })

@@ -37,12 +37,5 @@ export function markChoice(mcq: McqOptions, chosenText: string): ChoiceMark {
   }
 }
 
-/** A fresh random order of the options (Fisher–Yates). */
-export function shuffleOptions(options: readonly string[], random: () => number = Math.random): string[] {
-  const out = [...options]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}
+// Shared with the renderer, which reshuffles a multiple-choice card retried in a session.
+export { shuffleOptions } from '@shared/mcq'
