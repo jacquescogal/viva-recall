@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import type { CardStatus, ChatMessage, QuestionReworkContext, RegressionResult, RepairOption, RepairSession } from '@shared/types'
 import { call } from '../api'
+import { reworkSendBlocked } from '../reworkPane'
 import { ErrorNotice, Formatted, useAction } from '../components/ui'
 import { CheckDiff } from './Appeal'
 import { RegressionTable } from './CardDetail'
@@ -156,6 +157,8 @@ export function QuestionReworkChat({
   const [transcript, setTranscript] = useState<ChatMessage[]>([])
   const [options, setOptions] = useState<RepairOption[] | null>(null)
   const [text, setText] = useState('')
+  // The user tried to send past the transcript cap; shown instead of the IPC validation error.
+  const [tooLong, setTooLong] = useState<string | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)
   const turn = useAction(async (sofar: ChatMessage[]) => {
     const r = await call('repair:reworkQuestion', context, sofar)
@@ -174,6 +177,8 @@ export function QuestionReworkChat({
     const t = text.trim()
     if (!t || turn.busy) return
     const before = transcript
+    const blocked = reworkSendBlocked(before)
+    if (blocked) return setTooLong(blocked)
     setText('')
     setTranscript([...before, { role: 'user', content: t }])
     // On failure, put the message back in the box so the transcript never has an unanswered turn.
@@ -203,6 +208,7 @@ export function QuestionReworkChat({
         {turn.busy && <div className="msg assistant muted">{started ? 'Thinking…' : 'Looking at this question…'}</div>}
       </div>
       <ErrorNotice error={turn.error} />
+      {tooLong && <div className="notice warn small">{tooLong}</div>}
 
       {options && !turn.busy && (
         <div className="col repair-options">

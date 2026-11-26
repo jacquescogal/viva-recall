@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHANNELS } from './ipc'
+import { CHANNELS, CHAT_TRANSCRIPT_MAX, chatHasRoom } from './ipc'
 
 describe('import and export channel validation', () => {
   it('rejects import text over 5 MB', () => {
@@ -104,6 +104,22 @@ describe('exam channel validation', () => {
     expect(CHANNELS['exam:finish'].safeParse(['e1']).success).toBe(true)
     expect(CHANNELS['exam:get'].safeParse(['']).success).toBe(false)
     expect(CHANNELS['exam:list'].safeParse([]).success).toBe(true)
+  })
+})
+
+describe('rework chat transcript cap', () => {
+  const msgs = (n: number) => Array.from({ length: n }, () => ({ role: 'user' as const, content: 'x' }))
+
+  it('has room until one more message would pass the cap', () => {
+    expect(chatHasRoom(msgs(CHAT_TRANSCRIPT_MAX - 1))).toBe(true)
+    expect(chatHasRoom(msgs(CHAT_TRANSCRIPT_MAX))).toBe(false)
+  })
+
+  it('matches the limit the channel enforces', () => {
+    const draft = { question: 'Q?', answer: null, wrong: [], reason: 'unclear' }
+    const ch = CHANNELS['repair:reworkQuestion']
+    expect(ch.safeParse([draft, msgs(CHAT_TRANSCRIPT_MAX)]).success).toBe(true)
+    expect(ch.safeParse([draft, msgs(CHAT_TRANSCRIPT_MAX + 1)]).success).toBe(false)
   })
 })
 

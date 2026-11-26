@@ -9,6 +9,7 @@ import { McqHint, McqOptionsEditor } from '../components/McqOptionsEditor'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
 import { QuestionReworkChat, RepairChat } from './Repair'
+import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
@@ -44,7 +45,9 @@ export function CardDetail({
   const [draft, setDraft] = useState<CheckSet | null>(null)
   const [repairing, setRepairing] = useState(false)
   // Multiple-choice cards: the question rework chat for an unclear-question decline, and where its answer goes.
-  const [rework, setRework] = useState<{ context: QuestionReworkContext; apply: (question: string) => void } | null>(null)
+  type Rework = { context: QuestionReworkContext; apply: (question: string) => void }
+  const [rework, setRework] = useState<Rework | null>(null)
+  const pane = (e: ReworkPaneEvent<Rework>) => setRework((r) => reworkPane(r, e))
   // At most one of the move, duplicate and delete panels is open.
   const [panel, setPanel] = useState<'none' | 'move' | 'duplicate' | 'delete'>('none')
   const [dupTarget, setDupTarget] = useState<string | null>(null)
@@ -59,6 +62,9 @@ export function CardDetail({
     setRepairing(false)
     setRework(null)
   }, [id])
+  // A reload remounts the options editor (keyed on updated_at), so a chat still open would hand its
+  // question to a draft that no longer exists: close it.
+  useEffect(() => pane({ type: 'cardReload' }), [card.data?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleManual = useAction(async (on: boolean) => {
     await call('cards:setManual', id, on)
@@ -198,10 +204,11 @@ export function CardDetail({
           key={c.updated_at}
           card={c}
           onSaved={() => {
-            setRework(null)
+            pane({ type: 'cardReload' })
             card.reload()
           }}
-          onFixQuestion={(context, apply) => setRework({ context, apply })}
+          onFixQuestion={(context, apply) => pane({ type: 'open', rework: { context, apply } })}
+          onQuestionEdit={() => pane({ type: 'questionEdit' })}
           fixing={reworking}
         />
       )}
@@ -244,9 +251,9 @@ export function CardDetail({
             context={rework.context}
             onAccept={(q) => {
               rework.apply(q)
-              setRework(null)
+              pane({ type: 'accept' })
             }}
-            onClose={() => setRework(null)}
+            onClose={() => pane({ type: 'close' })}
           />
         </aside>
       )}
@@ -702,10 +709,13 @@ function McqEditCard({
   card,
   onSaved,
   onFixQuestion,
+  onQuestionEdit,
   fixing
 }: {
   card: NonNullable<Returns<'cards:get'>>
   onSaved: () => void
+  /** The user typed in the question: the rework chat, opened for the old wording, closes. */
+  onQuestionEdit: () => void
   /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft. */
   onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void) => void
   fixing: boolean
@@ -725,7 +735,14 @@ function McqEditCard({
       <div className="col">
         <label>
           Question
-          <textarea value={q} disabled={generating} onChange={(e) => setQ(e.target.value)} />
+          <textarea
+            value={q}
+            disabled={generating}
+            onChange={(e) => {
+              setQ(e.target.value)
+              onQuestionEdit()
+            }}
+          />
         </label>
         <McqOptionsEditor
           question={q}

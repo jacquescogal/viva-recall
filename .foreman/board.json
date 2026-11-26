@@ -4098,21 +4098,28 @@
         "Given a long rework conversation near the cap, when the user sends again, then a readable message explains it is too long instead of a validation error",
         "Given the rework pane is open, when the question is edited, then the pane closes"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-007",
       "change": "t030-rework-chat-hardening",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-030",
       "branch": "foreman/T-030",
-      "head": "bdc77fc78d2e5a9c909e1edfef649647fec469e8",
-      "base_synced_at": "2861d4b7a1e50e2b6336df2ef6505db59306e1b7",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 2,
+      "head": "7ceb95ab3d6f94350a69782e202a57003931d152",
+      "base_synced_at": "ace7b151403051c19f0796b9cf7756531af1df6c",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "7ceb95ab3d6f94350a69782e202a57003931d152",
+      "verify_iterations": 3,
       "review_rounds": 0,
-      "resolve_attempts": 0,
-      "reviews": [],
+      "resolve_attempts": 1,
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-030-r1.md",
+          "verdict": "APPROVED",
+          "head": "7ceb95ab3d6f94350a69782e202a57003931d152",
+          "at": "2026-11-26T00:51Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -4150,6 +4157,41 @@
           "at": "2026-11-26T00:46Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T00:47Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T00:47Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T00:47Z",
+          "from": "syncing_base",
+          "to": "resolving"
+        },
+        {
+          "at": "2026-11-26T00:48Z",
+          "from": "resolving",
+          "to": "reverifying"
+        },
+        {
+          "at": "2026-11-26T00:49Z",
+          "from": "reverifying",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T00:51Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T00:51Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -4184,7 +4226,7 @@
       "branch": "foreman/T-031",
       "head": "1821937e9109d280a0582b4be29e3355f25d8737",
       "base_synced_at": "2861d4b7a1e50e2b6336df2ef6505db59306e1b7",
-      "merge_commit": "pending",
+      "merge_commit": "ace7b151403051c19f0796b9cf7756531af1df6c",
       "approved": true,
       "approved_head": "1821937e9109d280a0582b4be29e3355f25d8737",
       "verify_iterations": 1,

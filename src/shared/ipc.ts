@@ -36,8 +36,14 @@ const questionReworkContext = z.object({
   wrong: z.array(optionText).max(4),
   reason: z.string().min(1).max(4000)
 })
+/** Most messages a renderer-held chat transcript may carry over IPC. */
+export const CHAT_TRANSCRIPT_MAX = 40
+/** Whether one more message still fits in a renderer-held chat transcript. */
+export function chatHasRoom(transcript: readonly unknown[]): boolean {
+  return transcript.length + 1 <= CHAT_TRANSCRIPT_MAX
+}
 /** The chat so far, held by the renderer (the main process stores nothing). */
-const chatTranscript = z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(20000) })).max(40)
+const chatTranscript = z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(20000) })).max(CHAT_TRANSCRIPT_MAX)
 
 const agentConfig = z.object({
   provider: z.enum(['openai_compat', 'anthropic']),
