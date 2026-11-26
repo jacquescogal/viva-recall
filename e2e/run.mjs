@@ -138,7 +138,14 @@ async function forecastChecks(page, theme) {
     }
     names.push(await month.textContent())
     heights.push((await box(panel)).height)
+    // The rows past the month show the adjacent months' days: no invisible padding cells.
+    const blanks = await page.locator('.cal .cal-day.blank').count()
+    check(blanks === 0, `${theme}: ${names[k]} forecast has no invisible padding cells (${blanks})`)
+    const cells = await page.locator('.cal .cal-day').count()
+    check(cells === 42, `${theme}: ${names[k]} forecast lays out 6 × 7 days (${cells})`)
   }
+  const cal = await widthInPanel(page, '.cal', '.cal-day')
+  check(cal.width >= cal.content - 1, `${theme}: forecast grid uses the panel's content width (${Math.round(cal.width)} of ${Math.round(cal.content)})`)
   // A day with cards due in the third month, selected.
   const day = page.locator('button.cal-day:not(.s0)').first()
   await day.click()
@@ -154,6 +161,21 @@ async function forecastChecks(page, theme) {
   await settled()
   await page.evaluate(() => window.scrollTo(0, 0))
 }
+
+/**
+ * How wide the `cells` inside `grid` are drawn (leftmost cell edge to rightmost: the grid's tracks, not its
+ * box), and the content width (minus padding) of the `.panel` around the grid.
+ */
+const widthInPanel = (page, grid, cells) =>
+  page.evaluate(([g, c]) => {
+    const el = document.querySelector(g)
+    const rects = [...el.querySelectorAll(c)].map((x) => x.getBoundingClientRect())
+    const width = Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))
+    const panel = el.closest('.panel')
+    const cs = getComputedStyle(panel)
+    const content = panel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    return { width, content }
+  }, [grid, cells])
 
 /** Is `inner` fully inside `outer` (both bounding boxes)? */
 const inside = (inner, outer) =>
@@ -243,6 +265,13 @@ async function historyChecks(page, theme) {
   await panel.scrollIntoViewIfNeeded()
   const grid = await page.locator('.heat').boundingBox()
   check(!!grid && inside(grid, { x: 0, y: 0, width: WIDTH, height: HEIGHT }), `${theme}: study history heatmap is inside the window when shot`)
+  const heat = await widthInPanel(page, '.heat', '.heat-day')
+  check(
+    heat.width >= 0.7 * heat.content,
+    `${theme}: study history heatmap spans >= 70% of the panel's content width (${Math.round(heat.width)} of ${Math.round(heat.content)})`
+  )
+  const cell = await box(page.locator('.heat-day').first())
+  check(!!cell && Math.abs(cell.width - cell.height) < 0.5, `${theme}: study history heatmap cells are square (${cell?.width}x${cell?.height})`)
   await shot(page, theme, 'study-history')
   const a = shotBytes.get(`${theme}-study-lobby`)
   const b = shotBytes.get(`${theme}-study-history`)

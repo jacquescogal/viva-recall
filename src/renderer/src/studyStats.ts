@@ -1,4 +1,5 @@
 import type { Grade, PerCardTime, Verdict, VerdictSubtype } from '@shared/types'
+import { addDays } from '@shared/dates'
 
 /** Whole minutes, or "under a minute". */
 export function fmtDuration(ms: number): string {
@@ -60,11 +61,15 @@ export function visibleWeeks(month: string, today: string): (string | null)[][] 
 /** Week rows the forecast calendar always lays out, so its height is the same for every month. */
 export const CALENDAR_ROWS = 6
 
-/** `visibleWeeks`, followed by all-blank weeks up to `CALENDAR_ROWS` rows. */
-export function paddedWeeks(month: string, today: string): (string | null)[][] {
-  const weeks = visibleWeeks(month, today)
-  while (weeks.length < CALENDAR_ROWS) weeks.push(Array<string | null>(7).fill(null))
-  return weeks
+/**
+ * `CALENDAR_ROWS` consecutive Monday-first weeks of dates, from the month's first visible week. Dates
+ * outside `month` are the adjacent months' days, shown muted in place of blank padding.
+ */
+export function paddedWeeks(month: string, today: string): string[][] {
+  const first = visibleWeeks(month, today)[0] ?? calendarWeeks(month)[0]
+  const lead = first.findIndex((d) => d !== null)
+  const monday = addDays(first[lead] as string, -lead)
+  return Array.from({ length: CALENDAR_ROWS }, (_, w) => Array.from({ length: 7 }, (_, k) => addDays(monday, w * 7 + k)))
 }
 
 // ---------- session summary ----------

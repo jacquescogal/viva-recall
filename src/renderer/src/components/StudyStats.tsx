@@ -97,7 +97,7 @@ function CellBody({ day, count }: { day: number | null; count?: number }) {
   )
 }
 
-/** Weekday headings and the 6 week rows: the same footprint while loading and once loaded. */
+/** Weekday headings and the 6 week rows: the same footprint while loading (null cells) and once loaded. */
 function CalendarGrid({
   weeks,
   label,
@@ -177,7 +177,8 @@ function DayDetail({ head, decks, action }: { head?: React.ReactNode; decks?: Re
 const BLANK_WEEKS: null[][] = Array.from({ length: CALENDAR_ROWS }, () => Array<null>(7).fill(null))
 
 /**
- * Month calendar of due counts, always 6 week rows tall. Days from today on are buttons with a
+ * Month calendar of due counts, always 6 week rows tall, the rows past the month showing the adjacent
+ * months' days, muted and inert. The month's days from today on are buttons with a
  * roving tab stop: arrows move between days (and across months), Enter/Space selects.
  * "Next due →" jumps to and selects the next day with cards due and focuses its Study ahead button.
  */
@@ -319,6 +320,13 @@ export function ForecastCalendar({
         cell={(date) => {
           const count = byDate.get(date)?.count ?? 0
           const day = Number(date.slice(8))
+          // An adjacent month's day, filling the 6 rows: muted and inert, without a count.
+          if (monthOf(date) !== month)
+            return (
+              <div key={date} className="cal-day out" aria-hidden>
+                <CellBody day={day} />
+              </div>
+            )
           if (date < today)
             return (
               <div key={date} className="cal-day past" aria-hidden>

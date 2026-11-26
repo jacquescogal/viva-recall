@@ -213,7 +213,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .stat-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .spark { color: var(--accent); }
 .cal-month { min-width: 130px; text-align: center; font-weight: 500; }
-.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 640px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-head { text-align: center; padding-bottom: 2px; }
 /* Week rows are for assistive tech only; their cells sit straight in the grid. */
 .cal-week { display: contents; }
@@ -223,7 +223,11 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
   color: var(--ink); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums;
 }
 .cal-day.past { cursor: default; color: var(--muted); opacity: 0.45; border-style: dashed; }
-/* Pads every month to 6 rows: same box as a day, so the calendar's height never changes. */
+/* The adjacent months' days that fill the 6 rows: no box or shade, inert. The number recedes as far as a past
+   day's (0.45 × 0.8 = 0.36 of --muted; 1.62:1 light, 1.95:1 dark); past days keep their dashed box, these have none. */
+.cal-day.out, .cal-day.out:hover { cursor: default; color: var(--muted); background: transparent; border-color: transparent; }
+.cal-day.out .cal-num { opacity: 0.36; }
+/* Loading placeholder: same box as a day, so the calendar's height never changes. */
 .cal-day.blank { visibility: hidden; }
 .cal-day.s1 { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 .cal-day.s2 { background: color-mix(in srgb, var(--accent) 28%, var(--panel)); }
@@ -242,7 +246,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .cal-next-label > span { grid-area: 1 / 1; text-align: center; }
 .cal-next-label > .off { visibility: hidden; }
 /* Fixed-height lines in every state (none selected, today, future day), so the panel never resizes. */
-.cal-detail { max-width: 640px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.cal-detail { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .cal-detail-head, .cal-detail-decks { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-detail-head { height: 1.4em; line-height: 1.4; }
 .cal-detail-decks { height: 1.4em; line-height: 1.4; }
@@ -256,12 +260,16 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 /* Study history: fixed 26 × 7 heatmap, one streak line, a fixed-height deck list.
    Steps mix the accent into the panel at 40/60/80/100%; contrast vs panel (light/dark):
    empty 1.29/1.27, s1 1.85/1.96, s2 2.61/2.79, s3 3.79/3.93, s4 5.52/5.38. */
-.heat-wrap { --heat-cell: 11px; --heat-gap: 3px; width: max-content; }
-.heat-months, .heat { display: grid; grid-template-columns: repeat(26, var(--heat-cell)); column-gap: var(--heat-gap); }
+/* Columns share the panel's content width up to --heat-max each; cells are squares of their column's width. */
+.heat-wrap { --heat-min: 8px; --heat-max: 28px; --heat-gap: 4px; }
+.heat-months, .heat {
+  display: grid; grid-template-columns: repeat(26, minmax(var(--heat-min), var(--heat-max))); column-gap: var(--heat-gap);
+  justify-content: start;
+}
 .heat-months { height: 16px; line-height: 16px; }
 .heat-months > span { white-space: nowrap; overflow: visible; }
-.heat { grid-template-rows: repeat(7, var(--heat-cell)); grid-auto-flow: column; row-gap: var(--heat-gap); }
-.heat-day { width: var(--heat-cell); height: var(--heat-cell); border-radius: 2px; background: var(--line); }
+.heat { grid-template-rows: repeat(7, auto); grid-auto-flow: column; row-gap: var(--heat-gap); }
+.heat-day { width: 100%; aspect-ratio: 1; border-radius: 3px; background: var(--line); }
 .heat-day.blank { visibility: hidden; }
 .heat-day.s1 { background: color-mix(in srgb, var(--accent) 40%, var(--panel)); }
 .heat-day.s2 { background: color-mix(in srgb, var(--accent) 60%, var(--panel)); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths } from '@shared/dates'
+import { addDays, addMonths } from '@shared/dates'
 import {
   appealOutcome,
   calendarWeeks,
@@ -36,7 +36,7 @@ describe('calendar', () => {
     expect(w[0][0]).toBe('2026-11-23')
     expect(visibleWeeks('2026-12', '2026-11-23')).toEqual(calendarWeeks('2026-12'))
   })
-  it('always lays out 6 weeks, padding with blank weeks', () => {
+  it('always lays out 6 consecutive weeks, padding with the adjacent months\' days', () => {
     // February 2027 spans 4 weeks, December 2026 5, August 2027 6.
     expect(calendarWeeks('2027-02')).toHaveLength(4)
     expect(calendarWeeks('2026-12')).toHaveLength(5)
@@ -44,13 +44,20 @@ describe('calendar', () => {
     for (const m of ['2027-02', '2026-12', '2027-08']) {
       const w = paddedWeeks(m, '2026-11-23')
       expect(w).toHaveLength(6)
-      expect(w.slice(0, calendarWeeks(m).length)).toEqual(calendarWeeks(m))
-      expect(w.slice(calendarWeeks(m).length).flat().every((d) => d === null)).toBe(true)
+      expect(w.every((r) => r.length === 7)).toBe(true)
+      // Every day of the month is in place; every other cell is an adjacent month's day.
+      const cal = calendarWeeks(m)
+      cal.forEach((r, i) => r.forEach((d, k) => d && expect(w[i][k]).toBe(d)))
+      const flat = w.flat()
+      flat.forEach((d, k) => k > 0 && expect(d).toBe(addDays(flat[k - 1], 1)))
+      expect(flat.filter((d) => d.startsWith(m))).toHaveLength(cal.flat().filter(Boolean).length)
     }
+    expect(paddedWeeks('2027-02', '2026-11-23')[5]).toEqual(['2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14'])
+    // December 2026 starts on a Tuesday: Monday 30 November leads.
+    expect(paddedWeeks('2026-12', '2026-11-23')[0][0]).toBe('2026-11-30')
     const nov = paddedWeeks('2026-11', '2026-11-23')
-    expect(nov).toHaveLength(6)
-    expect(nov[0][0]).toBe('2026-11-23')
-    expect(nov.slice(2).flat().every((d) => d === null)).toBe(true)
+    expect(nov.map((r) => r[0])).toEqual(['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'])
+    expect(nov[5][6]).toBe('2027-01-03')
   })
   it('rolling retention smooths sparse days and skips thin windows', () => {
     const daily = [

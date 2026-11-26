@@ -6170,7 +6170,7 @@
       "branch": "foreman/T-044",
       "head": "192b44eb044a6f58bd9199406c93f155f981e637",
       "base_synced_at": "9d213a481e2bb142077800c147d7a47ce5249925",
-      "merge_commit": "pending",
+      "merge_commit": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
       "approved": true,
       "approved_head": "192b44eb044a6f58bd9199406c93f155f981e637",
       "verify_iterations": 1,
@@ -6265,21 +6265,28 @@
         "Given light and dark themes, then muted adjacent-month days are distinguishable from in-month days",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-013",
       "change": "t045-study-panels-sizing",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-045",
       "branch": "foreman/T-045",
-      "head": "b4c872000a80746dbe74b06c7a2d09950fd74f3a",
-      "base_synced_at": "9d213a481e2bb142077800c147d7a47ce5249925",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "c3f54bc32808092aeeb71057a815e8f4f8f18653",
+      "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "c3f54bc32808092aeeb71057a815e8f4f8f18653",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-045-r1.md",
+          "verdict": "APPROVED",
+          "head": "c3f54bc32808092aeeb71057a815e8f4f8f18653",
+          "at": "2026-11-26T15:27Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -6312,6 +6319,36 @@
           "from": "verifying",
           "to": "applying",
           "note": "verify PASS; spec contradiction (Forecast calendar), inverted muted/past hierarchy, arrow-key month test, proposal wording"
+        },
+        {
+          "at": "2026-11-26T15:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-26T15:25Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-26T15:25Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-26T15:25Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-26T15:27Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-26T15:27Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -6339,18 +6376,18 @@
         "Given other screens, then their layout is unchanged except for the select and focus-ring styling",
         "Given the change, then npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "applying",
+      "state": "verifying",
       "sprint": "S-013",
       "change": "t046-settings-polish",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-046",
       "branch": "foreman/T-046",
-      "head": "ecf56e66485c8764d753724c9ea55d3720e8c9c4",
-      "base_synced_at": "9d213a481e2bb142077800c147d7a47ce5249925",
+      "head": "d9cdcfbc0281cd227e668c389fd2b81b6ed255f8",
+      "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -6386,6 +6423,11 @@
           "from": "verifying",
           "to": "applying",
           "note": "verify PASS; add forced-colors fallback (checked radio/caret can vanish in high contrast) and theme input size"
+        },
+        {
+          "at": "2026-11-26T15:24Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -6413,18 +6455,18 @@
         "Given retries, then marker counts stay per answer as before",
         "Given the change, then npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-013",
-      "change": null,
+      "change": "t047-summary-marker-count",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-047",
+      "branch": "foreman/T-047",
+      "head": "2ca45da4e0c54596cdbaabc0397629524bf61a86",
+      "base_synced_at": "5a4624562c85840dce220cacc2ec9d246eb4b8ed",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -6439,6 +6481,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-013"
+        },
+        {
+          "at": "2026-11-26T15:22Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-26T15:26Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-26T15:26Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }

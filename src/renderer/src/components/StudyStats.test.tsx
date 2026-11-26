@@ -56,10 +56,11 @@ describe('ForecastCalendar', () => {
   it('always lays out 6 week rows, for 4-, 5- and 6-week months alike', async () => {
     const user = userEvent.setup()
     mount({ [TODAY]: 2 })
-    // November from the 23rd: 2 visible weeks, then 4 blank rows.
+    // November from the 23rd: 2 visible weeks, then 4 rows of December days.
     const nov = weekRows(await calendar('2026-11'))
     expect(nov).toHaveLength(6)
     expect(nov.slice(2).every((w) => w.querySelectorAll('button').length === 0)).toBe(true)
+    expect(nov.flatMap((w) => [...w.children]).some((c) => c.classList.contains('blank'))).toBe(false)
 
     // December 2026 spans 5 weeks, February 2027 4, August 2027 6.
     const spans: Record<string, number> = { '2026-12': 5, '2027-02': 4, '2027-08': 6 }
@@ -74,6 +75,44 @@ describe('ForecastCalendar', () => {
         expect(withDays).toBe(spans[month])
       }
     }
+  })
+
+  it('fills the rows past the month with the adjacent months\' days, muted and inert', async () => {
+    const user = userEvent.setup()
+    mount({ [TODAY]: 2, '2026-12-08': 4 })
+    const nov = weekRows(await calendar('2026-11'))
+    const cells = nov.flatMap((w) => [...w.children]) as HTMLElement[]
+    const nums = cells.map((c) => c.querySelector('.cal-num')?.textContent)
+    // 23 Nov – 6 Dec, then 7 Dec – 3 Jan.
+    expect(nums.slice(0, 9)).toEqual(['23', '24', '25', '26', '27', '28', '29', '30', '1'])
+    expect(nums[41]).toBe('3')
+    const out = cells.filter((c) => c.classList.contains('out'))
+    expect(out).toHaveLength(42 - 8)
+    for (const c of out) {
+      expect(c.tagName).toBe('DIV')
+      expect(c.getAttribute('aria-hidden')).toBe('true')
+      // No due count, even on a December day with cards due.
+      expect(c.querySelector('.cal-count')?.textContent).toBe('\u00a0')
+    }
+    // Clicking one selects nothing and stays on November.
+    await user.click(out[8])
+    await settle()
+    expect(screen.getByTestId('cal-detail').textContent?.trim()).toBe('')
+    expect(screen.getByText(fmtMonth('2026-11'))).toBeTruthy()
+    expect(within(await calendar('2026-11')).queryByRole('button', { pressed: true })).toBeNull()
+  })
+
+  it('ArrowRight from the month\'s last day moves focus to the next month\'s first day, not a muted cell', async () => {
+    const user = userEvent.setup()
+    mount({ [TODAY]: 2 })
+    const nov = await calendar('2026-11')
+    within(nov).getByRole('button', { name: /30 Nov|Nov 30/ }).focus()
+    await user.keyboard('{ArrowRight}')
+    const dec = await calendar('2026-12')
+    const first = dec.querySelector<HTMLButtonElement>('button[data-date="2026-12-01"]')
+    expect(first).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    expect(first?.tabIndex).toBe(0)
   })
 
   it('keeps the header and 6 rows while a month loads', async () => {
