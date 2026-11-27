@@ -3,7 +3,7 @@ import type { ConnectionTestResult, MarkerProfile } from '@shared/types'
 import { ConfigStore, type Cipher } from './config'
 import { openDatabase } from './db/connection'
 import { Repo } from './db/repo'
-import { Scheduler } from './domain/scheduler'
+import { cardParams, Scheduler } from './domain/scheduler'
 import { makeLlmClient, type LlmClient } from './llm/llm'
 import { JevMarker } from './marker/jev'
 import { LayaMarker } from './marker/laya'
@@ -67,7 +67,7 @@ export class AppContext {
       keepDays: () => this.config.get().backups!.keepDays
     })
     if (preMigrationError) this.backups.recordFailure('Could not back up before migrating', preMigrationError)
-    this.scheduler = new Scheduler(this.repo)
+    this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!))
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
     this.queue = new GenerationQueue({
       repo: this.repo,

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
-import { DAILY_LIMIT_MAX } from './types'
+import { DAILY_LIMIT_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -63,6 +63,8 @@ const agentConfig = z.object({
 const aheadDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 /** A daily new-card or review limit. */
 const dailyLimit = z.number().int().min(0).max(DAILY_LIMIT_MAX)
+/** A desired retention, global or a deck override. */
+const retention = z.number().min(RETENTION_MIN).max(RETENTION_MAX)
 
 export const AppConfigSchema = z.object({
   marker: z.object({
@@ -82,7 +84,11 @@ export const AppConfigSchema = z.object({
   // process keeps the stored value when it's missing.
   limits: z.object({ newPerDay: dailyLimit, reviewsPerDay: dailyLimit }).optional(),
   // Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
-  backups: z.object({ keepDays: z.number().int().min(1).max(60) }).optional()
+  backups: z.object({ keepDays: z.number().int().min(1).max(60) }).optional(),
+  // Scheduling settings. Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
+  fsrs: z
+    .object({ desiredRetention: retention, maximumInterval: z.number().int().min(MAX_INTERVAL_MIN).max(MAX_INTERVAL_MAX), enableFuzz: z.boolean() })
+    .optional()
 })
 
 /**
@@ -119,6 +125,8 @@ export const CHANNELS = {
   'decks:stats': z.tuple([]),
   // Deck id, then its daily limit overrides; null clears one (the Settings default applies). Returns the deck.
   'decks:setLimits': z.tuple([id, z.object({ newPerDay: dailyLimit.nullable(), reviewsPerDay: dailyLimit.nullable() })]),
+  // Deck id, then its desired retention override (0.70–0.97); null clears it (inherit). Returns the deck.
+  'decks:setRetention': z.tuple([id, retention.nullable()]),
 
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),

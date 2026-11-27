@@ -105,6 +105,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
     'decks:setLimits': (deckId, limits) => decksChanged(ctx.repo.setDeckLimits(deckId, limits)),
+    'decks:setRetention': (deckId, value) => decksChanged(ctx.repo.setDeckRetention(deckId, value)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
     'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),

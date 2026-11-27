@@ -68,6 +68,31 @@ describe('ConfigStore', () => {
     expect(store.get().limits).toEqual({ newPerDay: 12, reviewsPerDay: 120 })
   })
 
+  it('defaults the scheduling settings (fuzz on), clamps stored values and keeps them when a save omits them', () => {
+    const repo = memoryRepo()
+    const store = new ConfigStore(repo, fakeCipher)
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true })
+    store.save({ ...DEFAULT_CONFIG, fsrs: { desiredRetention: 0.85, maximumInterval: 30, enableFuzz: false } })
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.85, maximumInterval: 30, enableFuzz: false })
+    const { fsrs: _, ...older } = DEFAULT_CONFIG
+    expect(AppConfigSchema.safeParse(older).success).toBe(true)
+    store.save(older)
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.85, maximumInterval: 30, enableFuzz: false })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, fsrs: { desiredRetention: 0.5, maximumInterval: 99999, enableFuzz: 'yes' } })
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.7, maximumInterval: 36500, enableFuzz: true })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, fsrs: { desiredRetention: 1, maximumInterval: 0.2 } })
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.97, maximumInterval: 1, enableFuzz: true })
+    repo.setSetting('config', older)
+    expect(store.get().fsrs).toEqual({ desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true })
+  })
+
+  it('refuses scheduling settings outside their ranges', () => {
+    const ok = { desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true }
+    expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, fsrs: ok }).success).toBe(true)
+    for (const bad of [{ desiredRetention: 0.69 }, { desiredRetention: 0.98 }, { maximumInterval: 0 }, { maximumInterval: 36501 }, { maximumInterval: 1.5 }, { enableFuzz: 1 }])
+      expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, fsrs: { ...ok, ...bad } }).success).toBe(false)
+  })
+
   it('defaults backups.keepDays to 7 and keeps stored values within 1–60', () => {
     const repo = memoryRepo()
     const store = new ConfigStore(repo, fakeCipher)

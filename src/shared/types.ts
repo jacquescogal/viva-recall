@@ -83,10 +83,29 @@ export interface Deck {
   new_per_day: number | null
   /** Daily review limit override; null = the Settings default applies. */
   reviews_per_day: number | null
+  /** Desired retention override (0.70–0.97); null = inherit from the nearest ancestor with one, else the global setting. */
+  desired_retention: number | null
 }
 
 /** Highest daily limit a setting or deck override may hold. */
 export const DAILY_LIMIT_MAX = 9999
+
+/** Desired retention bounds for the global setting and deck overrides. */
+export const RETENTION_MIN = 0.7
+export const RETENTION_MAX = 0.97
+/** Bounds of the maximum interval setting, in days. */
+export const MAX_INTERVAL_MIN = 1
+export const MAX_INTERVAL_MAX = 36500
+
+/** Scheduling parameters: the global settings, and what a card is scheduled with once its deck override applies. */
+export interface FsrsSettings {
+  /** Target probability of recall at the due date, 0.70–0.97. Lower = longer intervals, fewer reviews. */
+  desiredRetention: number
+  /** Longest interval any rating may give, in days (1–36500). */
+  maximumInterval: number
+  /** Spread intervals slightly so cards rated together don't all come due on the same day. */
+  enableFuzz: boolean
+}
 
 /** Daily limits for one deck: new cards and reviews per local day. */
 export interface DailyLimits {
@@ -390,6 +409,8 @@ export interface AppConfig {
   limits: DailyLimits
   /** Automatic database backups. Always filled in by the main process; optional so older payloads stay valid. */
   backups?: BackupSettings
+  /** Global scheduling settings. Always filled in by the main process; optional so older payloads stay valid. */
+  fsrs?: FsrsSettings
 }
 
 // ---------- data backup ----------

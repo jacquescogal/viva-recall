@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { FsrsSettings } from '@shared/types'
+import { ConfigStore, DEFAULT_CONFIG, type Cipher } from '../config'
 import { memoryRepo } from '../testing/helpers'
-import { emptyState, Scheduler, step, type StoredFsrs } from './scheduler'
+import { cardParams, DEFAULT_FSRS_SETTINGS, emptyState, fsrsFor, Scheduler, step, type StoredFsrs } from './scheduler'
 
 function setup() {
   const repo = memoryRepo()
@@ -179,5 +181,130 @@ describe('Scheduler.undo', () => {
     let st = step(emptyState(t0), 3, t0)
     st = step(st, 4, days(2))
     expect(repo.getFsrsState(card.id)!.due_at).toBe(st.due)
+  })
+})
+
+describe('scheduling parameters', () => {
+  const plainCipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() }
+  const intervalDays = (s: StoredFsrs, at: Date) => (new Date(s.due).getTime() - at.getTime()) / 86_400_000
+  /** A mature review card last reviewed at t0, due 30 days later. */
+  const mature = (): StoredFsrs => ({
+    ...emptyState(t0),
+    due: days(30).toISOString(),
+    stability: 120,
+    difficulty: 5,
+    elapsed_days: 20,
+    scheduled_days: 30,
+    reps: 8,
+    lapses: 0,
+    state: 2,
+    last_review: t0.toISOString()
+  })
+
+  /** Bio (0.8) with subdeck Cell, plus Other without an override; one ready card in each; settings from a ConfigStore. */
+  function world() {
+    const repo = memoryRepo()
+    const config = new ConfigStore(repo, plainCipher)
+    const bio = repo.createDeck('Bio')
+    const cell = repo.createDeck('Cell', bio.id)
+    const other = repo.createDeck('Other')
+    const card = (deckId: string) => {
+      const c = repo.createCard(deckId, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      return c.id
+    }
+    repo.setDeckRetention(bio.id, 0.8)
+    const params = cardParams(repo, () => config.get().fsrs!)
+    return { repo, config, bio, cell, params, s: new Scheduler(repo, params), bioCard: card(bio.id), cellCard: card(cell.id), otherCard: card(other.id) }
+  }
+
+  it('defaults to retention 0.9, a 36500-day maximum and fuzz on', () => {
+    expect(DEFAULT_FSRS_SETTINGS).toEqual({ desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true })
+    const { params, otherCard } = world()
+    expect(params(otherCard)).toEqual(DEFAULT_FSRS_SETTINGS)
+  })
+
+  it("a deck's lower retention gives a longer interval for the same card state rated Good twice", () => {
+    const { s, repo, bioCard, otherCard } = world()
+    for (const id of [bioCard, otherCard]) {
+      s.ensureScheduled(id, t0)
+      s.apply(id, 3, 'manual', null, t0)
+      s.apply(id, 3, 'manual', null, days(1))
+    }
+    const bio = repo.getFsrsState(bioCard)!.state as StoredFsrs
+    const other = repo.getFsrsState(otherCard)!.state as StoredFsrs
+    expect(bio.scheduled_days).toBeGreaterThan(other.scheduled_days)
+    expect(other).toEqual(step(step(emptyState(t0), 3, t0, { ...DEFAULT_FSRS_SETTINGS }), 3, days(1)))
+    expect(bio).toEqual(step(step(emptyState(t0), 3, t0, { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.8 }), 3, days(1), { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.8 }))
+  })
+
+  it("a subdeck without an override uses its parent's; its own override wins; clearing falls back to the global value", () => {
+    const { repo, config, bio, cell, params, cellCard } = world()
+    expect(params(cellCard).desiredRetention).toBe(0.8)
+    repo.setDeckRetention(cell.id, 0.95)
+    expect(params(cellCard).desiredRetention).toBe(0.95)
+    repo.setDeckRetention(cell.id, null)
+    repo.setDeckRetention(bio.id, null)
+    config.save({ ...DEFAULT_CONFIG, fsrs: { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.85 } })
+    expect(params(cellCard).desiredRetention).toBe(0.85)
+  })
+
+  it('Cell under Bio (0.8) is scheduled exactly as with retention 0.8', () => {
+    const { s, repo, cellCard } = world()
+    s.ensureScheduled(cellCard, t0)
+    s.apply(cellCard, 4, 'manual', null, t0)
+    expect(repo.getFsrsState(cellCard)!.state).toEqual(step(emptyState(t0), 4, t0, { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.8 }))
+  })
+
+  it('a 30-day maximum caps a mature card rated Easy, even where the library would go past it', () => {
+    const cap: FsrsSettings = { ...DEFAULT_FSRS_SETTINGS, maximumInterval: 30 }
+    // Without the cut, keeping Easy longer than Good pushes it past the cap.
+    expect(fsrsFor({ ...cap, enableFuzz: false }).next({ ...mature(), due: days(30), last_review: t0 } as never, days(30), 4).card.scheduled_days).toBeGreaterThan(30)
+    for (const enableFuzz of [true, false]) {
+      const after = step(mature(), 4, days(30), { ...cap, enableFuzz })
+      expect(intervalDays(after, days(30))).toBeLessThanOrEqual(30)
+      expect(after.scheduled_days).toBeLessThanOrEqual(30)
+    }
+    const { repo, config, s, otherCard } = world()
+    config.save({ ...DEFAULT_CONFIG, fsrs: cap })
+    s.ensureScheduled(otherCard, t0)
+    repo.setFsrsState(otherCard, mature(), mature().due)
+    s.apply(otherCard, 4, 'manual', null, days(30))
+    expect(intervalDays(repo.getFsrsState(otherCard)!.state as StoredFsrs, days(30))).toBeLessThanOrEqual(30)
+  })
+
+  it('a retention change leaves due dates alone until the next rating, which uses the new value', () => {
+    const { repo, config, s, otherCard } = world()
+    s.ensureScheduled(otherCard, t0)
+    s.apply(otherCard, 3, 'manual', null, t0)
+    s.apply(otherCard, 3, 'manual', null, days(1))
+    const before = repo.getFsrsState(otherCard)!
+    config.save({ ...DEFAULT_CONFIG, fsrs: { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.85 } })
+    expect(repo.getFsrsState(otherCard)).toEqual(before)
+    s.apply(otherCard, 3, 'manual', null, days(5))
+    expect(repo.getFsrsState(otherCard)!.state).toEqual(step(before.state as StoredFsrs, 3, days(5), { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.85 }))
+  })
+
+  it('fuzz is seeded from the state and review time: replaying the same history gives identical states', () => {
+    const fuzz = { ...DEFAULT_FSRS_SETTINGS, enableFuzz: true }
+    // Fuzz is really on: across review times it moves some intervals away from the unfuzzed ones.
+    const moved = Array.from({ length: 10 }, (_, i) => days(30 + i)).filter(
+      (at) => step(mature(), 3, at, fuzz).due !== step(mature(), 3, at, { ...fuzz, enableFuzz: false }).due
+    )
+    expect(moved.length).toBeGreaterThan(0)
+    const { repo, s, otherCard } = world()
+    s.ensureScheduled(otherCard, t0)
+    const first = s.apply(otherCard, 1, 'auto', null, t0)
+    s.apply(otherCard, 3, 'auto', null, days(1))
+    s.apply(otherCard, 3, 'auto', null, days(4))
+    s.apply(otherCard, 4, 'auto', null, days(15))
+    s.override(first.id, 3)
+    const snapshot = () => ({ fsrs: repo.getFsrsState(otherCard), log: repo.listReviewLog(otherCard).map((e) => [e.state_before, e.state_after]) })
+    const once = snapshot()
+    s.replay(otherCard)
+    expect(snapshot()).toEqual(once)
+    let st = emptyState(t0)
+    for (const [g, at] of [[3, t0], [3, days(1)], [3, days(4)], [4, days(15)]] as const) st = step(st, g, at, fuzz)
+    expect(once.fsrs!.state).toEqual(st)
   })
 })

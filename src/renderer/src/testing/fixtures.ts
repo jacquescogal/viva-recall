@@ -12,6 +12,7 @@ export const deck = (over: Partial<Deck> = {}): Deck => ({
   effective_state: 'active',
   new_per_day: null,
   reviews_per_day: null,
+  desired_retention: null,
   ...over
 })
 

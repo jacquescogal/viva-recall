@@ -112,6 +112,21 @@ describe('daily limit channels', () => {
     expect(schema.safeParse([bio.id, { newPerDay: -1, reviewsPerDay: null }]).success).toBe(false)
   })
 
+  it('decks:setRetention sets and clears an override; its schema allows 0.70–0.97 or null', () => {
+    const repo = memoryRepo()
+    const handlers = buildHandlers({ repo } as unknown as AppContext, () => undefined)
+    const bio = repo.createDeck('Bio')
+    expect(handlers['decks:setRetention'](bio.id, 0.8)).toMatchObject({ desired_retention: 0.8 })
+    expect(handlers['decks:setRetention'](bio.id, null)).toMatchObject({ desired_retention: null })
+    const schema = CHANNELS['decks:setRetention']
+    expect(schema.safeParse([bio.id, 0.7]).success).toBe(true)
+    expect(schema.safeParse([bio.id, 0.97]).success).toBe(true)
+    expect(schema.safeParse([bio.id, null]).success).toBe(true)
+    expect(schema.safeParse([bio.id, 0.69]).success).toBe(false)
+    expect(schema.safeParse([bio.id, 0.98]).success).toBe(false)
+    expect(schema.safeParse([bio.id]).success).toBe(false)
+  })
+
   it('study:due accepts an optional options argument', () => {
     const schema = CHANNELS['study:due']
     expect(schema.safeParse([[], undefined, 0]).success).toBe(true)

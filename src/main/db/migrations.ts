@@ -426,5 +426,13 @@ ALTER TABLE decks ADD COLUMN new_per_day INTEGER;
 ALTER TABLE decks ADD COLUMN reviews_per_day INTEGER;
 CREATE INDEX IF NOT EXISTS review_log_reviewed_at ON review_log(reviewed_at);
 `
+  },
+  {
+    id: 17,
+    name: 'deck_desired_retention',
+    // Per-deck desired retention override; NULL = inherit (nearest ancestor with one, else the global setting).
+    sql: `
+ALTER TABLE decks ADD COLUMN desired_retention REAL;
+`
   }
 ]

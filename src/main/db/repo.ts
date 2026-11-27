@@ -35,7 +35,7 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
-import { DAILY_LIMIT_MAX, DECK_STATES, FIX_UNFINISHED_REASON, type DeckLimitOverrides } from '@shared/types'
+import { DAILY_LIMIT_MAX, DECK_STATES, FIX_UNFINISHED_REASON, RETENTION_MAX, RETENTION_MIN, type DeckLimitOverrides } from '@shared/types'
 import type { DB } from './connection'
 
 const now = () => new Date().toISOString()
@@ -203,6 +203,29 @@ export class Repo {
     if (!this.getDeck(deckId)) throw new Error('No such deck')
     this.db.prepare('UPDATE decks SET new_per_day = ?, reviews_per_day = ? WHERE id = ?').run(limits.newPerDay, limits.reviewsPerDay, deckId)
     return this.getDeck(deckId)!
+  }
+  /** Sets or clears (null) a deck's desired retention override, from RETENTION_MIN to RETENTION_MAX. */
+  setDeckRetention(deckId: string, value: number | null): Deck {
+    if (value !== null && !(Number.isFinite(value) && value >= RETENTION_MIN && value <= RETENTION_MAX))
+      throw new Error(`Desired retention must be from ${RETENTION_MIN} to ${RETENTION_MAX}`)
+    if (!this.getDeck(deckId)) throw new Error('No such deck')
+    this.db.prepare('UPDATE decks SET desired_retention = ? WHERE id = ?').run(value, deckId)
+    return this.getDeck(deckId)!
+  }
+  /** The desired retention override nearest the card: its deck's, else the closest ancestor's; null if none sets one. */
+  deckRetentionForCard(cardId: string): number | null {
+    const r = this.db
+      .prepare(
+        // depth guards against a corrupt cycle; UNION alone wouldn't, since depth differs per lap.
+        `WITH RECURSIVE up(id, parent_id, desired_retention, depth) AS (
+           SELECT d.id, d.parent_id, d.desired_retention, 0 FROM decks d JOIN cards c ON c.deck_id = d.id WHERE c.id = ?
+           UNION ALL
+           SELECT d.id, d.parent_id, d.desired_retention, up.depth + 1 FROM decks d JOIN up ON d.id = up.parent_id WHERE up.depth < 100
+         )
+         SELECT desired_retention FROM up WHERE desired_retention IS NOT NULL ORDER BY depth LIMIT 1`
+      )
+      .get(cardId) as { desired_retention: number } | undefined
+    return r?.desired_retention ?? null
   }
   /**
    * The decks a study or statistics selection covers. Empty means every effectively active deck. Otherwise each

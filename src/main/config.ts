@@ -1,7 +1,20 @@
 import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_MIN_OPTIONS } from '@shared/mcq'
-import { DAILY_LIMIT_MAX, type AgentConfig, type AgentName, type AppConfig, type DailyLimits, type MarkerConfig } from '@shared/types'
+import {
+  DAILY_LIMIT_MAX,
+  MAX_INTERVAL_MAX,
+  MAX_INTERVAL_MIN,
+  RETENTION_MAX,
+  RETENTION_MIN,
+  type AgentConfig,
+  type AgentName,
+  type AppConfig,
+  type DailyLimits,
+  type FsrsSettings,
+  type MarkerConfig
+} from '@shared/types'
 import type { Repo } from './db/repo'
 import { DEFAULT_LIMITS } from './domain/limits'
+import { DEFAULT_FSRS_SETTINGS } from './domain/scheduler'
 
 /** Encrypts/decrypts secrets. In the app this is Electron safeStorage; tests use a fake. */
 export interface Cipher {
@@ -28,7 +41,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   mcqDefaultOptions: 2,
   setupComplete: false,
   limits: { ...DEFAULT_LIMITS },
-  backups: { keepDays: 7 }
+  backups: { keepDays: 7 },
+  fsrs: { ...DEFAULT_FSRS_SETTINGS }
 }
 
 /** Default daily limits kept within 0–DAILY_LIMIT_MAX (rounded); missing or unreadable values fall back to the defaults. */
@@ -39,6 +53,24 @@ export function clampLimits(v: unknown): DailyLimits {
   return {
     newPerDay: one(o.newPerDay, DEFAULT_CONFIG.limits.newPerDay),
     reviewsPerDay: one(o.reviewsPerDay, DEFAULT_CONFIG.limits.reviewsPerDay)
+  }
+}
+
+/**
+ * Scheduling settings kept within range: retention 0.70–0.97, maximum interval a whole number of days 1–36500, fuzz a
+ * boolean. Missing or unreadable values fall back to the defaults.
+ */
+export function clampFsrs(v: unknown): FsrsSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof FsrsSettings, unknown>>
+  const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+  return {
+    desiredRetention: num(o.desiredRetention)
+      ? Math.max(RETENTION_MIN, Math.min(RETENTION_MAX, o.desiredRetention))
+      : DEFAULT_FSRS_SETTINGS.desiredRetention,
+    maximumInterval: num(o.maximumInterval)
+      ? Math.max(MAX_INTERVAL_MIN, Math.min(MAX_INTERVAL_MAX, Math.round(o.maximumInterval)))
+      : DEFAULT_FSRS_SETTINGS.maximumInterval,
+    enableFuzz: typeof o.enableFuzz === 'boolean' ? o.enableFuzz : DEFAULT_FSRS_SETTINGS.enableFuzz
   }
 }
 
@@ -79,7 +111,8 @@ export class ConfigStore {
       agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents },
       mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions),
       limits: clampLimits(stored?.limits),
-      backups: { keepDays: clampKeepDays(stored?.backups?.keepDays) }
+      backups: { keepDays: clampKeepDays(stored?.backups?.keepDays) },
+      fsrs: clampFsrs(stored?.fsrs)
     }
   }
 
@@ -108,7 +141,9 @@ export class ConfigStore {
     const backups = next.backups ?? this.get().backups
     // Older payloads may omit the daily limits; keep the stored ones then.
     const limits = (next.limits as DailyLimits | undefined) ?? this.get().limits
-    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups, limits })
+    // Likewise the scheduling settings.
+    const fsrs = next.fsrs ?? this.get().fsrs
+    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups, limits, fsrs })
   }
 
   /** When agents share config, the appeal agent uses the generator's key. */
