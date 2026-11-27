@@ -32,3 +32,20 @@ export function unrequeue(queue: QueueItem[], index: number): QueueItem[] {
   const at = queue.findIndex((q, k) => k > index && q.card.id === item.card.id && (q.retry ?? 0) === want)
   return at < 0 ? queue : [...queue.slice(0, at), ...queue.slice(at + 1)]
 }
+
+/**
+ * The queue without any entry for `cardId` (a card taken out of the session), and `shift`, which maps an index
+ * in the old queue to the new one: the old index less the removed entries before it. For a removed entry that is
+ * the index of the next one kept. The input is not changed.
+ */
+export function withoutCard(queue: QueueItem[], cardId: string): { queue: QueueItem[]; shift: (index: number) => number } {
+  const removed: number[] = []
+  queue.forEach((q, k) => {
+    if (q.card.id === cardId) removed.push(k)
+  })
+  if (removed.length === 0) return { queue, shift: (k) => k }
+  return {
+    queue: queue.filter((q) => q.card.id !== cardId),
+    shift: (k) => k - removed.filter((r) => r < k).length
+  }
+}

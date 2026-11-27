@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mcqCard } from './testing/fixtures'
-import { requeue, unrequeue, type QueueItem } from './studyQueue'
+import { requeue, unrequeue, withoutCard, type QueueItem } from './studyQueue'
 
 const q = (n: number): QueueItem[] =>
   Array.from({ length: n }, (_, k) => ({ card: mcqCard({ id: `c${k + 1}` }), due_at: '2026-01-01T00:00:00.000Z', choices: ['1918', '1945'] }))
@@ -56,5 +56,29 @@ describe('unrequeue', () => {
     const queue = q(3)
     expect(unrequeue(queue, 1)).toBe(queue)
     expect(unrequeue(queue, 9)).toBe(queue)
+  })
+})
+
+describe('withoutCard', () => {
+  it('drops every entry for the card and maps the old indices to the new ones', () => {
+    const queue = requeue(q(5), 0) // c1 c2 c3 c4 c1r1 c5
+    const { queue: out, shift } = withoutCard(queue, 'c1')
+    expect(ids(out)).toEqual(['c2', 'c3', 'c4', 'c5'])
+    expect([0, 1, 2, 3, 4, 5].map(shift)).toEqual([0, 0, 1, 2, 3, 3])
+    // The retry's place maps to the card after it; the input is unchanged.
+    expect(out[shift(4)].card.id).toBe('c5')
+    expect(ids(queue)).toEqual(['c1', 'c2', 'c3', 'c4', 'c1r1', 'c5'])
+  })
+  it('drops an unanswered card in place, so the next card takes its index', () => {
+    const { queue: out, shift } = withoutCard(q(5), 'c2')
+    expect(ids(out)).toEqual(['c1', 'c3', 'c4', 'c5'])
+    expect(shift(1)).toBe(1)
+    expect(shift(0)).toBe(0)
+  })
+  it('returns the same queue when the card is not in it', () => {
+    const queue = q(2)
+    const { queue: out, shift } = withoutCard(queue, 'nope')
+    expect(out).toBe(queue)
+    expect(shift(1)).toBe(1)
   })
 })

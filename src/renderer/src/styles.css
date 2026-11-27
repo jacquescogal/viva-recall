@@ -612,6 +612,13 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .study-session-tools .notice { margin: 0; }
 /* ---- end Study undo ---- */
 
+/* ---- Study bury and suspend (T-074) ----
+   Bury and Suspend for the current card: in the session tools row before answering, at the end of the
+   result's action row after that. */
+.study-set-aside { gap: 8px; flex-wrap: nowrap; }
+.action-row .study-set-aside { margin-left: auto; }
+/* ---- end Study bury and suspend ---- */
+
 /* ---- Card suspension (T-073) ---- */
 .badge.suspension { font-size: 11px; padding: 0 6px; }
 .badge.suspension.suspended { background: var(--warn-bg); color: var(--warn); border-color: transparent; }

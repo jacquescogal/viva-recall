@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '@shared/types'
@@ -8,6 +8,7 @@ import type { SessionRecord } from '../studyStats'
 import { stubApi, type ApiStubs } from '../testing/api'
 import { appConfig, deck, mcqCard } from '../testing/fixtures'
 import { StudyScreen } from './Study'
+import { RESULT_GUARD_MS } from '../keys'
 import { SessionSummaryView } from './StudySummary'
 
 const cards: Card[] = [1, 2, 3].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?` }))
@@ -876,3 +877,223 @@ describe('Study lobby: daily limits', () => {
     )
   })
 })
+
+describe('Study bury and suspend the current card', () => {
+  const asideStubs: ApiStubs = {
+    'cards:bury': () => undefined,
+    'cards:suspend': () => undefined,
+    'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' })
+  }
+  const button = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) }) as HTMLButtonElement
+  const progress = () => bar().getAttribute('aria-valuetext')
+  const pastGuard = () => new Promise((r) => setTimeout(r, RESULT_GUARD_MS + 30))
+
+  it('Bury on an unanswered card 2 of 5 buries it, shows card 3 and shrinks the total to 4', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(5, () => false, asideStubs)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    // Before answering, both sit in the session tools row beside Undo rating.
+    const tools = document.querySelector('.study-session-tools')!
+    expect(tools.contains(button('Bury'))).toBe(true)
+    expect(tools.contains(button('Suspend'))).toBe(true)
+    await user.click(button('Bury'))
+    await screen.findByText('Question 3?')
+    expect(api.callsTo('cards:bury')).toEqual([[['card-2'], new Date().getTimezoneOffset()]])
+    expect(progress()).toBe('Question 2 of 4')
+    expect(bar().getAttribute('aria-valuemax')).toBe('4')
+    expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
+    // Card 1 stays undoable.
+    expect((screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement).disabled).toBe(false)
+
+    for (const q of ['Question 3?', 'Question 4?', 'Question 5?']) await answerAndNext(user, q)
+    await screen.findByText(/Session complete · 4 cards/)
+    expect(screen.getByText('Buried: 1')).toBeTruthy()
+    expect(submitted(api)).toEqual(['card-1', 'card-3', 'card-4', 'card-5'])
+  })
+
+  it("suspending card 1's retry removes it, and Undo no longer offers card 1's rating", async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(5, (id, attempt) => id === 'card-1' && attempt === 1, asideStubs)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    for (const q of ['Question 1?', 'Question 2?', 'Question 3?', 'Question 4?']) await answerAndNext(user, q)
+    await screen.findByText('Question 1?')
+    expect(badge()).not.toBeNull()
+    expect(progress()).toBe('Question 5 of 6')
+    await user.click(button('Suspend'))
+    await screen.findByText('Question 5?')
+    expect(api.callsTo('cards:suspend')).toEqual([[['card-1'], true]])
+    // Every presentation of card 1 left the session.
+    expect(progress()).toBe('Question 4 of 4')
+
+    const undo = () => screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement
+    for (const q of ['Question 4?', 'Question 3?', 'Question 2?']) {
+      await user.click(undo())
+      await screen.findByText(q)
+    }
+    expect(undo().disabled).toBe(true)
+    expect(api.callsTo('study:undo')).toEqual([['log-card-4-1'], ['log-card-3-1'], ['log-card-2-1']])
+    expect(progress()).toBe('Question 1 of 4')
+
+    for (const q of ['Question 2?', 'Question 3?', 'Question 4?', 'Question 5?']) await answerAndNext(user, q)
+    // Card 1's first, rated presentation stays in the summary.
+    await screen.findByText(/Session complete · 5 cards/)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('4 recalled · 1 missed')
+    expect(screen.getByText('Suspended: 1')).toBeTruthy()
+    // The suspended retry was never answered.
+    expect(submitted(api)).toEqual(['card-1', 'card-2', 'card-3', 'card-4', 'card-2', 'card-3', 'card-4', 'card-5'])
+  })
+
+  it('on the result, → reaches Bury and Suspend after Next, and Enter suspends; the rated card stays in the summary', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(2, () => false, asideStubs)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    const row = document.querySelector('.action-row')!
+    expect(document.activeElement).toBe(button('Next'))
+    expect(row.contains(button('Bury'))).toBe(true)
+    // Shown in one place only: the tools row keeps Undo rating.
+    expect(screen.getAllByRole('button', { name: /^Bury/ })).toHaveLength(1)
+    await pastGuard()
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(button('Bury'))
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(button('Suspend'))
+    await user.keyboard('{Enter}')
+    await screen.findByText('Question 2?')
+    expect(api.callsTo('cards:suspend')).toEqual([[['card-1'], true]])
+    expect(api.callsTo('cards:bury')).toEqual([])
+    expect(progress()).toBe('Question 1 of 1')
+    expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
+    // Card 1's rating is gone from the undo stack.
+    expect((screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('2 recalled · 0 missed')
+    expect(screen.getByText('Suspended: 1')).toBeTruthy()
+  })
+
+  it('setting aside the last card left shows the summary, without the unanswered card', async () => {
+    const user = userEvent.setup()
+    setupRetry(1, () => false, asideStubs)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.click(button('Suspend'))
+    await screen.findByText(/Session complete · 0 cards/)
+    expect(screen.getByText('Suspended: 1')).toBeTruthy()
+    expect(screen.queryByText(/Buried/)).toBeNull()
+    expect(document.querySelector('.summary-bar')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
+  })
+
+  it('shows a refused bury as an alert and keeps the card', async () => {
+    const user = userEvent.setup()
+    setupRetry(3, () => false, {
+      ...asideStubs,
+      'cards:bury': () => {
+        throw new Error('the card could not be buried')
+      }
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.click(button('Bury'))
+    expect((await screen.findByRole('alert')).textContent).toBe('the card could not be buried')
+    expect(screen.getByText('Question 1?')).toBeTruthy()
+    expect(progress()).toBe('Question 1 of 3')
+    expect(document.activeElement).toBe(button('Bury'))
+  })
+})
+
+describe('Study undo control state and locking', () => {
+  it('links the disputed-stop reason to Undo rating and announces a refused undo', async () => {
+    const user = userEvent.setup()
+    setupRetry(2, () => false, {
+      'study:undo': () => {
+        throw new Error('this card’s deck is archived')
+      }
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    expect((await screen.findByRole('alert')).textContent).toBe('this card’s deck is archived')
+  })
+
+  it('describes the disabled Undo rating with the stop reason', async () => {
+    const user = userEvent.setup()
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'wrong', subtype: null, reason: 'No.' },
+        log: { id: `log-${cardId}`, rating: 1 },
+        answerKey: '1945'
+      }),
+      'appeals:open': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: null, closed_at: '2026-01-01T00:00:00.000Z' }),
+      'appeals:context': () => ({ card: null, mark: null }),
+      'history:log': () => []
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.type(screen.getByRole('textbox'), 'x')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Dispute/ }))
+    await user.click(await screen.findByRole('button', { name: /Done/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    const undo = screen.getByRole('button', { name: /Undo rating/ })
+    const reason = document.getElementById(undo.getAttribute('aria-describedby')!)
+    expect(reason?.textContent).toBe('Undo stops at a disputed answer.')
+  })
+
+  it('Next does nothing while an undo is in flight, then the undone card shows unanswered', async () => {
+    const user = userEvent.setup()
+    let finishUndo = () => {}
+    const api = setupRetry(2, () => false, {
+      'study:undo': () => new Promise((r) => (finishUndo = () => r({ due_at: '2026-01-01T00:00:00.000Z' })))
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    await waitFor(() => expect(api.callsTo('study:undo')).toHaveLength(1))
+    const nextBtn = screen.getByRole('button', { name: /^Next/ })
+    expect(nextBtn.getAttribute('aria-disabled')).toBe('true')
+    await user.click(nextBtn)
+    nextBtn.focus()
+    await new Promise((r) => setTimeout(r, RESULT_GUARD_MS + 30))
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Question 1?')).toBeTruthy()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 2')
+    finishUndo()
+    await screen.findByRole('button', { name: /Submit/ })
+    expect(screen.getByText('Question 1?')).toBeTruthy()
+    expect(bar().getAttribute('aria-valuenow')).toBe('0')
+  })
+
+  it('leaves Ctrl+Z unclaimed when nothing can be undone, and claims it when it undoes', async () => {
+    const user = userEvent.setup()
+    setupRetry(2, () => false, { 'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' }) })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    ;(document.activeElement as HTMLElement).blur()
+    // fireEvent returns false when a handler called preventDefault.
+    expect(fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true)
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    ;(document.activeElement as HTMLElement).blur()
+    expect(fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(false)
+    await screen.findByText('Question 1?')
+  })
+})
+

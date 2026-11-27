@@ -59,6 +59,7 @@ const EXPECTED_SHOTS = [
   'study-lobby-limits',
   'study-card',
   'study-correct',
+  'study-session-tools',
   'study-wrong',
   'study-mcq',
   'study-retry',
@@ -991,6 +992,15 @@ async function run(theme) {
     await answerFree(page, "It makes ATP, the cell's energy currency.")
     await shot(page, theme, 'study-correct')
     await next(page)
+    // Card 2, unanswered: the session tools row has Undo rating (card 1 is undoable), Bury and Suspend.
+    const tools = await page.evaluate(() =>
+      [...document.querySelectorAll('.study-session-tools button')].map((b) => `${b.textContent.trim()}${b.disabled ? ' (disabled)' : ''}`)
+    )
+    check(
+      tools.length === 3 && /^Undo rating/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
+      `${theme}/study-session-tools: the tools row holds Undo rating, Bury and Suspend, all enabled (${tools.join(', ')})`
+    )
+    await shot(page, theme, 'study-session-tools')
     // 2: free text, a misconception: comes back later as a Retry.
     await answerFree(page, "I think it's the ribosome.")
     await shot(page, theme, 'study-wrong')
@@ -1404,6 +1414,33 @@ async function keyboardWalkthrough(page, theme, app) {
       const inBox = await page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA')
       check(undoable && after === before && inBox, `${theme}/keyboard/study: Ctrl/⌘+Z in the answer box undoes no rating (undoable ${undoable}; ${before} → ${after}; in the box ${inBox})`)
       await step('Ctrl/⌘+Z in the answer box leaves the ratings alone')
+      // Bury this card from the keyboard: Shift+Tab out of the answer box to Bury in the session tools row, Enter.
+      const total = (t) => Number(/of (\d+)/.exec(t)?.[1])
+      await tabToButton(/^Bury$/, { back: true, within: '.study-session-tools' })
+      await press('Enter')
+      await page.waitForFunction(
+        (b) =>
+          document.body.textContent.includes('Session complete') ||
+          (`${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}` !== b &&
+            (document.activeElement?.tagName === 'TEXTAREA' || !!document.activeElement?.matches('.mcq-choices'))),
+        before
+      )
+      const afterBury = await progressAndQuestion()
+      check(
+        afterBury.split('|')[1] !== question && total(afterBury) === total(before) - 1,
+        `${theme}/keyboard/study: Bury shows the next card and the total shrinks by one (${before} → ${afterBury})`
+      )
+      await step('Enter on Bury: the next card, focus in its answer')
+      // Unbury it again (not a keyboard step: setup), so the card is due as before for anything after.
+      const unburied = await page.evaluate(async (q) => {
+        const cards = await window.api.invoke('cards:list', [undefined])
+        const card = Array.isArray(cards) ? cards.find((c) => c.question === q) : undefined
+        if (!card?.buried_until) return false
+        await window.api.invoke('cards:unbury', [[card.id]])
+        return true
+      }, question)
+      check(unburied, `${theme}/keyboard/study: the buried card was buried, and is unburied again`)
+      continue
     }
     await answerWithKeys(state, right)
     await step(`card ${answered + 1} result`)

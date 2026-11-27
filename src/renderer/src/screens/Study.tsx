@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Deck, Grade } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
@@ -11,7 +11,7 @@ import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, isTypingTarget, Kbd, keyAction, MAC, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { choiceKey, RESULT_GUARD_MS } from '../keys'
-import { requeue, unrequeue, type QueueItem } from '../studyQueue'
+import { requeue, unrequeue, withoutCard, type QueueItem } from '../studyQueue'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -45,6 +45,9 @@ type Result = Returns<'study:submit'>
 type Undoable = { logId: string | null; cardId: string; index: number; entries: number; requeued: boolean; disputed: boolean }
 
 const UNDO_HINT = MAC ? '⌘Z' : 'Ctrl+Z'
+
+/** Taking the current card out of the session: bury it until tomorrow, or suspend it. */
+type SetAside = 'bury' | 'suspend'
 
 const tz = () => new Date().getTimezoneOffset()
 
@@ -106,6 +109,10 @@ export function StudyScreen({
   const undoStack = useRef<Undoable[]>([])
   const [, setUndoVersion] = useState(0)
   const bumpUndo = () => setUndoVersion((v) => v + 1)
+  // Cards buried or suspended in this session: they left it, and their summary entries outlive an undo.
+  const aside = useRef({ buried: 0, suspended: 0, ids: new Set<string>() })
+  // Set while an undo, bury or suspend request is in flight, before React re-renders: the session can't move on.
+  const locked = useRef(false)
 
   const start = useAction(async (ahead: string | null = null, opts: { ignoreLimits?: boolean } = {}) => {
     const q = opts.ignoreLimits
@@ -114,6 +121,7 @@ export function StudyScreen({
     setSession(null)
     entries.current = []
     undoStack.current = []
+    aside.current = { buried: 0, suspended: 0, ids: new Set() }
     bumpUndo()
     startedAt.current = Date.now()
     setAheadTo(ahead)
@@ -131,26 +139,37 @@ export function StudyScreen({
   }
   const item = queue?.[i]
   const choices = item?.choices
+  /** The current card's summary entry, from its result and what happened to it. */
+  const currentEntry = (shown: QueueItem): SessionEntry => ({
+    cardId: shown.card.id,
+    question: shown.card.question,
+    // Only the marker's verdicts: a multiple-choice answer is checked locally, so it has none.
+    auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
+    grade: cur.current.grade,
+    disputed: cur.current.disputed,
+    changedByAppeal: cur.current.changed,
+    retry: !!shown.retry
+  })
+  const finish = () =>
+    setSession({
+      entries: entries.current,
+      startedAt: startedAt.current,
+      endedAt: Date.now(),
+      aheadTo,
+      deckIds,
+      buried: aside.current.buried,
+      suspended: aside.current.suspended
+    })
   const next = () => {
+    if (locked.current) return
     if (item && queue) {
-      entries.current.push({
-        cardId: item.card.id,
-        question: item.card.question,
-        // Only the marker's verdicts: a multiple-choice answer is checked locally, so it has none.
-        auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
-        grade: cur.current.grade,
-        disputed: cur.current.disputed,
-        changedByAppeal: cur.current.changed,
-        retry: !!item.retry
-      })
+      entries.current.push(currentEntry(item))
       // A card that ends on Again comes back a few cards later, as a normal review; the total grows by one.
       const q = cur.current.grade === 1 && !cur.current.leechSuspended ? requeue(queue, i) : queue
       if (q !== queue) setQueue(q)
       const top = undoStack.current.at(-1)
       if (top?.index === i && q !== queue) top.requeued = true
-      if (i + 1 >= q.length) {
-        setSession({ entries: entries.current, startedAt: startedAt.current, endedAt: Date.now(), aheadTo, deckIds })
-      }
+      if (i + 1 >= q.length) finish()
     }
     reset()
     setI(i + 1)
@@ -163,6 +182,7 @@ export function StudyScreen({
   }
 
   const submit = useAction(async () => {
+    if (locked.current) return
     thinkMs.current = Math.max(0, Math.round(performance.now() - shownAt.current))
     // A multiple-choice answer is sent as the chosen option itself, not its displayed position.
     const sent = choices ? choices[choice!] : answer
@@ -189,6 +209,7 @@ export function StudyScreen({
     bumpUndo()
   }
   const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade; leechSuspended?: boolean }>) => {
+    if (locked.current) return
     const log = await fn()
     cur.current.grade = log.rating
     cur.current.leechSuspended = !!log.leechSuspended
@@ -196,6 +217,7 @@ export function StudyScreen({
     setRated(true)
   })
   const dispute = useAction(async (markId: string) => {
+    if (locked.current) return
     const a = await call('appeals:open', markId)
     cur.current.disputed = true
     // An appeal decides this mark's rating, so undo stops at this card.
@@ -214,12 +236,21 @@ export function StudyScreen({
    */
   const undo = useAction(async () => {
     const top = undoStack.current.at(-1)
-    if (!queue || !top?.logId || top.disputed) return
-    await call('study:undo', top.logId)
+    if (!queue || !top?.logId || top.disputed || locked.current) return
+    locked.current = true
+    try {
+      await call('study:undo', top.logId)
+    } finally {
+      locked.current = false
+    }
     undoStack.current.pop()
     bumpUndo()
     if (top.index !== i || !item) {
-      entries.current = entries.current.slice(0, top.entries)
+      // A card set aside is not shown again, so its entries stay.
+      entries.current = [
+        ...entries.current.slice(0, top.entries),
+        ...entries.current.slice(top.entries).filter((e) => aside.current.ids.has(e.cardId))
+      ]
       if (top.requeued) setQueue(unrequeue(queue, top.index))
       setI(top.index)
       setSession(null)
@@ -227,13 +258,47 @@ export function StudyScreen({
     reset()
     shownAt.current = performance.now()
   })
-  const undoBusy = undo.busy || submit.busy || rate.busy || dispute.busy
+  /**
+   * Bury or suspend the current card, then take every presentation of it out of the session: its retries go and
+   * the total shrinks. A rated presentation keeps its summary entry; the card's ratings leave the undo stack.
+   */
+  const setAside = useAction(async (how: SetAside) => {
+    if (!queue || !item || locked.current) return
+    const id = item.card.id
+    locked.current = true
+    try {
+      if (how === 'bury') await call('cards:bury', [id], tz())
+      else await call('cards:suspend', [id], true)
+    } finally {
+      locked.current = false
+    }
+    if (rated) entries.current.push(currentEntry(item))
+    aside.current.ids.add(id)
+    if (how === 'bury') aside.current.buried++
+    else aside.current.suspended++
+    const { queue: q, shift } = withoutCard(queue, id)
+    undoStack.current = undoStack.current.filter((u) => u.cardId !== id).map((u) => ({ ...u, index: shift(u.index) }))
+    bumpUndo()
+    const at = shift(i)
+    setQueue(q)
+    if (at >= q.length) finish()
+    reset()
+    setI(at)
+  })
+  const undoBusy = undo.busy || submit.busy || rate.busy || dispute.busy || setAside.busy
+  /** An undo, bury or suspend request is in flight: the session waits for it. */
+  const sessionLocked = undo.busy || setAside.busy
   const runUndo = () => {
-    if (canUndo && !undoBusy) undo.run()
+    if (canUndo && !undoBusy && !locked.current) undo.run()
   }
-  // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing.
+  const runSetAside = (how: SetAside) => {
+    if (!undoBusy && !locked.current) setAside.run(how)
+  }
+  // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing. With nothing to undo the key is
+  // left alone.
   useKey(!!queue && !appealId, (e) => {
     if (keyAction(e) !== 'undo' || isTypingTarget(document.activeElement)) return
+    if (!canUndo || undoBusy || locked.current) return
     e.preventDefault()
     runUndo()
   })
@@ -246,6 +311,8 @@ export function StudyScreen({
       onUndo={runUndo}
     />
   )
+  const setAsideButtons = (small: boolean) => <SetAsideButtons small={small} busy={undoBusy} onSetAside={runSetAside} />
+  const nextButton = <NextButton onClick={next} busy={sessionLocked} />
   /** After an appeal closes, the card's live log entry for the mark holds the final rating. */
   const afterAppeal = async (cardId: string, markId: string) => {
     const o = appealOutcome(cur.current.grade, await call('history:log', cardId), markId)
@@ -430,7 +497,15 @@ export function StudyScreen({
       {/* A card is finished once its outcome is recorded (rated), so the last card fills the bar before the summary. */}
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
       {/* Session-level actions, outside the result's action row (its arrow keys and default focus). */}
-      <div className="row study-session-tools">{undoControl}</div>
+      <div className="row study-session-tools">
+        {undoControl}
+        {!result && setAsideButtons(true)}
+        {!!setAside.error && (
+          <div role="alert">
+            <ErrorNotice error={setAside.error} />
+          </div>
+        )}
+      </div>
       <div className="panel" ref={cardPanelRef}>
         {!!item.retry && (
           <div style={{ marginBottom: 6 }}>
@@ -506,7 +581,8 @@ export function StudyScreen({
                 That was easy
               </button>
             )}
-            <NextButton onClick={next} />
+            {nextButton}
+            {setAsideButtons(false)}
           </div>
         </Panel>
       )}
@@ -521,8 +597,9 @@ export function StudyScreen({
                 <KeyHelp />
               </>
             ) : (
-              <NextButton onClick={next} />
+              nextButton
             )}
+            {setAsideButtons(false)}
           </div>
         </Panel>
       )}
@@ -542,8 +619,9 @@ export function StudyScreen({
                 <KeyHelp />
               </>
             ) : (
-              <NextButton onClick={next} />
+              nextButton
             )}
+            {setAsideButtons(false)}
           </div>
         </Panel>
       )}
@@ -611,7 +689,8 @@ export function StudyScreen({
                 Dispute
               </button>
             )}
-            {rated && <NextButton onClick={next} />}
+            {rated && nextButton}
+            {setAsideButtons(false)}
           </div>
         </Panel>
       )}
@@ -652,20 +731,53 @@ function UndoControl({
   error: unknown
   onUndo: () => void
 }) {
+  const reasonId = useId()
   return (
     <>
-      <button className="btn small" disabled={!canUndo} aria-disabled={busy || undefined} onClick={onUndo}>
+      <button
+        className="btn small"
+        disabled={!canUndo}
+        aria-disabled={busy || undefined}
+        aria-describedby={stopped ? reasonId : undefined}
+        onClick={onUndo}
+      >
         Undo rating<Kbd>{UNDO_HINT}</Kbd>
       </button>
-      {stopped && <span className="small muted">Undo stops at a disputed answer.</span>}
-      <ErrorNotice error={error} />
+      {stopped && (
+        <span className="small muted" id={reasonId}>
+          Undo stops at a disputed answer.
+        </span>
+      )}
+      {!!error && (
+        <div role="alert">
+          <ErrorNotice error={error} />
+        </div>
+      )}
     </>
   )
 }
 
-function NextButton({ onClick }: { onClick: () => void }) {
+/**
+ * Bury (until tomorrow) and Suspend for the current card. While another request runs they are marked
+ * unavailable but stay focusable, and a press does nothing.
+ */
+function SetAsideButtons({ small, busy, onSetAside }: { small: boolean; busy: boolean; onSetAside: (how: SetAside) => void }) {
+  const cls = `btn${small ? ' small' : ''}`
   return (
-    <button className="btn primary" data-default onClick={onClick}>
+    <span className="row study-set-aside">
+      <button className={cls} aria-disabled={busy || undefined} title="Hide this card until tomorrow" onClick={() => onSetAside('bury')}>
+        Bury
+      </button>
+      <button className={cls} aria-disabled={busy || undefined} title="Hide this card until you unsuspend it" onClick={() => onSetAside('suspend')}>
+        Suspend
+      </button>
+    </span>
+  )
+}
+
+function NextButton({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <button className="btn primary" data-default aria-disabled={busy || undefined} onClick={onClick}>
       Next<Kbd>↵</Kbd>
     </button>
   )

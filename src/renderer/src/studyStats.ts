@@ -134,6 +134,9 @@ export interface SessionRecord {
   endedAt: number
   aheadTo: string | null
   deckIds: string[]
+  /** Cards buried and suspended from the session (they left it). */
+  buried?: number
+  suspended?: number
 }
 
 /**

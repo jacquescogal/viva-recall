@@ -9942,7 +9942,7 @@
         "Given the result row, when the user moves with the arrow keys, then Suspend and Bury are reachable and activate with Enter",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-019",
       "change": "t074-suspend-bury-study",
       "followup_changes": [],
@@ -9950,13 +9950,20 @@
       "branch": "foreman/T-074",
       "head": null,
       "base_synced_at": "5193929ce24123491839ccc3baffaf906b0601ca",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "961daaceb190ecc0a3a0464e1d18ed568f8658a7",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-074-r1.md",
+          "verdict": "APPROVED",
+          "head": "961daaceb190ecc0a3a0464e1d18ed568f8658a7",
+          "at": "2026-11-27T09:29Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9973,6 +9980,41 @@
           "at": "2026-11-27T09:09Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T09:23Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:26Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:26Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:26Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T09:29Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T09:29Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10020,7 +10062,7 @@
       "branch": "foreman/T-075",
       "head": "e231cd378371d21dd80a3013346e165b8319e17c",
       "base_synced_at": "5193929ce24123491839ccc3baffaf906b0601ca",
-      "merge_commit": "pending",
+      "merge_commit": "d59d59395359ccae592e72fafad7011461c62f79",
       "approved": true,
       "approved_head": "e3f96cb85397140947d21411f30fc7c1b3d271bf",
       "verify_iterations": 1,
@@ -10092,7 +10134,7 @@
       "id": "T-076",
       "requirement": "R-028",
       "title": "Leech badges, filter, Fix with assistant prompt and leech settings",
-      "description": "Settings: a 'Leeches' panel (src/renderer/src/components/LeechSettings.tsx, placed in Setup.tsx Settings mode) with a threshold number field and a 'Suspend leeches automatically' checkbox, saved through config:save. Library: 'Leech' badge on CardTable rows and a 'Leeches only' filter (libraryFilter.ts). Card page (CardDetail.tsx): a notice 'This card has lapsed N times \u2014 it may be badly worded' with a 'Fix with assistant' button that opens the existing repair flow (same handler as the header button ~l.269, card-repair spec 'Fix with assistant'), plus 'Suspended as a leech' when applicable. Study: when a rating result has becameLeech, show a notice in the result panel with 'Fix with assistant' (navigates to the card page's repair with back = session) and 'Suspended automatically' if so; reachable in the result action row. Update e2e Settings Tab walk, and seed one leech card in src/main/e2e/seed.ts / e2e/fixture.json. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Engine (T-075): Card.lapses / CardSearchHit.lapses on every card read; isLeech(card, threshold) + LeechSettings/DEFAULT_LEECH (threshold 8, autoSuspend false, bounds 2\u201399) in src/shared/leech.ts; config.leech optional (save keeps stored); rating results carry becameLeech? / leechSuspended?; suspension reason 'leech' auto-set/lifted by the engine; no new IPC \u2014 read lapses from cards:list/get/search, settings via config:get/save. T-073 left SuspensionBadge (page/row variants) + isSuspended/isBuried helpers and the 'Suspended only' filter as hooks.",
+      "description": "Settings: a 'Leeches' panel (src/renderer/src/components/LeechSettings.tsx, placed in Setup.tsx Settings mode) with a threshold number field and a 'Suspend leeches automatically' checkbox, saved through config:save. Library: 'Leech' badge on CardTable rows and a 'Leeches only' filter (libraryFilter.ts). Card page (CardDetail.tsx): a notice 'This card has lapsed N times \u2014 it may be badly worded' with a 'Fix with assistant' button that opens the existing repair flow (same handler as the header button ~l.269, card-repair spec 'Fix with assistant'), plus 'Suspended as a leech' when applicable. Study: when a rating result has becameLeech, show a notice in the result panel with 'Fix with assistant' (navigates to the card page's repair with back = session) and 'Suspended automatically' if so; reachable in the result action row. Update e2e Settings Tab walk, and seed one leech card in src/main/e2e/seed.ts / e2e/fixture.json. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Engine (T-075): Card.lapses / CardSearchHit.lapses on every card read; isLeech(card, threshold) + LeechSettings/DEFAULT_LEECH (threshold 8, autoSuspend false, bounds 2\u201399) in src/shared/leech.ts; config.leech optional (save keeps stored); rating results carry becameLeech? / leechSuspended?; suspension reason 'leech' auto-set/lifted by the engine; no new IPC \u2014 read lapses from cards:list/get/search, settings via config:get/save. T-073 left SuspensionBadge (page/row variants) + isSuspended/isBuried helpers and the 'Suspended only' filter as hooks. From T-075 review (engine merged as d59d593): (1) the leech hook auto-suspends/lifts inside the scheduler without a cardsChanged event \u2014 emit onCardChanged(cardId) (StudyService/AppContext) when leechOutcome reports leechSuspended or an undo/appeal/reset lifts a leech suspension, so an open Library/card page refreshes; (2) appeal results don't report a leech crossing \u2014 surface the LeechOutcome from appeal resolution and have Study skip the in-session retry for a card that is now leech-suspended; (3) add direct becameLeech tests for a free-text 'marked' submit and for selfRate Again crossing the threshold; (4) optionally read the leech settings once per rating so the hook and outcome() flags can't disagree.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
@@ -10118,7 +10160,11 @@
         "e2e/fixture.json",
         "e2e/run.mjs",
         "openspec/specs/card-suspension/**",
-        "openspec/specs/card-repair/**"
+        "openspec/specs/card-repair/**",
+        "src/main/services/appeals.ts",
+        "src/main/services/leech.test.ts",
+        "src/main/domain/leech.ts",
+        "src/main/context.ts"
       ],
       "acceptance": [
         "Given Settings, when the threshold is set to 5 and saved, then config.leech.threshold is 5 and cards with 5 or more lapses show the Leech badge in the Library",
@@ -10127,14 +10173,14 @@
         "Given the 'Leeches only' filter, then only leech cards are listed",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t076-leech-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-076",
+      "branch": "foreman/T-076",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "d59d59395359ccae592e72fafad7011461c62f79",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -10153,6 +10199,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T09:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -10650,7 +10701,7 @@
         "Given a deck's Study options form, when retention 80% is saved, then 'decks:setRetention' is called with 0.8; 'Use default' sends null",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-019",
       "change": "t081-scheduling-settings",
       "followup_changes": [],
@@ -10661,7 +10712,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -10681,6 +10732,16 @@
           "at": "2026-11-27T09:09Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T09:26Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:26Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

@@ -37,6 +37,16 @@ export function SessionSummaryView({
   const next = useAsync(() => call('study:dueNext', session.deckIds, new Date().getTimezoneOffset()), [session])
   const unrated = s.reviewed - s.recalled - s.missed
   const autoTotal = s.verdicts.correct + s.verdicts.wrong + s.verdicts.unsure
+  // Cards that left the session from Bury or Suspend; zero counts are left out.
+  const setAside = (
+    [
+      ['Buried', session.buried],
+      ['Suspended', session.suspended]
+    ] as const
+  )
+    .filter(([, n]) => !!n)
+    .map(([what, n]) => `${what}: ${n}`)
+    .join(' · ')
 
   return (
     <div>
@@ -49,10 +59,12 @@ export function SessionSummaryView({
           </>
         }
       >
-        <div className="summary-bar" role="img" aria-label={`${s.recalled} recalled, ${s.missed} missed`}>
-          <span style={{ width: `${(s.recalled / s.reviewed) * 100}%`, background: 'var(--ok)' }} />
-          <span style={{ width: `${(s.missed / s.reviewed) * 100}%`, background: 'var(--bad)' }} />
-        </div>
+        {s.reviewed > 0 && (
+          <div className="summary-bar" role="img" aria-label={`${s.recalled} recalled, ${s.missed} missed`}>
+            <span style={{ width: `${(s.recalled / s.reviewed) * 100}%`, background: 'var(--ok)' }} />
+            <span style={{ width: `${(s.missed / s.reviewed) * 100}%`, background: 'var(--bad)' }} />
+          </div>
+        )}
         <p>
           <strong>{s.recalled}</strong> recalled · <strong>{s.missed}</strong> missed
           {unrated > 0 && <span className="muted"> · {unrated} not rated</span>}
@@ -74,6 +86,7 @@ export function SessionSummaryView({
             {s.retries} retr{s.retries === 1 ? 'y' : 'ies'} of missed cards (each card is counted once above)
           </p>
         )}
+        {setAside && <p className="small">{setAside}</p>}
         {s.disputes > 0 && (
           <p className="small">
             Disputed: {s.disputes} ({s.changed} changed the outcome)
