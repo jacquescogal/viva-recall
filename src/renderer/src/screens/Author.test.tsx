@@ -157,7 +157,8 @@ describe('AuthorScreen card groups', () => {
 describe('AuthorScreen keyboard', () => {
   const focused = () => document.activeElement as HTMLElement
   const name = (el: HTMLElement) =>
-    el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : (el.textContent ?? '').trim())
+    el.getAttribute('aria-label') ??
+    (el instanceof HTMLInputElement && el.type === 'text' ? (el.labels?.[0]?.textContent ?? '').trim() : null) ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : (el.textContent ?? '').trim())
   const mount = (cards: Card[] = [], stubs: Parameters<typeof stubApi>[0] = {}) => {
     const api = stubApi({
       'decks:list': () => [deck()],
@@ -266,6 +267,8 @@ describe('AuthorScreen keyboard', () => {
       screen.getByRole('radio', { name: 'Free text' }),
       screen.getByLabelText('Question'),
       screen.getByLabelText(/^Answer/),
+      screen.getByRole('checkbox', { name: 'Also make the reverse card' }),
+      screen.getByLabelText('Tags'),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
     ])
@@ -288,7 +291,216 @@ describe('AuthorScreen keyboard', () => {
       'Remove wrong option 3',
       // Add option is disabled at four rows, the most a card can have; Generate fills the empty fourth row.
       'Generate',
+      'Tags',
       'Submit and write the next↵'
     ])
+  })
+})
+
+describe('AuthorScreen cloze, reverse card and tags', () => {
+  const focused = () => document.activeElement as HTMLElement
+  const mount = (cards: Card[] = []) => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => cards,
+      'cards:create': () => ({}),
+      'cards:createReverse': () => [{}, {}],
+      'cards:createMcq': () => ({}),
+      'cards:createCloze': () => [{}]
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const passage = () => screen.getByLabelText('Passage') as HTMLTextAreaElement
+  const tags = () => screen.getByLabelText('Tags') as HTMLInputElement
+  const submitButton = () => screen.getByRole('button', { name: /Submit and write the next/ }) as HTMLButtonElement
+  const SENTENCE = 'The powerhouse of the cell is the mitochondria'
+  const select = (el: HTMLTextAreaElement, word: string) => {
+    el.focus()
+    el.setSelectionRange(el.value.indexOf(word), el.value.indexOf(word) + word.length)
+  }
+  const writeFree = async (user: ReturnType<typeof userEvent.setup>, q: string, a: string) => {
+    await user.type(screen.getByLabelText('Question'), q)
+    await user.keyboard('{Enter}')
+    await user.keyboard(a)
+    await user.keyboard('{Enter}')
+  }
+
+  it('Ctrl+Shift+C makes the selection gap c1, the hint says Makes 1 card, and Enter, Enter saves it with focus back in Passage', async () => {
+    const { api, user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.type(passage(), SENTENCE)
+    select(passage(), 'mitochondria')
+    await user.keyboard('{Control>}{Shift>}[KeyC]{/Shift}{/Control}')
+    expect(passage().value).toBe('The powerhouse of the cell is the {{c1::mitochondria}}')
+    expect(focused()).toBe(passage())
+    expect(passage().selectionStart).toBe(passage().value.length)
+    expect(screen.getByText('Makes 1 card')).toBeTruthy()
+    expect(submitButton().disabled).toBe(false)
+
+    await user.keyboard('{Enter}')
+    expect(focused()).toBe(screen.getByLabelText('Extra (optional)'))
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:createCloze')).toEqual([['deck-1', 'The powerhouse of the cell is the {{c1::mitochondria}}', '', []]]))
+    await vi.waitFor(() => expect(passage().value).toBe(''))
+    expect(focused()).toBe(passage())
+  })
+
+  it('Ctrl+Alt+Shift+C reuses the highest gap number, and Ctrl+Shift+C with nothing selected inserts an empty gap', async () => {
+    const { user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.type(passage(), 'Na and K cross')
+    select(passage(), 'Na')
+    await user.keyboard('{Control>}{Shift>}[KeyC]{/Shift}{/Control}')
+    select(passage(), 'K')
+    await user.keyboard('{Control>}{Alt>}{Shift>}[KeyC]{/Shift}{/Alt}{/Control}')
+    expect(passage().value).toBe('{{c1::Na}} and {{c1::K}} cross')
+    expect(screen.getByText('Makes 1 card')).toBeTruthy()
+
+    passage().setSelectionRange(passage().value.length, passage().value.length)
+    await user.keyboard(' at ')
+    await user.keyboard('{Control>}{Shift>}[KeyC]{/Shift}{/Control}')
+    expect(passage().value).toBe('{{c1::Na}} and {{c1::K}} cross at {{c2::}}')
+    // The caret is inside the empty gap, so typing fills it.
+    await user.keyboard('rest')
+    expect(passage().value).toBe('{{c1::Na}} and {{c1::K}} cross at {{c2::rest}}')
+    expect(screen.getByText('Makes 2 cards')).toBeTruthy()
+  })
+
+  it('a passage with no gaps saves nothing and the hint names the problem', async () => {
+    const { api, user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.type(passage(), 'No gaps here')
+    expect(screen.getByText('The passage has no gaps: mark one as {{c1::text}}')).toBeTruthy()
+    expect(submitButton().disabled).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(focused()).toBe(screen.getByLabelText('Extra (optional)'))
+    await user.keyboard('{Enter}')
+    expect(focused()).toBe(passage())
+    await user.click(submitButton())
+    await settle()
+    expect(api.callsTo('cards:createCloze')).toEqual([])
+    expect(passage().value).toBe('No gaps here')
+  })
+
+  it('Shift+Enter adds a new line in Passage and Extra', async () => {
+    const { user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.type(passage(), 'One{Shift>}{Enter}{/Shift}two')
+    expect(passage().value).toBe('One\ntwo')
+    const extra = screen.getByLabelText('Extra (optional)') as HTMLTextAreaElement
+    await user.type(extra, 'A{Shift>}{Enter}{/Shift}B')
+    expect(extra.value).toBe('A\nB')
+  })
+
+  it('with the reverse card checked, Submit makes both cards and the checkbox stays checked for the next card', async () => {
+    const { api, user } = mount()
+    const box = screen.getByRole('checkbox', { name: 'Also make the reverse card' }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    await writeFree(user, 'Capital of France?', 'Paris')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Capital of France?', 'Paris', []]]))
+
+    await user.click(box)
+    await writeFree(user, 'Capital of Spain?', 'Madrid')
+    await vi.waitFor(() => expect(api.callsTo('cards:createReverse')).toEqual([['deck-1', 'Capital of Spain?', 'Madrid', []]]))
+    await vi.waitFor(() => expect(focused()).toBe(screen.getByLabelText('Question')))
+    expect(box.checked).toBe(true)
+    await writeFree(user, 'Capital of Italy?', 'Rome')
+    await vi.waitFor(() => expect(api.callsTo('cards:createReverse')).toHaveLength(2))
+    expect(box.checked).toBe(true)
+    // It survives switching card type.
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    expect(screen.queryByRole('checkbox', { name: 'Also make the reverse card' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Free text' }))
+    expect((screen.getByRole('checkbox', { name: 'Also make the reverse card' }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('Tags "bio ch-4" go on three cards in a row and stay in the field', async () => {
+    const { api, user } = mount()
+    await user.type(tags(), 'bio ch-4')
+    await writeFree(user, 'Q1?', 'A1')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toHaveLength(1))
+    await user.click(screen.getByRole('checkbox', { name: 'Also make the reverse card' }))
+    await writeFree(user, 'Q2?', 'A2')
+    await vi.waitFor(() => expect(api.callsTo('cards:createReverse')).toHaveLength(1))
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.click(passage())
+    await user.paste('The {{c1::cell}}')
+    await user.keyboard('{Enter}{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:createCloze')).toHaveLength(1))
+    const tagsSent = [api.callsTo('cards:create')[0][3], api.callsTo('cards:createReverse')[0][3], api.callsTo('cards:createCloze')[0][3]]
+    expect(tagsSent).toEqual([
+      ['bio', 'ch-4'],
+      ['bio', 'ch-4'],
+      ['bio', 'ch-4']
+    ])
+    expect(tags().value).toBe('bio ch-4')
+  })
+
+  it('a multiple-choice card gets the tags too', async () => {
+    const { api, user } = mount()
+    await user.type(tags(), 'history')
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    await user.type(screen.getByLabelText('Question'), 'When did it end?')
+    await user.type(screen.getByLabelText('Answer'), '1945')
+    await user.type(screen.getByLabelText('Wrong option 1'), '1918')
+    await user.click(submitButton())
+    await vi.waitFor(() => expect(api.callsTo('cards:createMcq')).toHaveLength(1))
+    expect(api.callsTo('cards:createMcq')[0][3]).toEqual(['history'])
+  })
+
+  it('an invalid tag shows its problem, disables Submit and Enter in Tags saves nothing', async () => {
+    const { api, user } = mount()
+    await user.type(screen.getByLabelText('Question'), 'Q?')
+    await user.type(screen.getByLabelText(/^Answer/), 'A.')
+    await user.type(tags(), `bio ${'x'.repeat(41)}`)
+    expect(screen.getByRole('alert').textContent).toMatch(/Tags can be at most 40 characters/)
+    expect(tags().getAttribute('aria-invalid')).toBe('true')
+    expect(submitButton().disabled).toBe(true)
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:create')).toEqual([])
+    expect(focused()).toBe(tags())
+  })
+
+  it('Enter in Tags submits a complete card; with an incomplete card it goes to the first field', async () => {
+    const { api, user } = mount()
+    await user.type(tags(), 'bio{Enter}')
+    expect(focused()).toBe(screen.getByLabelText('Question'))
+    expect(api.callsTo('cards:create')).toEqual([])
+    await user.type(screen.getByLabelText('Question'), 'Q?')
+    await user.type(screen.getByLabelText(/^Answer/), 'A.')
+    await user.type(tags(), '{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', ['bio']]]))
+    await vi.waitFor(() => expect(focused()).toBe(screen.getByLabelText('Question')))
+  })
+
+  it('Tab through a cloze card: card type bar, Passage, Extra, Tags, Submit', async () => {
+    const { user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.click(passage())
+    await user.paste('The {{c1::cell}}')
+    const cloze = screen.getByRole('radio', { name: 'Cloze' })
+    cloze.focus()
+    const order: HTMLElement[] = [cloze]
+    for (let k = 0; k < 4; k++) {
+      await user.tab()
+      order.push(focused())
+    }
+    expect(order).toEqual([cloze, passage(), screen.getByLabelText('Extra (optional)'), tags(), submitButton()])
+  })
+
+  it('Esc in Passage ends the session once a card exists', async () => {
+    const { user } = mount([mcqCard({ id: 'written', question: 'Written earlier?' })])
+    await screen.findByRole('button', { name: /End session/ })
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.type(passage(), 'Draft')
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session review/)).toBeTruthy()
   })
 })

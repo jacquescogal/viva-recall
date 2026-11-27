@@ -674,3 +674,12 @@ td .badge.leech { margin-left: 4px; }
 .related-cards { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .related-cards ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
 /* ---- end Card page tags and related cards ---- */
+
+/* ---- Write cards cloze, reverse and tags (T-091) ----
+   The cloze Passage and Extra fields, the reverse card checkbox and the sticky Tags field on Write cards. */
+.cloze-passage { min-height: 110px; }
+.cloze-extra { min-height: 48px; }
+.write-reverse { align-self: flex-start; }
+.write-tags input[type='text'] { max-width: 32em; }
+.write-tags-error { color: var(--bad); }
+/* ---- end Write cards cloze, reverse and tags ---- */

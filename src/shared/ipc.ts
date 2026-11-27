@@ -149,16 +149,17 @@ export const CHANNELS = {
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
-  'cards:create': z.tuple([id, z.string().min(1), z.string().min(1)]),
+  // Deck id, question, answer, optional tags (rules checked in main, saved with the card).
+  'cards:create': z.union([z.tuple([id, z.string().min(1), z.string().min(1)]), z.tuple([id, z.string().min(1), z.string().min(1), tagList])]),
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
-  'cards:createMcq': z.tuple([id, z.string(), mcqOptions]),
+  'cards:createMcq': z.union([z.tuple([id, z.string(), mcqOptions]), z.tuple([id, z.string(), mcqOptions, tagList])]),
   'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),
   // Suggests the answer (if missing) and wrong options for a draft; returns McqGeneratedOptions, saves nothing.
   'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
-  // Reverse cards (card notes). Deck id, front, back: saves a reverse note and its two queued cards; returns them in ord order.
-  'cards:createReverse': z.tuple([id, z.string().max(100_000), z.string().max(100_000)]),
+  // Reverse cards (card notes). Deck id, front, back, optional tags: saves a reverse note and its two queued cards; returns them in ord order.
+  'cards:createReverse': z.union([z.tuple([id, z.string().max(100_000), z.string().max(100_000)]), z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList])]),
   // Standalone free-text card id: it becomes ord 0 of a new reverse note with a queued ord-1 sibling; returns both cards.
   'cards:addReverse': z.tuple([id]),
   // Note id; returns NoteDetail (fields and cards in ord order) or null.
@@ -166,7 +167,8 @@ export const CHANNELS = {
   // Note id, its new fields (rules checked in main), keepSchedule; re-derives and regenerates its cards; returns NoteDetail.
   'cards:editNote': z.tuple([id, z.record(z.string().max(100), z.string().max(100_000)), z.boolean()]),
   // Cloze cards (src/shared/cloze.ts rules, checked in main). Deck id, passage, extra, optional tags: saves a cloze note and one queued card per gap number; returns them in ord order.
-  'cards:createCloze': z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList.optional()]),
+  // A union, since a zod tuple refuses a missing optional last item: tags may be left out.
+  'cards:createCloze': z.union([z.tuple([id, z.string().max(100_000), z.string().max(100_000)]), z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList])]),
   // Passage, optional cloze note id; returns ClozePreview (cards, filled passage, and with a note which ords saving adds, changes, keeps or removes). Saves nothing.
   'cards:previewCloze': z.tuple([z.string().max(100_000), id.nullable().optional()]),
   // Cloze note id, passage, extra, keepSchedule; returns ClozeEditResult. Removed gap numbers' cards are deleted.

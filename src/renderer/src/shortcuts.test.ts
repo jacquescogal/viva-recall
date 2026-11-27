@@ -60,3 +60,13 @@ describe('shortcut registry', () => {
     expect(settings.items).toEqual([{ keys: '← → ↑ ↓', label: 'Theme or marker bar: choose an option' }])
   })
 })
+
+describe('Write cards cloze keys', () => {
+  const write = (mac: boolean) => helpGroups([], mac).find((g) => g.where === 'Write cards')!.items
+  it('lists the gap keys with the platform modifier, and the Passage, Extra and Tags Enter keys', () => {
+    expect(write(false)).toContainEqual({ keys: 'Ctrl+Shift+C', label: expect.stringMatching(/next gap/) })
+    expect(write(false)).toContainEqual({ keys: 'Ctrl+Alt+Shift+C', label: expect.stringMatching(/highest gap number/) })
+    expect(write(true).map((i) => i.keys)).toEqual(expect.arrayContaining(['⌘+Shift+C', '⌘+Alt+Shift+C']))
+    expect(write(false).map((i) => i.label)).toEqual(expect.arrayContaining([expect.stringMatching(/^Cloze: Passage goes to Extra/), 'Tags: submit the card']))
+  })
+})

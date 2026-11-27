@@ -18,6 +18,8 @@ export type KeyLike = {
   keyCode?: number
   /** Physical key (e.g. `Digit3`), so section shortcuts work on layouts where the digit row types other characters. */
   code?: string
+  /** Modifier state, where the event has it (e.g. AltGraph, which Windows reports as Ctrl+Alt). */
+  getModifierState?(key: string): boolean
 }
 
 export type KeyAction = 'enter' | 'newline' | 'escape' | 'confirm' | 'left' | 'right' | 'undo' | { rate: 1 | 2 | 3 | 4 } | null

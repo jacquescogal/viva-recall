@@ -11658,7 +11658,7 @@
       "branch": "foreman/T-088",
       "head": null,
       "base_synced_at": "1c2030c2c5ffffd8b0af000743ce946dbc56a8a4",
-      "merge_commit": "pending",
+      "merge_commit": "b0c869894acbee0fcf422b14b47a42785fbf53d3",
       "approved": true,
       "approved_head": "f7ac0589143f425f3cad1da9926cbe0a6798174a",
       "verify_iterations": 1,
@@ -12062,7 +12062,7 @@
         "Given Tags 'bio ch-4', when three cards are written in a row, then all three have both tags and the field still shows them",
         "Given the e2e keyboard walkthrough including a cloze and a both-ways card, when it runs, then it is green and the shortcuts help lists the cloze keys"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-020",
       "change": "t091-write-cloze-reverse-tags",
       "followup_changes": [],
@@ -12070,13 +12070,20 @@
       "branch": "foreman/T-091",
       "head": null,
       "base_synced_at": "b498cebd4a4d685998349e93c49ff70645d4f884",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "93111db9cbe9edc110d772125011a05420e72901",
+      "approved": true,
+      "approved_head": "d4b3caffcfc21d8fa9a8ac4946fa1aa7f7aa66aa",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-091-r1.md",
+          "verdict": "APPROVED",
+          "head": "d4b3caffcfc21d8fa9a8ac4946fa1aa7f7aa66aa",
+          "at": "2026-11-27T12:23Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12118,6 +12125,16 @@
           "at": "2026-11-27T12:20Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T12:23Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T12:23Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -12125,7 +12142,7 @@
       "id": "T-092",
       "requirement": "R-034",
       "title": "Cloze cards on the card page and in Study",
-      "description": "Card page: for a cloze card, the edit form edits the note's passage and extra (writing keys and the gap shortcuts from r3-t3), shows 'Makes N cards' from cards:previewCloze, and asks for confirmation in the existing Dialog (focus kept, Esc cancels) before saving an edit that removes gap numbers, naming how many cards would be deleted. The card page shows the filled passage with this card's gap highlighted. Study result: for a cloze card, the answer area shows the filled passage with the gap highlighted and the note's extra below it; reverse cards need no change. Spec deltas: cloze-cards (card page and study display).",
+      "description": "Card page: for a cloze card, the edit form edits the note's passage and extra (writing keys and the gap shortcuts from r3-t3), shows 'Makes N cards' from cards:previewCloze, and asks for confirmation in the existing Dialog (focus kept, Esc cancels) before saving an edit that removes gap numbers, naming how many cards would be deleted. The card page shows the filled passage with this card's gap highlighted. Study result: for a cloze card, the answer area shows the filled passage with the gap highlighted and the note's extra below it; reverse cards need no change. Spec deltas: cloze-cards (card page and study display). Base notes: T-088 (merged) exports RelatedCards/relatedLabel from CardDetail.tsx (cloze siblings labelled 'gap n'); its EditCard tab for a cloze card still calls editText, which main refuses \u2014 replace it with the cloze passage editor here. Cloze API: cards:previewCloze [text, noteId?] -> ClozePreview {cards, passage, added, changed, unchanged, removed}; cards:editCloze [noteId, text, extra, keep] -> NoteEditResult; @shared/cloze clozePassage/parseCloze (gaps with start/end offsets) for highlighting; note.fields {text, extra}. Write cards (T-091, in review) has the gap-key helpers in src/renderer/src/clozeDraft.ts (clozeKey/insertGap/highestGap) \u2014 reuse them in the passage editor once T-091 merges, or merge base first. From T-088 review: the card page fetches each sibling with cards:get on every cardsVersion change to compare tags (N calls for a many-gap cloze note) \u2014 add tags to NoteDetail's cards in main and read them from the note the page already loads. T-091 is now merged, so clozeDraft.ts is in base. From the T-091 review, do these first: (1) move Author.tsx's caret restore (passageSelection ref + useLayoutEffect) and the gap part of onPassageKey into a reusable hook (e.g. useGapShortcut(ref, value, setValue)) next to clozeDraft.ts, and use it from both Author and your card page editor; (2) keep native undo for a gap insert (setRangeText or execCommand('insertText')) so Ctrl/Cmd+Z undoes it; (3) make clozeDraft.ts's header generic; (4) document the AltGraph exclusion (Ctrl+Alt+Shift+C ignored while AltGraph is down) in the keyboard-navigation gap-shortcut requirement; (5) use one shortcut label format in the Passage placeholder and the help; (6) derive Author's inline tag check and its save from one helper (parseTags/tagProblem).",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -12141,7 +12158,16 @@
         "src/renderer/src/screens/Study.tsx",
         "src/renderer/src/screens/Study.test.tsx",
         "src/renderer/src/styles.css",
-        "openspec/changes/cloze-card-page-study/**"
+        "openspec/changes/cloze-card-page-study/**",
+        "src/main/db/repo.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/clozeDraft.ts",
+        "e2e/run.mjs",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/renderer/src/clozeDraft.test.ts",
+        "openspec/specs/keyboard-navigation/**",
+        "src/renderer/src/shortcuts.ts"
       ],
       "acceptance": [
         "Given a 2-gap cloze card's page, when the user edits the passage to add a third gap and saves with the writing keys, then a new card is created and the related card links list three cards",
@@ -12149,14 +12175,14 @@
         "Given a cloze card in a study session, when the answer is marked, then the result shows the whole passage with the hidden span highlighted and the note's extra text",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
-      "change": null,
+      "change": "t092-cloze-card-page-study",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-092",
+      "branch": "foreman/T-092",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "93111db9cbe9edc110d772125011a05420e72901",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -12175,6 +12201,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T12:23Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

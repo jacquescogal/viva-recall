@@ -59,24 +59,33 @@ export class CardService {
     private now: () => Date = () => new Date()
   ) {}
 
-  create(deckId: string, question: string, answer: string): Card {
+  /** A queued free-text card, given `tags` (optional; checked before anything is saved) in the same transaction. */
+  create(deckId: string, question: string, answer: string, tags: readonly string[] = []): Card {
     if (!question.trim() || !answer.trim()) throw new Error('question and answer are required')
-    const card = this.repo.createCard(deckId, question.trim(), answer.trim())
+    const tagList = normaliseTags(tags)
+    const card = this.repo.tx(() => {
+      const c = this.repo.createCard(deckId, question.trim(), answer.trim())
+      if (tagList.length) this.repo.insertCardTags(c.id, tagList)
+      return c
+    })
     this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
   }
 
   /**
    * A reverse card: one note {front, back} and two free-text cards in the deck (ord 0 asks the front, ord 1 the
-   * back), both queued for generation, all in one transaction. Returns the cards in ord order.
+   * back), both queued for generation and each given `tags` (optional), all in one transaction. Returns the cards in
+   * ord order.
    */
-  createReverse(deckId: string, front: string, back: string): Card[] {
+  createReverse(deckId: string, front: string, back: string, tags: readonly string[] = []): Card[] {
     const v = validateNoteFields('reverse', { front, back })
     if (!v.ok) throw new Error(v.errors.join('; '))
+    const tagList = normaliseTags(tags)
     if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
     const ids = this.repo.tx(() => {
       const note = this.repo.createNote('reverse', v.value)
       const ids = deriveNoteCards('reverse', v.value).map((d) => this.repo.createCard(deckId, d.question, d.answer, { note: { id: note.id, ord: d.ord } }).id)
+      if (tagList.length) for (const id of ids) this.repo.insertCardTags(id, tagList)
       // Last, so nothing can fail after it; generation itself runs only after the commit.
       this.queue.enqueueMany(ids)
       return ids
@@ -322,13 +331,18 @@ export class CardService {
     return this.repo.getCard(copy.id)!
   }
 
-  /** Multiple-choice cards skip generation: they are saved ready and due now. Nothing is saved if invalid. */
-  createMcq(deckId: string, question: string, options: McqOptionInput[]): Card {
+  /**
+   * Multiple-choice cards skip generation: they are saved ready and due now, given `tags` (optional). Nothing is saved
+   * if invalid.
+   */
+  createMcq(deckId: string, question: string, options: McqOptionInput[], tags: readonly string[] = []): Card {
     const v = validateMcq(question, options)
     if (!v.ok) throw new Error(v.errors.join('; '))
+    const tagList = normaliseTags(tags)
     if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
     const card = this.repo.tx(() => {
       const c = this.repo.createMcqCard(deckId, v.value.question, v.value.mcq)
+      if (tagList.length) this.repo.insertCardTags(c.id, tagList)
       this.scheduler.ensureScheduled(c.id)
       return c
     })

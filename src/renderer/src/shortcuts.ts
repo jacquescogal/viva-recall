@@ -53,7 +53,11 @@ const WRITE_CARDS = block('Write cards', [
   ['Shift+↵', 'New line'],
   ['Esc', 'End the writing session and review it'],
   ['↵ or Esc', 'Session review: back to writing'],
-  ['Esc', 'Assistant open: close it (the session goes on)']
+  ['Esc', 'Assistant open: close it (the session goes on)'],
+  [`${MOD}+Shift+C`, 'Cloze passage: hide the selection as the next gap (c1, c2, …)'],
+  [`${MOD}+Alt+Shift+C`, 'Cloze passage: hide the selection with the highest gap number so far (same card)'],
+  ['↵', 'Cloze: Passage goes to Extra · Extra submits the passage'],
+  ['↵', 'Tags: submit the card']
 ])
 
 const STUDY = block('Study', [

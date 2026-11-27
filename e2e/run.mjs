@@ -57,6 +57,8 @@ const EXPECTED_SHOTS = [
   'write-mcq',
   'write-from-notes',
   'write-radio-focus',
+  'write-reverse',
+  'write-cloze',
   'study-lobby-forecast-selected',
   'study-lobby',
   'study-history',
@@ -1198,6 +1200,7 @@ async function run(theme) {
     check(first?.ring === 'solid' && first.checked, `${theme}/write-radio-focus: keyboard-focused option shows a focus ring (${JSON.stringify(first)})`)
     check(!!moved && moved.checked && moved.label !== first?.label, `${theme}/write-radio-focus: an arrow key selects the next option (${JSON.stringify(moved)})`)
     await shot(page, theme, 'write-radio-focus')
+    await writeModeShots(page, theme)
 
     await nav(page, 'Study')
     await page.waitForSelector('.cal')
@@ -1380,8 +1383,32 @@ async function cardNoteChecks(page, theme) {
   await page.waitForSelector('.deck-nav')
 }
 
+/** Write cards' reverse card toggle and cloze mode, filled in but not submitted. */
+async function writeModeShots(page, theme) {
+  await page.getByRole('radio', { name: 'Write' }).check()
+  await page.getByRole('radio', { name: 'Free text' }).check()
+  await page.getByLabel('Question').fill('What is the capital of France?')
+  await page.getByLabel(/^Answer/).fill('Paris.')
+  await page.getByRole('checkbox', { name: 'Also make the reverse card' }).check()
+  await page.getByLabel('Tags').fill('geography europe')
+  await shot(page, theme, 'write-reverse')
+  await page.getByRole('radio', { name: 'Cloze' }).check()
+  await page.getByLabel('Passage').fill('The powerhouse of the cell is the {{c1::mitochondria}}, which makes {{c2::ATP::energy molecule}}.')
+  await page.getByLabel('Extra (optional)').fill('Cell biology, chapter 4.')
+  const hint = await page.locator('#write-cloze-hint').textContent()
+  const tags = await page.getByLabel('Tags').inputValue()
+  check(hint === 'Makes 2 cards', `${theme}/write-cloze: the hint counts the cards (${hint})`)
+  check(tags === 'geography europe', `${theme}/write-cloze: Tags stay filled across switching card type (${tags})`)
+  await page.getByLabel('Extra (optional)').blur()
+  await shot(page, theme, 'write-cloze')
+}
+
 /** The walkthrough's written card, as question → answer. */
 const WRITTEN = ['What does a ribosome build?', 'Proteins.']
+/** The walkthrough's both-ways card (front, back), its cloze passage and the word made a gap, and their tags. */
+const BOTH_WAYS = ['Which organelle makes ATP?', 'The mitochondrion.']
+const CLOZE = ['The powerhouse of the cell is the mitochondria', 'mitochondria']
+const WRITE_TAGS = 'bio ch-4'
 
 /** Each fixture card's right answer by question: a free-text card's answer, a multiple-choice card's right option. */
 const ANSWERS = (() => {
@@ -1511,7 +1538,9 @@ function keyboardKit(page, theme) {
   const press = (key) => page.keyboard.press(key)
   const section = (n) => press(`${mod}+${n}`)
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
-  return { step, tabTo, tabToButton, begin, press, section, focusedText, focusInfo, mod }
+  // How the help writes `mod`.
+  const modLabel = mod === 'Meta' ? '⌘' : 'Ctrl'
+  return { step, tabTo, tabToButton, begin, press, section, focusedText, focusInfo, mod, modLabel }
 }
 
 /**
@@ -1548,6 +1577,9 @@ async function keyboardWalkthrough(page, theme, app) {
   check(await dialog.evaluate((d) => d.contains(document.activeElement)), `${theme}/keyboard/help: focus is inside the shortcuts help`)
   await step("'?' opens the shortcuts help")
   await shot(page, theme, 'keyboard-help')
+  const helpText = await dialog.textContent()
+  const gapKeys = [`${k.modLabel}+Shift+C`, `${k.modLabel}+Alt+Shift+C`]
+  check(gapKeys.every((key) => helpText.includes(key)), `${theme}/keyboard/help: the help lists the cloze gap keys (${gapKeys.join(', ')})`)
   await press('Escape')
   await dialog.waitFor({ state: 'detached' })
   const backOn = await page.evaluate(() => document.activeElement?.getAttribute('name'))
@@ -1686,8 +1718,70 @@ async function keyboardWalkthrough(page, theme, app) {
   await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA')
   await step('Enter returns to writing')
 
-  // Section shortcuts leave text fields alone: Shift+Tab out of the Question first.
-  await tabTo('Shift+Tab out of the Question', () => document.activeElement instanceof HTMLButtonElement, undefined, { back: true })
+  // A both-ways card with tags: Tab past the Answer to the reverse card checkbox, Space, Tab to Tags, Enter submits.
+  await page.keyboard.type(BOTH_WAYS[0])
+  await press('Enter')
+  await page.keyboard.type(BOTH_WAYS[1])
+  await tabTo('Tab to "Also make the reverse card"', () => !!document.activeElement?.matches('.write-reverse input[type="checkbox"]'))
+  await press('Space')
+  await page.waitForFunction(() => document.activeElement?.checked === true)
+  await step('Space checks "Also make the reverse card"')
+  await tabTo('Tab to Tags', () => !!document.activeElement?.matches('.write-tags input'))
+  await page.keyboard.type(WRITE_TAGS)
+  await press('Enter')
+  const inEmptyQuestion = () =>
+    document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value === '' && /^Question/.test(document.activeElement.closest('label')?.textContent ?? '')
+  await page.waitForFunction(inEmptyQuestion)
+  await step('Enter in Tags submits the both-ways card, focus back in Question')
+  const kept = await page.evaluate(() => ({ reverse: document.querySelector('.write-reverse input')?.checked, tags: document.querySelector('.write-tags input')?.value }))
+  check(kept.reverse === true && kept.tags === WRITE_TAGS, `${theme}/keyboard/write cards: the reverse checkbox stays checked and Tags stay filled (${JSON.stringify(kept)})`)
+
+  // A cloze card: Shift+Tab to the card type bar, → to Cloze, Tab to Passage, select a word with Shift+←, the gap key,
+  // then Enter to Extra and Enter to submit.
+  await tabTo('Shift+Tab to the card type bar', () => !!document.activeElement?.matches('input[type="radio"][name="card-mode"]'), undefined, { back: true })
+  for (let n = 0; n < 3 && !(await page.evaluate(() => document.activeElement?.value === 'cloze')); n++) await press('ArrowRight')
+  await page.waitForFunction(() => document.activeElement?.value === 'cloze' && document.activeElement.checked)
+  await step('→ on the card type bar chooses Cloze')
+  await tabTo('Tab to the Passage', () => !!document.activeElement?.matches('textarea.cloze-passage'))
+  await page.keyboard.type(CLOZE[0])
+  for (let n = 0; n < CLOZE[1].length; n++) await press('Shift+ArrowLeft')
+  await press(`${k.mod}+Shift+KeyC`)
+  const gapped = CLOZE[0].replace(CLOZE[1], `{{c1::${CLOZE[1]}}}`)
+  await page.waitForFunction((v) => document.activeElement?.value === v, gapped)
+  const clozeHint = await page.locator('#write-cloze-hint').textContent()
+  check(clozeHint === 'Makes 1 card', `${theme}/keyboard/write cards: Ctrl/⌘+Shift+C makes the selection gap c1 and the hint says "Makes 1 card" (${clozeHint})`)
+  await step('Ctrl/⌘+Shift+C makes the selection a gap')
+  await press('Enter')
+  await page.waitForFunction(() => !!document.activeElement?.matches('textarea.cloze-extra'))
+  await step('Enter in the Passage moves to Extra')
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.matches('textarea.cloze-passage') && document.activeElement.value === '')
+  await step('Enter in Extra submits the cloze card, focus back in the Passage')
+
+  // Check what was saved, then delete it again (not a keyboard step: setup), so Study sees the same queue as before.
+  const saved = await page.evaluate(
+    async ([front, back, question]) => {
+      const cards = await window.api.invoke('cards:list', [undefined])
+      const mine = (Array.isArray(cards) ? cards : []).filter((c) => [front, back, question].includes(c.question))
+      const out = mine.map((c) => ({ question: c.question, note: c.note?.kind ?? null, noteId: c.note?.id ?? null, tags: c.tags }))
+      for (const c of mine) await window.api.invoke('cards:delete', [c.id])
+      return out
+    },
+    [BOTH_WAYS[0], BOTH_WAYS[1], CLOZE[0].replace(CLOZE[1], '[…]')]
+  )
+  const reverseCards = saved.filter((c) => c.note === 'reverse')
+  const clozeCards = saved.filter((c) => c.note === 'cloze')
+  check(
+    reverseCards.length === 2 && reverseCards[0].noteId === reverseCards[1].noteId && clozeCards.length === 1,
+    `${theme}/keyboard/write cards: one both-ways note with two linked cards and one cloze card were saved (${JSON.stringify(saved)})`
+  )
+  check(
+    saved.length === 3 && saved.every((c) => c.tags.join(' ') === WRITE_TAGS),
+    `${theme}/keyboard/write cards: every card written has the tags ${WRITE_TAGS} (${saved.map((c) => c.tags.join(' ')).join(' | ')})`
+  )
+
+  // Section shortcuts leave text fields alone: Shift+Tab out of the Passage first.
+  await tabTo('Shift+Tab out of the Passage', () => document.activeElement instanceof HTMLButtonElement, undefined, { back: true })
 
   // Study: Enter starts, each card answered and Next with Enter, Back with Enter at the end.
   await k.begin('study')
