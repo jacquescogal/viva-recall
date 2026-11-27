@@ -21,6 +21,11 @@ const importOptions = z.object({
   fallbackDeckId: id.nullable().optional()
 })
 
+/** Card ids for a bulk card change; unknown ids refuse the whole request. */
+const cardIds = z.array(id).min(1).max(50_000)
+/** Tags as sent; only sizes are bounded here, the tag rules (src/shared/tags.ts) are checked in main so errors are readable. */
+const tagList = z.array(z.string().max(1000)).max(1000)
+
 const mcqOptions = z.array(z.object({ text: z.string().max(MCQ_OPTION_MAX_CHARS), correct: z.boolean() })).max(50)
 
 const optionText = z.string().max(MCQ_OPTION_MAX_CHARS)
@@ -162,6 +167,12 @@ export const CHANNELS = {
   'cards:export': z.tuple([z.array(id).max(50_000)]),
   // The Library panel's card text search: query, then options; returns CardSearchResults (capped, with a count of the rest).
   'cards:search': z.union([z.tuple([z.string().max(1000)]), z.tuple([z.string().max(1000), z.object({ includeArchived: z.boolean().optional() })])]),
+  // Card ids, then tags: replace each card's tags / add to them / remove from them (case-insensitively). All or nothing.
+  'cards:setTags': z.tuple([cardIds, tagList]),
+  'cards:addTags': z.tuple([cardIds, tagList]),
+  'cards:removeTags': z.tuple([cardIds, tagList]),
+  // Every tag in use across all decks with its card count: TagCount[], sorted.
+  'tags:list': z.tuple([]),
 
   'checks:versions': z.tuple([id]),
   'checks:bank': z.tuple([id]),

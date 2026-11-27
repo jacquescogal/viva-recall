@@ -204,6 +204,8 @@ export interface Card {
   buried_until: string | null
   /** Times the card was rated Again in the Review state, by its live schedule (0 without one). See `isLeech`. */
   lapses: number
+  /** The card's tags, sorted by `sortTags` (empty when untagged). Rules in src/shared/tags.ts. */
+  tags: string[]
 }
 
 /** One card the Library's panel search matched (see `cards:search`). */

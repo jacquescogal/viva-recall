@@ -434,5 +434,19 @@ CREATE INDEX IF NOT EXISTS review_log_reviewed_at ON review_log(reviewed_at);
     sql: `
 ALTER TABLE decks ADD COLUMN desired_retention REAL;
 `
+  },
+  {
+    id: 18,
+    name: 'card_tags',
+    // Flat tags per card (src/shared/tags.ts). A card holds each tag once, compared case-insensitively by lower()
+    // (ASCII, as tagKey); the lower(tag) index serves tag filters and the tags:list grouping.
+    sql: `
+CREATE TABLE card_tags (
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  tag TEXT NOT NULL
+);
+CREATE UNIQUE INDEX card_tags_card_tag ON card_tags(card_id, lower(tag));
+CREATE INDEX card_tags_tag ON card_tags(lower(tag));
+`
   }
 ]

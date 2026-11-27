@@ -144,6 +144,10 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       return { saved: true, count }
     },
     'cards:search': (query: string, opts?: { includeArchived?: boolean }) => ctx.cards.search(query, opts),
+    'cards:setTags': (cardIds, tags) => ctx.tags.setTags(cardIds, tags),
+    'cards:addTags': (cardIds, tags) => ctx.tags.addTags(cardIds, tags),
+    'cards:removeTags': (cardIds, tags) => ctx.tags.removeTags(cardIds, tags),
+    'tags:list': () => ctx.tags.listTags(),
 
     'checks:versions': (cardId) => ctx.repo.listCheckSets(cardId),
     'checks:bank': (cardId) => ctx.repo.listBank(cardId),

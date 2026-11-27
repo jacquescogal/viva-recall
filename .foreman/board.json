@@ -11072,7 +11072,7 @@
         "Given a tagged card, when it is duplicated, then the copy has the same tags; when it is deleted, then its tags are gone and listTags no longer counts it",
         "Given cards tagged 'formula' in two decks, when listTags runs, then 'formula' appears once with count 2 (matched case-insensitively)"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-020",
       "change": "t083-card-tags",
       "followup_changes": [],
@@ -11080,13 +11080,20 @@
       "branch": "foreman/T-083",
       "head": null,
       "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "224b3fd6a7c7bf221ee179430a1a8e5a9ee484e4",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-083-r1.md",
+          "verdict": "APPROVED",
+          "head": "224b3fd6a7c7bf221ee179430a1a8e5a9ee484e4",
+          "at": "2026-11-27T10:56Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11128,6 +11135,16 @@
           "at": "2026-11-27T10:52Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T10:56Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T10:56Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11286,7 +11303,7 @@
         "Given a reverse note, when one card is deleted, then the other remains and still works as a card; when the last card is deleted, then the note row is gone",
         "Given a deck whose only exam-eligible cards are a reverse pair, when a 2-question exam starts, then it has 1 question"
       ],
-      "state": "verifying",
+      "state": "syncing_base",
       "sprint": "S-020",
       "change": "t086-reverse-cards",
       "followup_changes": [],
@@ -11327,6 +11344,16 @@
           "at": "2026-11-27T10:52Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T10:54Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T10:54Z",
+          "from": "archiving",
+          "to": "syncing_base"
         }
       ]
     },
@@ -11731,7 +11758,7 @@
       "branch": "foreman/T-093",
       "head": null,
       "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
-      "merge_commit": "pending",
+      "merge_commit": "dbfd7f6c63ff5b26a453c667742a99fded241fc9",
       "approved": true,
       "approved_head": "5940c50eb09622de70676b30af3ea95dc483a731",
       "verify_iterations": 1,

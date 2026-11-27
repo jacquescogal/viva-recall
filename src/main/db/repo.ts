@@ -35,6 +35,7 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
+import { sortTags, tagKey, type TagCount } from '@shared/tags'
 import { DAILY_LIMIT_MAX, DECK_STATES, FIX_UNFINISHED_REASON, RETENTION_MAX, RETENTION_MIN, type DeckLimitOverrides } from '@shared/types'
 import type { DB } from './connection'
 
@@ -67,6 +68,8 @@ const EFFECTIVE_DUE = `(CASE WHEN c.buried_until > f.due_at THEN c.buried_until 
 const DUE_BY = `${STUDYABLE} AND ${EFFECTIVE_DUE} <= ?`
 /** A card's lapses by its live schedule, for cards aliased `alias` (NULL without a schedule; `card()` maps it to 0). */
 const lapsesOf = (alias: string) => `(SELECT json_extract(lf.state_json, '$.lapses') FROM fsrs_cards lf WHERE lf.card_id = ${alias}.id) AS lapses`
+/** A card's tags as a JSON array, for cards aliased `alias` (`card()` parses and sorts it into `Card.tags`). */
+const tagsOf = (alias: string) => `(SELECT json_group_array(tg.tag) FROM card_tags tg WHERE tg.card_id = ${alias}.id) AS tags_json`
 const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
 /**
  * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
@@ -403,13 +406,14 @@ export class Repo {
 
   // ---------- cards ----------
   private card(r: any): Card {
-    const { options_json, ...rest } = r
+    const { options_json, tags_json, ...rest } = r
     return {
       ...rest,
       manual_marking: bool(r.manual_marking),
       kind: r.kind ?? 'free',
       mcq: options_json ? JSON.parse(options_json) : null,
-      lapses: r.lapses ?? 0
+      lapses: r.lapses ?? 0,
+      tags: tags_json ? sortTags(JSON.parse(tags_json) as string[]) : []
     }
   }
   createCard(
@@ -438,7 +442,7 @@ export class Repo {
     return this.getCard(c.id)!
   }
   getCard(cardId: string): Card | undefined {
-    const r = this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.id = ?`).get(cardId)
+    const r = this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.id = ?`).get(cardId)
     return r ? this.card(r) : undefined
   }
   /**
@@ -447,13 +451,13 @@ export class Repo {
    */
   listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
-      ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.deck_id = ? ORDER BY c.created_at DESC`).all(deckId)
+      ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.deck_id = ? ORDER BY c.created_at DESC`).all(deckId)
       : opts.includeArchived
-        ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c ORDER BY c.created_at DESC`).all()
+        ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c ORDER BY c.created_at DESC`).all()
         : this.db
           .prepare(
             `WITH RECURSIVE ${EFFECTIVE_CTE}
-             SELECT c.*, ${lapsesOf('c')} FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
+             SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
           )
           .all()
     return rows.map((r) => this.card(r))
@@ -517,7 +521,7 @@ export class Repo {
   }
   listCardsSince(since: string): Card[] {
     return this.db
-      .prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)
+      .prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)
       .all(since, since)
       .map((r) => this.card(r))
   }
@@ -670,6 +674,7 @@ export class Repo {
         'INSERT INTO bank_entries (id, card_id, answer, expected_verdict, source, created_at) VALUES (?, ?, ?, ?, ?, ?)'
       )
       for (const e of this.listBank(cardId)) bank.run(id(), newId, e.answer, e.expected_verdict, e.source, e.created_at)
+      this.db.prepare('INSERT INTO card_tags (card_id, tag) SELECT ?, tag FROM card_tags WHERE card_id = ?').run(newId, cardId)
       return this.getCard(newId)!
     })
   }
@@ -687,8 +692,58 @@ export class Repo {
       this.db.prepare('DELETE FROM marks WHERE card_id = ?').run(cardId)
       this.db.prepare('UPDATE check_sets SET parent_id = NULL WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM check_sets WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM cards WHERE id = ?').run(cardId)
     })
+  }
+
+  // ---------- tags (rules in @shared/tags; TagService validates before calling these) ----------
+  /** Throws, naming no card in particular, unless every id names a card. */
+  requireCards(cardIds: readonly string[]): void {
+    const has = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck()
+    for (const c of new Set(cardIds)) if (!has.get(c)) throw new Error('Some of these cards no longer exist')
+  }
+  /** A card's tags in stored order (insertion order); empty for an untagged or missing card. */
+  cardTags(cardId: string): string[] {
+    return this.db.prepare('SELECT tag FROM card_tags WHERE card_id = ? ORDER BY rowid').pluck().all(cardId) as string[]
+  }
+  /** Replaces a card's tags with `tags` (normalised) and touches updated_at. Call inside a transaction with requireCards. */
+  replaceCardTags(cardId: string, tags: readonly string[]): void {
+    this.db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(cardId)
+    this.insertCardTags(cardId, tags)
+  }
+  /** Adds `tags` (normalised) a card lacks, keeping its spelling of those it has, and touches updated_at. */
+  insertCardTags(cardId: string, tags: readonly string[]): void {
+    const ins = this.db.prepare('INSERT OR IGNORE INTO card_tags (card_id, tag) VALUES (?, ?)')
+    for (const t of tags) ins.run(cardId, t)
+    this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?').run(now(), cardId)
+  }
+  /** Removes `tags` from a card, matched case-insensitively, and touches updated_at. */
+  deleteCardTags(cardId: string, tags: readonly string[]): void {
+    const del = this.db.prepare('DELETE FROM card_tags WHERE card_id = ? AND lower(tag) = lower(?)')
+    for (const t of tags) del.run(cardId, t)
+    this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?').run(now(), cardId)
+  }
+  /**
+   * Every tag on at least one card, once per `tagKey`, with how many cards carry it; sorted by `sortTags`. Where cards
+   * spell a tag differently, the spelling most cards use wins (ties: the first in sort order).
+   */
+  listTagCounts(): TagCount[] {
+    const rows = this.db.prepare('SELECT tag, count(*) AS n FROM card_tags GROUP BY tag').all() as { tag: string; n: number }[]
+    const byKey = new Map<string, { tag: string; best: number; count: number }>()
+    for (const { tag, n } of rows) {
+      const k = tagKey(tag)
+      const g = byKey.get(k)
+      if (!g) byKey.set(k, { tag, best: n, count: n })
+      else {
+        g.count += n
+        if (n > g.best || (n === g.best && sortTags([tag, g.tag])[0] === tag)) Object.assign(g, { tag, best: n })
+      }
+    }
+    const groups = [...byKey.values()]
+    const order = sortTags(groups.map((g) => g.tag))
+    const at = new Map(order.map((t, i) => [t, i]))
+    return groups.sort((a, b) => at.get(a.tag)! - at.get(b.tag)!).map(({ tag, count }) => ({ tag, count }))
   }
 
   // ---------- check sets (immutable) ----------
@@ -940,7 +995,7 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
-        `SELECT c.*, json_extract(f.state_json, '$.lapses') AS lapses, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+        `SELECT c.*, json_extract(f.state_json, '$.lapses') AS lapses, ${tagsOf('c')}, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
          WHERE ${DUE_BY} AND c.deck_id IN (${placeholders})
          ORDER BY f_due`
       )
@@ -1175,7 +1230,7 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     return this.db
       .prepare(
-        `SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.status = 'ready' AND c.suspended IS NULL AND c.deck_id IN (${placeholders})
+        `SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.status = 'ready' AND c.suspended IS NULL AND c.deck_id IN (${placeholders})
            AND (c.kind = 'mcq' OR (c.manual_marking = 0 AND c.active_check_set_id IS NOT NULL))
          ORDER BY c.created_at, c.id`
       )

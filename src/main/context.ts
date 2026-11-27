@@ -19,6 +19,7 @@ import { MarkingService } from './services/marking'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
 import { StudyStatsService } from './services/studyStats'
+import { TagService } from './services/tags'
 import { TemplateSeeder } from './templates/seed'
 
 /** Wires every main-process service together. */
@@ -37,6 +38,7 @@ export class AppContext {
   readonly repair: RepairService
   readonly templates: TemplateSeeder
   readonly backups: BackupService
+  readonly tags: TagService
   private markerCache?: { key: string; marker: Marker }
   /** e2e only (src/main/e2e): local stand-ins for the marker and the agents. */
   private stubs?: { marker: Marker; llm: LlmClient }
@@ -88,6 +90,7 @@ export class AppContext {
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler, leech)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking, opts.onCardChanged)
+    this.tags = new TagService(this.repo, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
   }
 
