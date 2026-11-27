@@ -7,7 +7,7 @@
   },
   "sprint": {
     "id": "S-022",
-    "status": "planning",
+    "status": "approved",
     "goal": "Remove cloze and reverse cards; card-level question variants; exam-date planner; cards from PDF, Word, slides, text and Markdown files; manual marking in Write cards; S-021 polish and hardening",
     "tasks": [
       "T-108",
@@ -26,7 +26,8 @@
       "T-121",
       "T-122"
     ],
-    "created": "2026-11-27T18:12Z"
+    "created": "2026-11-27T18:12Z",
+    "approved": "2026-11-27T18:12Z"
   },
   "sprints": [
     {
@@ -14252,8 +14253,8 @@
         "Given an older caller sending 3 or 4 arguments to cards:create, when called, then it behaves as before (queued for generation)",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14272,6 +14273,12 @@
         {
           "at": "2026-11-27T14:41Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14304,8 +14311,8 @@
         "Given the e2e keyboard walkthrough without the cloze and reverse steps, when npm run e2e runs, then it is green and EXPECTED_SHOTS holds no cloze or reverse screenshots",
         "npm test, typecheck and lint pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14324,6 +14331,12 @@
         {
           "at": "2026-11-27T15:56Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14361,8 +14374,8 @@
         "Given a rated card, when it is undone, then no sibling burying code runs and onePerNote no longer exists",
         "npm test, typecheck, lint and openspec validate --specs --strict pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14381,6 +14394,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14416,8 +14435,8 @@
         "Given changed prompts, when versions are read, then each changed prompt has a new version string",
         "npm test, typecheck, lint, npm run e2e and openspec validate --specs --strict pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14436,6 +14455,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14475,8 +14500,8 @@
         "Given a stale variant, when recheck succeeds, then it is no longer stale; when the generator says it no longer matches, it stays stale with the reason",
         "Given the generator returns a variant equal to the original or containing the answer, when validated, then it is rejected (one repair retry)"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14495,6 +14520,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14532,8 +14563,8 @@
         "Given a mark with a variant shown, when it is appealed, then the agent prompt holds the variant text",
         "Given a card with use_variants off, when it is studied or examined, then the original question is always shown"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14552,6 +14583,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14587,8 +14624,8 @@
         "Given Study asks a variant, when the question shows, then a Reworded badge is shown",
         "Given the e2e keyboard walkthrough, when it runs, then the variants steps pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14607,6 +14644,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14642,8 +14685,8 @@
         "Given a plan, when apply is called, then the deck's new_per_day equals the suggestion and the queue uses it",
         "Given suspended cards in the deck, when planned, then they are not counted"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14662,6 +14705,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14694,8 +14743,8 @@
         "Given a selected deck with an exam date, when the Study lobby shows, then it reads 'Exam in N days'",
         "Given the e2e keyboard walkthrough, when it runs, then the planner steps pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14714,6 +14763,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14742,8 +14797,8 @@
         "Given a child that hangs (test hook), when the time limit passes, then it is killed and a timeout error returned",
         "Given an aborted read, when abort fires, then the child is killed and a cancelled error returned"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14762,6 +14817,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14791,8 +14852,8 @@
         "Given a password-protected PDF, when read, then a readable encrypted error is returned",
         "Given the new dependency, when npm run licenses:check runs, then it passes"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14811,6 +14872,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14849,8 +14916,8 @@
         "Given the Write cards From notes view, when it shows, then the accepted types and limits are stated next to From file (PDF, Word, slides, text or Markdown, up to 20 MB and 20,000 characters of text; up to 20,000 characters per run)",
         "Given the e2e keyboard walkthrough, when it runs, then the from-file steps pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14869,6 +14936,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14900,8 +14973,8 @@
         "Given a second paste during an add, then a polite message says it was ignored",
         "Given a MediaImage whose hash failed earlier, when it renders again after the file exists, then the image loads"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14920,6 +14993,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -14956,8 +15035,8 @@
         "Given a restored backup, when the app next opens, then the restore notice shows on the opening screen",
         "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -14976,6 +15055,12 @@
         {
           "at": "2026-11-27T16:45Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     },
@@ -15014,8 +15099,8 @@
         "Given two imports with identical summaries finishing while away from the Library, when each finishes, then each is announced",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-022",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -15034,6 +15119,12 @@
         {
           "at": "2026-11-27T18:12Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-022"
         }
       ]
     }
