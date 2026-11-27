@@ -1,56 +1,20 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BackupInfo, BackupKind } from '@shared/types'
+import Database from 'better-sqlite3'
+import type { BackupFailure, BackupInfo, BackupKind } from '@shared/types'
+import { freshBackupPath, localDay, parseBackupName, type ParsedBackupName } from '../db/backup-names'
 import type { DB } from '../db/connection'
+import { MIGRATIONS } from '../db/migrations'
 
 export const BACKUP_KINDS: readonly BackupKind[] = ['daily', 'quit', 'manual', 'pre-migration', 'pre-restore']
 /** Kinds the app takes on its own; one per local day is kept. */
 export const AUTOMATIC_KINDS: readonly BackupKind[] = ['daily', 'quit']
 /** How many pre-migration backups retention keeps. */
 export const PRE_MIGRATION_KEEP = 3
+/** Tables a restorable file must have besides schema_migrations. */
+export const CORE_TABLES = ['decks', 'cards', 'review_log'] as const
 /** How often the open app re-checks that today has a daily backup. */
 export const DAILY_CHECK_MS = 60 * 60 * 1000
-
-const NAME_RE = /^study-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(daily|quit|manual|pre-migration|pre-restore)(?:-(\d+))?\.db$/
-
-const pad = (n: number, w = 2) => String(n).padStart(w, '0')
-
-/** The local-date part of a backup name, YYYYMMDD. */
-export function localDay(d: Date): string {
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`
-}
-
-/** `study-<YYYYMMDD-HHMMSS>-<kind>.db` in local time, with `-N` when `seq` > 1. */
-export function backupFileName(kind: BackupKind, at: Date, seq = 1): string {
-  const time = `${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`
-  return `study-${localDay(at)}-${time}-${kind}${seq > 1 ? `-${seq}` : ''}.db`
-}
-
-/** A name in `dir` for a new backup that doesn't overwrite an existing one. */
-export function freshBackupPath(dir: string, kind: BackupKind, at: Date): string {
-  for (let seq = 1; ; seq++) {
-    const p = join(dir, backupFileName(kind, at, seq))
-    if (!existsSync(p) && !existsSync(`${p}.tmp`)) return p
-  }
-}
-
-export interface ParsedBackupName {
-  kind: BackupKind
-  /** Local day, YYYYMMDD. */
-  day: string
-  createdAt: Date
-  seq: number
-}
-
-/** Kind and time from a backup file name, or null for anything else in the folder. */
-export function parseBackupName(name: string): ParsedBackupName | null {
-  const m = NAME_RE.exec(name)
-  if (!m) return null
-  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number)
-  const createdAt = new Date(y, mo - 1, d, h, mi, s)
-  if (Number.isNaN(createdAt.getTime())) return null
-  return { kind: m[7] as BackupKind, day: `${m[1]}${m[2]}${m[3]}`, createdAt, seq: m[8] ? Number(m[8]) : 1 }
-}
 
 type Entry = { name: string } & ParsedBackupName
 
@@ -78,18 +42,62 @@ export function planPrune(names: string[], keepDays: number): string[] {
   return remove
 }
 
-export interface BackupFailure {
-  at: string
-  message: string
-}
-
 export interface BackupServiceOptions {
   /** The backups folder, created on first use. */
   dir: string
   db: DB
   keepDays: () => number
+  /** The live study database file; needed only for restore. */
+  dbFile?: string
+  /** Restarts the app after a restore (production: app.relaunch + app.exit). */
+  relaunch?: () => void
+  /** Moves the checked copy over the study database; tests use it to simulate a failed rename. Defaults to renameSync. */
+  replaceFile?: (from: string, to: string) => void
+  /** The newest migration id this app knows; a newer backup is refused. Defaults to the newest in MIGRATIONS. */
+  latestMigration?: number
   now?: () => Date
   log?: (message: string) => void
+}
+
+/** A restore refused before anything was changed; the message is meant for the user. */
+export class RestoreRefused extends Error {}
+
+const SIDE_FILES = ['-wal', '-shm'] as const
+
+/** Where restore puts the checked copy of a backup before renaming it over the study database. */
+export const stagedRestorePath = (dbFile: string) => `${dbFile}.restoring`
+
+function removeSideFiles(file: string): void {
+  for (const ext of SIDE_FILES) rmSync(`${file}${ext}`, { force: true })
+}
+
+/**
+ * Opens `file` (a private copy), checks it can stand in for the study database and closes it again, which
+ * checkpoints and removes its -wal/-shm. Throws RestoreRefused with a readable message otherwise.
+ */
+export function checkRestorable(file: string, latestMigration: number): void {
+  const damaged = 'This file can’t be restored: it is damaged or isn’t a Viva Recall backup.'
+  let db: DB | undefined
+  try {
+    try {
+      db = new Database(file, { fileMustExist: true })
+      const rows = db.pragma('integrity_check') as { integrity_check: string }[]
+      if (rows.length !== 1 || rows[0].integrity_check !== 'ok') throw new RestoreRefused(damaged)
+      const tables = new Set(
+        (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name)
+      )
+      if (!tables.has('schema_migrations') || CORE_TABLES.some((t) => !tables.has(t))) throw new RestoreRefused(damaged)
+      const newest = (db.prepare('SELECT MAX(id) AS id FROM schema_migrations').get() as { id: number | null }).id ?? 0
+      if (newest > latestMigration) {
+        throw new RestoreRefused('This backup was made by a newer version of Viva Recall and can’t be restored here. Update the app first.')
+      }
+    } catch (e) {
+      throw e instanceof RestoreRefused ? e : new RestoreRefused(damaged)
+    }
+  } finally {
+    if (db?.open) db.close()
+    removeSideFiles(file)
+  }
 }
 
 /**
@@ -105,11 +113,19 @@ export class BackupService {
   private chain: Promise<unknown> = Promise.resolve()
   private timer?: ReturnType<typeof setInterval>
   private failure: BackupFailure | null = null
+  private dbFile?: string
+  private relaunch?: () => void
+  private replaceFile: (from: string, to: string) => void
+  private latestMigration: number
 
   constructor(opts: BackupServiceOptions) {
     this.dir = opts.dir
     this.db = opts.db
     this.keepDays = opts.keepDays
+    this.dbFile = opts.dbFile
+    this.relaunch = opts.relaunch
+    this.replaceFile = opts.replaceFile ?? renameSync
+    this.latestMigration = opts.latestMigration ?? Math.max(...MIGRATIONS.map((m) => m.id))
     this.now = opts.now ?? (() => new Date())
     this.log = opts.log ?? ((m) => console.error(m))
   }
@@ -187,6 +203,7 @@ export class BackupService {
   /** Prunes, takes today's daily backup if needed and re-checks every hour. The timer never keeps the app alive. */
   startDaily(): Promise<BackupInfo | null> {
     this.stop()
+    this.removeStaleTemp()
     this.prune()
     this.timer = setInterval(() => void this.ensureDaily(), DAILY_CHECK_MS)
     this.timer.unref?.()
@@ -213,6 +230,54 @@ export class BackupService {
     } finally {
       clearTimeout(timeout)
     }
+  }
+
+  /**
+   * Replaces the study database with the backup at `file`, then restarts the app. The file is checked on a
+   * private copy first (a refused file changes nothing and takes no backup); then a pre-restore backup is
+   * taken, the live database is closed and the checked copy is renamed over it, leaving no -wal/-shm files.
+   * The backup itself is never opened.
+   */
+  restore(file: string): Promise<void> {
+    return this.serial(async () => {
+      const dbFile = this.dbFile
+      const relaunch = this.relaunch
+      if (!dbFile || !relaunch) throw new Error('Restore is not available')
+      if (!existsSync(file) || !statSync(file).isFile()) throw new RestoreRefused('That backup file no longer exists.')
+      const staged = stagedRestorePath(dbFile)
+      const discard = () => {
+        rmSync(staged, { force: true })
+        removeSideFiles(staged)
+      }
+      discard()
+      try {
+        copyFileSync(file, staged)
+        // A file copied while another app had it open may keep recent changes in its -wal; bring that along.
+        if (existsSync(`${file}-wal`)) copyFileSync(`${file}-wal`, `${staged}-wal`)
+        checkRestorable(staged, this.latestMigration)
+      } catch (e) {
+        discard()
+        throw e
+      }
+      try {
+        await this.write('pre-restore')
+      } catch (e) {
+        discard()
+        throw new Error(`Could not take a safety backup first, so nothing was restored: ${e instanceof Error ? e.message : String(e)}`)
+      }
+      this.stop()
+      this.db.close()
+      try {
+        removeSideFiles(dbFile)
+        this.replaceFile(staged, dbFile)
+      } catch (e) {
+        // The live file is unchanged (rename is all-or-nothing) but closed: restart on it.
+        discard()
+        relaunch()
+        throw e
+      }
+      relaunch()
+    })
   }
 
   /** Resolves once queued backup work has finished. */
@@ -242,6 +307,26 @@ export class BackupService {
     if (AUTOMATIC_KINDS.includes(kind)) this.prune()
     const name = dest.slice(this.dir.length + 1)
     return { name, kind, created_at: at.toISOString(), bytes: statSync(dest).size }
+  }
+
+  /**
+   * Deletes temporary files an interrupted backup left behind (a crash, or a quit backup that timed out), and the
+   * checked copy of an interrupted restore with its side files.
+   */
+  private removeStaleTemp(): void {
+    try {
+      if (this.dbFile) {
+        const staged = stagedRestorePath(this.dbFile)
+        rmSync(staged, { force: true })
+        removeSideFiles(staged)
+      }
+      if (!existsSync(this.dir)) return
+      for (const name of readdirSync(this.dir)) {
+        if (name.endsWith('.tmp') && parseBackupName(name.slice(0, -'.tmp'.length))) unlinkSync(join(this.dir, name))
+      }
+    } catch (e) {
+      this.recordFailure('Could not remove leftover backup files', e)
+    }
   }
 
   private pruneNow(): string[] {

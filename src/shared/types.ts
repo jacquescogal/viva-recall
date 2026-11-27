@@ -406,6 +406,29 @@ export interface BackupInfo {
   bytes: number
 }
 
+/** The most recent backup or cleanup failure since the app started. */
+export interface BackupFailure {
+  /** ISO timestamp. */
+  at: string
+  message: string
+}
+
+/** What the Settings Backups section shows. */
+export interface BackupOverview {
+  /** Newest first. */
+  backups: BackupInfo[]
+  lastFailure: BackupFailure | null
+}
+
+/** A database file picked for Restore from file…, remembered by the main process until it is restored. */
+export interface PickedBackupFile {
+  /** The file's name, without its folder. */
+  name: string
+  /** ISO timestamp of the file's last change. */
+  modified_at: string
+  bytes: number
+}
+
 // ---------- regression / calibration ----------
 
 export interface BankRunEntry {

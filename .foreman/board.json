@@ -9367,21 +9367,28 @@
         "Given a corrupt file, or one whose schema_migrations max id is above the app's latest, when it is restored, then it is refused with a readable error and study.db is unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t069-backups-panel",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-069",
       "branch": "foreman/T-069",
-      "head": "d976698bd7b0717b41ed9aa3007632b3339e3b7b",
-      "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "head": "68a5418d1b2b6ccefa1b1aa0d8da2c24b6a2462a",
+      "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "7cee92440bbcf0bb2979f3c336c4489bfc545978",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-069-r1.md",
+          "verdict": "APPROVED",
+          "head": "7cee92440bbcf0bb2979f3c336c4489bfc545978",
+          "at": "2026-11-27T08:32Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9413,6 +9420,36 @@
           "at": "2026-11-27T08:21Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:26Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:29Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T08:29Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T08:29Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:32Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:32Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -9577,7 +9614,7 @@
       "branch": "foreman/T-071",
       "head": "eec8bd8baedcc6a236a06c4f30c2f536ac9014a0",
       "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
-      "merge_commit": "pending",
+      "merge_commit": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
       "approved": true,
       "approved_head": "eec8bd8baedcc6a236a06c4f30c2f536ac9014a0",
       "verify_iterations": 1,
@@ -9687,12 +9724,12 @@
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-072",
       "branch": "foreman/T-072",
-      "head": "2009ec7f5fb503ca97a75e38a784d2c7a7c1af63",
-      "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
+      "head": "f395e7b46fe84fdffb05e1e1570b50bcee8d8053",
+      "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -9720,6 +9757,16 @@
         },
         {
           "at": "2026-11-27T08:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:26Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:30Z",
           "from": "applying",
           "to": "verifying"
         }
@@ -9790,7 +9837,7 @@
       "id": "T-074",
       "requirement": "R-028",
       "title": "Suspend and bury the current card from Study",
-      "description": "In src/renderer/src/screens/Study.tsx add 'Bury' and 'Suspend' buttons to the study card, both before answering and on the result row (Tab-reachable, in the action row's arrow-key set when the result shows). Either one calls the IPC and removes the card from the rest of the session: its later retry copies are dropped, and the progress total shrinks. If it was rated this session, its summary entry is kept; if not, it is skipped. The next card is then shown with focus per keyboard-navigation. That card's entries are dropped from the r2-t2 undo stack; other cards stay undoable. Add a 'Buried' / 'Suspended' count line to StudySummary. Add to shortcuts help only if a key is assigned; buttons are enough. Add an e2e step: Tab to Bury, press Enter, the next card is shown. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-071 verify (Study.tsx): (1) link the disputed-stop reason to the disabled Undo button with aria-describedby, and announce a refused-undo error (role=alert or aria-live); (2) block Next/Enter/the result action row while an undo request is in flight (or read queue/i from refs after the await) so the session can't get out of step. Extend the .study-session-tools row (under the progress bar) for Suspend/Bury. From T-072: Card.suspended is 'user' | 'leech' | null; Card.buried_until can be in the PAST (expired burials are never cleared) \u2014 compare with now before showing 'Buried'. IPC: cards:suspend [ids, boolean], cards:bury [ids, tz], cards:unbury [ids]; StudyService refuses rating suspended cards but allows undo; buried cards can still be rated.",
+      "description": "In src/renderer/src/screens/Study.tsx add 'Bury' and 'Suspend' buttons to the study card, both before answering and on the result row (Tab-reachable, in the action row's arrow-key set when the result shows). Either one calls the IPC and removes the card from the rest of the session: its later retry copies are dropped, and the progress total shrinks. If it was rated this session, its summary entry is kept; if not, it is skipped. The next card is then shown with focus per keyboard-navigation. That card's entries are dropped from the r2-t2 undo stack; other cards stay undoable. Add a 'Buried' / 'Suspended' count line to StudySummary. Add to shortcuts help only if a key is assigned; buttons are enough. Add an e2e step: Tab to Bury, press Enter, the next card is shown. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-071 verify (Study.tsx): (1) link the disputed-stop reason to the disabled Undo button with aria-describedby, and announce a refused-undo error (role=alert or aria-live); (2) block Next/Enter/the result action row while an undo request is in flight (or read queue/i from refs after the await) so the session can't get out of step. Extend the .study-session-tools row (under the progress bar) for Suspend/Bury. From T-072: Card.suspended is 'user' | 'leech' | null; Card.buried_until can be in the PAST (expired burials are never cleared) \u2014 compare with now before showing 'Buried'. IPC: cards:suspend [ids, boolean], cards:bury [ids, tz], cards:unbury [ids]; StudyService refuses rating suspended cards but allows undo; buried cards can still be rated. (3) From T-071 review: the Ctrl/\u2318+Z useKey handler calls preventDefault even when nothing can be undone \u2014 return before preventDefault when !canUndo (design says it acts only when it undoes).",
       "priority": 3,
       "estimate": "S",
       "depends_on": [
@@ -10135,14 +10182,14 @@
         "Given the Study options form is open, when Esc is pressed, then it closes with focus back on its trigger",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t078-daily-limit-controls",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-078",
+      "branch": "foreman/T-078",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -10161,6 +10208,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:24Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

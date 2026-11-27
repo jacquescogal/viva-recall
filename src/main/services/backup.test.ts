@@ -8,7 +8,8 @@ import { openDatabase, type DB } from '../db/connection'
 import { MIGRATIONS } from '../db/migrations'
 import { AppContext } from '../context'
 import { solarSystemTemplatePath } from '../templates/template'
-import { BackupService, backupFileName, parseBackupName, planPrune } from './backup'
+import { backupFileName, parseBackupName } from '../db/backup-names'
+import { BackupService, planPrune, RestoreRefused } from './backup'
 
 const dirs: string[] = []
 const dbs: DB[] = []
@@ -216,6 +217,31 @@ describe('daily and quit backups', () => {
     expect(svc.lastFailure?.message).toMatch(/timed out/)
   })
 
+  it('a quit backup to an unwritable backups path is recorded and resolves', async () => {
+    const dir = tempDir()
+    const db = fileDb(dir)
+    writeFileSync(join(dir, 'backups'), 'not a folder')
+    const { svc, logs } = service(dir, db)
+    await expect(svc.backupOnQuit()).resolves.toBeNull()
+    expect(svc.lastFailure?.message).toMatch(/quit backup/)
+    expect(logs).toHaveLength(1)
+  })
+
+  it('startup deletes temporary files an interrupted backup left behind', async () => {
+    const dir = tempDir()
+    const c = clock(new Date(2026, 10, 27, 8, 0, 0))
+    const { svc } = service(dir, fileDb(dir), { now: c.now })
+    await svc.create('manual')
+    writeFileSync(join(svc.dir, 'study-20261126-220000-quit.db.tmp'), 'half a backup')
+    writeFileSync(join(svc.dir, 'notes.tmp'), 'not ours')
+    await svc.startDaily()
+    svc.stop()
+    const files = readdirSync(svc.dir)
+    expect(files).not.toContain('study-20261126-220000-quit.db.tmp')
+    expect(files).toContain('notes.tmp')
+    expect(svc.list().map((b) => b.kind).sort()).toEqual(['daily', 'manual'])
+  })
+
   it('a failing daily backup is recorded and resolves', async () => {
     const dir = tempDir()
     const db = fileDb(dir)
@@ -267,6 +293,153 @@ describe('pre-migration backup', () => {
   })
 })
 
+describe('BackupService.restore', () => {
+  /** A live database with `reviews` reviews, and a service that restores over it with a counting relaunch. */
+  function live(reviews: number, opts: { now?: () => Date; replaceFile?: (from: string, to: string) => void } = {}) {
+    const dir = tempDir()
+    const db = fileDb(dir, reviews)
+    const file = join(dir, 'study.db')
+    let relaunched = 0
+    const svc = new BackupService({
+      dir: join(dir, 'backups'),
+      db,
+      dbFile: file,
+      keepDays: () => 7,
+      now: opts.now,
+      log: () => {},
+      relaunch: () => relaunched++,
+      replaceFile: opts.replaceFile
+    })
+    return { dir, db, file, svc, relaunches: () => relaunched }
+  }
+  const sideFiles = (dir: string) => readdirSync(dir).filter((n) => /-(wal|shm)$/.test(n) || n.endsWith('.restoring'))
+  const reviews = (file: string) => {
+    const db = readOnly(file)
+    const n = count(db, 'review_log')
+    db.close()
+    return n
+  }
+
+  it('takes a pre-restore backup, swaps in the backup’s data, leaves no side files and relaunches once', async () => {
+    const c = clock(new Date(2026, 10, 26, 9, 0, 0))
+    const { dir, db, file, svc, relaunches } = live(2, { now: c.now })
+    const old = await svc.create('manual')
+    db.pragma('foreign_keys = OFF')
+    db.prepare(
+      `INSERT INTO review_log (id, card_id, rating, source, state_before_json, state_after_json, reviewed_at) VALUES ('later', 'c1', 3, 'auto', '{}', '{}', ?)`
+    ).run(new Date().toISOString())
+    c.set(new Date(2026, 10, 27, 9, 0, 0))
+    await svc.restore(svc.pathOf(old.name))
+    expect(relaunches()).toBe(1)
+    expect(db.open).toBe(false)
+    expect(sideFiles(dir)).toEqual([])
+    expect(sideFiles(svc.dir)).toEqual([])
+    expect(reviews(file)).toBe(2)
+    const pre = svc.list().find((b) => b.kind === 'pre-restore')!
+    expect(pre.name).toBe('study-20261127-090000-pre-restore.db')
+    expect(reviews(svc.pathOf(pre.name))).toBe(3)
+    // The restored file opens as the study database.
+    const reopened = openDatabase(file)
+    dbs.push(reopened)
+    expect(count(reopened, 'review_log')).toBe(2)
+  })
+
+  it('refuses a damaged file and changes nothing', async () => {
+    const { dir, file, svc, relaunches } = live(3)
+    const bad = join(dir, 'broken.db')
+    writeFileSync(bad, 'SQLite format 3\0 but not really a database'.padEnd(4096, 'x'))
+    await expect(svc.restore(bad)).rejects.toThrow(RestoreRefused)
+    await expect(svc.restore(bad)).rejects.toThrow(/damaged/)
+    expect(relaunches()).toBe(0)
+    expect(svc.list()).toEqual([])
+    expect(reviews(file)).toBe(3)
+    expect(readdirSync(dir).filter((n) => n.endsWith('.restoring'))).toEqual([])
+  })
+
+  it('refuses a database without the study tables', async () => {
+    const { dir, file, svc } = live(3)
+    const other = join(dir, 'other.db')
+    const o = new Database(other)
+    o.exec('CREATE TABLE schema_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT); CREATE TABLE notes (x)')
+    o.close()
+    await expect(svc.restore(other)).rejects.toThrow(/isn’t a Viva Recall backup/)
+    expect(reviews(file)).toBe(3)
+  })
+
+  it('refuses a backup made by a newer version and changes nothing', async () => {
+    const { dir, file, svc, relaunches } = live(3)
+    const newer = join(dir, 'newer.db')
+    const n = openDatabase(newer, { migrations: [...MIGRATIONS, { id: 9999, name: 'from_the_future', sql: 'CREATE TABLE future (a)' }] })
+    n.close()
+    await expect(svc.restore(newer)).rejects.toThrow(/newer version/)
+    expect(relaunches()).toBe(0)
+    expect(svc.list()).toEqual([])
+    expect(reviews(file)).toBe(3)
+  })
+
+  it('a restored backup from an older version is migrated, with a pre-migration backup, when it is opened', async () => {
+    const latest = MIGRATIONS[MIGRATIONS.length - 1]
+    const older = MIGRATIONS.filter((m) => m.id !== latest.id)
+    const { dir, file, svc, relaunches } = live(3)
+    const oldFile = join(dir, 'old-version.db')
+    openDatabase(oldFile, { migrations: older }).close()
+    await svc.restore(oldFile)
+    expect(relaunches()).toBe(1)
+    const backupsDir = join(dir, 'backups')
+    const db = openDatabase(file, { backupsDir, now: () => new Date(2026, 10, 28, 7, 0, 0) })
+    dbs.push(db)
+    expect(migrationIds(db)).toContain(latest.id)
+    expect(readdirSync(backupsDir)).toContain('study-20261128-070000-pre-migration.db')
+  })
+
+  it('refuses when the safety backup fails, and changes nothing', async () => {
+    const { dir, db, svc, relaunches } = live(3)
+    const source = join(dir, 'source.db')
+    openDatabase(source).close()
+    db.backup = () => Promise.reject(new Error('disk full'))
+    await expect(svc.restore(source)).rejects.toThrow(/safety backup.*disk full/)
+    expect(relaunches()).toBe(0)
+    expect(db.open).toBe(true)
+    expect(count(db, 'review_log')).toBe(3)
+    expect(svc.list()).toEqual([])
+    expect(readdirSync(dir).filter((n) => n.startsWith('study.db.restoring'))).toEqual([])
+  })
+
+  it('relaunches once on the untouched old file when the swap fails after the database closed', async () => {
+    const { dir, db, file, svc, relaunches } = live(3, {
+      replaceFile: () => {
+        throw new Error('rename refused')
+      }
+    })
+    const old = await svc.create('manual')
+    db.pragma('foreign_keys = OFF')
+    db.prepare(
+      `INSERT INTO review_log (id, card_id, rating, source, state_before_json, state_after_json, reviewed_at) VALUES ('later', 'c1', 3, 'auto', '{}', '{}', ?)`
+    ).run(new Date().toISOString())
+    await expect(svc.restore(svc.pathOf(old.name))).rejects.toThrow(/rename refused/)
+    expect(relaunches()).toBe(1)
+    expect(db.open).toBe(false)
+    expect(reviews(file)).toBe(4)
+    expect(readdirSync(dir).filter((n) => n.startsWith('study.db.restoring'))).toEqual([])
+  })
+
+  it('startup removes the checked copy an interrupted restore left behind', async () => {
+    const { dir, svc } = live(1)
+    for (const n of ['study.db.restoring', 'study.db.restoring-wal', 'study.db.restoring-shm']) writeFileSync(join(dir, n), 'x')
+    await svc.startDaily()
+    svc.stop()
+    expect(readdirSync(dir).filter((n) => n.startsWith('study.db.restoring'))).toEqual([])
+    expect(existsSync(join(dir, 'study.db'))).toBe(true)
+  })
+
+  it('takes no backup and changes nothing when the file is gone', async () => {
+    const { dir, file, svc } = live(1)
+    await expect(svc.restore(join(dir, 'missing.db'))).rejects.toThrow(/no longer exists/)
+    expect(svc.list()).toEqual([])
+    expect(reviews(file)).toBe(1)
+  })
+})
+
 describe('AppContext backups', () => {
   const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() }
   function context(dir: string) {
@@ -297,5 +470,4 @@ describe('AppContext backups', () => {
     second.backups.stop()
     expect(second.backups.list()).toHaveLength(1)
   })
-
 })

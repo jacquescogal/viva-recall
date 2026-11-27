@@ -5,7 +5,7 @@ import type { Cipher } from './config'
 import { AppContext } from './context'
 import { startE2e, type E2eRun } from './e2e/run'
 import { readE2eSwitch } from './e2e/switch'
-import { registerIpc } from './ipc'
+import { DESKTOP_HOST, registerIpc } from './ipc'
 import { storedWindowTheme, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
@@ -86,10 +86,23 @@ app.whenReady().then(() => {
     solarSystemTemplateFile: solarSystemTemplateFile(),
     cipher,
     onCardChanged: (id) => win?.webContents.send(EVENTS.cardsChanged, id),
-    stubs: e2e?.stubs
+    stubs: e2e?.stubs,
+    // After a restore: start again on the restored file. exit() skips before-quit, so no quit backup runs on the closed db.
+    // In e2e runs the request is only recorded: the runner's app never restarts.
+    relaunch: e2e
+      ? () => e2e.relaunch()
+      : () => {
+          app.relaunch()
+          app.exit(0)
+        }
   })
   e2e?.seed(ctx)
-  registerIpc(ctx, () => win?.webContents)
+  // In e2e runs no folder or native file dialog opens: the backups folder is recorded and a file pick is cancelled.
+  registerIpc(
+    ctx,
+    () => win?.webContents,
+    e2e ? { openPath: async (p) => (e2e.blockOpenPath(p), ''), pickDatabaseFile: () => e2e.pickDatabaseFile() } : DESKTOP_HOST
+  )
   ctx.start()
   createWindow()
   // Under System the background follows an OS scheme change; for Light/Dark this re-applies the same colour.
@@ -107,7 +120,17 @@ app.on('before-quit', (event) => {
   if (quitBackupTaken || !ctx) return
   quitBackupTaken = true
   event.preventDefault()
-  void ctx.backups.backupOnQuit(10_000).finally(() => app.quit())
+  const backups = ctx.backups
+  void backups.backupOnQuit(10_000).finally(() => {
+    app.quit()
+    // Still running a while later means the quit was cancelled: the next quit takes a fresh backup, and the hourly
+    // daily-backup check (stopped by backupOnQuit) resumes. Wait for any backup still writing (a quit backup that
+    // outlived its timeout) so startDaily's stale-temp cleanup can't delete its in-progress file.
+    setTimeout(() => {
+      quitBackupTaken = false
+      void backups.whenIdle().then(() => backups.startDaily())
+    }, 5_000).unref()
+  })
 })
 
 app.on('window-all-closed', () => {

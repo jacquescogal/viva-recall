@@ -1,8 +1,10 @@
+import { mkdirSync, statSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
-import { BrowserWindow, dialog, ipcMain, nativeTheme, type WebContents } from 'electron'
+import { basename } from 'node:path'
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
-import type { AppConfig, DisputedAnswer, McqGeneratedOptions, NotesGenerated } from '@shared/types'
+import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
 import { generateMcqOptions } from './services/mcqOptions'
 import { generateCardsFromNotes } from './services/notesCards'
@@ -11,7 +13,30 @@ import { isWindowTheme, WINDOW_THEME_SETTING, windowBackground } from './windowT
 
 type Handlers = { [C in Channel]: (...args: Args<C>) => unknown }
 
-export function buildHandlers(ctx: AppContext, sender: () => WebContents | undefined) {
+/** What the handlers need from the desktop beyond the app context; e2e and tests pass stand-ins. */
+export interface IpcHost {
+  /** Opens a folder in the system file manager; resolves to an error message, or '' on success (shell.openPath). */
+  openPath: (path: string) => Promise<string>
+  /** Asks for one .db file to restore; resolves to its path or null when cancelled. */
+  pickDatabaseFile: (win: BrowserWindow | null) => Promise<string | null>
+}
+
+export const DESKTOP_HOST: IpcHost = {
+  openPath: (path) => shell.openPath(path),
+  pickDatabaseFile: async (win) => {
+    const opts = { title: 'Restore from file', properties: ['openFile' as const], filters: [{ name: 'Viva Recall backup', extensions: ['db'] }] }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
+  }
+}
+
+export function buildHandlers(ctx: AppContext, sender: () => WebContents | undefined, host: IpcHost = DESKTOP_HOST) {
+  /** The file Restore from file… picked, kept here so the renderer never sends a path. */
+  let pickedFile: string | null = null
+  const senderWindow = () => {
+    const wc = sender()
+    return wc ? BrowserWindow.fromWebContents(wc) : null
+  }
   const draftOrActive = (cardId: string, draft: unknown) => {
     if (draft !== null && draft !== undefined) {
       const v = validateCheckSet(draft)
@@ -169,7 +194,31 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'repair:reworkQuestion': (context, transcript) => reworkQuestionTurn(ctx.llm('appeal'), context, transcript),
 
     'notes:generateCards': (request): Promise<NotesGenerated> =>
-      generateCardsFromNotes(ctx.llm('generator'), request, ctx.config.get().mcqDefaultOptions)
+      generateCardsFromNotes(ctx.llm('generator'), request, ctx.config.get().mcqDefaultOptions),
+
+    'backup:list': (): BackupOverview => ({ backups: ctx.backups.list(), lastFailure: ctx.backups.lastFailure }),
+    'backup:create': () => ctx.backups.create('manual'),
+    'backup:restore': async (name) => {
+      await ctx.backups.restore(ctx.backups.pathOf(name))
+      return { restarting: true }
+    },
+    'backup:pickFile': async (): Promise<PickedBackupFile | null> => {
+      const path = await host.pickDatabaseFile(senderWindow())
+      pickedFile = path
+      if (!path) return null
+      const st = statSync(path)
+      return { name: basename(path), modified_at: st.mtime.toISOString(), bytes: st.size }
+    },
+    'backup:restoreFile': async () => {
+      if (!pickedFile) throw new Error('Choose a file to restore first.')
+      await ctx.backups.restore(pickedFile)
+      return { restarting: true }
+    },
+    'backup:openFolder': async () => {
+      mkdirSync(ctx.backups.dir, { recursive: true })
+      const error = await host.openPath(ctx.backups.dir)
+      if (error) throw new Error(`Could not open the backups folder: ${error}`)
+    }
   } satisfies Handlers
 }
 
@@ -181,8 +230,8 @@ export function toIpcError(e: unknown): IpcError {
 }
 
 /** Registers every channel; payloads are zod-validated and errors are returned as values. */
-export function registerIpc(ctx: AppContext, sender: () => WebContents | undefined): void {
-  const handlers = buildHandlers(ctx, sender)
+export function registerIpc(ctx: AppContext, sender: () => WebContents | undefined, host: IpcHost = DESKTOP_HOST): void {
+  const handlers = buildHandlers(ctx, sender, host)
   ctx.exams.onMarkProgress((p) => sender()?.send(EVENTS.examMarkProgress, p))
   for (const channel of Object.keys(CHANNELS) as Channel[]) {
     ipcMain.handle(channel, async (_e, args: unknown) => {

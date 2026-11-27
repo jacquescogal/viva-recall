@@ -51,13 +51,21 @@ export class AppContext {
     onCardChanged: (id: string | null) => void
     /** Set only by the e2e switch; normal runs leave it undefined. */
     stubs?: { marker: Marker; llm: LlmClient }
+    /** Restarts the app after a backup is restored (production: app.relaunch + app.exit). Without it, restore is refused. */
+    relaunch?: () => void
   }) {
     this.stubs = opts.stubs
     const backupsDir = opts.backupsDir ?? join(dirname(opts.dbFile), 'backups')
     let preMigrationError: unknown
     this.repo = new Repo(openDatabase(opts.dbFile, { backupsDir, onBackupError: (e) => (preMigrationError = e) }))
     this.config = new ConfigStore(this.repo, opts.cipher)
-    this.backups = new BackupService({ dir: backupsDir, db: this.repo.db, keepDays: () => this.config.get().backups!.keepDays })
+    this.backups = new BackupService({
+      dir: backupsDir,
+      db: this.repo.db,
+      dbFile: opts.dbFile,
+      relaunch: opts.relaunch,
+      keepDays: () => this.config.get().backups!.keepDays
+    })
     if (preMigrationError) this.backups.recordFailure('Could not back up before migrating', preMigrationError)
     this.scheduler = new Scheduler(this.repo)
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())

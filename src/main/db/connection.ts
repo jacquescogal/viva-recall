@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs'
 import Database from 'better-sqlite3'
-import { freshBackupPath } from '../services/backup'
+import { freshBackupPath } from './backup-names'
 import { MIGRATIONS, type Migration } from './migrations'
 
 export type DB = Database.Database

@@ -11,6 +11,12 @@ export interface E2eProbe {
   /** Holds the stub marker's requests until released (the exam marking screen mid-way). */
   holdMarker: () => void
   releaseMarker: () => void
+  /** Folders the app would have opened in the file manager (Open backups folder). */
+  opened: string[]
+  /** How many times the app asked to restart (after a restore); it never really restarts in e2e. */
+  relaunches: () => number
+  /** How many times Restore from file… asked for a file; no native dialog opens in e2e and the pick is cancelled. */
+  filePicks: () => number
 }
 
 export interface E2eRun {
@@ -19,6 +25,12 @@ export interface E2eRun {
   seed(t: SeedTarget): void
   /** Records a link the app would open in the system browser, instead of opening it. */
   blockExternal(url: string): void
+  /** Records a folder the app would open in the file manager, instead of opening it. */
+  blockOpenPath(path: string): void
+  /** Records a restart request instead of restarting. */
+  relaunch(): void
+  /** Records a Restore from file… pick and answers as if the dialog were cancelled. */
+  pickDatabaseFile(): Promise<string | null>
 }
 
 /** Where the e2e switch keeps its guard: `fetch` is replaced, `__vivaRecallE2e` is the runner's probe. */
@@ -33,7 +45,13 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   const blocked: BlockedRequest[] = []
   guardMainFetch(host, blocked)
   const stubs = { marker: new StubMarker(), llm: new StubLlm() }
+  const opened: string[] = []
+  let relaunches = 0
+  let filePicks = 0
   host.__vivaRecallE2e = {
+    opened,
+    relaunches: () => relaunches,
+    filePicks: () => filePicks,
     blocked,
     markerCalls: () => stubs.marker.calls,
     llmCalls: () => stubs.llm.calls,
@@ -43,6 +61,16 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   return {
     blockExternal(url) {
       blocked.push({ via: 'external', url })
+    },
+    blockOpenPath(path) {
+      opened.push(path)
+    },
+    relaunch() {
+      relaunches++
+    },
+    async pickDatabaseFile() {
+      filePicks++
+      return null
     },
     stubs,
     guardRenderer(s) {

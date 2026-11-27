@@ -100,6 +100,12 @@ describe('startE2e', () => {
       { via: 'main', url: 'https://api.typesafe.ai/' },
       { via: 'external', url: 'https://docs.typesafe.ai' }
     ])
+    run.blockOpenPath('/tmp/x/backups')
+    expect(host.__vivaRecallE2e!.opened).toEqual(['/tmp/x/backups'])
+    run.relaunch()
+    await expect(run.pickDatabaseFile()).resolves.toBeNull()
+    expect(host.__vivaRecallE2e!.relaunches()).toBe(1)
+    expect(host.__vivaRecallE2e!.filePicks()).toBe(1)
     // The real global fetch was left alone.
     expect(globalThis.fetch).not.toBe(host.fetch)
   })

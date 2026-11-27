@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult, MarkerKind } from '@shared/types'
 import { call } from '../api'
+import { BackupsPanel } from '../components/BackupsPanel'
 import { ThemeControl } from '../components/ThemeControl'
 import { Segmented } from '../components/Segmented'
 import { focusableIn, landOn } from '../components/keyboard'
@@ -347,6 +348,11 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         {agentsStep}
         {testStep}
         {disclosureStep}
+        {/* Backups (T-069): its actions apply at once; only the keep-days field is saved with Save settings. */}
+        <BackupsPanel
+          keepDays={cfg.backups?.keepDays ?? 7}
+          onKeepDaysChange={(keepDays) => setCfg({ ...cfg, backups: { ...cfg.backups, keepDays } })}
+        />
         <ErrorNotice error={finish.error} />
         <button className="btn primary" aria-disabled={finish.busy || undefined} onClick={runFinish}>
           Save settings

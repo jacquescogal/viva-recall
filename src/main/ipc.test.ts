@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { AppContext } from './context'
 import { CHANNELS } from '@shared/ipc'
 import { DEFAULT_CONFIG } from './config'
@@ -26,6 +29,74 @@ describe('appearance:setTheme handler', () => {
     expect(() => handlers['appearance:setTheme']('sepia' as never)).toThrow('Invalid theme')
     expect(repo.getSetting(WINDOW_THEME_SETTING)).toBeUndefined()
     expect(repo.getSetting(LEGACY_WINDOW_THEME_SETTING)).toBeUndefined()
+  })
+})
+
+describe('backup handlers', () => {
+  const temps: string[] = []
+  const tempDir = () => {
+    const d = mkdtempSync(join(tmpdir(), 'viva-ipc-'))
+    temps.push(d)
+    return d
+  }
+  afterEach(() => {
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const fakeBackups = () => {
+    const restored: string[] = []
+    const backups = {
+      dir: '/data/backups',
+      list: () => [{ name: 'study-20261127-090000-manual.db', kind: 'manual', created_at: '2026-11-27T09:00:00.000Z', bytes: 4096 }],
+      lastFailure: { at: '2026-11-27T08:00:00.000Z', message: 'Could not take the daily backup: disk full' },
+      pathOf: (name: string) => {
+        if (!name.startsWith('study-')) throw new Error(`Not a backup: ${name}`)
+        return `/data/backups/${name}`
+      },
+      restore: async (file: string) => void restored.push(file)
+    }
+    return { backups, restored }
+  }
+
+  it('lists backups with the last failure', () => {
+    const { backups } = fakeBackups()
+    const handlers = buildHandlers({ backups } as unknown as AppContext, () => undefined)
+    expect(handlers['backup:list']()).toEqual({ backups: backups.list(), lastFailure: backups.lastFailure })
+  })
+
+  it('restores a listed backup by name and refuses anything else', async () => {
+    const { backups, restored } = fakeBackups()
+    const handlers = buildHandlers({ backups } as unknown as AppContext, () => undefined)
+    await expect(handlers['backup:restore']('study-20261127-090000-manual.db')).resolves.toEqual({ restarting: true })
+    expect(restored).toEqual(['/data/backups/study-20261127-090000-manual.db'])
+    await expect(handlers['backup:restore']('../study.db')).rejects.toThrow(/Not a backup/)
+    expect(restored).toHaveLength(1)
+  })
+
+  it('restores only the file the dialog picked', async () => {
+    const { backups, restored } = fakeBackups()
+    const file = join(tempDir(), 'mine.db')
+    writeFileSync(file, 'x')
+    let pick: string | null = null
+    const host = { openPath: async () => '', pickDatabaseFile: async () => pick }
+    const handlers = buildHandlers({ backups } as unknown as AppContext, () => undefined, host)
+    await expect(handlers['backup:restoreFile']()).rejects.toThrow(/Choose a file/)
+    await expect(handlers['backup:pickFile']()).resolves.toBeNull()
+    pick = file
+    await expect(handlers['backup:pickFile']()).resolves.toMatchObject({ name: 'mine.db', bytes: 1 })
+    await handlers['backup:restoreFile']()
+    expect(restored).toEqual([file])
+  })
+
+  it('opens the backups folder through the host and reports a failure', async () => {
+    const dir = join(tempDir(), 'backups')
+    const opened: string[] = []
+    let error = ''
+    const host = { openPath: async (p: string) => (opened.push(p), error), pickDatabaseFile: async () => null }
+    const handlers = buildHandlers({ backups: { dir } } as unknown as AppContext, () => undefined, host)
+    await handlers['backup:openFolder']()
+    expect(opened).toEqual([dir])
+    error = 'no file manager'
+    await expect(handlers['backup:openFolder']()).rejects.toThrow(/no file manager/)
   })
 })
 

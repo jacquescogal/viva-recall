@@ -595,6 +595,17 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 }
 /* ---- end Settings keyboard ---- */
 
+/* ---- Settings backups (T-069) ---- */
+.backups-keep { max-width: 420px; }
+.backups-keep input { max-width: 120px; }
+.backups-actions { margin: 10px 0 4px; }
+.backups-status { min-height: 1.4em; margin: 0 0 6px; }
+.backups-failure .notice { margin: 8px 0; }
+.backups-table td { vertical-align: middle; }
+.backups-table .backups-row-action { text-align: right; width: 1%; white-space: nowrap; }
+.restore-dialog p { margin: 0; }
+/* ---- end Settings backups ---- */
+
 /* ---- Study undo (T-071) ----
    The session tools row under the study progress bar: Undo rating, its reason when undo stops, and its error. */
 .study-session-tools { justify-content: flex-end; margin: -2px 0 8px; }

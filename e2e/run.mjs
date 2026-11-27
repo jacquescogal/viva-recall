@@ -40,6 +40,7 @@ const electronPath = require(join(root, 'node_modules', 'electron'))
 /** Every screenshot each theme must write, in flow order. */
 const EXPECTED_SHOTS = [
   'settings-appearance',
+  'settings-backups',
   'shortcuts-help',
   'library',
   'library-deck',
@@ -676,12 +677,15 @@ async function settingsKeyboardChecks(page, theme) {
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   const walk = []
-  for (let k = 0; k < 30; k++) {
+  for (let k = 0; k < 45; k++) {
     const r = await page.evaluate(() => {
       const el = document.activeElement
       const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
       const s = getComputedStyle(ringed)
-      const name = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
+      const base = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
+      // Each backup row has its own Restore… button: name it by its row so the once-each check holds.
+      const row = el.closest('[data-backup]')
+      const name = row ? `${base} ${row.getAttribute('data-backup')}` : base
       return { name, ring: s.outlineStyle === 'solid' && s.outlineWidth === '2px' }
     })
     walk.push(r)
@@ -694,6 +698,73 @@ async function settingsKeyboardChecks(page, theme) {
   check(names[0] === 'radio:theme' && names[1] === 'radio:marker-kind', `${theme}/settings: the theme bar then the marker bar come first, one stop each`)
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
+  const at = (name) => names.findIndex((n) => n.startsWith(name))
+  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-', 'Save settings'].map(at)
+  check(
+    order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])),
+    `${theme}/settings: the Backups controls come between Test connections and Save settings, in order (${JSON.stringify(order)})`
+  )
+}
+
+/**
+ * Settings Backups from the keyboard: Back up now adds a Manual row and keeps focus; Restore… opens a dialog naming the
+ * backup's date with focus on Cancel, and Esc closes it back onto that row's button (nothing is restored in e2e);
+ * Open backups folder is recorded by the e2e switch, never opened.
+ */
+async function backupsChecks(app, page, theme, userData) {
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Backups', level: 3 }) })
+  const rows = panel.locator('tbody tr')
+  const before = await rows.count()
+  const backUp = panel.getByRole('button', { name: 'Back up now' })
+  await backUp.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('.backups-table tbody tr').length > n,
+    before
+  )
+  const first = rows.first()
+  check((await first.locator('td').nth(1).textContent()) === 'Manual', `${theme}/backups: Back up now adds a Manual row at the top`)
+  const announced = await panel.locator('[role="status"]').allTextContents()
+  check(announced.some((t) => t.startsWith('Backup created:')), `${theme}/backups: the new backup is announced (${JSON.stringify(announced)})`)
+  check(await backUp.evaluate((el) => el === document.activeElement), `${theme}/backups: focus stays on Back up now`)
+  await panel.scrollIntoViewIfNeeded()
+  await shot(page, theme, 'settings-backups')
+
+  const restore = first.getByRole('button', { name: 'Restore…' })
+  const date = await first.locator('td').first().textContent()
+  await restore.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  const title = await dialog.getByRole('heading').textContent()
+  check(title === `Restore the backup from ${date}?`, `${theme}/backups: the restore dialog names the backup's date (${title})`)
+  check(
+    await dialog.getByRole('button', { name: 'Cancel' }).evaluate((el) => el === document.activeElement),
+    `${theme}/backups: the restore dialog opens with focus on Cancel`
+  )
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  check(await restore.evaluate((el) => el === document.activeElement), `${theme}/backups: Esc closes the dialog back onto that row's Restore…`)
+
+  await panel.getByRole('button', { name: 'Open backups folder' }).click()
+  const want = join(userData, 'backups')
+  let opened = []
+  for (let k = 0; k < 40 && !opened.includes(want); k++) {
+    opened = await app.evaluate(() => globalThis.__vivaRecallE2e?.opened ?? [])
+    if (!opened.includes(want)) await new Promise((r) => setTimeout(r, 50))
+  }
+  check(opened.length === 1 && opened[0] === want, `${theme}/backups: Open backups folder is recorded, not opened (${JSON.stringify(opened)})`)
+
+  // Restore from file… opens no native dialog in e2e: the pick is recorded and answers as cancelled.
+  await panel.getByRole('button', { name: 'Restore from file…' }).click()
+  let picks = 0
+  for (let k = 0; k < 40 && picks === 0; k++) {
+    picks = await app.evaluate(() => globalThis.__vivaRecallE2e?.filePicks() ?? 0)
+    if (!picks) await new Promise((r) => setTimeout(r, 50))
+  }
+  check(picks === 1 && (await page.getByRole('dialog').count()) === 0, `${theme}/backups: Restore from file… opens no file dialog in e2e (${picks} pick)`)
+  const relaunches = await app.evaluate(() => globalThis.__vivaRecallE2e?.relaunches() ?? -1)
+  check(relaunches === 0, `${theme}/backups: the app never restarted (${relaunches})`)
 }
 
 async function run(theme) {
@@ -748,6 +819,7 @@ async function run(theme) {
     )
 
     await settingsKeyboardChecks(page, theme)
+    await backupsChecks(app, page, theme, userData)
     await keyboardChecks(page, theme)
 
     await nav(page, 'Library')

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
 import { appConfig } from '../testing/fixtures'
 import { THEME_STORAGE_KEY } from '../theme'
-import type { ConnectionTestResult } from '@shared/types'
+import type { BackupInfo, ConnectionTestResult } from '@shared/types'
 import { SetupScreen, testSummary } from './Setup'
 
 const mount = (mode: 'wizard' | 'settings') =>
@@ -76,6 +76,7 @@ function deferred<T>() {
 }
 
 const saveEcho = { 'config:save': (c: unknown) => c }
+const backup: BackupInfo = { name: 'study-20261127-090000-daily.db', kind: 'daily', created_at: '2026-11-27T09:00:00.000Z', bytes: 8192 }
 
 /** The wizard between two outside buttons, so leaving the wizard with Tab would land on one of them. */
 const mountWizardBetween = () =>
@@ -133,9 +134,10 @@ describe('SetupScreen wizard keyboard', () => {
 describe('SetupScreen settings keyboard', () => {
   it('Tabs through every control once, in visual order, from the theme bar to Save', async () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
-    stubApi({ 'appearance:setTheme': () => undefined })
+    stubApi({ 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [backup], lastFailure: null }) })
     const user = userEvent.setup()
     mount('settings')
+    await screen.findByRole('button', { name: 'Restore…' })
     // A label's text starts with the field's name (some add a "saved: …" note after it).
     const label = (text: string) => screen.getByLabelText(new RegExp(`^${text}`), { selector: 'input, select' })
     const expected = [
@@ -152,6 +154,11 @@ describe('SetupScreen settings keyboard', () => {
       label('Concurrent generations'),
       label('Default multiple-choice options'),
       screen.getByRole('button', { name: 'Test connections' }),
+      label('Keep daily backups for'),
+      screen.getByRole('button', { name: 'Back up now' }),
+      screen.getByRole('button', { name: 'Restore from file…' }),
+      screen.getByRole('button', { name: 'Open backups folder' }),
+      screen.getByRole('button', { name: 'Restore…' }),
       screen.getByRole('button', { name: 'Save settings' })
     ]
     expected[0].focus()
@@ -215,5 +222,33 @@ describe('testSummary', () => {
   it('says all passed or which failed', () => {
     expect(testSummary(results())).toBe('All connections passed.')
     expect(testSummary(results(['marker', 'appeal']))).toBe('2 of 3 connections failed: marker, appeal.')
+  })
+})
+
+describe('SetupScreen backups', () => {
+  it('shows a Backups section in Settings and saves keep-days with Save settings', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [backup], lastFailure: null }) })
+    const user = userEvent.setup()
+    mount('settings')
+    expect(screen.getByRole('heading', { name: 'Backups' })).toBeTruthy()
+    const days = screen.getByLabelText(/^Keep daily backups for/) as HTMLInputElement
+    expect(days.value).toBe('7')
+    await user.clear(days)
+    await user.type(days, '14')
+    expect(api.callsTo('config:save')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')[0][0].backups).toEqual({ keepDays: 14 })
+  })
+
+  it('shows no Backups section at any step of the first-run wizard', async () => {
+    const api = stubApi()
+    const user = userEvent.setup()
+    mount('wizard')
+    for (let step = 0; step < 3; step++) {
+      expect(screen.queryByRole('heading', { name: 'Backups' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Back up now' })).toBeNull()
+      if (step < 2) await user.click(screen.getByRole('button', { name: 'Next' }))
+    }
+    expect(api.callsTo('backup:list')).toEqual([])
   })
 })

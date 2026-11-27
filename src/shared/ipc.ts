@@ -208,7 +208,18 @@ export const CHANNELS = {
   'repair:reworkQuestion': z.tuple([questionReworkContext, chatTranscript]),
 
   // Draft cards from pasted notes; returns NotesGenerated, saves nothing. The notes limit is checked in main so the error is readable.
-  'notes:generateCards': z.tuple([notesGenerateRequest])
+  'notes:generateCards': z.tuple([notesGenerateRequest]),
+
+  // Settings Backups section. list → BackupOverview; create → a manual BackupInfo.
+  'backup:list': z.tuple([]),
+  'backup:create': z.tuple([]),
+  // A listed backup's file name: checks it, takes a pre-restore backup, swaps it in and restarts the app.
+  'backup:restore': z.tuple([z.string().min(1).max(200)]),
+  // Opens a file dialog for a .db file; returns PickedBackupFile or null. Main remembers the path for backup:restoreFile.
+  'backup:pickFile': z.tuple([]),
+  // Restores the file last picked with backup:pickFile, like backup:restore.
+  'backup:restoreFile': z.tuple([]),
+  'backup:openFolder': z.tuple([])
 } as const
 
 export type Channel = keyof typeof CHANNELS
