@@ -1,5 +1,16 @@
 import Database from 'better-sqlite3'
-import { damaged, PackageError, type PackageCard, type PackageContents, type PackageDeck, type PackageNote, type PackageNoteType, type PackageReview } from './types'
+import { bytesField, hasField, protoString, readMessage, varintField, type ProtobufField } from './protobuf'
+import {
+  damaged,
+  PackageError,
+  type CollectionFormat,
+  type PackageCard,
+  type PackageContents,
+  type PackageDeck,
+  type PackageNote,
+  type PackageNoteType,
+  type PackageReview
+} from './types'
 
 /**
  * Reading a package's collection with better-sqlite3. This runs in the collection reader's child process
@@ -8,9 +19,13 @@ import { damaged, PackageError, type PackageCard, type PackageContents, type Pac
  * before any check here can run), and only a separate process can be killed out of a native SQLite call.
  */
 
-const SCHEMA_VERSION = 11
+/** The schema version each collection format must have. */
+const SCHEMA_VERSION: Record<CollectionFormat, number> = { legacy: 11, newer: 18 }
 /** The tables read from the collection. Each must be a plain table, so reading it runs no package-defined work. */
-const COLLECTION_TABLES = ['col', 'notes', 'cards', 'revlog'] as const
+const COLLECTION_TABLES: Record<CollectionFormat, readonly string[]> = {
+  legacy: ['col', 'notes', 'cards', 'revlog'],
+  newer: ['col', 'notetypes', 'fields', 'templates', 'decks', 'config', 'notes', 'cards', 'revlog']
+}
 
 /** What the collection holds: `PackageContents` without the media, which the parent reads from the zip. */
 export type CollectionData = Omit<PackageContents, 'format' | 'media' | 'missingMedia'>
@@ -24,7 +39,8 @@ export type CollectionData = Omit<PackageContents, 'format' | 'media' | 'missing
  * structure check (first statement prepared, which loads the schema), then `quick_check` (every page once), and only
  * then `col`, the card count and the row reads.
  */
-export function readCollection(file: string, maxCards: number): CollectionData {
+export function readCollection(file: string, maxCards: number, format: CollectionFormat = 'legacy'): CollectionData {
+  if (format === 'newer') replaceUnknownCollations(file)
   let db: Database.Database
   try {
     // Keep this read-only: on a writable connection quick_check/integrity_check would also evaluate the package's
@@ -37,14 +53,12 @@ export function readCollection(file: string, maxCards: number): CollectionData {
     // The schema is the package's; don't let its views or triggers call functions.
     db.pragma('trusted_schema = OFF')
     db.pragma('cell_size_check = ON')
-    checkStructure(db)
+    checkStructure(db, COLLECTION_TABLES[format])
     checkIntegrity(db)
-    const col = db.prepare('SELECT ver, crt, conf, models, decks FROM col').safeIntegers(true).get() as
-      | { ver: unknown; crt: unknown; conf: unknown; models: unknown; decks: unknown }
-      | undefined
+    const col = db.prepare('SELECT ver, crt FROM col').safeIntegers(true).get() as { ver: unknown; crt: unknown } | undefined
     if (!col) throw damaged('its card collection is empty')
     const ver = num(col.ver)
-    if (ver !== SCHEMA_VERSION) {
+    if (ver !== SCHEMA_VERSION[format]) {
       throw new PackageError('unsupported', `This deck package (.apkg) holds a collection version (${ver}) that can’t be imported.`)
     }
     const cardCount = num((db.prepare('SELECT COUNT(*) AS n FROM cards').safeIntegers(true).get() as { n: unknown }).n)
@@ -55,11 +69,8 @@ export function readCollection(file: string, maxCards: number): CollectionData {
       )
     }
 
-    const conf = parseJson(String(col.conf), 'settings')
-    const schedulerVersion = isObject(conf) && conf.schedVer !== undefined ? num(conf.schedVer) : 1
-
-    const rows = (sql: string): Record<string, unknown>[] =>
-      db.prepare(sql).safeIntegers(true).all() as Record<string, unknown>[]
+    const rows = (sql: string, ...params: unknown[]): Record<string, unknown>[] =>
+      db.prepare(sql).safeIntegers(true).all(...params) as Record<string, unknown>[]
     const notes: PackageNote[] = rows('SELECT id, guid, mid, flds, tags FROM notes ORDER BY id').map((r) => ({
       id: num(r.id),
       guid: text(r.guid),
@@ -88,15 +99,27 @@ export function readCollection(file: string, maxCards: number): CollectionData {
       time: num(r.time)
     }))
 
-    return {
-      schedulerVersion,
-      createdAt: num(col.crt),
-      noteTypes: readNoteTypes(parseJson(String(col.models), 'note types')),
-      decks: readDecks(parseJson(String(col.decks), 'decks')),
-      notes,
-      cards,
-      reviews
+    let schedulerVersion: number
+    let noteTypes: PackageNoteType[]
+    let decks: PackageDeck[]
+    if (format === 'legacy') {
+      const legacy = rows('SELECT conf, models, decks FROM col')[0]
+      const conf = parseJson(String(legacy.conf), 'settings')
+      schedulerVersion = isObject(conf) && conf.schedVer !== undefined ? num(conf.schedVer) : 1
+      noteTypes = readNoteTypes(parseJson(String(legacy.models), 'note types'))
+      decks = readDecks(parseJson(String(legacy.decks), 'decks'))
+    } else {
+      const sched = rows('SELECT val FROM config WHERE KEY = ?', 'schedVer')[0]
+      schedulerVersion = sched ? num(parseJson(blobText(sched.val), 'settings')) : 1
+      noteTypes = readNewerNoteTypes(rows, notes)
+      decks = rows('SELECT id, name, kind FROM decks ORDER BY id').map((r) => ({
+        id: num(r.id),
+        name: text(r.name).split('\x1f').join('::'),
+        filtered: decode(r.kind, 'decks', (kind) => hasField(kind, 2))
+      }))
     }
+
+    return { schedulerVersion, createdAt: num(col.crt), noteTypes, decks, notes, cards, reviews }
   } catch (e) {
     if (e instanceof PackageError) throw e
     throw damaged('its card collection can’t be read', e)
@@ -110,10 +133,10 @@ export function readCollection(file: string, maxCards: number): CollectionData {
  * recursive query named `cards`), a virtual table, a generated column, or any trigger. Only reads `sqlite_master`
  * and table metadata, so it is quick whatever the package holds.
  */
-function checkStructure(db: Database.Database): void {
+function checkStructure(db: Database.Database, tables: readonly string[]): void {
   const objects = db.prepare('SELECT type, name, sql FROM sqlite_master').all() as { type: string; name: string; sql: string | null }[]
   if (objects.some((o) => o.type === 'trigger')) throw damaged('its card collection has an unexpected structure')
-  for (const table of COLLECTION_TABLES) {
+  for (const table of tables) {
     const found = objects.find((o) => o.name.toLowerCase() === table)
     if (!found || found.type !== 'table' || /^\s*create\s+virtual\b/i.test(found.sql ?? '')) {
       throw damaged('its card collection has an unexpected structure')
@@ -133,6 +156,114 @@ function checkStructure(db: Database.Database): void {
 function checkIntegrity(db: Database.Database): void {
   const result = db.pragma('quick_check') as { quick_check: string }[]
   if (result.length !== 1 || result[0].quick_check !== 'ok') throw damaged('its card collection is corrupted')
+}
+
+/**
+ * The newer collection's name columns use a collation (`unicase`) that this SQLite doesn't have, and
+ * `quick_check` needs every index's collation, so it would fail on every real package. This rewrites that collation
+ * name to SQLite's built-in `NOCASE` in the schema text of the temporary copy, and nothing else, before the
+ * read-only connection that checks and reads it is opened. No package-defined SQL runs and nothing is checked on
+ * this connection (quick_check on a writable one would evaluate CHECK constraints); `quick_check` doesn't compare
+ * index keys and no query reads by name, so the different case folding doesn't matter. It runs in the collection
+ * reader's process, under the same time limit as the rest of the read.
+ *
+ * The match is textual: it also rewrites `collate unicase` inside a string literal in the schema (a CHECK or DEFAULT
+ * text, say) and misses bracketed, backticked or comment-split spellings. Both are harmless: the text is only ever
+ * read back by SQLite, and a missed spelling just leaves `quick_check` failing, so the package is refused as damaged.
+ */
+function replaceUnknownCollations(file: string): void {
+  const UNICASE = /\bcollate\s+("?)unicase\1(?![\w$])/gi
+  let db: Database.Database
+  try {
+    db = new Database(file, { fileMustExist: true })
+  } catch (e) {
+    throw damaged('its card collection can’t be opened', e)
+  }
+  try {
+    db.pragma('trusted_schema = OFF')
+    db.pragma('cell_size_check = ON')
+    db.unsafeMode(true)
+    db.pragma('writable_schema = ON')
+    const objects = db.prepare('SELECT rowid AS id, sql FROM sqlite_master').all() as { id: number; sql: unknown }[]
+    const update = db.prepare('UPDATE sqlite_master SET sql = ? WHERE rowid = ?')
+    db.transaction(() => {
+      for (const o of objects) {
+        if (typeof o.sql !== 'string') continue
+        const sql = o.sql.replace(UNICASE, 'COLLATE NOCASE')
+        if (sql !== o.sql) update.run(sql, o.id)
+      }
+    })()
+    db.pragma('writable_schema = OFF')
+  } catch (e) {
+    throw damaged('its card collection can’t be read', e)
+  } finally {
+    db.close()
+  }
+}
+
+/** A newer collection's note types, from its `notetypes`, `fields` and `templates` tables. */
+function readNewerNoteTypes(
+  rows: (sql: string, ...params: unknown[]) => Record<string, unknown>[],
+  notes: PackageNote[]
+): PackageNoteType[] {
+  const fieldRows = rows('SELECT ntid, ord, name FROM fields ORDER BY ntid, ord')
+  const templateRows = rows('SELECT ntid, ord, name, config FROM templates ORDER BY ntid, ord')
+  return rows('SELECT id, name, config FROM notetypes ORDER BY id').map((r) => {
+    const id = num(r.id)
+    const templates = templateRows
+      .filter((t) => num(t.ntid) === id)
+      .map((t) => {
+        const [front, back] = decode(t.config, 'note types', (config) =>
+          [1, 2].map((field) => {
+            const v = bytesField(config, field)
+            return v ? protoString(v) : ''
+          })
+        )
+        return { name: text(t.name), front, back }
+      })
+    return {
+      id,
+      name: text(r.name),
+      isCloze: noteTypeIsCloze(r.config, id, notes),
+      fieldNames: fieldRows.filter((f) => num(f.ntid) === id).map((f) => text(f.name)),
+      templateCount: templates.length,
+      templates
+    }
+  })
+}
+
+const CLOZE_MARKER = /\{\{c\d+::/
+
+/**
+ * Whether a newer note type is cloze: its config's kind (field 1: 0 standard, 1 cloze) or, if the config can't be
+ * decoded, whether any of its notes has a cloze marker in its first field.
+ */
+function noteTypeIsCloze(config: unknown, id: number, notes: PackageNote[]): boolean {
+  try {
+    return varintField(readMessage(blobBytes(config)), 1) === 1
+  } catch {
+    return notes.some((n) => n.noteTypeId === id && CLOZE_MARKER.test(n.fields[0] ?? ''))
+  }
+}
+
+/** A SQL blob (or text) value's bytes. */
+function blobBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v
+  if (typeof v === 'string') return new TextEncoder().encode(v)
+  if (v === null || v === undefined) return new Uint8Array(0)
+  throw damaged('it holds an invalid value')
+}
+
+const blobText = (v: unknown): string => (typeof v === 'string' ? v : new TextDecoder().decode(blobBytes(v)))
+
+/** Decodes a protobuf blob and reads it with `read`, refusing a malformed one as damaged `what`. */
+function decode<T>(v: unknown, what: string, read: (message: ProtobufField[]) => T): T {
+  try {
+    return read(readMessage(blobBytes(v)))
+  } catch (e) {
+    if (e instanceof PackageError) throw e
+    throw damaged(`its ${what} can’t be read`, e)
+  }
 }
 
 function readNoteTypes(models: unknown): PackageNoteType[] {

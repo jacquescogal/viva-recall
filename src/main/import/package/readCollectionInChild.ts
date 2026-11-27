@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CollectionData } from './collection'
 import type { ReaderReply, ReaderRequest } from './collectionReader'
-import { damaged, PackageError, type PackageErrorCode } from './types'
+import { damaged, PackageError, type CollectionFormat, type PackageErrorCode } from './types'
 
 /**
  * Runs the collection read in a child process that can be killed (see collectionReader.ts). A crafted SQLite file can
@@ -41,6 +41,8 @@ export interface ChildReadOptions {
   onStart?: (pid: number) => void
   /** Aborting kills the child and rejects with a `cancelled` `PackageError`. */
   signal?: AbortSignal
+  /** The collection's format; defaults to `'legacy'`. */
+  format?: CollectionFormat
 }
 
 /** The read was cancelled through its `AbortSignal`. */
@@ -103,7 +105,7 @@ export function readCollectionInChild(file: string, maxCards: number, options: C
 
     child.once('spawn', () => {
       if (child.pid !== undefined) options.onStart?.(child.pid)
-      const request: ReaderRequest = { file, maxCards }
+      const request: ReaderRequest = { file, maxCards, format: options.format ?? 'legacy' }
       child.send(request)
     })
     child.once('message', (reply: ReaderReply) => {

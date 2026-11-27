@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { TEST_COLLECTION_READER } from './src/main/testing/buildCollectionReader'
+import { TEST_COLLECTION_READER, TEST_ZSTD_WORKER } from './src/main/testing/buildCollectionReader'
 
 export default defineConfig({
   resolve: { alias: { '@shared': resolve('src/shared') } },
@@ -15,7 +15,10 @@ export default defineConfig({
     // Builds the deck package collection reader, which readPackage forks as a separate process, for the tests. Set
     // VR_COLLECTION_READER=out/main/collectionReader.js to test the app build's reader instead.
     globalSetup: ['src/main/testing/buildCollectionReader.ts'],
-    env: { VR_COLLECTION_READER: process.env.VR_COLLECTION_READER || TEST_COLLECTION_READER },
+    env: {
+      VR_COLLECTION_READER: process.env.VR_COLLECTION_READER || TEST_COLLECTION_READER,
+      VR_ZSTD_WORKER: process.env.VR_ZSTD_WORKER || TEST_ZSTD_WORKER
+    },
     setupFiles: ['src/main/testing/proxySetup.ts', 'src/renderer/src/testing/setup.ts']
   }
 })

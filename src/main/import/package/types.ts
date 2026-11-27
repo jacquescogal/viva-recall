@@ -112,8 +112,8 @@ export interface PackageReview {
 /** One media file of the package, read only on demand. */
 export interface PackageMedia {
   /**
-   * The zip entry holding the bytes: the media list's numeric key (`"0"`, `"1"`, ...). Media is reachable only
-   * through these index entries.
+   * The zip entry holding the bytes: the media list's numeric key (`"0"`, `"1"`, ...), or in the newer format the
+   * media file's position in the media list. Media is reachable only through these index entries.
    */
   index: string
   /**
@@ -121,20 +121,29 @@ export interface PackageMedia {
    * else, so never use it as a path.
    */
   name: string
-  /** Uncompressed size in bytes, as the package declares it (`read()` refuses to return more). */
+  /** Uncompressed size in bytes, as the package declares it (`read()` refuses to return more, or less). */
   size: number
   /**
-   * Reads the bytes into memory, bounded by `size` and checked against the entry's CRC-32. Each call reopens the
+   * Reads the bytes into memory, bounded by `size` and checked against the entry's CRC-32 (and, in the newer format,
+   * decompressed and checked against the media list's SHA-1 when it gives one). Each call reopens the
    * package file; nothing is written to disk. Rejects with a `PackageError`: `damaged` if the entry is damaged, `io` if
-   * the package file can no longer be read (for example because it was moved or deleted).
+   * the package file can no longer be read (for example because it was moved or deleted), and in the newer format
+   * `unsupported` if decompressing it outlasts its time limit (it runs in a worker thread, never on the caller's).
    */
   read(): Promise<Uint8Array>
 }
 
-/** Everything read from a deck package. */
+/**
+ * A package's collection format: `'legacy'` is the older format (an uncompressed schema-11 collection, a JSON media
+ * list and uncompressed media), `'newer'` the newer one (a Zstandard-compressed schema-18 collection, a compressed
+ * protobuf media list and compressed media).
+ */
+export type CollectionFormat = 'legacy' | 'newer'
+
+/** Everything read from a deck package. Apart from `format`, the same content reads the same in either format. */
 export interface PackageContents {
-  /** Which collection format it was read from: always `'legacy'` (schema 11) for now. */
-  format: 'legacy'
+  /** Which collection format it was read from. */
+  format: CollectionFormat
   /**
    * The collection's current scheduler version from its config (`schedVer`): 1 or 2 (later schedulers still record
    * 2). Missing means 1. Older review log entries may predate an upgrade; see `PackageReview.ease`.

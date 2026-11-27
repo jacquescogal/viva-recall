@@ -42,6 +42,10 @@ const MB = 1024 * 1024
 const formatSize = (bytes: number): string =>
   bytes >= 1024 * MB ? `${+(bytes / (1024 * MB)).toFixed(1)} GB` : `${+(bytes / MB).toFixed(1)} MB`
 
+/** The package's contents unpack to more than `limit` bytes. */
+export const contentsTooLarge = (limit: number): PackageError =>
+  new PackageError('too_large', `This deck package (.apkg) is too large to import: its contents unpack to more than ${formatSize(limit)}.`)
+
 const zip64 = (): PackageError =>
   new PackageError('unsupported', 'This deck package (.apkg) uses a large-archive zip format that can’t be read.')
 
@@ -142,12 +146,7 @@ export async function readDirectory(path: string, limits: PackageLimits): Promis
       if (compressedSize === 0xffffffff || size === 0xffffffff || localHeaderOffset === 0xffffffff) throw zip64()
       if (flags & 1) throw new PackageError('unsupported', 'This deck package (.apkg) is password-protected, which can’t be read.')
       total += size
-      if (total > limits.maxUncompressedBytes) {
-        throw new PackageError(
-          'too_large',
-          `This deck package (.apkg) is too large to import: its contents unpack to more than ${formatSize(limits.maxUncompressedBytes)}.`
-        )
-      }
+      if (total > limits.maxUncompressedBytes) throw contentsTooLarge(limits.maxUncompressedBytes)
       if (name.endsWith('/') && size === 0) continue // a directory
       if (isUnsafeName(name)) continue // never extracted, never reachable
       if (entries.has(name)) throw damaged('it holds the same file twice')

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -7,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_PACKAGE_LIMITS, PackageError, readPackage } from './index'
 import { collectionTimeoutMs } from './readCollectionInChild'
 import { MAX_MEDIA_LIST_BYTES, sweepStalePackageTemp } from './readPackage'
+import { pbBytes, pbInt, pbMessage, rleFrame, sequenceBomb, zstdFrame } from './testing/encode'
+import { decodeTimeoutMs } from './zstdDecoder'
 
 // Fixture packages are built here with better-sqlite3 and fflate; no binary fixtures are committed.
 
@@ -566,18 +569,6 @@ describe('readPackage', () => {
     })
   })
 
-  it('refuses a package in the newer format, even with a placeholder original collection', async () => {
-    const path = writePackage({
-      'collection.anki21b': new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 1, 2, 3]),
-      'collection.anki2': collection({ notes: [], cards: [], revlog: [] }),
-      media: new Uint8Array([0x28, 0xb5, 0x2f, 0xfd])
-    })
-    const err = await refusal(readPackage(path, {}, { tempDir: temp }))
-    expect(err.code).toBe('newer_format')
-    expect(err.message).toMatch(/newer package format that can’t be imported yet/)
-    tempIsEmpty()
-  })
-
   it('reaches media only by index and never writes an entry by name', async () => {
     const evil = new Uint8Array([9, 9, 9])
     const path = writePackage({
@@ -768,5 +759,545 @@ describe('readPackage', () => {
       const source = readFileSync(join(dir, file), 'utf8')
       expect(source, file).not.toMatch(/from '(\.\.\/)+(db|services|context)/)
     }
+  })
+})
+
+// Newer format: a schema-18 collection, compressed with the test encoder in ./testing/encode.
+
+interface NewerFixture extends Fixture {
+  /** Replaces the note types' config blobs (by note type id). */
+  noteTypeConfig?: Record<number, Uint8Array>
+  /** Deck ids to mark filtered. */
+  filtered?: number[]
+}
+
+const noteTypeConfigs: Record<number, Uint8Array> = {
+  // Standard: kind 0 is protobuf's default, so it is left out; css is field 3.
+  [BASIC_ID]: pbMessage(pbBytes(3, '.card { color: black }')),
+  [CLOZE_ID]: pbMessage(pbInt(1, 1), pbBytes(3, '.cloze { font-weight: bold }'))
+}
+
+/** A schema-18 collection file's bytes with the same content as `collection(f)`, uncompressed. */
+function newerCollection(f: NewerFixture = {}): Uint8Array {
+  const data = { ...defaultFixture, ver: 18, ...f }
+  const file = join(work, `col18-${Math.random().toString(36).slice(2)}.db`)
+  const db = new Database(file)
+  db.pragma('page_size = 4096')
+  db.pragma('journal_mode = DELETE')
+  // As the newer format declares them, except that `unicase` (which this SQLite doesn't have) is put in afterwards.
+  db.exec(`
+    CREATE TABLE col (id integer primary key, crt integer not null, mod integer not null, scm integer not null,
+      ver integer not null, dty integer not null, usn integer not null, ls integer not null, conf text not null,
+      models text not null, decks text not null, dconf text not null, tags text not null);
+    CREATE TABLE notes (id integer primary key, guid text not null, mid integer not null, mod integer not null,
+      usn integer not null, tags text not null, flds text not null, sfld integer not null, csum integer not null,
+      flags integer not null, data text not null);
+    CREATE TABLE cards (id integer primary key, nid integer not null, did integer not null, ord integer not null,
+      mod integer not null, usn integer not null, type integer not null, queue integer not null, due integer not null,
+      ivl integer not null, factor integer not null, reps integer not null, lapses integer not null,
+      left integer not null, odue integer not null, odid integer not null, flags integer not null, data text not null);
+    CREATE TABLE revlog (id integer primary key, cid integer not null, usn integer not null, ease integer not null,
+      ivl integer not null, lastIvl integer not null, factor integer not null, time integer not null, type integer not null);
+    CREATE TABLE deck_config (id integer PRIMARY KEY NOT NULL, name text NOT NULL COLLATE NOCASE,
+      mtime_secs integer NOT NULL, usn integer NOT NULL, config blob NOT NULL);
+    CREATE TABLE config (KEY text NOT NULL PRIMARY KEY, usn integer NOT NULL, mtime_secs integer NOT NULL,
+      val blob NOT NULL) without rowid;
+    CREATE TABLE fields (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL COLLATE NOCASE,
+      config blob NOT NULL, PRIMARY KEY (ntid, ord)) without rowid;
+    CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid);
+    CREATE TABLE templates (ntid integer NOT NULL, ord integer NOT NULL, name text NOT NULL COLLATE NOCASE,
+      mtime_secs integer NOT NULL, usn integer NOT NULL, config blob NOT NULL, PRIMARY KEY (ntid, ord)) without rowid;
+    CREATE UNIQUE INDEX idx_templates_name_ntid ON templates (name, ntid);
+    CREATE TABLE notetypes (id integer NOT NULL PRIMARY KEY, name text NOT NULL COLLATE NOCASE,
+      mtime_secs integer NOT NULL, usn integer NOT NULL, config blob NOT NULL);
+    CREATE UNIQUE INDEX idx_notetypes_name ON notetypes (name);
+    CREATE TABLE decks (id integer PRIMARY KEY NOT NULL, name text NOT NULL COLLATE NOCASE,
+      mtime_secs integer NOT NULL, usn integer NOT NULL, common blob NOT NULL, kind blob NOT NULL);
+    CREATE UNIQUE INDEX idx_decks_name ON decks (name);
+    CREATE TABLE tags (tag text NOT NULL PRIMARY KEY COLLATE NOCASE, usn integer NOT NULL,
+      collapsed boolean NOT NULL, config blob NULL) without rowid;
+    CREATE TABLE graves (oid integer NOT NULL, type integer NOT NULL, usn integer NOT NULL,
+      PRIMARY KEY (oid, type)) WITHOUT ROWID;
+  `)
+  db.prepare("INSERT INTO col VALUES (1, 0, 0, 0, ?, 0, 0, 0, '', '', '', '', '')").run(data.ver)
+  db.prepare('INSERT INTO config VALUES (?, 0, 0, ?)').run('schedVer', Buffer.from('2'))
+  db.prepare('INSERT INTO config VALUES (?, 0, 0, ?)').run('curDeck', Buffer.from('1'))
+  db.transaction(() => {
+    for (const m of Object.values(models)) {
+      const config = f.noteTypeConfig?.[m.id] ?? noteTypeConfigs[m.id]
+      db.prepare('INSERT INTO notetypes VALUES (?, ?, 0, 0, ?)').run(m.id, m.name, config)
+      for (const fld of m.flds) db.prepare('INSERT INTO fields VALUES (?, ?, ?, ?)').run(m.id, fld.ord, fld.name, pbMessage())
+      for (const t of m.tmpls) {
+        const config = pbMessage(pbBytes(1, t.qfmt), pbBytes(2, t.afmt))
+        db.prepare('INSERT INTO templates VALUES (?, ?, ?, 0, 0, ?)').run(m.id, t.ord, t.name, config)
+      }
+    }
+    for (const d of Object.values(decks)) {
+      const kind = f.filtered?.includes(d.id) ? pbBytes(2, pbMessage(pbInt(2, 1))) : pbBytes(1, pbMessage())
+      db.prepare('INSERT INTO decks VALUES (?, ?, 0, 0, ?, ?)').run(d.id, d.name.split('::').join('\x1f'), pbMessage(), kind)
+    }
+    for (const [id, mid, flds, tags] of data.notes) {
+      db.prepare('INSERT INTO notes VALUES (?, ?, ?, 0, 0, ?, ?, 0, 0, 0, ?)').run(id, `g${id}`, mid, tags, flds, '')
+    }
+    for (const [id, nid, did, ord, queue, type] of data.cards) {
+      db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, 0, 0, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)').run(id, nid, did, ord, type, queue, '')
+    }
+    for (const [id, cid, ease, type, time] of data.revlog) {
+      db.prepare('INSERT INTO revlog VALUES (?, ?, 0, ?, 0, 0, 0, ?, ?)').run(id, cid, ease, time, type)
+    }
+  })()
+  if (f.tweak) db.exec(f.tweak)
+  // Put the real collation name in, as the newer format has it.
+  db.unsafeMode(true)
+  db.pragma('writable_schema = ON')
+  db.prepare("UPDATE sqlite_master SET sql = replace(sql, 'COLLATE NOCASE', 'COLLATE unicase') WHERE sql LIKE '%COLLATE NOCASE%'").run()
+  db.pragma('writable_schema = OFF')
+  db.close()
+  return readFileSync(file)
+}
+
+const sha1 = (bytes: Uint8Array): Uint8Array => createHash('sha1').update(bytes).digest()
+
+/** A newer-format media list (before compression). */
+const mediaEntries = (...entries: { name: string; size: number; sha1?: Uint8Array; zipName?: number }[]): Uint8Array =>
+  pbMessage(
+    ...entries.map((e) =>
+      pbBytes(
+        1,
+        pbMessage(
+          pbBytes(1, e.name),
+          pbInt(2, e.size),
+          ...(e.sha1 ? [pbBytes(3, e.sha1)] : []),
+          ...(e.zipName !== undefined ? [pbInt(255, e.zipName)] : [])
+        )
+      )
+    )
+  )
+
+const packageMeta = (version: number): Uint8Array => pbMessage(pbInt(1, version))
+
+/** A newer-format package's zip entries: compressed collection, compressed media list and media, placeholder. */
+const newerPackage = (f: NewerFixture = {}): Zippable => ({
+  'collection.anki2': collection({ notes: [[1, BASIC_ID, 'Please update to the latest version\x1f', '']], cards: [], revlog: [] }),
+  'collection.anki21b': zstdFrame(newerCollection(f), { blocks: 'literals', checksum: true }),
+  media: zstdFrame(mediaEntries({ name: 'map.png', size: PNG.length, sha1: sha1(PNG) }), { contentSize: true }),
+  0: zstdFrame(PNG),
+  meta: packageMeta(3)
+})
+
+/** Already-compressed entries are stored, as the newer format does. */
+const writeNewer = (entries: Zippable, name = 'newer.apkg'): string => writePackage(zipSync(entries, { level: 0 }), name)
+
+/** Contents without the media readers, for comparing two reads. */
+const comparable = ({ media, ...rest }: Awaited<ReturnType<typeof readPackage>>): object => ({
+  ...rest,
+  media: media.map(({ index, name, size }) => ({ index, name, size }))
+})
+
+describe('readPackage: newer format', () => {
+  it('reads the same contents as the older format holding the same content', async () => {
+    expect(Buffer.from(newerCollection()).toString('latin1')).toContain('COLLATE unicase')
+    const older = await readPackage(writePackage(standardPackage()), {}, { tempDir: temp })
+    const newer = await readPackage(writeNewer(newerPackage()), {}, { tempDir: temp })
+
+    expect(newer.format).toBe('newer')
+    expect(older.format).toBe('legacy')
+    expect({ ...comparable(newer), format: 'legacy' }).toEqual(comparable(older))
+    expect(newer.noteTypes.map((t) => t.isCloze)).toEqual([false, true])
+    expect(newer.decks).toContainEqual({ id: DECK_CHILD, name: 'Languages::French', filtered: false })
+    expect(newer.schedulerVersion).toBe(2)
+    expect(Array.from(await newer.media[0].read())).toEqual(Array.from(await older.media[0].read()))
+    tempIsEmpty()
+  })
+
+  it('prefers the newer collection over the placeholder and the older-format collections', async () => {
+    const path = writeNewer({ ...newerPackage(), 'collection.anki21': collection({ notes: [[1, BASIC_ID, 'old\x1fold', '']], cards: [], revlog: [] }) })
+    const contents = await readPackage(path, {}, { tempDir: temp })
+    expect(contents.format).toBe('newer')
+    expect(contents.notes.map((n) => n.fields[0])).toEqual(['bonjour', 'Paris is the {{c1::capital}} of {{c2::France}}'])
+    expect(contents.cards).toHaveLength(3)
+  })
+
+  it('reads a package without a media list or package information', async () => {
+    const { media: _m, 0: _0, meta: _meta, ...rest } = newerPackage()
+    const contents = await readPackage(writeNewer(rest), {}, { tempDir: temp })
+    expect(contents.media).toEqual([])
+    expect(contents.cards).toHaveLength(3)
+  })
+
+  it('falls back to cloze markers in the first field when a note type’s settings can’t be read', async () => {
+    const broken = Uint8Array.from([0x0a, 0x09, 1]) // a length past the end
+    const contents = await readPackage(
+      writeNewer(newerPackage({ noteTypeConfig: { [BASIC_ID]: broken, [CLOZE_ID]: broken } })),
+      {},
+      { tempDir: temp }
+    )
+    expect(contents.noteTypes.map(({ id, isCloze }) => ({ id, isCloze }))).toEqual([
+      { id: BASIC_ID, isCloze: false },
+      { id: CLOZE_ID, isCloze: true }
+    ])
+  })
+
+  it('marks filtered decks', async () => {
+    const contents = await readPackage(writeNewer(newerPackage({ filtered: [DECK_PARENT] })), {}, { tempDir: temp })
+    expect(contents.decks.find((d) => d.id === DECK_PARENT)?.filtered).toBe(true)
+    expect(contents.decks.find((d) => d.id === DECK_CHILD)?.filtered).toBe(false)
+  })
+
+  it('lists media missing from the package and uses a media file’s legacy zip name', async () => {
+    const path = writeNewer({
+      ...newerPackage(),
+      media: zstdFrame(
+        mediaEntries({ name: 'gone.png', size: 3, zipName: 7 }, { name: 'map.png', size: PNG.length, sha1: sha1(PNG), zipName: 0 })
+      )
+    })
+    const contents = await readPackage(path, {}, { tempDir: temp })
+    expect(contents.media.map(({ index, name }) => ({ index, name }))).toEqual([{ index: '0', name: 'map.png' }])
+    expect(contents.missingMedia).toEqual(['gone.png'])
+    expect(Array.from(await contents.media[0].read())).toEqual(Array.from(PNG))
+  })
+
+  describe('bounded decompression', () => {
+    it('refuses a small collection that decompresses past the uncompressed limit', async () => {
+      const path = writeNewer({ ...newerPackage(), 'collection.anki21b': rleFrame(0, 8 * 1024 * 1024) })
+      const err = await refusal(readPackage(path, { maxUncompressedBytes: 1024 * 1024 }, { tempDir: temp }))
+      expect(err.code).toBe('too_large')
+      expect(err.message).toMatch(/unpack to more than 1 MB/)
+      tempIsEmpty()
+    })
+
+    it('refuses at once a collection that declares a size past the limit', async () => {
+      const started = Date.now()
+      const path = writeNewer({ ...newerPackage(), 'collection.anki21b': rleFrame(0, 1024, { contentSize: 2 * 1024 * 1024 * 1024 }) })
+      const err = await refusal(readPackage(path, {}, { tempDir: temp }))
+      expect(err.code).toBe('too_large')
+      expect(Date.now() - started).toBeLessThan(2000)
+      tempIsEmpty()
+    })
+
+    it('counts the media’s sizes against the uncompressed limit', async () => {
+      const big = zstdFrame(mediaEntries({ name: 'huge.png', size: 2 * 1024 * 1024 * 1024 }))
+      const err = await refusal(readPackage(writeNewer({ ...newerPackage(), media: big }), {}, { tempDir: temp }))
+      expect(err.code).toBe('too_large')
+
+      // Within the limit alone, but not together with the collection.
+      const size = newerCollection().length
+      const near = zstdFrame(mediaEntries({ name: 'map.png', size: 1024 * 1024 - size + 1 }))
+      const err2 = await refusal(readPackage(writeNewer({ ...newerPackage(), media: near }), { maxUncompressedBytes: 1024 * 1024 }, { tempDir: temp }))
+      expect(err2.code).toBe('too_large')
+      tempIsEmpty()
+    })
+
+    it('refuses a media list that decompresses past its size cap', async () => {
+      const path = writeNewer({ ...newerPackage(), media: rleFrame(0, MAX_MEDIA_LIST_BYTES + 1) })
+      const err = await refusal(readPackage(path, {}, { tempDir: temp }))
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/media list is too large/)
+      tempIsEmpty()
+    })
+
+    it('refuses a media list with more media files than the entry limit', async () => {
+      const many = Array.from({ length: 20 }, (_, i) => ({ name: `${i}.png`, size: 1 }))
+      const path = writeNewer({ ...newerPackage(), media: zstdFrame(mediaEntries(...many)) })
+      const err = await refusal(readPackage(path, { maxEntries: 10 }, { tempDir: temp }))
+      expect(err.code).toBe('too_many_entries')
+      expect(err.message).toMatch(/lists too many media files/)
+      tempIsEmpty()
+    })
+
+    it('refuses a media file that decompresses past, or short of, its listed size', async () => {
+      const over = await readPackage(writeNewer({ ...newerPackage(), 0: rleFrame(1, 64 * 1024 * 1024) }), {}, { tempDir: temp })
+      const err = await refusal(over.media[0].read())
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/more than its listed size/)
+
+      const short = await readPackage(writeNewer({ ...newerPackage(), 0: zstdFrame(PNG.subarray(0, 4)) }), {}, { tempDir: temp })
+      expect((await refusal(short.media[0].read())).message).toMatch(/shorter than its listed size/)
+    })
+
+    it('refuses a stream that asks for a window over 8 MB', async () => {
+      const path = writeNewer({ ...newerPackage(), 'collection.anki21b': zstdFrame(newerCollection(), { windowLog: 24 }) })
+      const err = await refusal(readPackage(path, {}, { tempDir: temp }))
+      expect(err.code).toBe('unsupported')
+      expect(err.message).toMatch(/too much memory/)
+      tempIsEmpty()
+    })
+
+    it('decodes a media file whose frame asks for a window larger than its listed size within that size', async () => {
+      const contents = await readPackage(writeNewer({ ...newerPackage(), 0: zstdFrame(PNG, { windowLog: 27 }) }), {}, { tempDir: temp })
+      expect(Array.from(await contents.media[0].read())).toEqual(Array.from(PNG))
+
+      // Many one-byte blocks in a large-window frame: stopped at the listed size, quickly.
+      const tiny = new Uint8Array(6 + 100_000 * 4)
+      tiny.set([0x28, 0xb5, 0x2f, 0xfd, 0, (27 - 10) << 3])
+      for (let k = 0; k < 100_000; k++) tiny.set([(1 << 3) | (k === 99_999 ? 1 : 0), 0, 0, 0x41], 6 + 4 * k)
+      const bomb = await readPackage(writeNewer({ ...newerPackage(), 0: tiny }), {}, { tempDir: temp })
+      const started = Date.now()
+      const err = await refusal(bomb.media[0].read())
+      expect(err.code).toBe('damaged')
+      expect(Date.now() - started).toBeLessThan(1000)
+    })
+
+  })
+
+  describe('decoding worker', () => {
+    /** Calls `fn`, returning its result and the longest gap between this thread's 5 ms ticks meanwhile. */
+    async function withTicks<T>(fn: () => Promise<T>): Promise<{ result: T; maxGap: number }> {
+      let last = Date.now()
+      let maxGap = 0
+      const timer = setInterval(() => {
+        const now = Date.now()
+        maxGap = Math.max(maxGap, now - last)
+        last = now
+      }, 5)
+      try {
+        const result = await fn()
+        maxGap = Math.max(maxGap, Date.now() - last)
+        return { result, maxGap }
+      } finally {
+        clearInterval(timer)
+      }
+    }
+
+    const bombCases: [string, (bomb: Uint8Array) => Zippable][] = [
+      ['media list', (bomb) => ({ ...newerPackage(), media: bomb })],
+      ['collection', (bomb) => ({ ...newerPackage(), 'collection.anki21b': bomb })]
+    ]
+    for (const [where, pkg] of bombCases) {
+      it(`refuses a sequence bomb in the ${where} within its time limit, without blocking this thread`, async () => {
+        const exits: number[] = []
+        let started = 0
+        const path = writeNewer(pkg(sequenceBomb()))
+        const { result: err, maxGap } = await withTicks(() =>
+          refusal(
+            readPackage(path, {}, {
+              tempDir: temp,
+              decodeTimeoutMs: 500,
+              onDecodeWorker: { start: () => (started = Date.now()), exit: (id) => exits.push(id) }
+            })
+          )
+        )
+        expect(err.code).toBe('unsupported')
+        expect(err.message).toMatch(/takes too long to unpack/)
+        // Refused within a second of the worker starting (its time limit is 500 ms here).
+        expect(Date.now() - started).toBeLessThan(1000)
+        expect(maxGap).toBeLessThan(100)
+        await expect.poll(() => exits.length).toBe(1)
+        tempIsEmpty()
+      })
+    }
+
+    it('refuses a sequence bomb in a media file within its time limit', async () => {
+      const contents = await readPackage(writeNewer({ ...newerPackage(), 0: sequenceBomb() }), {}, { tempDir: temp, decodeTimeoutMs: 500 })
+      const started = Date.now()
+      const { result: err, maxGap } = await withTicks(() => refusal(contents.media[0].read()))
+      expect(err.code).toBe('unsupported')
+      expect(Date.now() - started).toBeLessThan(1000)
+      expect(maxGap).toBeLessThan(100)
+    })
+
+    it('gives every decode a time limit that grows with its output cap', () => {
+      expect(decodeTimeoutMs(0)).toBe(5_000)
+      expect(decodeTimeoutMs(64 * 1024 * 1024)).toBe(6_000)
+      expect(decodeTimeoutMs(1024 * 1024 * 1024)).toBe(21_000)
+      expect(decodeTimeoutMs(1024 ** 4)).toBe(5 * 60_000)
+    })
+
+    it('stops the worker at once when the read is cancelled during a long decode', async () => {
+      const controller = new AbortController()
+      const exits: number[] = []
+      let abortedAt = 0
+      const err = await refusal(
+        readPackage(writeNewer({ ...newerPackage(), media: sequenceBomb() }), {}, {
+          tempDir: temp,
+          decodeTimeoutMs: 60_000,
+          signal: controller.signal,
+          onDecodeWorker: {
+            start: () =>
+              setTimeout(() => {
+                abortedAt = Date.now()
+                controller.abort()
+              }, 200),
+            exit: (id) => exits.push(id)
+          }
+        })
+      )
+      expect(err.code).toBe('cancelled')
+      expect(Date.now() - abortedAt).toBeLessThan(300)
+      await expect.poll(() => exits.length, { timeout: 1000 }).toBe(1)
+      tempIsEmpty()
+    })
+
+    const crashes: [string, string][] = [
+      ['exits', "require('node:worker_threads').parentPort.on('message', (m) => { if (m.type === 'input') process.exit(3) })"],
+      ['throws', "require('node:worker_threads').parentPort.on('message', (m) => { if (m.type === 'input') throw new Error('boom') })"],
+      ['never answers', 'setInterval(() => {}, 1000)']
+    ]
+    for (const [what, source] of crashes) {
+      it(`refuses as damaged, and removes the temporary files, when the worker ${what}`, async () => {
+        const script = join(work, `worker-${Math.random().toString(36).slice(2)}.cjs`)
+        writeFileSync(script, source)
+        const { media: _m, 0: _0, ...noMedia } = newerPackage()
+        // Without a media list the collection is the first decode, so the temporary folder exists during it.
+        const err = await withEnv('VR_ZSTD_WORKER', script, () =>
+          refusal(readPackage(writeNewer(noMedia), {}, { tempDir: temp, decodeTimeoutMs: what === 'never answers' ? 500 : 10_000 }))
+        )
+        expect(err.code).toBe(what === 'never answers' ? 'unsupported' : 'damaged')
+        tempIsEmpty()
+      })
+    }
+
+    it('passes on a missing worker script as a broken build, not a damaged package', async () => {
+      const e = await withEnv('VR_ZSTD_WORKER', join(work, 'missing-worker.js'), () =>
+        readPackage(writeNewer(newerPackage()), {}, { tempDir: temp }).then(
+          () => null,
+          (err: unknown) => err
+        )
+      )
+      expect(e).toBeInstanceOf(Error)
+      expect(e).not.toBeInstanceOf(PackageError)
+      tempIsEmpty()
+    })
+
+    it('uses one worker for the whole read and its media, and stops it when idle', async () => {
+      const files = Array.from({ length: 5 }, (_, i) => Uint8Array.from([i, ...PNG]))
+      const entries: Zippable = {
+        ...newerPackage(),
+        media: zstdFrame(mediaEntries(...files.map((f, i) => ({ name: `${i}.png`, size: f.length, sha1: sha1(f) }))))
+      }
+      files.forEach((f, i) => (entries[String(i)] = zstdFrame(f)))
+      const starts: number[] = []
+      const exits: number[] = []
+      const contents = await readPackage(writeNewer(entries), {}, {
+        tempDir: temp,
+        onDecodeWorker: { start: (id) => starts.push(id), exit: (id) => exits.push(id) }
+      })
+      const read = await Promise.all(contents.media.map((m) => m.read()))
+      expect(read.map((b) => Array.from(b))).toEqual(files.map((f) => Array.from(f)))
+      expect(starts).toHaveLength(1)
+      await expect.poll(() => exits.length, { timeout: 5000 }).toBe(1)
+      // A later read starts a fresh worker.
+      expect(Array.from(await contents.media[0].read())).toEqual(Array.from(files[0]))
+      expect(starts).toHaveLength(2)
+    })
+  })
+
+  describe('damaged packages', () => {
+    it('refuses a corrupt or cut-short compressed collection', async () => {
+      const good = zstdFrame(newerCollection())
+      const corrupt = Uint8Array.from(good)
+      // The first block header (after the 4-byte magic, frame header byte and window byte): reserved type, huge size.
+      corrupt[6] = 0xff
+      corrupt[7] = 0xff
+      corrupt[8] = 0xff
+      for (const bytes of [good.subarray(0, good.length - 100), corrupt, strToU8('SQLite format 3\0 but not compressed')]) {
+        const err = await refusal(readPackage(writeNewer({ ...newerPackage(), 'collection.anki21b': bytes }), {}, { tempDir: temp }))
+        expect(err.code).toBe('damaged')
+        expect(err.message).toMatch(/card collection can’t be unpacked/)
+        tempIsEmpty()
+      }
+    })
+
+    it('refuses a media list that can’t be decompressed or decoded', async () => {
+      const cases = [
+        strToU8(JSON.stringify({ 0: 'map.png' })),
+        zstdFrame(Uint8Array.from([0x0a, 0x7f, 1, 2])),
+        zstdFrame(pbMessage(pbBytes(1, Uint8Array.from([0x0a, 0x02, 0xff, 0xfe])))) // name isn't UTF-8
+      ]
+      for (const media of cases) {
+        const err = await refusal(readPackage(writeNewer({ ...newerPackage(), media }), {}, { tempDir: temp }))
+        expect(err.code).toBe('damaged')
+        expect(err.message).toMatch(/media list can’t be (unpacked|read)/)
+        tempIsEmpty()
+      }
+    })
+
+    it('refuses a media file that fails its checksum or can’t be decompressed', async () => {
+      const other = Uint8Array.from(PNG).reverse()
+      const bad = await readPackage(writeNewer({ ...newerPackage(), 0: zstdFrame(other) }), {}, { tempDir: temp })
+      expect((await refusal(bad.media[0].read())).message).toMatch(/fails its checksum/)
+
+      const raw = await readPackage(writeNewer({ ...newerPackage(), 0: PNG }), {}, { tempDir: temp })
+      expect((await refusal(raw.media[0].read())).message).toMatch(/media file inside it can’t be unpacked/)
+    })
+
+    it('refuses a template whose settings can’t be read', async () => {
+      const tweak = "UPDATE templates SET config = x'0a7f'"
+      const err = await refusal(readPackage(writeNewer(newerPackage({ tweak })), {}, { tempDir: temp }))
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/note types can’t be read/)
+      tempIsEmpty()
+    })
+
+    const hostile: [string, string][] = [
+      ['a view named notetypes', "DROP TABLE notetypes; CREATE VIEW notetypes AS WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x AS id, '' AS name, x'' AS config FROM c"],
+      ['a view named notes', "DROP TABLE notes; CREATE VIEW notes AS SELECT 1 AS id, '' AS guid, 1 AS mid, '' AS flds, '' AS tags"],
+      ['a trigger', 'CREATE TRIGGER t AFTER INSERT ON decks BEGIN SELECT 1; END'],
+      ['a generated column', 'ALTER TABLE decks ADD COLUMN g integer GENERATED ALWAYS AS (length(name)) VIRTUAL'],
+      ['a missing config table', 'DROP TABLE config']
+    ]
+    for (const [what, tweak] of hostile) {
+      it(`refuses ${what} promptly as damaged`, async () => {
+        const started = Date.now()
+        const err = await refusal(readPackage(writeNewer(newerPackage({ tweak })), {}, { tempDir: temp }))
+        expect(err.code).toBe('damaged')
+        expect(err.message).toMatch(/unexpected structure/)
+        expect(Date.now() - started).toBeLessThan(3000)
+        tempIsEmpty()
+      }, 6000)
+    }
+
+    it('refuses a corrupt decompressed collection', async () => {
+      const many = Array.from({ length: 20_000 }, (_, i) => [i + 1, 1700000001000, DECK_CHILD, 0, 0, 0] as [number, number, number, number, number, number])
+      const bytes = newerCollection({ cards: many })
+      // Corrupt a page in the middle of the file: quick_check must catch it.
+      const corrupted = Buffer.from(bytes)
+      corrupted.fill(0x5a, 40 * 4096 + 8, 41 * 4096)
+      const err = await refusal(readPackage(writeNewer({ ...newerPackage(), 'collection.anki21b': zstdFrame(corrupted) }), {}, { tempDir: temp }))
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/card collection is corrupted/)
+      tempIsEmpty()
+    })
+
+    it('refuses a newer collection of another schema version', async () => {
+      const err = await refusal(readPackage(writeNewer(newerPackage({ ver: 17 })), {}, { tempDir: temp }))
+      expect(err.code).toBe('unsupported')
+      expect(err.message).toMatch(/collection version \(17\)/)
+      tempIsEmpty()
+    })
+
+    it('stops at the time limit a decompressed collection whose structure can’t be loaded', async () => {
+      const tweak = Array.from({ length: 400 }, (_, i) => `CREATE TABLE t${i} (id integer primary key, a text, b text, c text, d text);`).join('\n')
+      const endless = collection({ tweak, corrupt: 'sqlite_master' })
+      const pids: number[] = []
+      const path = writeNewer({ ...newerPackage(), 'collection.anki21b': zstdFrame(endless) })
+      const err = await refusal(readPackage(path, {}, { tempDir: temp, collectionTimeoutMs: 3000, onReaderStart: (pid) => pids.push(pid) }))
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/takes too long to read/)
+      expect(pids).toHaveLength(1)
+      expect(alive(pids[0])).toBe(false)
+      tempIsEmpty()
+    }, 15_000)
+  })
+
+  describe('package versions', () => {
+    it('refuses a package version later than the newer format', async () => {
+      const err = await refusal(readPackage(writeNewer({ ...newerPackage(), meta: packageMeta(4) }), {}, { tempDir: temp }))
+      expect(err.code).toBe('newer_format')
+      expect(err.message).toMatch(/newer package format than this app can read/)
+      tempIsEmpty()
+    })
+
+    it('reads older-format packages that carry package information', async () => {
+      const contents = await readPackage(writePackage({ ...standardPackage(), meta: packageMeta(2) }), {}, { tempDir: temp })
+      expect(contents.format).toBe('legacy')
+    })
+
+    it('refuses package information that can’t be decoded', async () => {
+      const err = await refusal(readPackage(writeNewer({ ...newerPackage(), meta: Uint8Array.from([0x08]) }), {}, { tempDir: temp }))
+      expect(err.code).toBe('damaged')
+      expect(err.message).toMatch(/package information can’t be read/)
+      tempIsEmpty()
+    })
   })
 })

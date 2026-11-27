@@ -11,7 +11,9 @@ export default defineConfig({
         input: {
           index: resolve('src/main/index.ts'),
           // Forked as its own process to read a deck package's collection (see readCollectionInChild.ts).
-          collectionReader: resolve('src/main/import/package/collectionReader.ts')
+          collectionReader: resolve('src/main/import/package/collectionReader.ts'),
+          // Run as a worker thread to decode a deck package's Zstandard streams (see zstdDecoder.ts).
+          zstdWorker: resolve('src/main/import/package/zstdWorker.ts')
         }
       }
     }
