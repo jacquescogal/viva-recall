@@ -1,9 +1,10 @@
 import { mkdirSync, statSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type WebContents } from 'electron'
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
+import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
 import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
 import { effectiveRetention } from './domain/scheduler'
@@ -20,12 +21,19 @@ export interface IpcHost {
   openPath: (path: string) => Promise<string>
   /** Asks for one .db file to restore; resolves to its path or null when cancelled. */
   pickDatabaseFile: (win: BrowserWindow | null) => Promise<string | null>
+  /** Asks for one image file to add to a card (Insert image…); resolves to its path or null when cancelled. Defaults to DESKTOP_HOST's. */
+  pickImageFile?: (win: BrowserWindow | null) => Promise<string | null>
 }
 
 export const DESKTOP_HOST: IpcHost = {
   openPath: (path) => shell.openPath(path),
   pickDatabaseFile: async (win) => {
     const opts = { title: 'Restore from file', properties: ['openFile' as const], filters: [{ name: 'Viva Recall backup', extensions: ['db'] }] }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
+  },
+  pickImageFile: async (win) => {
+    const opts = { title: 'Insert image', properties: ['openFile' as const], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }] }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
   }
@@ -242,7 +250,14 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     },
     'backup:dismissRestoreNotice': () => ctx.backups.dismissRestoreNotice(),
 
-    'media:add': (bytes): string => ctx.media.add(bytes)
+    'media:add': (bytes): string => ctx.media.add(bytes),
+    // The renderer never sends a path: main asks for the file, refuses one over the limit unread, and stores it.
+    'media:pickImage': async (): Promise<string | null> => {
+      const path = await (host.pickImageFile ?? DESKTOP_HOST.pickImageFile!)(senderWindow())
+      if (!path) return null
+      if (statSync(path).size > MEDIA_MAX_BYTES) throw new Error(MEDIA_TOO_LARGE)
+      return ctx.media.add(new Uint8Array(await readFile(path)))
+    }
   } satisfies Handlers
 }
 

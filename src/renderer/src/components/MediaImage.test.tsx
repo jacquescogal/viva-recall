@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { MediaImage } from './MediaImage'
@@ -25,5 +26,25 @@ describe('MediaImage', () => {
     render(<MediaImage hash={HASH} alt="" />)
     fireEvent.error(document.querySelector('img')!)
     expect(screen.getByRole('img', { name: 'Missing image' }).textContent).toBe('Missing image')
+  })
+
+  it('shows a new hash as an image on its first render after a missing one, never the old placeholder', () => {
+    const OTHER = 'cd'.repeat(32)
+    // What the DOM held at each commit of a new hash (a parent's layout effect runs after the child's commit).
+    const seen: string[] = []
+    function Probe({ hash }: { hash: string }) {
+      useLayoutEffect(() => {
+        seen.push(`${hash.slice(0, 2)}:${document.querySelector('.media-missing') ? 'placeholder' : 'image'}`)
+      })
+      return <MediaImage hash={hash} alt="x" />
+    }
+    const { rerender } = render(<Probe hash={HASH} />)
+    fireEvent.error(screen.getByRole('img', { name: 'x' }))
+    expect(screen.getByRole('img', { name: 'Missing image: x' })).toBeTruthy()
+    seen.length = 0
+    rerender(<Probe hash={OTHER} />)
+    expect(seen[0]).toBe('cd:image')
+    expect(seen).not.toContain('cd:placeholder')
+    expect((screen.getByRole('img', { name: 'x' }) as HTMLImageElement).getAttribute('src')).toBe(`vr-media://m/${OTHER}`)
   })
 })

@@ -3,6 +3,7 @@ import type { NoteDetail, NoteEditResult } from '@shared/types'
 import { call } from '../../api'
 import { clozeSummary } from '../../clozeDraft'
 import { Dialog } from '../../components/Dialog'
+import { ClozePreview, ImageTools, useImageInsert } from '../../components/ImageInsert'
 import { isHeldEnter, keyAction } from '../../components/keyboard'
 import { McqHint } from '../../components/McqOptionsEditor'
 import { Segmented } from '../../components/Segmented'
@@ -115,6 +116,10 @@ export function ClozeEditCard({
     set(e.target.value)
     setStatus('')
   }
+  const images = useImageInsert([
+    { key: 'passage', label: 'Passage', ref: pRef, value: passage, set: (v) => (setPassage(v), setStatus('')) },
+    { key: 'extra', label: 'Extra', ref: xRef, value: extra, set: (v) => (setExtra(v), setStatus('')) }
+  ])
   const thisCardGoes = !!removing && !!card.note && removing.removed.includes(card.note.ord)
   return (
     <Panel>
@@ -127,14 +132,16 @@ export function ClozeEditCard({
             value={passage}
             onChange={edit(setPassage)}
             onKeyDown={onPassageKey}
+            {...images.bind('passage')}
             aria-describedby="card-cloze-hint"
             aria-invalid={!summary.ok || undefined}
           />
         </label>
         <label>
           Extra (optional)
-          <textarea ref={xRef} className="cloze-extra" value={extra} onChange={edit(setExtra)} onKeyDown={onExtraKey} />
+          <textarea ref={xRef} className="cloze-extra" value={extra} onChange={edit(setExtra)} onKeyDown={onExtraKey} {...images.bind('extra')} />
         </label>
+        <ImageTools images={images} preview={<ClozePreview passage={passage} extra={extra} />} />
         {hasSchedule && (
           <div>
             <Segmented

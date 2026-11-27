@@ -282,7 +282,9 @@ export const CHANNELS = {
   'backup:dismissRestoreNotice': z.tuple([]),
 
   // Stores image bytes (PNG/JPEG/GIF/WebP by magic bytes, at most 5 MB); returns the sha256 hash for mediaRef.
-  'media:add': z.tuple([z.instanceof(Uint8Array).refine((b) => b.byteLength <= MEDIA_MAX_BYTES, MEDIA_TOO_LARGE)])
+  'media:add': z.tuple([z.instanceof(Uint8Array).refine((b) => b.byteLength <= MEDIA_MAX_BYTES, MEDIA_TOO_LARGE)]),
+  // Insert image…: opens a file dialog for an image, stores the chosen file like media:add; returns its hash or null when cancelled.
+  'media:pickImage': z.tuple([])
 } as const
 
 export type Channel = keyof typeof CHANNELS

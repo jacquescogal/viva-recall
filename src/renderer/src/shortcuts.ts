@@ -27,6 +27,8 @@ export const MOD = 'MOD'
 /** The cloze gap keys, as the help, the Passage placeholder and every passage editor write them (see `shortcutKeys`). */
 export const GAP_NEXT_KEYS = `${MOD}+Shift+C`
 export const GAP_SAME_KEYS = `${MOD}+Alt+Shift+C`
+/** The system paste key, which also pastes an image into a writing field (components/ImageInsert.tsx). */
+export const IMAGE_PASTE_KEYS = `${MOD}+V`
 
 /** One screen's shortcuts, as [keys, label] pairs in display order. */
 const block = (where: string, items: [keys: string, label: string][]): Shortcut[] => items.map(([keys, label]) => ({ keys, label, where }))
@@ -52,7 +54,8 @@ const CARD_PAGE = block('Card page', [
   ['Esc', 'Close the move, duplicate or delete panel, or the assistant'],
   [GAP_NEXT_KEYS, 'Cloze card, Edit card: hide the selection as the next gap'],
   [GAP_SAME_KEYS, 'Cloze card, Edit card: hide the selection with the highest gap number so far'],
-  ['↵', 'Cloze card, Edit card: Passage goes to Extra · Extra saves']
+  ['↵', 'Cloze card, Edit card: Passage goes to Extra · Extra saves'],
+  [IMAGE_PASTE_KEYS, 'Edit card or Options: paste an image at the caret (the reference goes into the text)']
 ])
 
 const WRITE_CARDS = block('Write cards', [
@@ -64,7 +67,8 @@ const WRITE_CARDS = block('Write cards', [
   [GAP_NEXT_KEYS, 'Cloze passage: hide the selection as the next gap (c1, c2, …)'],
   [GAP_SAME_KEYS, 'Cloze passage: hide the selection with the highest gap number so far (same card)'],
   ['↵', 'Cloze: Passage goes to Extra · Extra submits the passage'],
-  ['↵', 'Tags: submit the card']
+  ['↵', 'Tags: submit the card'],
+  [IMAGE_PASTE_KEYS, 'Question, Answer, Passage or Extra: paste an image at the caret (the reference goes into the text)']
 ])
 
 const STUDY = block('Study', [

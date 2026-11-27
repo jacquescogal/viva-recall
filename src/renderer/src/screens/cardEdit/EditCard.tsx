@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { NoteDetail } from '@shared/types'
 import { call } from '../../api'
+import { ImageTools, useImageInsert } from '../../components/ImageInsert'
 import { isHeldEnter, keyAction } from '../../components/keyboard'
 import { Segmented } from '../../components/Segmented'
 import { ErrorNotice, Panel, useAction } from '../../components/ui'
@@ -58,17 +59,22 @@ export function EditCard({
     set(e.target.value)
     setSavedBoth(false)
   }
+  const images = useImageInsert([
+    { key: 'question', label: note ? 'Front' : 'Question', ref: qRef, value: q, set: (v) => (setQ(v), setSavedBoth(false)) },
+    { key: 'answer', label: note ? 'Back' : 'Answer', ref: aRef, value: a, set: (v) => (setA(v), setSavedBoth(false)) }
+  ])
   return (
     <Panel>
       <div className="col">
         <label>
           {note ? 'Front' : 'Question'}
-          <textarea ref={qRef} value={q} onChange={edit(setQ)} onKeyDown={onQuestionKey} />
+          <textarea ref={qRef} value={q} onChange={edit(setQ)} onKeyDown={onQuestionKey} {...images.bind('question')} />
         </label>
         <label>
           {note ? 'Back' : 'Answer'}
-          <textarea ref={aRef} value={a} onChange={edit(setA)} onKeyDown={onAnswerKey} />
+          <textarea ref={aRef} value={a} onChange={edit(setA)} onKeyDown={onAnswerKey} {...images.bind('answer')} />
         </label>
+        <ImageTools images={images} />
         {hasSchedule && (
           <div>
             <Segmented

@@ -81,3 +81,13 @@ describe('Card page cloze keys', () => {
     expect(shortcutKeys(GAP_NEXT_KEYS, true)).toBe('⌘+Shift+C')
   })
 })
+
+describe('Image paste key', () => {
+  it('is listed under Write cards and Card page with the platform modifier', () => {
+    for (const where of ['Write cards', 'Card page']) {
+      const items = (mac: boolean) => helpGroups([], mac).find((g) => g.where === where)!.items
+      expect(items(false)).toContainEqual({ keys: 'Ctrl+V', label: expect.stringMatching(/paste an image at the caret/) })
+      expect(items(true)).toContainEqual({ keys: '⌘+V', label: expect.stringMatching(/paste an image at the caret/) })
+    }
+  })
+})

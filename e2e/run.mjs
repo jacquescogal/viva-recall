@@ -94,7 +94,9 @@ const EXPECTED_SHOTS = [
   'card-maths',
   'study-maths',
   'card-image',
-  'card-image-missing'
+  'card-image-missing',
+  'write-image-preview',
+  'study-cloze-image'
 ]
 const THEMES = ['light', 'dark']
 
@@ -1322,6 +1324,7 @@ async function run(theme) {
     await clozeChecks(page, theme)
     await richTextChecks(app, page, theme)
     await mediaChecks(page, theme)
+    await imageAuthoringChecks(app, page, theme)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
@@ -1491,6 +1494,103 @@ async function mediaChecks(page, theme) {
   await page.getByRole('tab', { name: 'Edit card' }).click()
   await page.getByRole('tab', { name: 'Edit card', selected: true }).waitFor()
   check(true, `${theme}/card-image-missing: the card page keeps working around the missing image`)
+}
+
+/** A media reference at the end of a field's text, as the editors insert it. */
+const TRAILING_REF = /!\[\]\(media:([0-9a-f]{64})\)$/
+
+/**
+ * Images while writing (card-authoring spec): a real clipboard image pasted with Ctrl/⌘+V into Write cards' Question
+ * goes in as a reference and the Preview draws it (shot); a dropped text file is refused with an alert and inserts
+ * nothing. Then an existing cloze card's Extra gets the fixture image through Insert image… (the e2e dialog stub) on
+ * its card page, is saved, and Study shows it with the extra when the card is revealed (shot). Runs last: it adds a deck.
+ */
+async function imageAuthoringChecks(app, page, theme) {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  await nav(page, 'Write cards')
+  await page.waitForSelector('h1:text("Write cards")')
+  await page.getByRole('radio', { name: 'Write' }).check()
+  await page.getByRole('radio', { name: 'Free text' }).check()
+  const question = page.getByLabel('Question')
+  await question.fill('Which shape is inside the green oval? ')
+  await app.evaluate(({ clipboard, nativeImage }, file) => clipboard.writeImage(nativeImage.createFromPath(file)), join(root, 'e2e', 'fixture-shapes.png'))
+  await question.focus()
+  await page.keyboard.press(`${mod}+v`)
+  await page.waitForFunction((re) => new RegExp(re).test(document.querySelector('textarea:focus')?.value ?? ''), TRAILING_REF.source)
+  const pasted = await question.inputValue()
+  check(pasted.startsWith('Which shape is inside the green oval? ![](media:'), `${theme}/write-image-preview: Ctrl/⌘+V puts a clipboard PNG in at the caret as a reference (${pasted})`)
+  await page.getByLabel(/^Answer/).fill('The purple circle, about $\\frac{1}{4}$ of its width.')
+  await page.getByRole('button', { name: 'Preview' }).click()
+  const preview = page.getByRole('region', { name: 'Preview' })
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.image-preview img.media-image')
+    return !!img && img.complete && img.naturalWidth > 0
+  })
+  const shown = await preview.evaluate((el) => ({ img: el.querySelector('img.media-image')?.naturalWidth, maths: el.querySelectorAll('.katex .mfrac').length }))
+  check(shown.img === 240 && shown.maths === 1, `${theme}/write-image-preview: the Preview draws the pasted image and the answer's maths (${JSON.stringify(shown)})`)
+  await page.getByRole('button', { name: 'Preview' }).blur()
+  await shot(page, theme, 'write-image-preview')
+
+  // A text file dropped on the Answer: refused with an alert, the Answer unchanged.
+  const answerBefore = await page.getByLabel(/^Answer/).inputValue()
+  await page.getByLabel(/^Answer/).evaluate((el) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['just text'], 'notes.txt', { type: 'text/plain' }))
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  })
+  const alert = page.locator('.image-tools [role="alert"]')
+  await alert.waitFor()
+  const alertText = await alert.textContent()
+  check(/not supported/.test(alertText) && (await page.getByLabel(/^Answer/).inputValue()) === answerBefore, `${theme}/write-image-preview: a dropped text file inserts nothing and says why (${alertText})`)
+  // Leave the form empty, unsaved.
+  await question.fill('')
+  await page.getByLabel(/^Answer/).fill('')
+  await page.getByRole('button', { name: 'Preview' }).click()
+
+  // An existing cloze card: Insert image… on its Extra, save, then Study shows the image with the extra.
+  const { cards } = await makeClozeNote(page, 'Image practice', ['The {{c1::nucleus}} holds the DNA.', 'See the picture:'])
+  const card = cards[0]
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.locator('.deck-nav-name', { hasText: 'Image practice' }).click()
+  await page.locator('button.card-link', { hasText: card.question }).click()
+  await page.getByRole('heading', { name: card.question, level: 1 }).waitFor()
+  await page.getByRole('tab', { name: 'Edit card' }).click()
+  const extra = page.getByLabel('Extra (optional)')
+  await extra.focus()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' ')
+  const picksBefore = await app.evaluate(() => globalThis.__vivaRecallE2e.imagePicks())
+  await page.getByRole('button', { name: 'Insert image…' }).click()
+  await page.waitForFunction((re) => new RegExp(re).test(document.querySelector('textarea.cloze-extra')?.value ?? ''), TRAILING_REF.source)
+  const picks = (await app.evaluate(() => globalThis.__vivaRecallE2e.imagePicks())) - picksBefore
+  const backIn = await page.evaluate(() => document.activeElement?.matches('textarea.cloze-extra'))
+  check(picks === 1 && backIn, `${theme}/study-cloze-image: Insert image… asked for one file and put focus back in Extra (${picks} picks, in Extra ${backIn})`)
+  await page.getByRole('button', { name: 'Save passage' }).click()
+  await page.getByText('Saved.').waitFor()
+  await page.waitForFunction(() => document.querySelector('.card-cloze .cloze-extra-text img.media-image')?.complete)
+
+  await nav(page, 'Study')
+  await page.waitForFunction(() => !!document.querySelector('.cal') || document.body.textContent.includes('Session complete'))
+  if (await page.getByText('Session complete').count()) await page.getByRole('button', { name: /^Back/ }).click()
+  await page.waitForSelector('.cal:not([aria-busy])')
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name: 'Image practice' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Start session/ }).click()
+  await page.waitForSelector('.session-progress')
+  await answerFree(page, 'It is the nucleus.')
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.study-cloze .cloze-extra-text img.media-image')
+    return !!img && img.complete && img.naturalWidth > 0
+  })
+  const revealed = await page.evaluate(() => ({
+    extra: document.querySelector('.study-cloze .cloze-extra-text')?.textContent,
+    width: document.querySelector('.study-cloze .cloze-extra-text img.media-image')?.naturalWidth
+  }))
+  check(!!revealed.extra?.startsWith('See the picture:'), `${theme}/study-cloze-image: the revealed card shows the extra's text (${JSON.stringify(revealed)})`)
+  check(revealed.width === 240, `${theme}/study-cloze-image: Study shows the image added on the card page with the extra (${JSON.stringify(revealed)})`)
+  await shot(page, theme, 'study-cloze-image')
 }
 
 /** The main run's cloze note: three gaps, so removing gap 2 leaves cards to study. */
@@ -2097,6 +2197,23 @@ async function keyboardWalkthrough(page, theme, app) {
   await press('Enter')
   await page.waitForFunction(() => !!document.activeElement?.matches('textarea.cloze-extra'))
   await step('Enter in the Passage moves to Extra')
+  // An image in Extra: Tab to Insert image…, Enter (the e2e dialog picks the fixture image), focus back in Extra with
+  // the reference; Tab to Preview, Enter draws it; Shift+Tab back to Extra.
+  await tabToButton(/^Insert image…$/)
+  await press('Enter')
+  await page.waitForFunction(
+    (re) => !!document.activeElement?.matches('textarea.cloze-extra') && new RegExp(`^${re}`).test(document.activeElement.value),
+    TRAILING_REF.source
+  )
+  await step('Enter on Insert image… puts the image in Extra, focus back in Extra')
+  await tabToButton(/^Preview$/)
+  await press('Enter')
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.image-preview img.media-image')
+    return document.activeElement?.getAttribute('aria-pressed') === 'true' && !!img && img.complete && img.naturalWidth > 0
+  })
+  await step('Enter on Preview draws the image')
+  await tabTo('Shift+Tab back to Extra', () => !!document.activeElement?.matches('textarea.cloze-extra'), undefined, { back: true })
   await press('Enter')
   await page.waitForFunction(() => document.activeElement?.matches('textarea.cloze-passage') && document.activeElement.value === '')
   await step('Enter in Extra submits the cloze card, focus back in the Passage')

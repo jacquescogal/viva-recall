@@ -108,6 +108,8 @@ describe('startE2e', () => {
     await expect(run.pickDatabaseFile()).resolves.toBeNull()
     expect(host.__vivaRecallE2e!.relaunches()).toBe(1)
     expect(host.__vivaRecallE2e!.filePicks()).toBe(1)
+    await expect(run.pickImageFile()).resolves.toBe('/tmp/fixture-shapes.png')
+    expect(host.__vivaRecallE2e!.imagePicks()).toBe(1)
     // The real global fetch was left alone.
     expect(globalThis.fetch).not.toBe(host.fetch)
   })

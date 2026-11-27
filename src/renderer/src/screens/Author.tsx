@@ -4,6 +4,7 @@ import { readTagText } from '@shared/tags'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { ClozePreview, ImageTools, useImageInsert, type ImageField } from '../components/ImageInsert'
 import { isHeldEnter, Kbd, keyAction, MAC, nothingFocused, useKey } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { NotesDrafts } from '../components/NotesDrafts'
@@ -196,6 +197,18 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     setQuestion(q)
     pane({ type: 'questionEdit' })
   }
+  // The card type's text fields take pasted, dropped and picked images.
+  const imageFields: ImageField[] =
+    mode === 'cloze'
+      ? [
+          { key: 'passage', label: 'Passage', ref: pRef, value: passage, set: setPassage },
+          { key: 'extra', label: 'Extra', ref: xRef, value: extra, set: setExtra }
+        ]
+      : [
+          { key: 'question', label: 'Question', ref: qRef, value: question, set: editQuestion },
+          ...(mode === 'free' ? [{ key: 'answer', label: 'Answer', ref: aRef, value: answer, set: setAnswer }] : [])
+        ]
+  const images = useImageInsert(imageFields)
 
   return (
     <div className={reworking ? 'with-pane' : undefined}>
@@ -248,26 +261,27 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                       value={passage}
                       onChange={(e) => setPassage(e.target.value)}
                       onKeyDown={onPassageKey}
+                      {...images.bind('passage')}
                       aria-describedby="write-cloze-hint"
                       placeholder={`Write a passage, select the words to hide and press ${GAP_KEY}: they become a gap like {{c1::text}}. Each gap number makes one card.`}
                     />
                   </label>
                   <label>
                     Extra (optional)
-                    <textarea ref={xRef} className="cloze-extra" value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={onExtraKey} placeholder="Background or a source, kept with the passage." />
+                    <textarea ref={xRef} className="cloze-extra" value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={onExtraKey} {...images.bind('extra')} placeholder="Background or a source, kept with the passage." />
                   </label>
                 </>
               ) : (
                 <label>
                   Question
-                  <textarea ref={qRef} value={question} disabled={generating} onChange={(e) => editQuestion(e.target.value)} onKeyDown={onQuestionKey} placeholder="Ask one thing, in words that make sense weeks from now." />
+                  <textarea ref={qRef} value={question} disabled={generating} onChange={(e) => editQuestion(e.target.value)} onKeyDown={onQuestionKey} {...images.bind('question')} placeholder="Ask one thing, in words that make sense weeks from now." />
                 </label>
               )}
               {mode === 'cloze' ? null : mode === 'free' ? (
                 <>
                   <label>
                     Answer (the authority for marking)
-                    <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} placeholder="Write the complete answer you expect, in 2–4 points." />
+                    <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} {...images.bind('answer')} placeholder="Write the complete answer you expect, in 2–4 points." />
                   </label>
                   <label className="inline write-reverse">
                     <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} />
@@ -290,6 +304,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   fixing={reworking}
                 />
               )}
+              <ImageTools images={images} preview={mode === 'cloze' ? <ClozePreview passage={passage} extra={extra} /> : undefined} />
               <div className="field write-tags">
                 <label>
                   Tags

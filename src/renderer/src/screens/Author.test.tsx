@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
@@ -268,6 +268,8 @@ describe('AuthorScreen keyboard', () => {
       screen.getByLabelText('Question'),
       screen.getByLabelText(/^Answer/),
       screen.getByRole('checkbox', { name: 'Also make the reverse card' }),
+      screen.getByRole('button', { name: 'Insert image…' }),
+      screen.getByRole('button', { name: 'Preview' }),
       screen.getByLabelText('Tags'),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
@@ -291,6 +293,8 @@ describe('AuthorScreen keyboard', () => {
       'Remove wrong option 3',
       // Add option is disabled at four rows, the most a card can have; Generate fills the empty fourth row.
       'Generate',
+      'Insert image…',
+      'Preview',
       'Tags',
       'Submit and write the next↵'
     ])
@@ -486,7 +490,7 @@ describe('AuthorScreen cloze, reverse card and tags', () => {
     await vi.waitFor(() => expect(focused()).toBe(screen.getByLabelText('Question')))
   })
 
-  it('Tab through a cloze card: card type bar, Passage, Extra, Tags, Submit', async () => {
+  it('Tab through a cloze card: card type bar, Passage, Extra, Insert image…, Preview, Tags, Submit', async () => {
     const { user } = mount()
     await user.click(screen.getByRole('radio', { name: 'Cloze' }))
     await user.click(passage())
@@ -494,11 +498,19 @@ describe('AuthorScreen cloze, reverse card and tags', () => {
     const cloze = screen.getByRole('radio', { name: 'Cloze' })
     cloze.focus()
     const order: HTMLElement[] = [cloze]
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 6; k++) {
       await user.tab()
       order.push(focused())
     }
-    expect(order).toEqual([cloze, passage(), screen.getByLabelText('Extra (optional)'), tags(), submitButton()])
+    expect(order).toEqual([
+      cloze,
+      passage(),
+      screen.getByLabelText('Extra (optional)'),
+      screen.getByRole('button', { name: 'Insert image…' }),
+      screen.getByRole('button', { name: 'Preview' }),
+      tags(),
+      submitButton()
+    ])
   })
 
   it('Esc in Passage ends the session once a card exists', async () => {
@@ -508,5 +520,71 @@ describe('AuthorScreen cloze, reverse card and tags', () => {
     await user.type(passage(), 'Draft')
     await user.keyboard('{Escape}')
     expect(await screen.findByText(/Session review/)).toBeTruthy()
+  })
+})
+
+describe('AuthorScreen images', () => {
+  const HASH = 'ab'.repeat(32)
+  const REF = `![](media:${HASH})`
+  const mount = () => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'cards:createCloze': () => [{}],
+      'media:add': () => HASH,
+      'media:pickImage': () => HASH
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'image.png', { type: 'image/png' })
+
+  it('a PNG pasted into the Question goes in at the caret, shows in the Preview and is saved with the card', async () => {
+    const { api, user } = mount()
+    const question = screen.getByLabelText('Question') as HTMLTextAreaElement
+    await user.type(question, 'Which shape? ')
+    fireEvent.paste(question, { clipboardData: { files: [png()], types: ['Files'] } })
+    await vi.waitFor(() => expect(question.value).toBe(`Which shape? ${REF}`))
+    expect(document.activeElement).toBe(question)
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+    const preview = screen.getByRole('region', { name: 'Preview' })
+    expect(preview.querySelector('img')?.getAttribute('src')).toBe(`vr-media://m/${HASH}`)
+    await user.type(screen.getByLabelText(/^Answer/), 'An oval.{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', `Which shape? ${REF}`, 'An oval.', []]]))
+  })
+
+  it('Insert image… puts the image in the field that last had focus (the Answer) and returns focus there', async () => {
+    const { user } = mount()
+    const answer = screen.getByLabelText(/^Answer/) as HTMLTextAreaElement
+    await user.type(answer, 'Like this:')
+    await user.tab()
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Insert image…' }))
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(answer.value).toBe(`Like this:${REF}`))
+    expect(document.activeElement).toBe(answer)
+    expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('cloze: an image in Extra is saved with the passage; the preview fills the gaps in', async () => {
+    const { api, user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    await user.click(screen.getByLabelText('Passage'))
+    await user.paste('The {{c1::cell}} is small')
+    const extra = screen.getByLabelText('Extra (optional)') as HTMLTextAreaElement
+    fireEvent.drop(extra, { dataTransfer: { files: [png()], types: ['Files'] } })
+    await vi.waitFor(() => expect(extra.value).toBe(REF))
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+    const preview = screen.getByRole('region', { name: 'Preview' })
+    expect(preview.textContent).toContain('The cell is small')
+    expect(preview.querySelector('img')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Submit and write the next/ }))
+    await vi.waitFor(() => expect(api.callsTo('cards:createCloze')).toEqual([['deck-1', 'The {{c1::cell}} is small', REF, []]]))
   })
 })

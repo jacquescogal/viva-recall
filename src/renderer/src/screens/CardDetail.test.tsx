@@ -925,7 +925,8 @@ describe('CardDetail cloze cards', () => {
         state.extra = x.trim()
         state.updated++
         return { note: note(), ...c }
-      }
+      },
+      'media:pickImage': () => 'ab'.repeat(32)
     })
     return { api, state }
   }
@@ -1120,6 +1121,25 @@ describe('CardDetail cloze cards', () => {
     expect(document.activeElement).toBe(passage())
     expect(api.callsTo('cards:previewCloze').every(([t]) => !t.includes('sugar'))).toBe(true)
     expect(api.callsTo('cards:editCloze')).toEqual([])
+  })
+
+  it('an image inserted into Extra from the keyboard is saved with the passage and shown with the card', async () => {
+    const ref = `![](media:${'ab'.repeat(32)})`
+    const { api } = fakeCloze(TWO)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(TWO))
+    const extra = screen.getByLabelText('Extra (optional)') as HTMLTextAreaElement
+    await user.click(extra)
+    await user.keyboard('{End} ')
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Insert image…' }))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(extra.value).toBe(`Chapter 4 ${ref}`))
+    expect(document.activeElement).toBe(extra)
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', TWO, `Chapter 4 ${ref}`, true]]))
+    await waitFor(() => expect(document.querySelector('.card-cloze img.media-image')?.getAttribute('src')).toBe(`vr-media://m/${'ab'.repeat(32)}`))
   })
 })
 

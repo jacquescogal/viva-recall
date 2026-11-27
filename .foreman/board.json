@@ -13038,21 +13038,28 @@
         "Given an existing card edited on the card page, when an image is added to the cloze extra and saved, then Study shows the image when that card is revealed.",
         "Given the e2e keyboard walkthrough, when it runs including the new image step, then it is green."
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-021",
       "change": "t099-image-authoring",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-099",
       "branch": "foreman/T-099",
       "head": null,
-      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "f686fd366a050ccf8a2e5499cc85edcc43468382",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "ef6a5b57ced982106d7e615f02529c2b6ad3f39c",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-099-r1.md",
+          "verdict": "APPROVED",
+          "head": "ef6a5b57ced982106d7e615f02529c2b6ad3f39c",
+          "at": "2026-11-27T15:49Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -13069,6 +13076,51 @@
           "at": "2026-11-27T15:20Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T15:38Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:38Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:42Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:46Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:46Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:46Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:46Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:49Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T15:49Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -13110,7 +13162,7 @@
       "branch": "foreman/T-100",
       "head": null,
       "base_synced_at": "2151ebca3bdd4b92b11b136bde41afc410a2814c",
-      "merge_commit": "pending",
+      "merge_commit": "f686fd366a050ccf8a2e5499cc85edcc43468382",
       "approved": true,
       "approved_head": "9104f310a645b41eaf1d693d6aaf882355c8ef32",
       "verify_iterations": 1,
@@ -13383,7 +13435,7 @@
         "Given a package with both collection.anki21b and a placeholder collection.anki2, when it is read, then the newer collection is used.",
         "Given a corrupt zstd stream or protobuf, when it is read, then a readable error is thrown and temp files are removed."
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-021",
       "change": "t102-newer-package-format",
       "followup_changes": [],
@@ -13394,7 +13446,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -13414,6 +13466,21 @@
           "at": "2026-11-27T15:20Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T15:40Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:40Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:47Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -13447,7 +13514,7 @@
         "Given deck 'Bio::Cells', tags 'ch4 exam::1' and a suspended card, when it is planned, then the card targets nested decks Bio / Cells, gets valid tags (invalid ones counted) and is planned as suspended.",
         "Given a note whose question already exists in the target deck, when it is planned, then it is skipped as a duplicate and counted."
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-021",
       "change": "t103-package-plan",
       "followup_changes": [],
@@ -13458,7 +13525,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -13478,6 +13545,21 @@
           "at": "2026-11-27T15:20Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T15:38Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:38Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:42Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },

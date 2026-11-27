@@ -770,3 +770,17 @@ td .badge.leech { margin-left: 4px; }
   .media-missing { border-color: CanvasText; color: CanvasText; }
 }
 /* ---- end Card images ---- */
+
+/* ---- Image insertion and preview in the editors (T-099) ----
+   Insert image…, Preview and the draft preview (components/ImageInsert.tsx). */
+.image-tools { display: flex; flex-direction: column; gap: 6px; }
+.image-tools-row { gap: 8px; }
+.image-tools button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.image-tools-error { color: var(--bad); }
+.image-preview { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 6px; background: var(--panel); }
+.image-preview-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.image-preview-label { font-weight: 600; }
+@media (forced-colors: active) {
+  .image-tools button[aria-pressed='true'] { outline: 2px solid Highlight; }
+}
+/* ---- end Image insertion and preview ---- */

@@ -229,3 +229,53 @@ describe('media:add', () => {
     expect(files()).toEqual([])
   })
 })
+
+describe('media:pickImage', () => {
+  const temps: string[] = []
+  afterEach(() => {
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6])
+  const setup = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'viva-ipc-pick-'))
+    temps.push(dir)
+    const repo = memoryRepo()
+    const media = new MediaService(repo, join(dir, 'media'), () => {})
+    let pick: string | null = null
+    const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickImageFile: async () => pick }
+    const handlers = buildHandlers({ repo, media } as unknown as AppContext, () => undefined, host)
+    const files = () => (existsSync(join(dir, 'media')) ? readdirSync(join(dir, 'media')) : [])
+    const file = (name: string, bytes: Uint8Array) => {
+      const p = join(dir, name)
+      writeFileSync(p, bytes)
+      return p
+    }
+    return { handlers, files, file, setPick: (p: string | null) => (pick = p) }
+  }
+
+  it('takes no arguments from the renderer', () => {
+    expect(CHANNELS['media:pickImage'].safeParse([]).success).toBe(true)
+    expect(CHANNELS['media:pickImage'].safeParse(['/etc/passwd']).success).toBe(false)
+  })
+
+  it('stores the chosen image and returns its hash; a cancelled dialog stores nothing', async () => {
+    const { handlers, files, file, setPick } = setup()
+    await expect(handlers['media:pickImage']()).resolves.toBeNull()
+    expect(files()).toEqual([])
+    setPick(file('shape.png', png))
+    const hash = await handlers['media:pickImage']()
+    expect(hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(files()).toEqual([hash])
+  })
+
+  it('refuses a non-image or an image over 5 MB, writing nothing', async () => {
+    const { handlers, files, file, setPick } = setup()
+    setPick(file('notes.pdf', new TextEncoder().encode('%PDF-1.7')))
+    await expect(handlers['media:pickImage']()).rejects.toThrow(MEDIA_UNSUPPORTED)
+    const big = new Uint8Array(MEDIA_MAX_BYTES + 1)
+    big.set(png)
+    setPick(file('big.png', big))
+    await expect(handlers['media:pickImage']()).rejects.toThrow(MEDIA_TOO_LARGE)
+    expect(files()).toEqual([])
+  })
+})

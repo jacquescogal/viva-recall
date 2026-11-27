@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path'
 import type { App, Session } from 'electron'
 import { guardMainFetch, StubLlm, StubMarker, type BlockedRequest } from './stubs'
 import { loadFixture, seedE2eFixture, type SeedTarget } from './seed'
@@ -17,6 +18,8 @@ export interface E2eProbe {
   relaunches: () => number
   /** How many times Restore from file… asked for a file; no native dialog opens in e2e and the pick is cancelled. */
   filePicks: () => number
+  /** How many times Insert image… asked for a file; no native dialog opens in e2e and the fixture image is picked. */
+  imagePicks: () => number
 }
 
 export interface E2eRun {
@@ -31,7 +34,12 @@ export interface E2eRun {
   relaunch(): void
   /** Records a Restore from file… pick and answers as if the dialog were cancelled. */
   pickDatabaseFile(): Promise<string | null>
+  /** Records an Insert image… pick and answers with the fixture image (fixture-shapes.png beside the fixture file). */
+  pickImageFile(): Promise<string | null>
 }
+
+/** The image Insert image… picks in e2e runs, next to the fixture file. */
+export const E2E_PICKED_IMAGE = 'fixture-shapes.png'
 
 /** Where the e2e switch keeps its guard: `fetch` is replaced, `__vivaRecallE2e` is the runner's probe. */
 type Host = { fetch: typeof fetch; __vivaRecallE2e?: E2eProbe }
@@ -48,10 +56,12 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   const opened: string[] = []
   let relaunches = 0
   let filePicks = 0
+  let imagePicks = 0
   host.__vivaRecallE2e = {
     opened,
     relaunches: () => relaunches,
     filePicks: () => filePicks,
+    imagePicks: () => imagePicks,
     blocked,
     markerCalls: () => stubs.marker.calls,
     llmCalls: () => stubs.llm.calls,
@@ -71,6 +81,10 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
     async pickDatabaseFile() {
       filePicks++
       return null
+    },
+    async pickImageFile() {
+      imagePicks++
+      return join(dirname(sw.fixtureFile), E2E_PICKED_IMAGE)
     },
     stubs,
     guardRenderer(s) {

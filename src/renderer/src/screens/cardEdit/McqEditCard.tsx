@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { QuestionReworkContext } from '@shared/types'
 import { call } from '../../api'
+import { ImageTools, useImageInsert } from '../../components/ImageInsert'
 import { isHeldEnter, keyAction } from '../../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../../components/McqOptionsEditor'
 import { ErrorNotice, Panel, useAction } from '../../components/ui'
@@ -43,6 +44,18 @@ export function McqEditCard({
     e.preventDefault()
     if (q.trim()) optionsRef.current?.focus(0)
   }
+  const images = useImageInsert([
+    {
+      key: 'question',
+      label: 'Question',
+      ref: qRef,
+      value: q,
+      set: (v) => {
+        setQ(v)
+        onQuestionEdit()
+      }
+    }
+  ])
   return (
     <Panel>
       <div className="col">
@@ -53,6 +66,7 @@ export function McqEditCard({
             value={q}
             disabled={generating}
             onKeyDown={onQuestionKey}
+            {...images.bind('question')}
             onChange={(e) => {
               setQ(e.target.value)
               onQuestionEdit()
@@ -79,6 +93,7 @@ export function McqEditCard({
           }
           fixing={fixing}
         />
+        <ImageTools images={images} />
         <ErrorNotice error={save.error} />
         <div className="row">
           <button className="btn primary" disabled={!canSave} onClick={() => save.run()}>

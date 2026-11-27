@@ -53,7 +53,7 @@ The vr-media scheme SHALL be registered before the app is ready as a standard, s
 - **THEN** `vr-media:` appears in img-src and in no other directive
 
 ### Requirement: Images shown on cards
-A card's image reference SHALL be shown as the image loaded from `vr-media://m/<hash>`, with the reference's alt text as the image's alternative text. When the image cannot be loaded, a "missing image" placeholder showing the alt text SHALL be shown instead, and the rest of the screen SHALL keep working.
+A card's image reference SHALL be shown as the image loaded from `vr-media://m/<hash>`, with the reference's alt text as the image's alternative text. When the image cannot be loaded, a "missing image" placeholder showing the alt text SHALL be shown instead, and the rest of the screen SHALL keep working. When a shown reference changes to another image, the new image SHALL be tried straight away, never showing the previous image's placeholder.
 
 #### Scenario: Image shown
 - **WHEN** a card whose question references a stored image is displayed
@@ -62,6 +62,11 @@ A card's image reference SHALL be shown as the image loaded from `vr-media://m/<
 #### Scenario: Missing image
 - **WHEN** a card showing ![x](media:<hash>) whose file was deleted is displayed
 - **THEN** a "missing image" placeholder with the alt text "x" is shown and the screen's other controls keep working
+
+#### Scenario: Reference changed after a missing image
+- **GIVEN** a placeholder shown for a missing image
+- **WHEN** the shown reference changes to a stored image (for example in an editor's preview)
+- **THEN** the first render after the change shows the new image, not the placeholder
 
 ### Requirement: Orphan sweep at start-up
 At every start the app SHALL remove each stored image, file and row, that no card question, answer or multiple-choice option, no note field and no exam question or option snapshot references and that was added more than 24 hours ago. A referenced image SHALL be kept whatever its added time, including one restored from a backup, and an image added in the last 24 hours SHALL be kept, so an image in an unsaved draft survives a restart.

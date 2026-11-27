@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { mediaUrl } from '@shared/media'
 
 /**
@@ -7,10 +7,9 @@ import { mediaUrl } from '@shared/media'
  * node of the card renderer (RichText) and anywhere else a `media:` reference is shown.
  */
 export function MediaImage({ hash, alt }: { hash: string; alt: string }) {
-  const [failed, setFailed] = useState(false)
-  // A different image gets a fresh try.
-  useEffect(() => setFailed(false), [hash])
-  if (failed) {
+  // The hash that failed to load: a different image gets a fresh try on its first render, never the old placeholder.
+  const [failedHash, setFailedHash] = useState<string | null>(null)
+  if (failedHash === hash) {
     const label = alt.trim() ? `Missing image: ${alt.trim()}` : 'Missing image'
     return (
       <span className="media-missing" role="img" aria-label={label} title={label}>
@@ -19,5 +18,5 @@ export function MediaImage({ hash, alt }: { hash: string; alt: string }) {
       </span>
     )
   }
-  return <img className="media-image" src={mediaUrl(hash)} alt={alt} onError={() => setFailed(true)} />
+  return <img className="media-image" src={mediaUrl(hash)} alt={alt} onError={() => setFailedHash(hash)} />
 }

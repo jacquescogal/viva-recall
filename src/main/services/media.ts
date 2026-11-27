@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMediaHash, mediaRefs } from '@shared/richText'
-import { MEDIA_MAX_BYTES, MEDIA_SCHEME, MEDIA_TOO_LARGE, type MediaMime } from '@shared/media'
+import { MEDIA_MAX_BYTES, MEDIA_SCHEME, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED, type MediaMime } from '@shared/media'
 import type { MediaRow, Repo } from '../db/repo'
 
 const HOUR = 3_600_000
@@ -19,7 +19,7 @@ export const MEDIA_SWEEP_GRACE_MS = 24 * HOUR
 const TEMP_GRACE_MS = HOUR
 const TEMP_PREFIX = '.tmp-'
 
-export const MEDIA_UNSUPPORTED = 'This image type is not supported. Use a PNG, JPEG, GIF or WebP image.'
+export { MEDIA_UNSUPPORTED }
 
 const startsWith = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v)
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0))
