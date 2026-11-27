@@ -474,11 +474,19 @@ describe('StudyHistoryPanel', () => {
     expect(heatmap().contains(document.activeElement)).toBe(false)
   })
 
-  it('clicking a day shows it in the detail line', async () => {
+  it('clicking a day shows it in the detail line and moves the highlight to it', async () => {
     const user = userEvent.setup()
-    mountHistory(historyOf({ '2026-08-03': 3 }))
-    await user.click(await screen.findByRole('img', { name: `${fmtDay('2026-08-03')}: 3 reviews` }))
+    mountHistory(historyOf({ '2026-08-03': 3, '2026-09-10': 1 }))
+    const aug = await screen.findByRole('img', { name: `${fmtDay('2026-08-03')}: 3 reviews` })
+    await user.click(aug)
     expect(screen.getByTestId('heat-detail').textContent).toBe(`${fmtDay('2026-08-03')}: 3 reviews`)
+    // A mouse click gives no :focus-visible ring, so the chosen day carries its own highlight.
+    expect(aug.classList.contains('sel')).toBe(true)
+    const sep = screen.getByRole('img', { name: `${fmtDay('2026-09-10')}: 1 review` })
+    await user.click(sep)
+    expect(sep.classList.contains('sel')).toBe(true)
+    expect(aug.classList.contains('sel')).toBe(false)
+    expect(document.querySelectorAll('.heat-day.sel')).toHaveLength(1)
   })
 
   it('makes the Recall by deck list a Tab stop only when it overflows', async () => {

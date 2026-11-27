@@ -362,11 +362,15 @@ Once loaded, the study history heatmap SHALL be a single Tab stop, on today's ce
 - **THEN** focus leaves the heatmap for the next control after it
 
 ### Requirement: Study history day detail line
-A detail line under the heatmap SHALL show, as text, the date and review count of the day last focused or clicked, and SHALL keep its height when no day has been focused. Hovering a day SHALL still show its tooltip.
+A detail line under the heatmap SHALL show, as text, the date and review count of the day last focused or clicked, and SHALL keep its height when no day has been focused. That day SHALL be highlighted with the same ring as keyboard focus, whether it was chosen with the keyboard or the mouse, and only that day. Hovering a day SHALL still show its tooltip.
 
 #### Scenario: Click a day
 - **WHEN** the user clicks the cell for 3 August, which has 3 reviews
-- **THEN** the detail line reads its date and "3 reviews"
+- **THEN** the detail line reads its date and "3 reviews", and that cell is highlighted
+
+#### Scenario: Click another day
+- **WHEN** the user then clicks 10 September
+- **THEN** 10 September is highlighted and 3 August no longer is
 
 #### Scenario: Detail line keeps its height
 - **WHEN** the panel is shown before and after a day is focused

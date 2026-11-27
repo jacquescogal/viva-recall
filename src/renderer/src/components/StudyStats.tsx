@@ -517,7 +517,7 @@ export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string
                     role="img"
                     data-date={date}
                     tabIndex={date === tabStop ? 0 : -1}
-                    className={`heat-day s${shade(count, max)}${date === today ? ' today' : ''}`}
+                    className={`heat-day s${shade(count, max)}${date === today ? ' today' : ''}${date === shown ? ' sel' : ''}`}
                     title={text}
                     aria-label={text}
                     onFocus={() => show(date)}
