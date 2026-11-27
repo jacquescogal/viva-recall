@@ -97,6 +97,8 @@ export const RETENTION_MAX = 0.97
 /** Bounds of the maximum interval setting, in days. */
 export const MAX_INTERVAL_MIN = 1
 export const MAX_INTERVAL_MAX = 36500
+/** The scheduling settings a fresh install uses (fuzz on). */
+export const DEFAULT_FSRS_SETTINGS: Readonly<FsrsSettings> = Object.freeze({ desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true })
 
 /** Scheduling parameters: the global settings, and what a card is scheduled with once its deck override applies. */
 export interface FsrsSettings {

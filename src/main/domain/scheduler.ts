@@ -1,9 +1,9 @@
 import { createEmptyCard, fsrs, generatorParameters, type Card as FsrsCard, type FSRS, type Grade as FsrsGrade } from 'ts-fsrs'
-import type { FsrsSettings, Grade, RatingSource, ReviewLogRow, Verdict } from '@shared/types'
+import { DEFAULT_FSRS_SETTINGS, type FsrsSettings, type Grade, type RatingSource, type ReviewLogRow, type Verdict } from '@shared/types'
 import type { Repo } from '../db/repo'
 
 /** The scheduling settings a fresh install uses (fuzz on). Library default weights and short-term steps always apply. */
-export const DEFAULT_FSRS_SETTINGS: Readonly<FsrsSettings> = Object.freeze({ desiredRetention: 0.9, maximumInterval: 36500, enableFuzz: true })
+export { DEFAULT_FSRS_SETTINGS }
 
 const instances = new Map<string, FSRS>()
 
@@ -43,6 +43,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * Pure FSRS step with the given parameters. Fuzz is seeded from the state before and the review time, so the same
  * inputs always give the same result. The maximum interval is a hard cap: the library keeps Hard < Good < Easy by a
  * day each, which can pass it, so a longer interval is cut back to the cap.
+ * Without `params`, DEFAULT_FSRS_SETTINGS apply, which means fuzz ON (unlike the library's own default).
  */
 export function step(state: StoredFsrs, grade: Grade, at: Date, params: FsrsSettings = DEFAULT_FSRS_SETTINGS): StoredFsrs {
   const card = fsrsFor(params).next(fromStored(state), at, grade as FsrsGrade).card

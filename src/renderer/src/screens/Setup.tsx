@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult, MarkerKind } from '@shared/types'
+import { DEFAULT_FSRS_SETTINGS, type AgentConfig, type AgentName, type AppConfig, type ConnectionTestResult, type MarkerKind } from '@shared/types'
 import { call } from '../api'
 import { BackupsPanel } from '../components/BackupsPanel'
 import { ThemeControl } from '../components/ThemeControl'
 import { Segmented } from '../components/Segmented'
 import { LimitSettings, LIMIT_RANGE_ERROR } from '../components/LimitSettings'
+import { SchedulingSettings } from '../components/SchedulingSettings'
 import { focusableIn, landOn } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
 
@@ -133,8 +134,11 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   // Announced through status regions; cleared when an action starts so a repeated message is announced again.
   const [testStatus, setTestStatus] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
-  // A daily limit field holds something that can't be saved (see LimitSettings).
-  const [limitsInvalid, setLimitsInvalid] = useState(false)
+  // Why a Settings section can't be saved now (a field holds an invalid value), by section; checked by Save settings
+  // and Test connections alike, since both save.
+  const [problems, setProblems] = useState<Record<string, string | null>>({})
+  const problem = Object.values(problems).find((p) => !!p) ?? null
+  const setProblem = (section: string, p: string | null) => setProblems((ps) => (ps[section] === p ? ps : { ...ps, [section]: p }))
   const stepRef = useRef<HTMLDivElement>(null)
   const shownStep = useRef(step)
   // After Back / Next, focus lands on the new step's heading (its panel title), not the first render.
@@ -160,6 +164,10 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   }
 
   const test = useAction(async () => {
+    if (problem) {
+      setTestStatus(`Connections not tested: ${problem}`)
+      throw new Error(`Settings not saved: ${problem}`)
+    }
     setTestStatus('Testing connections…')
     try {
       await persist(config.setupComplete)
@@ -175,7 +183,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   const finish = useAction(async () => {
     setSaveStatus('')
     try {
-      if (limitsInvalid) throw new Error(`Daily limits: ${LIMIT_RANGE_ERROR}`)
+      if (problem) throw new Error(problem)
       const saved = await persist(true)
       if (mode === 'settings') setSaveStatus('Settings saved.')
       onDone(saved)
@@ -351,8 +359,15 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         <LimitSettings
           value={cfg.limits}
           onChange={(limits) => {
-            setLimitsInvalid(!limits)
+            setProblem('limits', limits ? null : `Daily limits: ${LIMIT_RANGE_ERROR}`)
             if (limits) setCfg((c) => ({ ...c, limits }))
+          }}
+        />
+        <SchedulingSettings
+          value={cfg.fsrs ?? DEFAULT_FSRS_SETTINGS}
+          onChange={(fsrs, p) => {
+            setProblem('scheduling', p)
+            if (fsrs) setCfg((c) => ({ ...c, fsrs }))
           }}
         />
         {markerStep}
@@ -362,7 +377,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         {/* Backups (T-069): its actions apply at once; only the keep-days field is saved with Save settings. */}
         <BackupsPanel
           keepDays={cfg.backups?.keepDays ?? 7}
-          onKeepDaysChange={(keepDays) => setCfg({ ...cfg, backups: { ...cfg.backups, keepDays } })}
+          onKeepDaysChange={(keepDays) => setCfg((c) => ({ ...c, backups: { ...c.backups, keepDays } }))}
         />
         <ErrorNotice error={finish.error} />
         <button className="btn primary" aria-disabled={finish.busy || undefined} onClick={runFinish}>

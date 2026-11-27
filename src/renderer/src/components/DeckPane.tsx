@@ -7,8 +7,10 @@ import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
 import { landOn, useInlinePanel } from './keyboard'
 import { LIMIT_RANGE_ERROR, LIMITS_EXPLAINED, parseDailyLimit } from './LimitSettings'
+import { NumberField } from './NumberField'
+import { FUTURE_ONLY, parseRetentionPct, RETENTION_PCT_MAX, RETENTION_PCT_MIN, RETENTION_RANGE_ERROR, retentionPct } from './SchedulingSettings'
 import { Segmented } from './Segmented'
-import { ConfirmPanel, ErrorNotice, useAction } from './ui'
+import { ConfirmPanel, ErrorNotice, useAction, useAsync } from './ui'
 
 /** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options). */
 export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck' | 'options'
@@ -150,7 +152,7 @@ export function DeckHeader({
       {deck && facts && form === 'subdeck' && slot(<CreateForm parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />)}
       {deck && facts && form === 'rename' && slot(<RenameForm deck={deck} path={facts.path} onDone={close} />)}
       {deck && facts && form === 'move' && slot(<MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />)}
-      {deck && facts && form === 'options' && slot(<StudyOptionsForm deck={deck} path={facts.path} defaults={defaultLimits} onDone={close} />)}
+      {deck && facts && form === 'options' && slot(<StudyOptionsForm deck={deck} decks={decks} path={facts.path} defaults={defaultLimits} onDone={close} />)}
       {deck && facts && form === 'delete' && slot(<DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />)}
     </div>
   )
@@ -460,76 +462,105 @@ function DeleteDialog({
   )
 }
 
-type LimitChoice = { choice: 'default' | 'custom'; text: string }
+type OptionChoice = { choice: 'default' | 'custom'; text: string }
 
-/** One limit in Study options: "Use default (N)" or Custom, and the custom value's field while Custom is chosen. */
-function LimitRow({
-  id,
+/**
+ * One option in Study options: the inherited value (`defaultLabel`, e.g. "Use default (30)") or Custom, and the custom
+ * value's field while Custom is chosen, with its error while the value is refused.
+ */
+function OptionRow({
+  name,
   label,
-  fallback,
+  defaultLabel,
   value,
-  onChange
+  onChange,
+  min,
+  max,
+  error,
+  note
 }: {
-  id: string
+  name: string
   label: string
-  /** The Settings default. */
-  fallback: number
-  value: LimitChoice
-  onChange: (v: LimitChoice) => void
+  defaultLabel: string
+  value: OptionChoice
+  onChange: (v: OptionChoice) => void
+  min: number
+  max: number
+  /** Why the custom value is refused, or null. */
+  error: string | null
+  note?: string
 }) {
-  const bad = value.choice === 'custom' && parseDailyLimit(value.text) === null
   return (
     <div className="deck-option">
       <span className="field-label">{label}</span>
       <div className="row">
         <Segmented
-          name={id}
+          name={name}
           label={label}
           value={value.choice}
           options={[
-            { value: 'default', label: `Use default (${fallback})` },
+            { value: 'default', label: defaultLabel },
             { value: 'custom', label: 'Custom' }
           ]}
           onChange={(choice) => onChange({ ...value, choice })}
         />
         {value.choice === 'custom' && (
-          <input
+          <NumberField
+            hideLabel
+            label={`Custom ${label.toLowerCase()}`}
             className="deck-option-value"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={DAILY_LIMIT_MAX}
-            step={1}
-            value={value.text}
-            onChange={(e) => onChange({ ...value, text: e.target.value })}
-            aria-label={`Custom ${label.toLowerCase()}`}
-            aria-invalid={bad || undefined}
-            aria-describedby={bad ? `${id}-error` : undefined}
+            text={value.text}
+            onText={(text) => onChange({ ...value, text })}
+            min={min}
+            max={max}
+            error={error}
           />
         )}
-        {bad && (
-          <span className="small limit-error" id={`${id}-error`}>
-            {LIMIT_RANGE_ERROR}
-          </span>
-        )}
       </div>
+      {note && <p className="small muted">{note}</p>}
     </div>
   )
 }
 
+/** One daily limit's row: "Use default (N)" or a custom whole number from 0 to DAILY_LIMIT_MAX. */
+function LimitRow({ name, label, fallback, value, onChange }: { name: string; label: string; fallback: number; value: OptionChoice; onChange: (v: OptionChoice) => void }) {
+  return (
+    <OptionRow
+      name={name}
+      label={label}
+      defaultLabel={`Use default (${fallback})`}
+      value={value}
+      onChange={onChange}
+      min={0}
+      max={DAILY_LIMIT_MAX}
+      error={value.choice === 'custom' && parseDailyLimit(value.text) === null ? LIMIT_RANGE_ERROR : null}
+    />
+  )
+}
+
 /**
- * The current deck's Study options: its own daily limits, each the Settings default or a custom value. Saving sends
- * the overrides (null for Use default). Later per-deck study settings join this form as further rows.
+ * The current deck's Study options: its own daily limits, each the Settings default or a custom value, and its desired
+ * retention, inherited (from the nearest ancestor deck with its own, else the Settings default) or custom. Saving sends
+ * the overrides (null for the inherited or default choice).
  */
-function StudyOptionsForm({ deck, path, defaults, onDone }: { deck: Deck; path: string; defaults: DailyLimits; onDone: () => void }) {
+function StudyOptionsForm({ deck, decks, path, defaults, onDone }: { deck: Deck; decks: Deck[]; path: string; defaults: DailyLimits; onDone: () => void }) {
   const start = deckLimits(deck, defaults)
-  const [newCards, setNewCards] = useState<LimitChoice>({ choice: start.new.source, text: String(start.new.value) })
-  const [reviews, setReviews] = useState<LimitChoice>({ choice: start.review.source, text: String(start.review.value) })
+  const [newCards, setNewCards] = useState<OptionChoice>({ choice: start.new.source, text: String(start.new.value) })
+  const [reviews, setReviews] = useState<OptionChoice>({ choice: start.review.source, text: String(start.review.value) })
+  const [retention, setRetention] = useState<OptionChoice>({
+    choice: deck.desired_retention === null ? 'default' : 'custom',
+    text: deck.desired_retention === null ? '' : retentionPct(deck.desired_retention)
+  })
+  // What the deck gets without its own retention, resolved in the main process (see Repo.deckRetention).
+  const inherited = useAsync(() => call('decks:inheritedRetention', deck.id), [deck.id])
   const form = useRef<HTMLFormElement>(null)
-  const pick = (v: LimitChoice) => (v.choice === 'default' ? null : parseDailyLimit(v.text))
-  const invalid = (v: LimitChoice) => v.choice === 'custom' && parseDailyLimit(v.text) === null
+  const pick = (v: OptionChoice) => (v.choice === 'default' ? null : parseDailyLimit(v.text))
+  const invalid = (v: OptionChoice) => v.choice === 'custom' && parseDailyLimit(v.text) === null
+  const badRetention = retention.choice === 'custom' && parseRetentionPct(retention.text) === null
+  const blocked = invalid(newCards) || invalid(reviews) || badRetention
   const save = useAction(async () => {
     await call('decks:setLimits', deck.id, { newPerDay: pick(newCards), reviewsPerDay: pick(reviews) })
+    await call('decks:setRetention', deck.id, retention.choice === 'default' ? null : parseRetentionPct(retention.text))
     onDone()
   })
   // The panel focuses its first field, which is a group's first radio even when the other one is chosen: move to the
@@ -544,6 +575,8 @@ function StudyOptionsForm({ deck, path, defaults, onDone }: { deck: Deck; path: 
     return () => cancelAnimationFrame(frame)
   }, [])
   const id = `deck-options-${deck.id}`
+  const got = inherited.data
+  const from = got?.from ? decks.find((d) => d.id === got.from) : undefined
   return (
     <>
       <form
@@ -552,17 +585,34 @@ function StudyOptionsForm({ deck, path, defaults, onDone }: { deck: Deck; path: 
         aria-label={`Study options for ${path}`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!invalid(newCards) && !invalid(reviews) && !save.busy) save.run()
+          if (!blocked && !save.busy) save.run()
         }}
       >
         <span className="small" title={path}>
-          Daily limits for “{shortPath(path)}”
+          Study options for “{shortPath(path)}”
         </span>
-        <LimitRow id={`${id}-new`} label="New cards per day" fallback={defaults.newPerDay} value={newCards} onChange={setNewCards} />
-        <LimitRow id={`${id}-reviews`} label="Reviews per day" fallback={defaults.reviewsPerDay} value={reviews} onChange={setReviews} />
+        <LimitRow name={`${id}-new`} label="New cards per day" fallback={defaults.newPerDay} value={newCards} onChange={setNewCards} />
+        <LimitRow name={`${id}-reviews`} label="Reviews per day" fallback={defaults.reviewsPerDay} value={reviews} onChange={setReviews} />
         <p className="small muted">{LIMITS_EXPLAINED}</p>
+        {got && (
+          <OptionRow
+            name={`${id}-retention`}
+            label="Desired retention"
+            defaultLabel={from ? `Inherit from “${from.name}” (${retentionPct(got.value)}%)` : `Use default (${retentionPct(got.value)}%)`}
+            value={retention}
+            onChange={(v) =>
+              // Custom starts from the inherited value, so switching without typing keeps the same retention.
+              setRetention(v.choice === 'custom' && retention.choice === 'default' && v.text === '' ? { ...v, text: retentionPct(got.value) } : v)
+            }
+            min={RETENTION_PCT_MIN}
+            max={RETENTION_PCT_MAX}
+            error={badRetention ? RETENTION_RANGE_ERROR : null}
+            note={`A custom value is a percent from ${RETENTION_PCT_MIN} to ${RETENTION_PCT_MAX}. ${FUTURE_ONLY}`}
+          />
+        )}
+        <ErrorNotice error={inherited.error} />
         <div className="row">
-          <button className="btn small primary" type="submit" disabled={save.busy || invalid(newCards) || invalid(reviews)}>
+          <button className="btn small primary" type="submit" disabled={save.busy || blocked}>
             Save
           </button>
           <button className="btn small" type="button" onClick={onDone}>

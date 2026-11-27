@@ -214,20 +214,34 @@ export class Repo {
     this.db.prepare('UPDATE decks SET desired_retention = ? WHERE id = ?').run(value, deckId)
     return this.getDeck(deckId)!
   }
-  /** The desired retention override nearest the card: its deck's, else the closest ancestor's; null if none sets one. */
-  deckRetentionForCard(cardId: string): number | null {
+  /**
+   * The desired retention override nearest a deck: its own, else the closest ancestor's, with the deck that sets it;
+   * null if none does (the global setting applies). The one place the inheritance rule lives.
+   */
+  deckRetention(deckId: string): { value: number; deckId: string } | null {
     const r = this.db
       .prepare(
         // depth guards against a corrupt cycle; UNION alone wouldn't, since depth differs per lap.
         `WITH RECURSIVE up(id, parent_id, desired_retention, depth) AS (
-           SELECT d.id, d.parent_id, d.desired_retention, 0 FROM decks d JOIN cards c ON c.deck_id = d.id WHERE c.id = ?
+           SELECT id, parent_id, desired_retention, 0 FROM decks WHERE id = ?
            UNION ALL
            SELECT d.id, d.parent_id, d.desired_retention, up.depth + 1 FROM decks d JOIN up ON d.id = up.parent_id WHERE up.depth < 100
          )
-         SELECT desired_retention FROM up WHERE desired_retention IS NOT NULL ORDER BY depth LIMIT 1`
+         SELECT id, desired_retention FROM up WHERE desired_retention IS NOT NULL ORDER BY depth LIMIT 1`
       )
-      .get(cardId) as { desired_retention: number } | undefined
-    return r?.desired_retention ?? null
+      .get(deckId) as { id: string; desired_retention: number } | undefined
+    return r ? { value: r.desired_retention, deckId: r.id } : null
+  }
+  /** What a deck gets with no override of its own: the nearest ancestor's override, or null (the global setting). */
+  inheritedRetention(deckId: string): { value: number; deckId: string } | null {
+    const deck = this.getDeck(deckId)
+    if (!deck) throw new Error('No such deck')
+    return deck.parent_id ? this.deckRetention(deck.parent_id) : null
+  }
+  /** The desired retention override nearest the card: its deck's, else the closest ancestor's; null if none sets one. */
+  deckRetentionForCard(cardId: string): number | null {
+    const c = this.db.prepare('SELECT deck_id FROM cards WHERE id = ?').get(cardId) as { deck_id: string } | undefined
+    return c ? (this.deckRetention(c.deck_id)?.value ?? null) : null
   }
   /**
    * The decks a study or statistics selection covers. Empty means every effectively active deck. Otherwise each

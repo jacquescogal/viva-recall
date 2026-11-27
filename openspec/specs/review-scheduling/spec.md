@@ -358,7 +358,7 @@ When an appeal closes during a session, the card's outcome in the session SHALL 
 - **THEN** the session keeps the card's rating from before the appeal and does not count the outcome as changed
 
 ### Requirement: Scheduling settings
-The system SHALL keep global scheduling settings: desired retention (default 0.9, 0.70–0.97), maximum interval in days (default 36500, 1–36500) and fuzz (default on). Fuzz SHALL spread longer intervals slightly, seeded from the card's state and review time. No interval SHALL exceed the maximum. A save without these settings SHALL keep the stored ones. A change SHALL apply from each card's next rating; existing due dates SHALL stay unchanged.
+The system SHALL keep global scheduling settings: desired retention (default 0.9, 0.70–0.97), maximum interval in days (default 36500, 1–36500) and fuzz (default on). Fuzz SHALL spread intervals of 3 days or more slightly, seeded from the card's state and review time; shorter ones are never fuzzed. No interval SHALL exceed the maximum. A save without these settings SHALL keep the stored ones. A change SHALL apply from each card's next rating; due dates SHALL stay unchanged.
 
 #### Scenario: Defaults
 - **WHEN** no scheduling settings were ever saved
@@ -375,6 +375,10 @@ The system SHALL keep global scheduling settings: desired retention (default 0.9
 #### Scenario: Out-of-range stored values
 - **WHEN** the stored settings hold a retention or maximum interval outside its range
 - **THEN** the value used is clamped to the range
+
+#### Scenario: Short intervals are not fuzzed
+- **WHEN** fuzz is on and a rating gives an interval of 1 or 2 days
+- **THEN** the interval is exactly that many days
 
 ### Requirement: Deck desired retention
 A deck SHALL optionally override the desired retention (0.70–0.97); clearing it SHALL make the deck inherit again. A card SHALL use the override of its own deck, else of the nearest ancestor deck with one, else the global setting. Setting a value outside the range or on a missing deck SHALL be refused, changing nothing.
@@ -394,3 +398,18 @@ A deck SHALL optionally override the desired retention (0.70–0.97); clearing i
 #### Scenario: Out-of-range override refused
 - **WHEN** an override of 0.5 is set
 - **THEN** it is refused and the deck keeps its previous value
+
+### Requirement: Inherited deck retention
+The system SHALL tell what desired retention a deck inherits when it has no override of its own: the override of its nearest ancestor deck that has one, naming that deck, else the global setting. This SHALL follow the same rule the scheduler uses for the deck's cards.
+
+#### Scenario: Inherits from an ancestor
+- **WHEN** "Cell" is under "Bio", Bio overrides retention with 0.8 and the global setting is 0.9
+- **THEN** Cell inherits 0.8 from Bio
+
+#### Scenario: Inherits the global setting
+- **WHEN** neither a deck nor any ancestor overrides retention and the global setting is 0.85
+- **THEN** the deck inherits 0.85 from the global setting
+
+#### Scenario: Own override ignored
+- **WHEN** "Bio" itself overrides retention with 0.8 and has no ancestor with one
+- **THEN** Bio inherits the global setting

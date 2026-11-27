@@ -9950,7 +9950,7 @@
       "branch": "foreman/T-074",
       "head": null,
       "base_synced_at": "5193929ce24123491839ccc3baffaf906b0601ca",
-      "merge_commit": "pending",
+      "merge_commit": "786c86ebcc7b4208e80a54eb5474fa1f868fd809",
       "approved": true,
       "approved_head": "961daaceb190ecc0a3a0464e1d18ed568f8658a7",
       "verify_iterations": 1,
@@ -10701,7 +10701,7 @@
         "Given a deck's Study options form, when retention 80% is saved, then 'decks:setRetention' is called with 0.8; 'Use default' sends null",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t081-scheduling-settings",
       "followup_changes": [],
@@ -10709,13 +10709,20 @@
       "branch": "foreman/T-081",
       "head": null,
       "base_synced_at": "5193929ce24123491839ccc3baffaf906b0601ca",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "a37eff2ef75993c2f10e634b0b7b5efffbb69a2f",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-081-r1.md",
+          "verdict": "APPROVED",
+          "head": "a37eff2ef75993c2f10e634b0b7b5efffbb69a2f",
+          "at": "2026-11-27T09:34Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -10742,6 +10749,31 @@
           "at": "2026-11-27T09:26Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:30Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:30Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:32Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T09:34Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T09:34Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

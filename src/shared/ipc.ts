@@ -130,6 +130,9 @@ export const CHANNELS = {
   'decks:setLimits': z.tuple([id, z.object({ newPerDay: dailyLimit.nullable(), reviewsPerDay: dailyLimit.nullable() })]),
   // Deck id, then its desired retention override (0.70–0.97); null clears it (inherit). Returns the deck.
   'decks:setRetention': z.tuple([id, retention.nullable()]),
+  // Deck id; the retention it gets without its own override: { value, from } (from = the ancestor deck that sets it,
+  // null = the global setting).
+  'decks:inheritedRetention': z.tuple([id]),
 
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),

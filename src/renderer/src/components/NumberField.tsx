@@ -1,0 +1,68 @@
+import { useId } from 'react'
+
+/** A whole number typed into a field, from `min` to `max`; else null (empty, a fraction, out of range). */
+export function parseWholeNumber(text: string, min: number, max: number): number | null {
+  const t = text.trim()
+  if (!/^\d+$/.test(t)) return null
+  const n = Number(t)
+  return n >= min && n <= max ? n : null
+}
+
+/**
+ * A whole-number field: a visible label, or with `hideLabel` an accessible name only (for a field whose row already
+ * says what it is). While `error` is set it is shown after the field and tied to it, and the field is marked invalid.
+ */
+export function NumberField({
+  label,
+  hideLabel,
+  text,
+  onText,
+  min,
+  max,
+  error,
+  className
+}: {
+  label: string
+  hideLabel?: boolean
+  text: string
+  onText: (text: string) => void
+  min: number
+  max: number
+  error: string | null
+  /** On the input. */
+  className?: string
+}) {
+  const errorId = useId()
+  const input = (
+    <input
+      className={className}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={1}
+      value={text}
+      aria-label={hideLabel ? label : undefined}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+      onChange={(e) => onText(e.target.value)}
+    />
+  )
+  return (
+    <>
+      {hideLabel ? (
+        input
+      ) : (
+        <label>
+          {label}
+          {input}
+        </label>
+      )}
+      {error && (
+        <span id={errorId} className="small limit-error">
+          {error}
+        </span>
+      )}
+    </>
+  )
+}

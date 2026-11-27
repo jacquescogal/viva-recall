@@ -637,3 +637,10 @@ td .badge.suspension { margin-left: 4px; }
 .deck-option .row { flex-wrap: wrap; }
 .deck-option-value { width: 7em; }
 /* ---- end Daily limit controls ---- */
+
+/* ---- Scheduling settings (T-081) ----
+   Settings' Scheduling section; its fields stay narrow, each with its explanation under it. */
+.scheduling-settings { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+.scheduling-settings p { margin: 4px 0 0; }
+.scheduling-settings input[type='number'] { max-width: 10em; }
+/* ---- end Scheduling settings ---- */

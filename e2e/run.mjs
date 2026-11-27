@@ -41,12 +41,14 @@ const electronPath = require(join(root, 'node_modules', 'electron'))
 const EXPECTED_SHOTS = [
   'settings-appearance',
   'settings-daily-limits',
+  'settings-scheduling',
   'settings-backups',
   'shortcuts-help',
   'library',
   'library-deck',
   'library-deck-delete',
   'library-deck-study-options',
+  'library-deck-retention',
   'library-search',
   'library-card-search',
   'write-free-text',
@@ -757,8 +759,14 @@ async function settingsKeyboardChecks(page, theme) {
   check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
   check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
   check(
-    names[0] === 'radio:theme' && names[1] === 'New cards per day' && names[2] === 'Reviews per day' && names[3] === 'radio:marker-kind',
-    `${theme}/settings: the theme bar, the two daily limit fields, then the marker bar come first, one stop each`
+    names[0] === 'radio:theme' &&
+      names[1] === 'New cards per day' &&
+      names[2] === 'Reviews per day' &&
+      names[3] === 'Desired retention (%)' &&
+      names[4] === 'Maximum interval (days)' &&
+      names[5] === 'Fuzz due dates' &&
+      names[6] === 'radio:marker-kind',
+    `${theme}/settings: the theme bar, the two daily limit fields, the three scheduling controls, then the marker bar come first, one stop each`
   )
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
@@ -843,6 +851,40 @@ async function dailyLimitSettingsChecks(page, theme) {
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
+/**
+ * Settings' Scheduling section: the defaults, the trade-off and future-only notes; a maximum interval of 0 is refused
+ * inline and by Save settings, then put back (nothing saved).
+ */
+async function schedulingSettingsChecks(page, theme) {
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Scheduling' }) })
+  await panel.scrollIntoViewIfNeeded()
+  const retention = page.getByRole('spinbutton', { name: 'Desired retention (%)' })
+  const interval = page.getByRole('spinbutton', { name: 'Maximum interval (days)' })
+  const fuzz = page.getByRole('checkbox', { name: 'Fuzz due dates' })
+  const values = [await retention.inputValue(), await interval.inputValue(), await fuzz.isChecked()]
+  check(values[0] === '90' && values[1] === '36500' && values[2] === true, `${theme}/settings: Scheduling shows 90% / 36500 days / fuzz on (${values.join(' / ')})`)
+  const notes = [
+    await panel.getByText(/Higher means you remember more but review more often/).count(),
+    await panel.getByText(/Changes apply from each card's next review/).count()
+  ]
+  check(notes.every((n) => n === 1), `${theme}/settings: Scheduling explains the retention trade-off and that changes are future-only`)
+  await shot(page, theme, 'settings-scheduling')
+
+  await interval.fill('0')
+  const inline = await panel.getByText('Enter a whole number of days from 1 to 36500.').count()
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  const status = await page.locator('.settings-status').last().textContent()
+  check(
+    inline === 1 && status === 'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
+    `${theme}/settings: a maximum interval of 0 is refused inline and by Save settings ("${status}")`
+  )
+  // Put back and saved (the same values as before), so no refusal is left on the page.
+  await interval.fill('36500')
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await page.locator('.settings-status', { hasText: 'Settings saved.' }).waitFor()
+  await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
+}
+
 /** The current deck's Study options (Cells): a custom new-card limit saved, shown in the header, then cleared. */
 async function studyOptionsChecks(page, theme) {
   const header = page.locator('.deck-header')
@@ -862,7 +904,28 @@ async function studyOptionsChecks(page, theme) {
   await newCards.getByRole('radio', { name: 'Use default (30)' }).check()
   await header.getByRole('button', { name: 'Save', exact: true }).click()
   await line.waitFor({ state: 'detached' })
-  check(true, `${theme}/library: Use default clears the override and the limits line`)
+  await newCards.waitFor({ state: 'detached' })
+  const lines = await header.locator('.deck-limits').count()
+  check(lines === 0, `${theme}/library: Use default clears the override and the limits line (${lines} left)`)
+
+  // Desired retention: Custom 80% saved, shown as the deck's choice when reopened, then back to the default.
+  await page.getByRole('button', { name: 'Study options' }).click()
+  const retention = page.getByRole('radiogroup', { name: 'Desired retention' })
+  await retention.waitFor()
+  const inherited = await retention.getByRole('radio', { name: 'Use default (90%)' }).isChecked()
+  check(inherited, `${theme}/library: a deck without its own retention offers Use default (90%), chosen`)
+  await retention.getByRole('radio', { name: 'Custom' }).check()
+  await page.getByRole('spinbutton', { name: 'Custom desired retention' }).fill('80')
+  await header.getByRole('button', { name: 'Save', exact: true }).click()
+  await retention.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Study options' }).click()
+  await retention.waitFor()
+  const kept = [await retention.getByRole('radio', { name: 'Custom' }).isChecked(), await page.getByRole('spinbutton', { name: 'Custom desired retention' }).inputValue()]
+  check(kept[0] && kept[1] === '80', `${theme}/library: the saved retention override reopens as Custom 80 (${kept.join(' ')})`)
+  await shot(page, theme, 'library-deck-retention')
+  await retention.getByRole('radio', { name: 'Use default (90%)' }).check()
+  await header.getByRole('button', { name: 'Save', exact: true }).click()
+  await retention.waitFor({ state: 'detached' })
 }
 
 async function run(theme) {
@@ -917,6 +980,7 @@ async function run(theme) {
     )
 
     await dailyLimitSettingsChecks(page, theme)
+    await schedulingSettingsChecks(page, theme)
     await settingsKeyboardChecks(page, theme)
     await backupsChecks(app, page, theme, userData)
     await keyboardChecks(page, theme)

@@ -66,11 +66,11 @@ Deleting an empty deck (no cards and no subdecks) SHALL remove it immediately. D
 - **THEN** the delete button stays disabled
 
 ### Requirement: Manage the current deck
-With a deck current (selected in the deck navigation panel, which shows the tree), the Library content pane header SHALL show its path, card and due counts (both including its subdecks, archived ones included), and Rename, New subdeck, Move to…, a state control and Delete. There SHALL be no separate "Manage decks" panel. The delete dialog's subdeck count SHALL cover archived subdecks, and when any are effectively archived the dialog SHALL say how many.
+With a deck current (selected in the deck navigation panel, which shows the tree), the Library content pane header SHALL show its path, card and due counts (both including its subdecks, archived ones included), and Rename, New subdeck, Move to…, Study options, a state control and Delete. There SHALL be no separate "Manage decks" panel. The delete dialog's subdeck count SHALL cover archived subdecks, and when any are effectively archived the dialog SHALL say how many.
 
 #### Scenario: Open panel
 - **WHEN** the user selects a deck in the deck navigation panel
-- **THEN** the content pane header shows its card and due counts and Rename and Delete actions
+- **THEN** the content pane header shows its card and due counts and Rename, Study options and Delete actions
 
 #### Scenario: Tree with roll-up counts
 - **WHEN** "B" (2 cards) is under "A" (1 card) and "A" is expanded in the deck navigation panel
@@ -491,15 +491,19 @@ The deck header SHALL offer Study options for the current deck (not All decks), 
 - **THEN** the form cannot be saved and says the allowed range
 
 ### Requirement: Study options from the keyboard
-The Study options form SHALL take keyboard focus when it opens, on its first control. Esc SHALL cancel it and put focus back on the Study options button; saving SHALL also return focus there.
+The Study options form SHALL take keyboard focus when it opens, on the current choice of its first option (new cards per day), so the arrow keys start from the deck's current setting. Esc SHALL cancel it and put focus back on the Study options button; saving SHALL also return focus there.
 
 #### Scenario: Esc closes the form
 - **WHEN** the Study options form is open and Esc is pressed
 - **THEN** the form closes without saving and focus is on the Study options button
 
 #### Scenario: Focus on open
-- **WHEN** Study options is activated from the keyboard
-- **THEN** focus is on the form's first control
+- **WHEN** Study options is activated from the keyboard for a deck without a new-card override
+- **THEN** focus is on the new-card "Use default (N)" choice
+
+#### Scenario: Focus on a custom choice
+- **WHEN** Study options is activated from the keyboard for a deck with a new-card override
+- **THEN** focus is on the new-card Custom choice
 
 ### Requirement: Deck limits line in the header
 When the current deck has a daily limit override, the deck header SHALL show the deck's new-card and review limits and whether each is the deck's own (custom) or the default, e.g. "Limits: 10 new (custom) · 300 reviews (default)". A deck without overrides SHALL show no limits line.
@@ -511,3 +515,33 @@ When the current deck has a daily limit override, the deck header SHALL show the
 #### Scenario: Deck without overrides
 - **WHEN** the current deck has no overrides
 - **THEN** the header shows no limits line
+
+### Requirement: Desired retention in Study options
+The Study options form SHALL have a Desired retention row: the inherited value, labelled "Use default (N%)" or, when an ancestor deck overrides it, "Inherit from “<deck>” (N%)", or Custom, a whole percent from 70 to 97, starting from the deck's own choice. Saving SHALL store Custom as the deck's override and clear it for the inherited choice. The row SHALL say a change applies from each card's next review.
+
+#### Scenario: Custom retention saved
+- **WHEN** a deck without an override has Study options open, Custom 80 is chosen for desired retention and the form is saved
+- **THEN** the deck's desired retention override is saved as 0.8
+
+#### Scenario: Back to the inherited value
+- **WHEN** a deck with an override of 0.8 has Study options open, the inherited choice is picked and the form is saved
+- **THEN** the deck's override is cleared
+
+#### Scenario: Inherited from a parent
+- **WHEN** Study options is opened for "Cell", which has no override, under "Bio" with an override of 0.8
+- **THEN** the retention row offers "Inherit from “Bio” (80%)", chosen
+
+#### Scenario: Default reflects Settings
+- **WHEN** the default desired retention is changed to 85% in Settings and saved, then Study options is opened for a deck that inherits it
+- **THEN** the retention row offers "Use default (85%)"
+
+#### Scenario: Invalid custom retention
+- **WHEN** a custom desired retention outside 70–97 or not a whole number is entered
+- **THEN** the form cannot be saved and says the allowed range
+
+### Requirement: Study options defaults follow Settings
+The "Use default (N)" choices in Study options SHALL show the defaults currently saved in Settings, including after they change while the app is open.
+
+#### Scenario: New default after saving Settings
+- **WHEN** New cards per day is changed from 30 to 20 in Settings and saved, then Study options is opened for a deck without overrides
+- **THEN** the new-card row offers "Use default (20)"

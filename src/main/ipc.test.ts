@@ -127,6 +127,18 @@ describe('daily limit channels', () => {
     expect(schema.safeParse([bio.id]).success).toBe(false)
   })
 
+  it('decks:inheritedRetention names the ancestor override, else falls back to the global setting', () => {
+    const repo = memoryRepo()
+    const config = { get: () => ({ fsrs: { desiredRetention: 0.85, maximumInterval: 36500, enableFuzz: true } }) }
+    const handlers = buildHandlers({ repo, config } as unknown as AppContext, () => undefined)
+    const bio = repo.createDeck('Bio')
+    const cell = repo.createDeck('Cell', bio.id)
+    expect(handlers['decks:inheritedRetention'](cell.id)).toEqual({ value: 0.85, from: null })
+    repo.setDeckRetention(bio.id, 0.8)
+    expect(handlers['decks:inheritedRetention'](cell.id)).toEqual({ value: 0.8, from: bio.id })
+    expect(handlers['decks:inheritedRetention'](bio.id)).toEqual({ value: 0.85, from: null })
+  })
+
   it('study:due accepts an optional options argument', () => {
     const schema = CHANNELS['study:due']
     expect(schema.safeParse([[], undefined, 0]).success).toBe(true)

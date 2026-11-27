@@ -99,6 +99,15 @@ const keyboardMount = (start: string | null, decks: Deck[] = DECKS, stats: Recor
     'decks:stats': () => stats,
     'decks:rename': () => undefined,
     'decks:setLimits': (id) => decks.find((d) => d.id === id),
+    'decks:setRetention': (id) => decks.find((d) => d.id === id),
+    // As the main process resolves it: the nearest ancestor override, else the global 90%.
+    'decks:inheritedRetention': (id) => {
+      for (let d = decks.find((x) => x.id === id); d?.parent_id; ) {
+        d = decks.find((x) => x.id === d!.parent_id)
+        if (d?.desired_retention != null) return { value: d.desired_retention, from: d.id }
+      }
+      return { value: 0.9, from: null }
+    },
     'decks:create': (name, parent) => deck({ id: 'new', name, parent_id: parent ?? null })
   })
   render(<Host start={start} initial={decks} stats={stats} />)
@@ -225,6 +234,7 @@ describe('DeckHeader Study options', () => {
     await user.type(field, '10{Enter}')
     await waitFor(() => expect(screen.queryByRole('form', { name: /Study options/ })).toBeNull())
     expect(api.callsTo('decks:setLimits')).toEqual([['chem', { newPerDay: 10, reviewsPerDay: null }]])
+    expect(api.callsTo('decks:setRetention')).toEqual([['chem', null]])
     expect(focused()).toBe(button('Study options'))
   })
 
@@ -265,6 +275,60 @@ describe('DeckHeader Study options', () => {
     await user.keyboard('{ArrowRight}{Escape}')
     expect(screen.queryByRole('radiogroup', { name: 'New cards per day' })).toBeNull()
     expect(focused()).toBe(button('Study options'))
+    expect(api.callsTo('decks:setLimits')).toEqual([])
+  })
+
+  it('saves a custom desired retention of 80% as 0.8, starting Custom from the inherited value', async () => {
+    const { api, user } = keyboardMount('chem')
+    await user.click(button('Study options'))
+    const group = await screen.findByRole('radiogroup', { name: 'Desired retention' })
+    expect(radio('Use default (90%)', 'Desired retention').checked).toBe(true)
+    expect(within(group.closest('.deck-option') as HTMLElement).getByText(/apply from each card's next review/)).toBeTruthy()
+    await user.click(radio('Custom', 'Desired retention'))
+    const field = screen.getByRole('spinbutton', { name: 'Custom desired retention' }) as HTMLInputElement
+    expect(field.value).toBe('90')
+    await user.clear(field)
+    await user.type(field, '80')
+    await user.click(button('Save'))
+    await waitFor(() => expect(api.callsTo('decks:setRetention')).toEqual([['chem', 0.8]]))
+  })
+
+  it("starts from the deck's own retention, and Use default sends null", async () => {
+    const own = deck({ id: 'own', name: 'Own', desired_retention: 0.85 })
+    const { api, user } = keyboardMount('own', [...DECKS, own], { ...STATS, own: { cards: 1, due: 0 } })
+    await user.click(button('Study options'))
+    await screen.findByRole('radiogroup', { name: 'Desired retention' })
+    expect(radio('Custom', 'Desired retention').checked).toBe(true)
+    expect((screen.getByRole('spinbutton', { name: 'Custom desired retention' }) as HTMLInputElement).value).toBe('85')
+    await user.click(radio('Use default (90%)', 'Desired retention'))
+    await user.click(button('Save'))
+    await waitFor(() => expect(api.callsTo('decks:setRetention')).toEqual([['own', null]]))
+  })
+
+  it("names the ancestor a subdeck inherits its retention from", async () => {
+    const decks = [deck({ id: 'bio', name: 'Biology', desired_retention: 0.8 }), deck({ id: 'cells', name: 'Cells', parent_id: 'bio' }), DECKS[2]]
+    const { api, user } = keyboardMount('cells', decks)
+    await user.click(button('Study options'))
+    await screen.findByRole('radiogroup', { name: 'Desired retention' })
+    expect(radio('Inherit from “Biology” (80%)', 'Desired retention').checked).toBe(true)
+    expect(api.callsTo('decks:inheritedRetention')).toEqual([['cells']])
+  })
+
+  it('refuses a custom retention outside 70–97', async () => {
+    const { api, user } = keyboardMount('chem')
+    await user.click(button('Study options'))
+    await screen.findByRole('radiogroup', { name: 'Desired retention' })
+    await user.click(radio('Custom', 'Desired retention'))
+    const field = screen.getByRole('spinbutton', { name: 'Custom desired retention' })
+    for (const bad of ['98', '69', '']) {
+      await user.clear(field)
+      if (bad) await user.type(field, bad)
+      expect(screen.getByText('Enter a whole number from 70 to 97.')).toBeTruthy()
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect((button('Save') as HTMLButtonElement).disabled).toBe(true)
+    }
+    await user.type(field, '{Enter}')
+    expect(api.callsTo('decks:setRetention')).toEqual([])
     expect(api.callsTo('decks:setLimits')).toEqual([])
   })
 

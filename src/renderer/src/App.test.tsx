@@ -122,6 +122,41 @@ describe('App', () => {
     expect(within(await row('Being fixed?')).queryByText('Fixing…')).toBeNull()
   })
 
+  it("Study options' Use default choices show the new defaults after Settings are saved", async () => {
+    let config = appConfig()
+    const api = stubApi(
+      stubs({
+        'config:get': () => config,
+        'config:save': (c) => (config = c as typeof config),
+        'decks:list': () => [deck({ id: 'bio', name: 'Biology' })],
+        'decks:stats': () => ({ bio: { cards: 0, due: 0 } }),
+        'decks:inheritedRetention': () => ({ value: config.fsrs?.desiredRetention ?? 0.9, from: null })
+      })
+    )
+    const user = userEvent.setup()
+    mount()
+    await user.click(within(await sidebar()).getByRole('button', { name: 'Settings' }))
+    const set = async (name: string, v: string) => {
+      const field = await screen.findByRole('spinbutton', { name })
+      await user.clear(field)
+      await user.type(field, v)
+    }
+    await set('New cards per day', '20')
+    await set('Desired retention (%)', '85')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
+    await waitFor(() => expect(api.callsTo('config:get').length).toBeGreaterThan(1))
+
+    await user.click(within(await sidebar()).getByRole('button', { name: /^Library/ }))
+    const tree = await screen.findByRole('tree')
+    await user.click(within(tree).getByRole('button', { name: 'Biology' }))
+    await user.click(await screen.findByRole('button', { name: 'Study options' }))
+    const group = (name: string) => screen.findByRole('radiogroup', { name })
+    expect(within(await group('New cards per day')).getByRole('radio', { name: 'Use default (20)' })).toBeTruthy()
+    expect(within(await group('Reviews per day')).getByRole('radio', { name: 'Use default (300)' })).toBeTruthy()
+    expect(within(await group('Desired retention')).getByRole('radio', { name: 'Use default (85%)' })).toBeTruthy()
+  })
+
   describe('keyboard', () => {
     /** Everything the sidebar screens ask for on open, so each renders its real heading and default focus. */
     const screens = (over: ApiStubs = {}): ApiStubs =>

@@ -1,5 +1,6 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { DAILY_LIMIT_MAX, type DailyLimits } from '@shared/types'
+import { NumberField, parseWholeNumber } from './NumberField'
 import { Panel } from './ui'
 
 /** Why a daily limit field is refused. */
@@ -12,10 +13,7 @@ export const LIMITS_EXPLAINED =
 
 /** A daily limit typed into a field: a whole number from 0 to DAILY_LIMIT_MAX, else null. */
 export function parseDailyLimit(text: string): number | null {
-  const t = text.trim()
-  if (!/^\d+$/.test(t)) return null
-  const n = Number(t)
-  return n <= DAILY_LIMIT_MAX ? n : null
+  return parseWholeNumber(text, 0, DAILY_LIMIT_MAX)
 }
 
 /** One limit's number field, with its error shown (and tied to the field) while the value is refused. */
@@ -30,29 +28,16 @@ export function LimitField({
   onText: (text: string) => void
   className?: string
 }) {
-  const errorId = useId()
-  const bad = parseDailyLimit(text) === null
   return (
     <div className={className}>
-      <label>
-        {label}
-        <input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={DAILY_LIMIT_MAX}
-          step={1}
-          value={text}
-          aria-invalid={bad || undefined}
-          aria-describedby={bad ? errorId : undefined}
-          onChange={(e) => onText(e.target.value)}
-        />
-      </label>
-      {bad && (
-        <span id={errorId} className="small limit-error">
-          {LIMIT_RANGE_ERROR}
-        </span>
-      )}
+      <NumberField
+        label={label}
+        text={text}
+        onText={onText}
+        min={0}
+        max={DAILY_LIMIT_MAX}
+        error={parseDailyLimit(text) === null ? LIMIT_RANGE_ERROR : null}
+      />
     </div>
   )
 }

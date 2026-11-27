@@ -144,6 +144,9 @@ describe('SetupScreen settings keyboard', () => {
       screen.getByRole('radio', { name: 'Dark' }),
       label('New cards per day'),
       label('Reviews per day'),
+      label('Desired retention'),
+      label('Maximum interval'),
+      screen.getByRole('checkbox', { name: 'Fuzz due dates' }),
       screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }),
       label('TypeSafe API key'),
       label('Pinned model version'),
@@ -259,6 +262,143 @@ describe('SetupScreen daily limits', () => {
     stubApi()
     mount('wizard')
     expect(screen.queryByRole('heading', { name: 'Daily limits' })).toBeNull()
+  })
+})
+
+describe('SetupScreen scheduling', () => {
+  const retention = () => screen.getByRole('spinbutton', { name: 'Desired retention (%)' }) as HTMLInputElement
+  const interval = () => screen.getByRole('spinbutton', { name: 'Maximum interval (days)' }) as HTMLInputElement
+  const fuzz = () => screen.getByRole('checkbox', { name: 'Fuzz due dates' }) as HTMLInputElement
+
+  it('shows the defaults after Daily limits, explains the trade-off, and says changes are future-only', () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    mount('settings')
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings.indexOf('Scheduling')).toBe(headings.indexOf('Daily limits') + 1)
+    expect(retention().value).toBe('90')
+    expect(interval().value).toBe('36500')
+    expect(fuzz().checked).toBe(true)
+    expect(screen.getByText(/Higher means you remember more but review more often/)).toBeTruthy()
+    expect(screen.getByText(/3 days or more/)).toBeTruthy()
+    expect(screen.getByText(/Changes apply from each card's next review/)).toBeTruthy()
+  })
+
+  it('saves 85% as 0.85, the maximum interval and fuzz off with Save settings', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    await user.clear(retention())
+    await user.type(retention(), '85')
+    await user.clear(interval())
+    await user.type(interval(), '365')
+    await user.click(fuzz())
+    expect(api.callsTo('config:save')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const saved = api.callsTo('config:save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0][0].fsrs).toEqual({ desiredRetention: 0.85, maximumInterval: 365, enableFuzz: false })
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
+  })
+
+  it('shows the saved scheduling settings', () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    render(
+      <SetupScreen
+        mode="settings"
+        config={appConfig({ fsrs: { desiredRetention: 0.8, maximumInterval: 120, enableFuzz: false } })}
+        onDone={vi.fn()}
+      />
+    )
+    expect(retention().value).toBe('80')
+    expect(interval().value).toBe('120')
+    expect(fuzz().checked).toBe(false)
+  })
+
+  it.each(['98', '69', '', '85.5'])('refuses a desired retention of "%s" with an inline error, saving nothing', async (bad) => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    await user.clear(retention())
+    if (bad) await user.type(retention(), bad)
+    expect(retention().getAttribute('aria-invalid')).toBe('true')
+    const error = document.getElementById(retention().getAttribute('aria-describedby')!)
+    expect(error?.textContent).toBe('Enter a whole number from 70 to 97.')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Desired retention: Enter a whole number from 70 to 97.')
+  })
+
+  it('refuses a maximum interval of 0 with an inline error, saving nothing', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    await user.clear(interval())
+    await user.type(interval(), '0')
+    expect(screen.getByText('Enter a whole number of days from 1 to 36500.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain(
+      'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.'
+    )
+    // Fixed, it saves.
+    await user.clear(interval())
+    await user.type(interval(), '30')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')[0][0].fsrs).toEqual({ desiredRetention: 0.9, maximumInterval: 30, enableFuzz: true })
+  })
+
+  it('is not part of the first-run wizard', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    mount('wizard')
+    for (let step = 0; step < 3; step++) {
+      expect(screen.queryByRole('heading', { name: 'Scheduling' })).toBeNull()
+      expect(screen.queryByRole('checkbox', { name: 'Fuzz due dates' })).toBeNull()
+      if (step < 2) await user.click(screen.getByRole('button', { name: 'Next' }))
+    }
+  })
+})
+
+describe('SetupScreen saves every section together', () => {
+  it('sends limits, keep-days and scheduling in one config:save', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [], lastFailure: null }) })
+    const user = userEvent.setup()
+    mount('settings')
+    const set = async (el: HTMLElement, v: string) => {
+      await user.clear(el)
+      await user.type(el, v)
+    }
+    await set(screen.getByRole('spinbutton', { name: 'New cards per day' }), '15')
+    await set(screen.getByLabelText(/^Keep daily backups for/), '21')
+    await set(screen.getByRole('spinbutton', { name: 'Desired retention (%)' }), '85')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const saved = api.callsTo('config:save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0][0]).toMatchObject({
+      limits: { newPerDay: 15, reviewsPerDay: 300 },
+      backups: { keepDays: 21 },
+      fsrs: { desiredRetention: 0.85, maximumInterval: 36500, enableFuzz: true }
+    })
+  })
+
+  it.each([
+    ['Reviews per day', '10000', 'Daily limits: Enter a whole number from 0 to 9999.'],
+    ['Maximum interval (days)', '0', 'Maximum interval: Enter a whole number of days from 1 to 36500.']
+  ])('Test connections with %s at %s saves and tests nothing', async (name, bad, problem) => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => results() })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name })
+    await user.clear(field)
+    await user.type(field, bad)
+    const button = screen.getByRole('button', { name: 'Test connections' })
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(api.callsTo('config:test')).toEqual([])
+    const panel = button.closest('.panel') as HTMLElement
+    expect(within(panel).getByRole('status').textContent).toBe(`Connections not tested: ${problem}`)
+    expect(document.activeElement).toBe(button)
   })
 })
 

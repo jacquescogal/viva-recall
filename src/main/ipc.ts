@@ -106,6 +106,10 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
     'decks:setLimits': (deckId, limits) => decksChanged(ctx.repo.setDeckLimits(deckId, limits)),
     'decks:setRetention': (deckId, value) => decksChanged(ctx.repo.setDeckRetention(deckId, value)),
+    'decks:inheritedRetention': (deckId): { value: number; from: string | null } => {
+      const r = ctx.repo.inheritedRetention(deckId)
+      return r ? { value: r.value, from: r.deckId } : { value: ctx.config.get().fsrs!.desiredRetention, from: null }
+    },
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
     'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),
