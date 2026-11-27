@@ -169,10 +169,10 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'checks:validate': (draft) => validateCheckSet(draft),
 
     'study:due': (deckIds, aheadTo, tz, opts?: { ignoreLimits?: boolean }) => ctx.study.due(deckIds, aheadTo, tz, opts),
-    'study:submit': (cardId, answer, thinkMs) => ctx.study.submit(cardId, answer, thinkMs),
+    'study:submit': (cardId, answer, thinkMs, tz?: number) => ctx.study.submit(cardId, answer, thinkMs, tz),
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
-    'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),
-    'study:selfRate': (cardId, markId, g, thinkMs) => ctx.study.selfRate(cardId, markId, g, thinkMs),
+    'study:manualRate': (cardId, g, thinkMs, tz?: number) => ctx.study.manualRate(cardId, g, thinkMs, tz),
+    'study:selfRate': (cardId, markId, g, thinkMs, tz?: number) => ctx.study.selfRate(cardId, markId, g, thinkMs, tz),
     'study:undo': (logId) => ctx.study.undo(logId),
     'study:stats': (deckIds, tz) => ctx.studyStats.stats(deckIds, tz),
     'study:forecast': (deckIds, month, tz, after) => ctx.studyStats.forecast(deckIds, month, tz, after),

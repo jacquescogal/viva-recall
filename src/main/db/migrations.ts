@@ -468,5 +468,16 @@ ALTER TABLE cards ADD COLUMN note_id TEXT REFERENCES notes(id);
 ALTER TABLE cards ADD COLUMN note_ord INTEGER CHECK ((note_id IS NULL) = (note_ord IS NULL));
 CREATE UNIQUE INDEX cards_note_ord ON cards(note_id, note_ord) WHERE note_id IS NOT NULL;
 `
+  },
+  {
+    id: 20,
+    name: 'buried_by_log',
+    // The review-log entry whose rating buried this card as a sibling (NULL = not buried by a rating, or buried or
+    // unburied by hand since). Undoing that rating unburies the cards that name it. No foreign key: a deleted
+    // card's log ids only ever match nothing.
+    sql: `
+ALTER TABLE cards ADD COLUMN buried_by_log TEXT;
+CREATE INDEX cards_buried_by_log ON cards(buried_by_log) WHERE buried_by_log IS NOT NULL;
+`
   }
 ]

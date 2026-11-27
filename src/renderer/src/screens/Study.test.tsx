@@ -101,7 +101,7 @@ describe('Study session progress bar', () => {
     expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
     await user.keyboard('{Enter}')
     await screen.findByRole('button', { name: /Next/ })
-    expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number)]])
+    expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number), new Date().getTimezoneOffset()]])
   })
 })
 
@@ -393,7 +393,7 @@ describe('Study session retries of missed cards', () => {
       expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
       await user.keyboard('{Enter}')
       await screen.findByRole('button', { name: /Next/ })
-      expect(api.callsTo('study:submit')[2]).toEqual(['card-1', '1945', expect.any(Number)])
+      expect(api.callsTo('study:submit')[2]).toEqual(['card-1', '1945', expect.any(Number), new Date().getTimezoneOffset()])
     } finally {
       random.mockRestore()
     }

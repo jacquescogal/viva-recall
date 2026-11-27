@@ -12,6 +12,13 @@ const ms = z.number().int().nonnegative()
 /** Minutes from local time to UTC, as Date.getTimezoneOffset() returns. */
 const tz = z.number().int().min(-14 * 60).max(14 * 60)
 
+/**
+ * Arguments followed by an optional trailing tz (older callers omit it). A rest element rather than a union of
+ * tuples, so the inferred arguments end in an optional number.
+ */
+const withTz = <T extends z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]], null>>(args: T) =>
+  args.rest(tz).refine((a) => a.length <= args.items.length + 1, 'Too many arguments')
+
 /** File text sent for import; 5 MB of UTF-8 is at most this many UTF-16 units. Main checks the byte size. */
 const importText = z.string().max(5 * 1024 * 1024)
 const column = z.number().int().min(0).max(1000)
@@ -204,11 +211,12 @@ export const CHANNELS = {
     z.tuple([z.array(id), aheadDate.optional(), tz.optional()]),
     z.tuple([z.array(id), aheadDate.optional(), tz.optional(), z.object({ ignoreLimits: z.boolean().optional() })])
   ]),
-  // thinkMs: question shown → submit, measured in the renderer.
-  'study:submit': z.tuple([id, z.string(), ms]),
+  // thinkMs: question shown → submit, measured in the renderer. The optional trailing tz (the renderer's
+  // getTimezoneOffset(), 0 when omitted) dates the burial of the rated card's siblings until the next local day.
+  'study:submit': withTz(z.tuple([id, z.string(), ms])),
   'study:easy': z.tuple([id]),
-  'study:manualRate': z.tuple([id, grade, ms]),
-  'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
+  'study:manualRate': withTz(z.tuple([id, grade, ms])),
+  'study:selfRate': withTz(z.tuple([id, id.nullable(), grade, ms])),
   // Review-log entry id: undoes the card's latest rating; returns the restored { due_at }.
   'study:undo': z.tuple([id]),
   // tz: the renderer's Date.getTimezoneOffset(), so dates are the user's local dates.

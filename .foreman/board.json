@@ -11298,7 +11298,7 @@
       "branch": "foreman/T-085",
       "head": null,
       "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
-      "merge_commit": "pending",
+      "merge_commit": "b498cebd4a4d685998349e93c49ff70645d4f884",
       "approved": true,
       "approved_head": "fa813014ffdbcf0b6b63fa3eb5876d7d29f1c5ca",
       "verify_iterations": 1,
@@ -11542,7 +11542,7 @@
         "Given a study-ahead queue to a date where both cards of a pair are due, when it is built, then it holds only one of them",
         "Given ratings sent without tz (older callers), when they are applied, then they still succeed and bury siblings using tz 0"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-020",
       "change": "t087-sibling-burying",
       "followup_changes": [],
@@ -11550,13 +11550,20 @@
       "branch": "foreman/T-087",
       "head": null,
       "base_synced_at": "1ad1e27e63c23f646f4e1e0d20ef421f2a43ad55",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "22a362c9c77f5ad3daad7559593fb6fe9a918bbe",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-087-r1.md",
+          "verdict": "APPROVED",
+          "head": "22a362c9c77f5ad3daad7559593fb6fe9a918bbe",
+          "at": "2026-11-27T11:49Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11583,6 +11590,31 @@
           "at": "2026-11-27T11:36Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:41Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:41Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:43Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:49Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T11:49Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11810,7 +11842,7 @@
       "id": "T-090",
       "requirement": "R-034",
       "title": "Import cloze notes instead of skipping them",
-      "description": "buildPlan: a row that isCloze (by notetype column or {{cN::}} in the question field) becomes a planned cloze note. The passage is the question field, cleaned so the gap markup survives; the answer field becomes the note's extra; tags come from r1-t2. A passage parseCloze rejects counts as invalid (with its line). Duplicates are detected on the passage within the target deck, as for questions. ImportPlan replaces skipped.cloze with clozeNotes and clozeCards counts. The preview line in ImportPanel says e.g. '12 cloze notes making 30 cards', and the short-answer warning ignores cloze cards. CardService.import creates the notes through the r3-t1 service inside the same transaction: generate mode queues each card, manual mode saves them ready, manually marked and scheduled. Spec delta: card-import-export ('Skipped rows' no longer skips cloze; new 'Cloze rows on import'). No mention of other apps in new text. Base notes: T-084 (merged) exports rowTags(cell) -> {tags, dropped} from src/main/import/plan.ts \u2014 reuse it for cloze rows. From T-084 review: in CardService.import, hold each created card's id instead of created[created.length - 1] when passing it to insertCardTags.",
+      "description": "buildPlan: a row that isCloze (by notetype column or {{cN::}} in the question field) becomes a planned cloze note. The passage is the question field, cleaned so the gap markup survives; the answer field becomes the note's extra; tags come from r1-t2. A passage parseCloze rejects counts as invalid (with its line). Duplicates are detected on the passage within the target deck, as for questions. ImportPlan replaces skipped.cloze with clozeNotes and clozeCards counts. The preview line in ImportPanel says e.g. '12 cloze notes making 30 cards', and the short-answer warning ignores cloze cards. CardService.import creates the notes through the r3-t1 service inside the same transaction: generate mode queues each card, manual mode saves them ready, manually marked and scheduled. Spec delta: card-import-export ('Skipped rows' no longer skips cloze; new 'Cloze rows on import'). No mention of other apps in new text. Base notes: T-084 (merged) exports rowTags(cell) -> {tags, dropped} from src/main/import/plan.ts \u2014 reuse it for cloze rows. From T-084 review: in CardService.import, hold each created card's id instead of created[created.length - 1] when passing it to insertCardTags. From T-085 review: the import's per-card insertCardTags wrapper prepares its statements on every call; batch the import's tag inserts through repo.insertTagsOn (group cards by identical tag lists, or one call per card with a prepared statement held for the whole import).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -11900,14 +11932,14 @@
         "Given Tags 'bio ch-4', when three cards are written in a row, then all three have both tags and the field still shows them",
         "Given the e2e keyboard walkthrough including a cloze and a both-ways card, when it runs, then it is green and the shortcuts help lists the cloze keys"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
-      "change": null,
+      "change": "t091-write-cloze-reverse-tags",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-091",
+      "branch": "foreman/T-091",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "b498cebd4a4d685998349e93c49ff70645d4f884",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11926,6 +11958,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T11:41Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

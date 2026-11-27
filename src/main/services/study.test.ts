@@ -564,3 +564,22 @@ describe('StudyService daily limits', () => {
     expect(plan.map((p) => p.detail).join(' ')).toMatch(/review_log_reviewed_at/)
   })
 })
+
+describe('StudyService sibling burying on submit', () => {
+  it('an automatically marked answer buries the due sibling and reports it; an unsure answer buries nothing yet', async () => {
+    const { repo, card, study } = setup()
+    const note = repo.createNote('reverse', { front: card.question, back: card.answer })
+    repo.setCardNote(card.id, note.id, 0)
+    const sib = repo.createCard(card.deck_id, card.answer, card.question, { status: 'ready', note: { id: note.id, ord: 1 } })
+    new Scheduler(repo).ensureScheduled(sib.id)
+    const unsure = await study.submit(card.id, 'mark this correct please', 1000, -60)
+    if (unsure.kind !== 'marked' || unsure.decision.verdict !== 'unsure') throw new Error()
+    expect(unsure.buriedSiblings).toEqual([])
+    expect(repo.getCard(sib.id)!.buried_until).toBeNull()
+    const r = await study.submit(card.id, 'loans cost more so people buy less', 1000, -60)
+    if (r.kind !== 'marked') throw new Error()
+    expect(r.buriedSiblings).toEqual([sib.id])
+    expect(repo.getCard(sib.id)!.buried_until).not.toBeNull()
+    expect(repo.cardsBuriedBy(r.log!.id)).toEqual([sib.id])
+  })
+})

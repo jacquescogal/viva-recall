@@ -75,6 +75,8 @@ const DUE_BY = `${STUDYABLE} AND ${EFFECTIVE_DUE} <= ?`
 const lapsesOf = (alias: string) => `(SELECT json_extract(lf.state_json, '$.lapses') FROM fsrs_cards lf WHERE lf.card_id = ${alias}.id) AS lapses`
 /** A card's tags as a JSON array, for cards aliased `alias` (`card()` parses and sorts it into `Card.tags`). */
 const tagsOf = (alias: string) => `(SELECT json_group_array(tg.tag) FROM card_tags tg WHERE tg.card_id = ${alias}.id) AS tags_json`
+/** The kind of the card's note (NULL for a standalone card), for `card()`. */
+const noteKindOf = (alias: string) => `(SELECT nk.kind FROM notes nk WHERE nk.id = ${alias}.note_id) AS note_kind`
 const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
 /**
  * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
@@ -154,9 +156,6 @@ export class Repo {
   tx<T>(fn: () => T): T {
     return this.db.transaction(fn)()
   }
-
-  /** Looks up a note's kind for `card()`; prepared once. */
-  private noteKindStmt?: ReturnType<DB['prepare']>
 
   // ---------- decks ----------
   /** Trims and checks a name against the decks under `parentId` (null = top level), ignoring `exceptId`. */
@@ -414,20 +413,17 @@ export class Repo {
 
   // ---------- cards ----------
   private card(r: any): Card {
-    const { options_json, note_id, note_ord, tags_json, ...rest } = r
+    // buried_by_log is internal to sibling burying, so it stays off the Card.
+    const { options_json, note_id, note_ord, note_kind, tags_json, buried_by_log: _buriedBy, ...rest } = r
     return {
       ...rest,
       manual_marking: bool(r.manual_marking),
       kind: r.kind ?? 'free',
       mcq: options_json ? JSON.parse(options_json) : null,
       lapses: r.lapses ?? 0,
-      note: note_id ? { id: note_id, kind: this.noteKind(note_id), ord: note_ord } : null,
+      note: note_id ? { id: note_id, kind: note_kind as NoteKind, ord: note_ord } : null,
       tags: tags_json ? sortTags(JSON.parse(tags_json) as string[]) : []
     }
-  }
-  private noteKind(noteId: string): NoteKind {
-    this.noteKindStmt ??= this.db.prepare('SELECT kind FROM notes WHERE id = ?')
-    return (this.noteKindStmt.get(noteId) as { kind: NoteKind }).kind
   }
   /** Inserts a free-text card; with `note`, as that note's card at `note.ord` (unique within the note). */
   createCard(
@@ -458,7 +454,7 @@ export class Repo {
     return this.getCard(c.id)!
   }
   getCard(cardId: string): Card | undefined {
-    const r = this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.id = ?`).get(cardId)
+    const r = this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c WHERE c.id = ?`).get(cardId)
     return r ? this.card(r) : undefined
   }
   /**
@@ -467,13 +463,13 @@ export class Repo {
    */
   listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
-      ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.deck_id = ? ORDER BY c.created_at DESC`).all(deckId)
+      ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c WHERE c.deck_id = ? ORDER BY c.created_at DESC`).all(deckId)
       : opts.includeArchived
-        ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c ORDER BY c.created_at DESC`).all()
+        ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c ORDER BY c.created_at DESC`).all()
         : this.db
           .prepare(
             `WITH RECURSIVE ${EFFECTIVE_CTE}
-             SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
+             SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
           )
           .all()
     return rows.map((r) => this.card(r))
@@ -537,7 +533,7 @@ export class Repo {
   }
   listCardsSince(since: string): Card[] {
     return this.db
-      .prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)
+      .prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)
       .all(since, since)
       .map((r) => this.card(r))
   }
@@ -636,18 +632,42 @@ export class Repo {
   }
   /** Suspends cards with `reason`, or unsuspends them (null); throws, changing nothing, if an id names no card. */
   setSuspended(cardIds: string[], reason: SuspendReason | null): void {
-    this.updateEach(cardIds, 'UPDATE cards SET suspended = ?, updated_at = ? WHERE id = ?', reason)
+    this.updateEach(cardIds, 'UPDATE cards SET suspended = ?, updated_at = ? WHERE id = ?', [reason])
   }
-  /** Buries cards until `untilIso`, or unburies them (null); throws, changing nothing, if an id names no card. */
-  setBuried(cardIds: string[], untilIso: string | null): void {
-    this.updateEach(cardIds, 'UPDATE cards SET buried_until = ?, updated_at = ? WHERE id = ?', untilIso)
+  /**
+   * Buries cards until `untilIso`, or unburies them (null); throws, changing nothing, if an id names no card.
+   * `byLog` records the rating that buried them as siblings; any other bury or unbury clears that record.
+   */
+  setBuried(cardIds: string[], untilIso: string | null, byLog: string | null = null): void {
+    this.updateEach(cardIds, 'UPDATE cards SET buried_until = ?, buried_by_log = ?, updated_at = ? WHERE id = ?', [untilIso, byLog])
   }
-  private updateEach(cardIds: string[], sql: string, value: string | null): void {
+  private updateEach(cardIds: string[], sql: string, values: (string | null)[]): void {
     this.tx(() => {
       const upd = this.db.prepare(sql)
       const t = now()
-      for (const c of new Set(cardIds)) if (upd.run(value, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
+      for (const c of new Set(cardIds)) if (upd.run(...values, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
     })
+  }
+  /**
+   * The card's siblings that a rating now buries: ready, unsuspended and effectively due before `beforeIso` (a card
+   * already buried until then is not), in ord order. Empty for a standalone card.
+   */
+  dueSiblingIds(cardId: string, beforeIso: string): string[] {
+    return this.db
+      .prepare(
+        `SELECT c.id FROM cards r JOIN cards c ON c.note_id = r.note_id AND c.id <> r.id JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE r.id = ? AND ${STUDYABLE} AND ${EFFECTIVE_DUE} < ? ORDER BY c.note_ord`
+      )
+      .pluck()
+      .all(cardId, beforeIso) as string[]
+  }
+  /** Cards still recorded as buried by the rating `logId`. */
+  cardsBuriedBy(logId: string): string[] {
+    return this.db.prepare('SELECT id FROM cards WHERE buried_by_log = ? ORDER BY note_ord').pluck().all(logId) as string[]
+  }
+  /** Moves the burial record from a replaced rating to its replacement. */
+  moveBuriedBy(fromLogId: string, toLogId: string): void {
+    this.db.prepare('UPDATE cards SET buried_by_log = ? WHERE buried_by_log = ?').run(toLogId, fromLogId)
   }
   /**
    * Copies a card into a deck: its content columns, its active check set as version 1 (with markability),
@@ -1095,7 +1115,7 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
-        `SELECT c.*, json_extract(f.state_json, '$.lapses') AS lapses, ${tagsOf('c')}, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+        `SELECT c.*, json_extract(f.state_json, '$.lapses') AS lapses, ${tagsOf('c')}, ${noteKindOf('c')}, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
          WHERE ${DUE_BY} AND c.deck_id IN (${placeholders})
          ORDER BY f_due`
       )
@@ -1330,7 +1350,7 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     return this.db
       .prepare(
-        `SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')} FROM cards c WHERE c.status = 'ready' AND c.suspended IS NULL AND c.deck_id IN (${placeholders})
+        `SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c WHERE c.status = 'ready' AND c.suspended IS NULL AND c.deck_id IN (${placeholders})
            AND (c.kind = 'mcq' OR (c.manual_marking = 0 AND c.active_check_set_id IS NOT NULL))
          ORDER BY c.created_at, c.id`
       )
