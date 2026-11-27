@@ -182,6 +182,7 @@ export const CHANNELS = {
   // The Library panel's card text search: query, then options; returns CardSearchResults (capped, with a count of the rest).
   'cards:search': z.union([z.tuple([z.string().max(1000)]), z.tuple([z.string().max(1000), z.object({ includeArchived: z.boolean().optional() })])]),
   // Card ids, then tags: replace each card's tags / add to them / remove from them (case-insensitively). All or nothing.
+  // Add and remove return how many cards changed.
   'cards:setTags': z.tuple([cardIds, tagList]),
   'cards:addTags': z.tuple([cardIds, tagList]),
   'cards:removeTags': z.tuple([cardIds, tagList]),

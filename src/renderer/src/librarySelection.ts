@@ -39,7 +39,7 @@ export function toggleAllShown(sel: Selection, shownIds: readonly string[]): Sel
 
 /** A stable key for the filters; the selection is cleared whenever it changes. */
 export function filtersKey(f: LibraryFilters): string {
-  return JSON.stringify([f.deckId, f.q, f.attentionOnly, !!f.showArchived, !!f.suspendedOnly, !!f.leechOnly])
+  return JSON.stringify([f.deckId, f.q, f.attentionOnly, !!f.showArchived, !!f.suspendedOnly, !!f.leechOnly, f.tag ?? null])
 }
 
 /** Flash after a move, naming the deck by its path (shortened to its last 3 levels when deeper). */
@@ -58,4 +58,17 @@ export function moveExclude(cards: readonly Card[], ids: readonly string[]): str
   const want = new Set(ids)
   const decks = new Set(cards.filter((c) => want.has(c.id)).map((c) => c.deck_id))
   return decks.size === 1 ? [...decks] : []
+}
+
+/**
+ * Flash after a bulk tag edit on `selected` cards of which `changed` changed, e.g. "Added “exam-2” to 3 cards" or
+ * "Removed “a”, “b” from 1 card"; when none changed, "All 3 cards already have “x”" or "None of the 3 cards had “x”".
+ */
+export function taggedMessage(action: 'add' | 'remove', tags: readonly string[], changed: number, selected: number = changed): string {
+  const names = tags.map((t) => `“${t}”`).join(', ')
+  if (changed === 0) {
+    if (action === 'add') return selected === 1 ? `The card already has ${names}` : `All ${selected} cards already have ${names}`
+    return selected === 1 ? `The card didn’t have ${names}` : `None of the ${selected} cards had ${names}`
+  }
+  return `${action === 'add' ? 'Added' : 'Removed'} ${names} ${action === 'add' ? 'to' : 'from'} ${changed} card${changed === 1 ? '' : 's'}`
 }

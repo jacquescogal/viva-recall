@@ -654,3 +654,13 @@ td .badge.suspension { margin-left: 4px; }
 td .badge.leech { margin-left: 4px; }
 .leech-notice { margin: 8px 0; }
 /* ---- end Leeches ---- */
+
+/* ---- Library tags (T-085) ----
+   Tag chips under a Library row's question (text, not controls), the toolbar's Tag filter and the bulk tag panel. */
+.tag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag-chip { font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--bg); overflow-wrap: anywhere; }
+.toolbar .tag-filter { max-width: 14em; }
+.tag-panel { margin: -4px 0 10px; justify-content: flex-end; }
+.tag-panel input[type='text'] { width: 16em; max-width: 100%; }
+.tag-error { color: var(--bad); flex-basis: 100%; text-align: right; }
+/* ---- end Library tags ---- */

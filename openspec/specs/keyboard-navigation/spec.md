@@ -337,10 +337,10 @@ SHALL make the focused entry the current deck, shown in the content pane, with f
 
 ### Requirement: Library inline panels keep keyboard focus
 The Library's inline panels (New deck, Rename, New subdeck, Move to… and Delete in the deck header, the Import panel,
-and the bulk "Move to…" picker) SHALL move focus to their first field, else first control, when opened; close on Esc
-pressed inside them, or with nothing in particular focused, as Cancel would; and return focus to the button that
-opened them when they close. When that button is gone (the current deck changed), focus SHALL go to the content
-pane's heading.
+and the bulk "Move to…", "Add tag" and "Remove tag" panels, one bulk panel at a time) SHALL move focus to their first
+field, else first control, when opened; close on Esc pressed inside them, or with nothing in particular focused, as
+Cancel would; and return focus to their button. When that button is gone (the current deck changed),
+focus SHALL go to the content pane's heading.
 
 #### Scenario: Rename from the keyboard
 - **WHEN** a deck is current and the user focuses Rename and presses Enter
@@ -353,6 +353,14 @@ pane's heading.
 #### Scenario: New deck created
 - **WHEN** the user creates a deck from New deck with Enter
 - **THEN** the new deck is current and focus is on the content pane's heading
+
+#### Scenario: Add tag panel
+- **WHEN** cards are selected and the user activates "Add tag" with Enter
+- **THEN** focus is in the tag field; Esc closes the panel and focus is back on "Add tag"
+
+#### Scenario: One bulk panel at a time
+- **WHEN** the "Add tag" panel is open and the user opens the bulk "Move to…" picker
+- **THEN** the tag panel closes and focus is in the picker; Esc closes the picker with focus back on "Move to…"
 
 ### Requirement: Library delete confirmation from the keyboard
 Every control of the deck Delete confirmation, including Cancel and the Delete button, SHALL be reachable with Tab,

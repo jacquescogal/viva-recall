@@ -205,6 +205,13 @@ describe('e2e fixture seeding', () => {
     const leeches = cards.filter((c) => isLeech(c, DEFAULT_LEECH.threshold))
     expect(leeches.map((c) => [c.question, c.lapses, c.suspended])).toEqual([['What is the difference between a genotype and a phenotype?', 8, null]])
 
+    // A few tagged cards for the Library tag filter, one tag spanning two decks.
+    expect(ctx.repo.listTagCounts()).toEqual([
+      { tag: 'cells', count: 2 },
+      { tag: 'dna', count: 2 },
+      { tag: 'energy', count: 2 }
+    ])
+
     expect(seedE2eFixture(ctx, loadFixture(FIXTURE), now)).toBe(false)
     expect(ctx.repo.listCards(undefined, { includeArchived: true })).toHaveLength(cards.length)
   })

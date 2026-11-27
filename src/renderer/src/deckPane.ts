@@ -165,9 +165,9 @@ export function sectionCount(shown: number, total: number, filtering: boolean): 
   return filtering ? `${shown} of ${total}` : `${total}`
 }
 
-/** Whether a search, the attention, suspended or leech filter is narrowing the card sections. */
-export function searching(f: Pick<LibraryFilters, 'q' | 'attentionOnly' | 'suspendedOnly' | 'leechOnly'>): boolean {
-  return !!f.q.trim() || f.attentionOnly || f.suspendedOnly || f.leechOnly
+/** Whether a search, the attention, suspended, leech or tag filter is narrowing the card sections. */
+export function searching(f: Pick<LibraryFilters, 'q' | 'attentionOnly' | 'suspendedOnly' | 'leechOnly'> & { tag?: string | null }): boolean {
+  return !!f.q.trim() || f.attentionOnly || f.suspendedOnly || f.leechOnly || !!f.tag
 }
 
 /**
@@ -181,9 +181,9 @@ export function sectionEmpty(kind: 'own' | 'sub', shown: number, total: number):
   return { text: kind === 'own' ? 'No cards in this deck.' : 'No cards in subdecks.', offerClear: false }
 }
 
-/** The filters with the search text, attention, suspended and leech filters cleared; the current deck and Show archived are kept. */
+/** The filters with the search text, attention, suspended, leech and tag filters cleared; the current deck and Show archived are kept. */
 export function clearSearch(f: LibraryFilters): LibraryFilters {
-  return { ...f, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false }
+  return { ...f, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false, tag: null }
 }
 
 /** The Library's current deck and the panel's expanded decks. */

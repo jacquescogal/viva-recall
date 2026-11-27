@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { CheckSetSchema, semanticErrors, type CheckSet } from '@shared/checkSet'
+import { normaliseTags } from '@shared/tags'
 import type { AppConfig, DeckState, Grade } from '@shared/types'
 import type { ConfigStore } from '../config'
 import { DEFAULT_CONFIG } from '../config'
@@ -29,6 +30,8 @@ interface FixtureCardBase {
   reviews?: FixtureReview[]
   /** When the card is due, relative to now; negative means overdue (due now). Default: one day ahead. */
   dueInHours?: number
+  /** The card's tags (normalised as given). */
+  tags?: string[]
 }
 export interface FixtureFreeCard extends FixtureCardBase {
   answer: string
@@ -126,6 +129,7 @@ function seedDeck(t: SeedTarget, d: FixtureDeck, parentId: string | null, now: D
       cardId = card.id
     }
     schedule(t, cardId, c.reviews ?? [], new Date(now.getTime() + (c.dueInHours ?? 24) * HOUR), now)
+    if (c.tags?.length) t.repo.replaceCardTags(cardId, normaliseTags(c.tags))
   }
   for (const child of d.children ?? []) seedDeck(t, child, deck.id, now)
 }

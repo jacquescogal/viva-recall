@@ -111,7 +111,7 @@ const abCards = [card('a1', 'a', 'orbit of Mars'), card('a2', 'a'), card('b1', '
 /** What the Library does: the visible cards, those in the current deck, and those shown under all filters. */
 const pane = (f: LibraryFilters, cards = abCards, ds = ab) => {
   const all = visibleCards(cards, ds, f.showArchived)
-  const inDeck = filterCards(all, { ...f, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false }, ds)
+  const inDeck = filterCards(all, clearSearch(f), ds)
   const shown = filterCards(all, f, ds)
   return { all, shown, ...paneSections(shown, inDeck, f.deckId) }
 }
@@ -134,6 +134,7 @@ describe('paneSections', () => {
     const f = { ...EMPTY_FILTERS, deckId: 'a', suspendedOnly: true }
     expect(searching(f)).toBe(true)
     expect(searching(EMPTY_FILTERS)).toBe(false)
+    expect(searching({ ...EMPTY_FILTERS, tag: 'formula' })).toBe(true)
   })
 
   it('searching "orbit" filters both card sections and their counts', () => {
@@ -168,10 +169,10 @@ describe('paneSections', () => {
   })
 
   it('cards hidden by the search say "No cards match"; Clear search keeps the deck', () => {
-    const f: LibraryFilters = { ...EMPTY_FILTERS, deckId: 'a', q: 'zzz', attentionOnly: true, showArchived: true, suspendedOnly: true, leechOnly: true }
+    const f: LibraryFilters = { ...EMPTY_FILTERS, deckId: 'a', q: 'zzz', attentionOnly: true, showArchived: true, suspendedOnly: true, leechOnly: true, tag: 'formula' }
     const p = pane(f)
     expect(sectionEmpty('own', p.own.length, p.ownTotal)).toEqual({ text: 'No cards match.', offerClear: true })
-    expect(clearSearch(f)).toEqual({ deckId: 'a', q: '', attentionOnly: false, showArchived: true, suspendedOnly: false, leechOnly: false })
+    expect(clearSearch(f)).toEqual({ deckId: 'a', q: '', attentionOnly: false, showArchived: true, suspendedOnly: false, leechOnly: false, tag: null })
   })
 
   it('All decks: Decks lists the top-level decks, Cards every card with its full deck path, no In this deck', () => {

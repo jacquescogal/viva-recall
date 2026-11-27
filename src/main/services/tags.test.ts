@@ -123,6 +123,74 @@ describe('TagService.removeTags', () => {
   })
 })
 
+describe('TagService add and remove: notices and updated_at', () => {
+  const OLD = '2000-01-01T00:00:00.000Z'
+  const stamp = (s: ReturnType<typeof setup>) => s.repo.db.prepare('UPDATE cards SET updated_at = ?').run(OLD)
+  const updated = (s: ReturnType<typeof setup>, id: string) => s.repo.getCard(id)!.updated_at
+
+  it('a successful addTags announces a card change with null', () => {
+    const s = setup()
+    const c = s.add()
+    s.tags.addTags([c.id], ['exam-2'])
+    expect(s.changes).toEqual([null])
+  })
+
+  it('addTags and removeTags bump updated_at on every card they change, with one time for the lot', () => {
+    const s = setup()
+    const a = s.add()
+    const b = s.add()
+    stamp(s)
+    s.tags.addTags([a.id, b.id], ['x'])
+    expect(updated(s, a.id) > OLD).toBe(true)
+    expect(updated(s, a.id)).toBe(updated(s, b.id))
+    stamp(s)
+    s.tags.removeTags([a.id, b.id], ['X'])
+    expect(updated(s, a.id) > OLD).toBe(true)
+    expect(updated(s, a.id)).toBe(updated(s, b.id))
+    expect(s.changes).toEqual([null, null])
+  })
+
+  it('an add or remove that changes nothing touches no card and announces nothing', () => {
+    const s = setup()
+    const c = s.add()
+    s.tags.setTags([c.id], ['formula'])
+    stamp(s)
+    const before = s.changes.length
+    s.tags.addTags([c.id], ['Formula'])
+    s.tags.removeTags([c.id], ['absent'])
+    expect(updated(s, c.id)).toBe(OLD)
+    expect(s.tagsOf(c.id)).toEqual(['formula'])
+    expect(s.changes.length).toBe(before)
+  })
+
+  it('add and remove return how many cards changed, also through the handlers', () => {
+    const s = setup()
+    const a = s.add()
+    const b = s.add()
+    const c = s.add()
+    s.tags.setTags([a.id, b.id], ['old'])
+    expect(s.tags.removeTags([a.id, b.id, c.id], ['OLD'])).toBe(2)
+    expect(s.tags.removeTags([a.id, b.id, c.id], ['old'])).toBe(0)
+    expect(s.tags.addTags([a.id, b.id], ['x'])).toBe(2)
+    expect(s.tags.addTags([a.id, b.id, c.id], ['X'])).toBe(1)
+    expect(s.tags.addTags([a.id, b.id, c.id], ['x'])).toBe(0)
+    const h = buildHandlers({ repo: s.repo, tags: s.tags } as unknown as AppContext, () => undefined)
+    expect(h['cards:addTags']([a.id], ['y'])).toBe(1)
+    expect(h['cards:removeTags']([a.id, b.id], ['y'])).toBe(1)
+  })
+
+  it('only the cards whose tags change are touched', () => {
+    const s = setup()
+    const tagged = s.add()
+    const plain = s.add()
+    s.tags.setTags([tagged.id], ['old'])
+    stamp(s)
+    s.tags.removeTags([tagged.id, plain.id], ['old'])
+    expect(updated(s, tagged.id) > OLD).toBe(true)
+    expect(updated(s, plain.id)).toBe(OLD)
+  })
+})
+
 describe('tag rules through the service', () => {
   it.each([
     ['a tag over 40 characters', ['x'.repeat(41)], 'Tags can be at most 40 characters'],

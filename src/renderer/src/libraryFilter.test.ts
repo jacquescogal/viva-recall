@@ -123,3 +123,18 @@ describe('suspended and buried cards', () => {
     expect(isBuried({ buried_until: null }, now)).toBe(false)
   })
 })
+
+describe('tag filter', () => {
+  const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '' }) as Deck
+  // Physics > Mechanics, and Chemistry.
+  const decks = [deck('phy', 'Physics'), deck('mech', 'Mechanics', 'phy'), deck('chem', 'Chemistry')]
+  const tagged = (id: string, deckId: string, tags: string[]) => ({ ...card(id, deckId, `q${id}`, 'a'), tags })
+  const list = [tagged('p1', 'phy', ['formula']), tagged('m1', 'mech', ['Formula', 'exam']), tagged('c1', 'chem', ['formula']), tagged('c2', 'chem', []), tagged('p2', 'phy', ['other'])]
+
+  it('is off by default', () => expect(EMPTY_FILTERS.tag).toBeNull())
+  it('lists exactly the cards carrying the tag across decks, case-insensitively', () =>
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, tag: 'formula' }, decks))).toEqual(['p1', 'm1', 'c1']))
+  it('combined with a deck, narrows to its subtree', () =>
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, tag: 'FORMULA', deckId: 'phy' }, decks))).toEqual(['p1', 'm1']))
+  it('combines with the search', () => expect(ids(filterCards(list, { ...EMPTY_FILTERS, tag: 'formula', q: 'qc1' }, decks))).toEqual(['c1']))
+})

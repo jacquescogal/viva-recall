@@ -18,6 +18,7 @@
           "cards": [
             {
               "question": "What does the mitochondrion produce for the cell?",
+              "tags": ["energy", "cells"],
               "answer": "ATP: it releases energy from food by respiration and stores it as ATP.",
               "keyPoints": ["Does `learner_answer` say the mitochondrion produces ATP, the cell's energy?"],
               "testAnswers": ["It makes ATP.", "Energy, in the form of ATP.", "It stores the DNA."],
@@ -26,6 +27,7 @@
             },
             {
               "question": "Which organelle holds most of a cell's DNA?",
+              "tags": ["dna", "cells"],
               "answer": "The nucleus.",
               "keyPoints": ["Does `learner_answer` name the nucleus as the organelle holding the DNA?"],
               "misconceptions": [
@@ -57,6 +59,7 @@
           "cards": [
             {
               "question": "What is an allele?",
+              "tags": ["dna"],
               "answer": "A different version of the same gene.",
               "keyPoints": ["Does `learner_answer` say an allele is a version or variant of a gene?"],
               "testAnswers": ["A version of a gene.", "One of the variants a gene comes in.", "A whole chromosome."],
@@ -87,6 +90,7 @@
         },
         {
           "question": "Which gas do plants take in for photosynthesis?",
+          "tags": ["energy"],
           "answer": "Carbon dioxide (CO2).",
           "keyPoints": ["Does `learner_answer` name carbon dioxide (CO2) as the gas taken in?"],
           "testAnswers": ["Carbon dioxide.", "CO2 from the air.", "Oxygen."],

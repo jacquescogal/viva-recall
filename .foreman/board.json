@@ -11290,7 +11290,7 @@
         "Given selected cards with tag 'old', when Remove tag 'old' is applied, then the tag is removed from them and the tag filter's list updates its counts",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-020",
       "change": "t085-library-tags",
       "followup_changes": [],
@@ -11298,10 +11298,10 @@
       "branch": "foreman/T-085",
       "head": null,
       "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "fa813014ffdbcf0b6b63fa3eb5876d7d29f1c5ca",
+      "verify_iterations": 1,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -11310,6 +11310,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "b5b8c2f0349570091a106c4e7788081a5c54b620",
           "at": "2026-11-27T11:30Z"
+        },
+        {
+          "path": ".foreman/reviews/T-085-r2.md",
+          "verdict": "APPROVED",
+          "head": "fa813014ffdbcf0b6b63fa3eb5876d7d29f1c5ca",
+          "at": "2026-11-27T11:40Z"
         }
       ],
       "blocked_reason": null,
@@ -11358,6 +11364,36 @@
           "at": "2026-11-27T11:30Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:39Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:39Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:39Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:39Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:40Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T11:40Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11506,7 +11542,7 @@
         "Given a study-ahead queue to a date where both cards of a pair are due, when it is built, then it holds only one of them",
         "Given ratings sent without tz (older callers), when they are applied, then they still succeed and bury siblings using tz 0"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-020",
       "change": "t087-sibling-burying",
       "followup_changes": [],
@@ -11517,7 +11553,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11537,6 +11573,16 @@
           "at": "2026-11-27T11:22Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T11:36Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:36Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -11572,14 +11618,14 @@
         "Given a reverse card's edit form, when the user changes the front and saves with the writing keys, then both cards show the new text and the form states that both were updated",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
-      "change": null,
+      "change": "t088-card-page-notes-tags",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-088",
+      "branch": "foreman/T-088",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "1c2030c2c5ffffd8b0af000743ce946dbc56a8a4",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11598,6 +11644,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T11:31Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -11646,7 +11697,7 @@
       "branch": "foreman/T-089",
       "head": null,
       "base_synced_at": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
-      "merge_commit": "pending",
+      "merge_commit": "1c2030c2c5ffffd8b0af000743ce946dbc56a8a4",
       "approved": true,
       "approved_head": "8a1e02dee188dc88b57e3246f23af02853a6ffed",
       "verify_iterations": 1,

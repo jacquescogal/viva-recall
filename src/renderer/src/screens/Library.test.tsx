@@ -633,3 +633,272 @@ describe('LibraryScreen leeches', () => {
     expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
   })
 })
+
+describe('Library tags', () => {
+  const physics = deck({ id: 'phy', name: 'Physics' })
+  const mech = deck({ id: 'mech', name: 'Mechanics', parent_id: 'phy' })
+  const tagDecks: Deck[] = [physics, mech, chem]
+  function tagsSetup(stubs: { failAdd?: string } = {}) {
+    let cards = [
+      mcqCard({ id: 't1', deck_id: 'phy', question: 'What is force?', tags: ['formula', 'old'] }),
+      mcqCard({ id: 't2', deck_id: 'mech', question: 'What is torque?', tags: ['Formula'] }),
+      mcqCard({ id: 't3', deck_id: 'chem', question: 'What is a mole?', tags: ['formula', 'old'] }),
+      mcqCard({ id: 't4', deck_id: 'chem', question: 'What is a bond?' })
+    ]
+    const counts = () => {
+      const by = new Map<string, { tag: string; count: number }>()
+      for (const c of cards) for (const t of c.tags) by.set(t.toLowerCase(), { tag: by.get(t.toLowerCase())?.tag ?? t, count: (by.get(t.toLowerCase())?.count ?? 0) + 1 })
+      return [...by.values()].sort((a, b) => a.tag.toLowerCase().localeCompare(b.tag.toLowerCase()))
+    }
+    const state: { filters: LibraryFilters; open: (r: Route) => void; bump: () => void } = { filters: EMPTY_FILTERS, open: () => {}, bump: () => {} }
+    const api = stubApi({
+      'cards:list': () => cards,
+      'decks:list': () => tagDecks,
+      'decks:stats': () => ({}),
+      'cards:search': () => ({ hits: [], more: 0 }),
+      'tags:list': () => counts(),
+      'cards:move': (ids, deckId) => {
+        cards = cards.map((c) => (ids.includes(c.id) ? { ...c, deck_id: deckId } : c))
+        setTimeout(() => act(() => state.bump()))
+      },
+      'cards:addTags': (ids, tags) => {
+        if (stubs.failAdd) throw new Error(stubs.failAdd)
+        const gains = (c: (typeof cards)[number]) => tags.filter((t) => !c.tags.some((x) => x.toLowerCase() === t.toLowerCase()))
+        const changed = cards.filter((c) => ids.includes(c.id) && gains(c).length).length
+        cards = cards.map((c) => (ids.includes(c.id) ? { ...c, tags: [...c.tags, ...gains(c)] } : c))
+        if (changed) setTimeout(() => act(() => state.bump()))
+        return changed
+      },
+      'cards:removeTags': (ids, tags) => {
+        const loses = (c: (typeof cards)[number]) => c.tags.some((x) => tags.some((t) => t.toLowerCase() === x.toLowerCase()))
+        const changed = cards.filter((c) => ids.includes(c.id) && loses(c)).length
+        cards = cards.map((c) => (ids.includes(c.id) ? { ...c, tags: c.tags.filter((x) => !tags.some((t) => t.toLowerCase() === x.toLowerCase())) } : c))
+        if (changed) setTimeout(() => act(() => state.bump()))
+        return changed
+      }
+    })
+    function Host() {
+      const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+      const [route, setRoute] = useState<Route>({ name: 'library' })
+      const [version, setVersion] = useState(0)
+      state.filters = filters
+      state.open = setRoute
+      state.bump = () => setVersion((v) => v + 1)
+      return (
+        <main>
+          {route.name === 'library' ? (
+            <LibraryScreen nav={setRoute} cardsVersion={version} filters={filters} setFilters={setFilters} expanded={[]} setExpanded={() => {}} defaultLimits={LIMITS} flash={route.flash} />
+          ) : (
+            <p>card page</p>
+          )}
+        </main>
+      )
+    }
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    )
+    return { api, state, user: userEvent.setup() }
+  }
+  const row = (q: string) => screen.getByRole('button', { name: q }).closest('tr')!
+  const listed = () => screen.queryAllByRole('button').filter((b) => b.hasAttribute('data-card-link')).map((b) => b.textContent)
+  const tagSelect = () => screen.getByRole('combobox', { name: 'Tag' }) as HTMLSelectElement
+  const optionTexts = () => [...tagSelect().options].map((o) => o.textContent)
+
+  it('rows show their tags as text chips that are not Tab stops', async () => {
+    const { user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    const chips = [...row('What is force?').querySelectorAll('.tag-chip')].map((c) => c.textContent)
+    expect(chips).toEqual(['formula', 'old'])
+    expect(row('What is a bond?').querySelector('.tag-chips')).toBeNull()
+    screen.getByRole('checkbox', { name: 'Select “What is force?”' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'What is force?' }))
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Select “What is torque?”' }))
+  })
+
+  it('the Tag filter lists tags with counts and shows exactly the tagged cards across decks, narrowed by the deck', async () => {
+    const { state, user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await waitFor(() => expect(optionTexts()).toEqual(['Any tag', 'formula (3)', 'old (2)']))
+    await user.selectOptions(tagSelect(), 'formula')
+    expect(state.filters.tag).toBe('formula')
+    expect(screen.getByRole('heading', { name: 'Cards · 3 of 4' })).toBeTruthy()
+    expect(listed()).toEqual(['What is force?', 'What is torque?', 'What is a mole?'])
+    await user.click(within(screen.getByRole('navigation', { name: 'Decks' })).getByRole('button', { name: 'Physics' }))
+    await screen.findByRole('heading', { name: /^In this deck/ })
+    expect(listed()).toEqual(['What is force?', 'What is torque?'])
+  })
+
+  it('the Tag filter survives opening a card and going back, and Clear search turns it off', async () => {
+    const { state, user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await waitFor(() => expect(optionTexts()).toContain('old (2)'))
+    await user.selectOptions(tagSelect(), 'old')
+    await user.click(screen.getByRole('button', { name: 'What is force?' }))
+    expect(await screen.findByText('card page')).toBeTruthy()
+    act(() => state.open({ name: 'library', focusCard: 't1' }))
+    await screen.findByRole('button', { name: 'What is force?' })
+    await waitFor(() => expect(tagSelect().value).toBe('old'))
+    expect(listed()).toEqual(['What is force?', 'What is a mole?'])
+    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.click(await screen.findByRole('button', { name: 'Clear search' }))
+    expect(state.filters.tag).toBeNull()
+    expect(tagSelect().value).toBe('')
+    expect(listed()).toHaveLength(4)
+  })
+
+  it('Add tag from the keyboard tags the three selected cards, flashes and returns focus to Add tag', async () => {
+    const { api, user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    for (const q of ['What is force?', 'What is torque?', 'What is a bond?']) await user.click(screen.getByRole('checkbox', { name: `Select “${q}”` }))
+    const add = screen.getByRole('button', { name: 'Add tag' })
+    add.focus()
+    await user.keyboard('{Enter}')
+    const field = await screen.findByRole('combobox', { name: 'Tag to add to 3 cards' })
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    await user.keyboard('exam-2{Enter}')
+    expect(api.callsTo('cards:addTags')).toEqual([[['t1', 't2', 't4'], ['exam-2']]])
+    expect((await screen.findByRole('status')).textContent).toContain('Added “exam-2” to 3 cards')
+    expect(screen.queryByRole('combobox', { name: /^Tag to add/ })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add tag' }))
+    // The rows and the Tag filter's counts reload once main reports the change.
+    await waitFor(() => expect(optionTexts()).toContain('exam-2 (3)'))
+    expect([...row('What is a bond?').querySelectorAll('.tag-chip')].map((c) => c.textContent)).toEqual(['exam-2'])
+    expect(screen.getByText('3 selected')).toBeTruthy()
+  })
+
+  it('Remove tag removes it from the selected cards and the Tag filter counts follow', async () => {
+    const { api, user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await waitFor(() => expect(optionTexts()).toContain('old (2)'))
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is a mole?”' }))
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    const field = await screen.findByRole('combobox', { name: 'Tag to remove from 2 cards' })
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    // The selected cards' tags are offered.
+    expect([...document.querySelectorAll('datalist option')].map((o) => o.getAttribute('value'))).toEqual(['formula', 'old'])
+    await user.keyboard('OLD{Enter}')
+    expect(api.callsTo('cards:removeTags')).toEqual([[['t1', 't3'], ['OLD']]])
+    expect((await screen.findByRole('status')).textContent).toContain('Removed “OLD” from 2 cards')
+    await waitFor(() => expect(optionTexts()).toEqual(['Any tag', 'formula (3)']))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove tag' }))
+  })
+
+  it('removing the filtered tag empties the view: focus moves to the flash', async () => {
+    const { user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await waitFor(() => expect(optionTexts()).toContain('old (2)'))
+    await user.selectOptions(tagSelect(), 'old')
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown cards' }))
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    await screen.findByRole('combobox', { name: 'Tag to remove from 2 cards' })
+    await user.keyboard('old{Enter}')
+    const flash = await screen.findByText('Removed “old” from 2 cards')
+    await waitFor(() => expect(document.activeElement).toBe(flash.closest('[role="status"]')))
+    // The filtered tag stays chosen, now counting no card.
+    expect(tagSelect().value).toBe('old')
+    expect(optionTexts()).toContain('old (0)')
+  })
+
+  it('Esc closes the panel with focus back on its trigger; bad tag text and request errors show in the panel', async () => {
+    const { api, user } = tagsSetup({ failAdd: 'A card can have at most 20 tags (this would give it 21)' })
+    await screen.findByRole('button', { name: 'What is force?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
+    screen.getByRole('button', { name: 'Add tag' }).focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('combobox', { name: 'Tag to add to 1 card' })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('combobox', { name: /^Tag to add/ })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add tag' }))
+
+    await user.keyboard('{Enter}')
+    const field = await screen.findByRole('combobox', { name: 'Tag to add to 1 card' })
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    await user.keyboard(`${'x'.repeat(41)}{Enter}`)
+    expect(screen.getByRole('alert').textContent).toContain('Tags can be at most 40 characters')
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(api.callsTo('cards:addTags')).toEqual([])
+    await user.clear(field)
+    await user.keyboard('fine{Enter}')
+    expect(await screen.findByText(/at most 20 tags/)).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Tag to add to 1 card' })).toBeTruthy()
+  })
+
+  /** Moves the selected cards to Chemistry from the keyboard, starting on Move to…; resolves once the flash shows. */
+  async function moveByKeyboard(user: ReturnType<typeof userEvent.setup>) {
+    screen.getByRole('button', { name: 'Move to…' }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement?.closest('.picker-pop')).toBeTruthy())
+    await user.keyboard('Chemistry')
+    await waitFor(() => expect(document.querySelector('.picker-pop .picker-row.hi')?.textContent ?? '').toContain('Chemistry'))
+    await user.keyboard('{Enter}')
+    await screen.findByText(/^Moved 1 card to/)
+  }
+
+  it('after an Add tag that keeps the selection, Move to… from the keyboard leaves focus where Move always does, not on the flash', async () => {
+    const { user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
+    screen.getByRole('button', { name: 'Add tag' }).focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('combobox', { name: 'Tag to add to 1 card' })
+    await user.keyboard('exam-2{Enter}')
+    await screen.findByText('Added “exam-2” to 1 card')
+    // The reload arrives with the card still listed and selected.
+    await waitFor(() => expect(optionTexts()).toContain('exam-2 (1)'))
+    expect(screen.getByText('1 selected')).toBeTruthy()
+    await moveByKeyboard(user)
+    await waitFor(() => expect(optionTexts()).toContain('exam-2 (1)'))
+    await new Promise((r) => setTimeout(r, 50))
+    // Move clears the selection; focus is left for the screen to place (as without the tag edit), never on the flash.
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('the flash counts the cards that changed, and says so when none did', async () => {
+    const { user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown cards' }))
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    await screen.findByRole('combobox', { name: 'Tag to remove from 4 cards' })
+    await user.keyboard('old{Enter}')
+    expect((await screen.findByRole('status')).textContent).toContain('Removed “old” from 2 cards')
+    await waitFor(() => expect(optionTexts()).toEqual(['Any tag', 'formula (3)']))
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    await screen.findByRole('combobox', { name: 'Tag to remove from 4 cards' })
+    await user.keyboard('old{Enter}')
+    expect((await screen.findByRole('status')).textContent).toContain('None of the 4 cards had “old”')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove tag' }))
+  })
+
+  it('opening Move to… closes an open tag panel, and opening a tag panel closes the Move picker', async () => {
+    const { user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
+    await user.click(screen.getByRole('button', { name: 'Add tag' }))
+    await screen.findByRole('combobox', { name: 'Tag to add to 1 card' })
+    screen.getByRole('button', { name: 'Move to…' }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement?.closest('.picker-pop')).toBeTruthy())
+    expect(screen.queryByRole('combobox', { name: /^Tag to add/ })).toBeNull()
+    // Esc closes the list, then the picker, with focus back on Move to… (not on Add tag).
+    await user.keyboard('{Escape}{Escape}')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move to…' }))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement?.closest('.picker-pop')).toBeTruthy())
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    const field = await screen.findByRole('combobox', { name: 'Tag to remove from 1 card' })
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(document.querySelector('.picker-pop')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Move to…' })).toBeTruthy()
+  })
+
+  it('Add tag and Remove tag are disabled with nothing selected', async () => {
+    tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    for (const name of ['Add tag', 'Remove tag']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})

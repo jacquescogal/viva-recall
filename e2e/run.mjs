@@ -51,6 +51,8 @@ const EXPECTED_SHOTS = [
   'library-deck-retention',
   'library-search',
   'library-card-search',
+  'library-tag-filter',
+  'library-bulk-tag',
   'write-free-text',
   'write-mcq',
   'write-from-notes',
@@ -1160,6 +1162,7 @@ async function run(theme) {
     await shot(page, theme, 'library-search')
     await page.getByPlaceholder('Search questions and answers…').fill('')
     await cardSearchChecks(page, theme)
+    await tagChecks(page, theme)
     await importTagsChecks(page, theme)
 
     await nav(page, 'Write cards')
@@ -1266,6 +1269,43 @@ async function run(theme) {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
   }
+}
+
+/**
+ * The Library's Tag filter (the fixture's `dna` tag spans Cells and Genetics) and a bulk Add tag / Remove tag on the
+ * filtered cards, which leaves their tags as the fixture has them.
+ */
+async function tagChecks(page, theme) {
+  const tagFilter = page.getByRole('combobox', { name: 'Tag', exact: true })
+  await tagFilter.selectOption('dna')
+  await page.getByRole('heading', { name: /^Cards · 2 of \d+$/ }).waitFor()
+  const rows = (await page.locator('button.card-link').allTextContents()).map((t) => t.trim()).sort()
+  const want = ['What is an allele?', "Which organelle holds most of a cell's DNA?"]
+  check(JSON.stringify(rows) === JSON.stringify(want), `${theme}/library-tag-filter: "dna" lists its cards from two decks (${rows.join(', ')})`)
+  const chips = await page.locator('tbody tr', { hasText: 'Which organelle' }).locator('.tag-chip').allTextContents()
+  check(chips.join() === 'cells,dna', `${theme}/library-tag-filter: the row shows its tag chips (${chips.join(', ')})`)
+  const chipTabStops = await page.locator('.tag-chip[tabindex], .tag-chips button, .tag-chips a').count()
+  check(chipTabStops === 0, `${theme}/library-tag-filter: tag chips are not Tab stops`)
+  await shot(page, theme, 'library-tag-filter')
+
+  await page.getByRole('checkbox', { name: 'Select all shown cards' }).check()
+  await page.getByRole('button', { name: 'Add tag', exact: true }).click()
+  const field = page.getByRole('combobox', { name: 'Tag to add to 2 cards' })
+  await field.waitFor()
+  await field.fill('revise')
+  await shot(page, theme, 'library-bulk-tag')
+  await field.press('Enter')
+  await page.getByRole('status').filter({ hasText: 'Added “revise” to 2 cards' }).waitFor()
+  await page.getByRole('option', { name: 'revise (2)' }).waitFor({ state: 'attached' })
+  const tagged = await page.locator('tbody tr', { hasText: 'What is an allele?' }).locator('.tag-chip').allTextContents()
+  check(tagged.join() === 'dna,revise', `${theme}/library-bulk-tag: Add tag tags the selected cards (${tagged.join(', ')})`)
+  await page.getByRole('button', { name: 'Remove tag', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Tag to remove from 2 cards' }).fill('revise')
+  await page.getByRole('combobox', { name: 'Tag to remove from 2 cards' }).press('Enter')
+  await page.getByRole('status').filter({ hasText: 'Removed “revise” from 2 cards' }).waitFor()
+  await page.getByRole('option', { name: 'revise (2)' }).waitFor({ state: 'detached' })
+  await tagFilter.selectOption('')
+  await page.getByRole('button', { name: 'Dismiss' }).click()
 }
 
 /** Suspends a card from its page (badge, toggled button), then finds it in the Library with "Suspended only". */
@@ -1534,6 +1574,28 @@ async function keyboardWalkthrough(page, theme, app) {
     }
     check(badge === want, `${theme}/keyboard/library: after ${action} the row's badge is ${badge}`)
   }
+  // Bulk Add tag: Space selects the row again, Enter on Add tag puts focus in its field, Enter applies the typed tag;
+  // the flash says so and focus is back on Add tag (the selection is kept).
+  await tabTo('Tab to the row checkbox', rowBox, cardId)
+  await press('Space')
+  await page.getByText('1 selected').waitFor()
+  await step('Space selects the row')
+  await tabToButton(/^Add tag$/, { back: true })
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.tag-panel'))
+  await step('Enter opens the Add tag panel in its field')
+  await page.keyboard.type('exam-2')
+  await press('Enter')
+  await page.getByRole('status').filter({ hasText: 'Added “exam-2” to 1 card' }).waitFor()
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Add tag' && !document.querySelector('.tag-panel'))
+  await step('Enter adds the tag, focus back on Add tag')
+  const rowTags = () => page.evaluate((id) => [...(document.querySelector(`[data-card-link="${id}"]`)?.closest('tr')?.querySelectorAll('.tag-chip') ?? [])].map((c) => c.textContent), cardId)
+  let chips = await rowTags()
+  for (let n = 0; n < 40 && !chips.includes('exam-2'); n++) {
+    await page.waitForTimeout(50)
+    chips = await rowTags()
+  }
+  check(chips.includes('exam-2'), `${theme}/keyboard/library: after Add tag the row shows the exam-2 chip (${chips.join(', ')})`)
   // Back down to the card's row (the flash is above the deck list), where the next step Shift+Tabs up from.
   await tabTo("Tab back to the card's row", (id) => document.activeElement?.getAttribute('data-card-link') === id, cardId)
 

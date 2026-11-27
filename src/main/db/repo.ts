@@ -767,24 +767,62 @@ export class Repo {
   }
   /** A card's tags in stored order (insertion order); empty for an untagged or missing card. */
   cardTags(cardId: string): string[] {
-    return this.db.prepare('SELECT tag FROM card_tags WHERE card_id = ? ORDER BY rowid').pluck().all(cardId) as string[]
+    return this.tagsOfCards([cardId]).get(cardId) ?? []
+  }
+  /** Each given card's tags in stored order, by card id (the statement prepared once); missing cards map to []. */
+  tagsOfCards(cardIds: readonly string[]): Map<string, string[]> {
+    const q = this.db.prepare('SELECT tag FROM card_tags WHERE card_id = ? ORDER BY rowid').pluck()
+    const out = new Map<string, string[]>()
+    for (const c of cardIds) if (!out.has(c)) out.set(c, q.all(c) as string[])
+    return out
   }
   /** Replaces a card's tags with `tags` (normalised) and touches updated_at. Call inside a transaction with requireCards. */
   replaceCardTags(cardId: string, tags: readonly string[]): void {
-    this.db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(cardId)
-    this.insertCardTags(cardId, tags)
+    this.replaceTagsOn([cardId], tags)
   }
-  /** Adds `tags` (normalised) a card lacks, keeping its spelling of those it has, and touches updated_at. */
+  /** Adds `tags` (normalised) a card lacks, keeping its spelling of those it has; touches updated_at only if it changed. */
   insertCardTags(cardId: string, tags: readonly string[]): void {
-    const ins = this.db.prepare('INSERT OR IGNORE INTO card_tags (card_id, tag) VALUES (?, ?)')
-    for (const t of tags) ins.run(cardId, t)
-    this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?').run(now(), cardId)
+    this.insertTagsOn([cardId], tags)
   }
-  /** Removes `tags` from a card, matched case-insensitively, and touches updated_at. */
+  /** Removes `tags` from a card, matched case-insensitively; touches updated_at only if it changed. */
   deleteCardTags(cardId: string, tags: readonly string[]): void {
+    this.deleteTagsFrom([cardId], tags)
+  }
+  // Batch tag edits for many cards: each prepares its statements once and stamps every card it changes with one
+  // time. Call inside a transaction with requireCards; `tags` are normalised.
+  /** Replaces every given card's tags with `tags` and touches each card's updated_at. */
+  replaceTagsOn(cardIds: readonly string[], tags: readonly string[]): void {
+    const clear = this.db.prepare('DELETE FROM card_tags WHERE card_id = ?')
+    const ins = this.db.prepare('INSERT OR IGNORE INTO card_tags (card_id, tag) VALUES (?, ?)')
+    const touch = this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?')
+    const t = now()
+    for (const c of new Set(cardIds)) {
+      clear.run(c)
+      for (const tag of tags) ins.run(c, tag)
+      touch.run(t, c)
+    }
+  }
+  /** Adds `tags` each card lacks (in any case); returns the ids of the cards that gained a tag, only those touched. */
+  insertTagsOn(cardIds: readonly string[], tags: readonly string[]): string[] {
+    const ins = this.db.prepare('INSERT OR IGNORE INTO card_tags (card_id, tag) VALUES (?, ?)')
+    return this.touchChanged(cardIds, (c) => tags.reduce((n, tag) => n + ins.run(c, tag).changes, 0))
+  }
+  /** Removes `tags` (case-insensitively) from each card; returns the ids of the cards that lost a tag, only those touched. */
+  deleteTagsFrom(cardIds: readonly string[], tags: readonly string[]): string[] {
     const del = this.db.prepare('DELETE FROM card_tags WHERE card_id = ? AND lower(tag) = lower(?)')
-    for (const t of tags) del.run(cardId, t)
-    this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?').run(now(), cardId)
+    return this.touchChanged(cardIds, (c) => tags.reduce((n, tag) => n + del.run(c, tag).changes, 0))
+  }
+  /** Runs `edit` (returning rows changed) on each distinct card, stamping one updated_at on those it changed. */
+  private touchChanged(cardIds: readonly string[], edit: (cardId: string) => number): string[] {
+    const touch = this.db.prepare('UPDATE cards SET updated_at = ? WHERE id = ?')
+    const t = now()
+    const changed: string[] = []
+    for (const c of new Set(cardIds)) {
+      if (!edit(c)) continue
+      touch.run(t, c)
+      changed.push(c)
+    }
+    return changed
   }
   /**
    * Every tag on at least one card, once per `tagKey`, with how many cards carry it; sorted by `sortTags`. Where cards

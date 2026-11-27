@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '@shared/types'
 import { EMPTY_FILTERS } from './libraryFilter'
-import { bulkMessage, filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId } from './librarySelection'
+import { bulkMessage, filtersKey, taggedMessage, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId } from './librarySelection'
 
 const card = (id: string, deck_id: string) => ({ id, deck_id }) as Card
 const shown = ['a', 'b', 'c', 'd']
@@ -57,6 +57,8 @@ describe('library selection', () => {
     expect(filtersKey({ ...EMPTY_FILTERS, showArchived: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, suspendedOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, leechOnly: true })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, tag: 'formula' })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, tag: 'formula' })).not.toBe(filtersKey({ ...EMPTY_FILTERS, tag: 'exam' }))
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(filtersKey({ ...EMPTY_FILTERS, deckId: 'chem' }))
     expect(filtersKey({ ...EMPTY_FILTERS })).toBe(base)
@@ -81,5 +83,20 @@ describe('bulkMessage', () => {
     expect(bulkMessage('suspend', 12)).toBe('Suspended 12 cards')
     expect(bulkMessage('unsuspend', 1)).toBe('Unsuspended 1 card')
     expect(bulkMessage('bury', 3)).toBe('Buried 3 cards until tomorrow')
+  })
+})
+
+describe('taggedMessage', () => {
+  it('names the tags and counts the cards', () => {
+    expect(taggedMessage('add', ['exam-2'], 3)).toBe('Added “exam-2” to 3 cards')
+    expect(taggedMessage('remove', ['a', 'b'], 1)).toBe('Removed “a”, “b” from 1 card')
+  })
+
+  it('counts the cards that changed, not those selected, and says when none did', () => {
+    expect(taggedMessage('remove', ['old'], 2, 5)).toBe('Removed “old” from 2 cards')
+    expect(taggedMessage('add', ['x'], 0, 3)).toBe('All 3 cards already have “x”')
+    expect(taggedMessage('add', ['x'], 0, 1)).toBe('The card already has “x”')
+    expect(taggedMessage('remove', ['x'], 0, 3)).toBe('None of the 3 cards had “x”')
+    expect(taggedMessage('remove', ['x'], 0, 1)).toBe('The card didn’t have “x”')
   })
 })

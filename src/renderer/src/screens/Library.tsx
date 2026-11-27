@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
+import { parseTags, sameTag, sortTags, TagError, tagKey, type TagCount } from '@shared/tags'
 import type { Card, DailyLimits, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav, Route } from '../App'
@@ -28,7 +29,19 @@ import {
 } from '../deckPane'
 import { archivedNote, archivedPaths, isArchived } from '../deckStates'
 import { filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
-import { bulkMessage, filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
+import {
+  bulkMessage,
+  filtersKey,
+  movedMessage,
+  moveExclude,
+  NO_SELECTION,
+  selectAllState,
+  selectedShown,
+  taggedMessage,
+  toggleAllShown,
+  toggleId,
+  type Selection
+} from '../librarySelection'
 import { ImportPanel } from './ImportPanel'
 
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
@@ -102,6 +115,7 @@ export function CardTable({
               >
                 {c.question}
               </button>
+              <TagChips tags={c.tags} />
               {c.status_reason && flagged(c) && (
                 <div className="small" style={{ color: 'var(--bad)' }}>
                   {c.status_reason}
@@ -123,6 +137,135 @@ export function CardTable({
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** A card's tags as plain-text chips under its question (not Tab stops). */
+function TagChips({ tags }: { tags: readonly string[] | undefined }) {
+  if (!tags?.length) return null
+  return (
+    <div className="tag-chips">
+      <span className="visually-hidden">Tags: </span>
+      {tags.map((t) => (
+        <span key={t} className="tag-chip">
+          {t}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** The distinct tags (case-insensitively) of the cards with `ids`, sorted. */
+function tagsOf(cards: readonly Card[], ids: readonly string[]): string[] {
+  const want = new Set(ids)
+  const seen = new Map<string, string>()
+  for (const c of cards) if (want.has(c.id)) for (const t of c.tags ?? []) if (!seen.has(tagKey(t))) seen.set(tagKey(t), t)
+  return sortTags([...seen.values()])
+}
+
+/** Whether `cards` (reloaded) show a tag edit: every edited card still listed has the added tags, or lacks the removed. */
+function tagEditShown(cards: readonly Card[], edit: { mode: 'add' | 'remove'; keys: string[]; ids: string[] }): boolean {
+  const want = new Set(edit.ids)
+  return cards
+    .filter((c) => want.has(c.id))
+    .every((c) => {
+      const has = new Set((c.tags ?? []).map(tagKey))
+      return edit.keys.every((k) => has.has(k) === (edit.mode === 'add'))
+    })
+}
+
+/** The Tag filter's options: every tag in use, plus the filtered tag (count 0) when no card carries it any more. */
+function tagOptions(list: readonly TagCount[], current: string | null): TagCount[] {
+  if (!current || list.some((t) => sameTag(t.tag, current))) return [...list]
+  const all = [...list, { tag: current, count: 0 }]
+  const order = sortTags(all.map((t) => t.tag))
+  return order.map((tag) => all.find((t) => t.tag === tag)!)
+}
+
+/**
+ * The bulk Add tag / Remove tag panel: a tag field (Enter applies), its inline error, and Cancel. The tag text is
+ * checked here first (add: at most the per-card limit) so a bad tag is reported without a request.
+ */
+function TagPanel({
+  mode,
+  count,
+  suggestions,
+  busy,
+  error,
+  panelRef,
+  onApply,
+  onCancel
+}: {
+  mode: 'add' | 'remove'
+  count: number
+  suggestions: readonly string[]
+  busy: boolean
+  /** The request's error, e.g. a card would carry too many tags. */
+  error: unknown
+  panelRef: RefObject<HTMLFormElement>
+  onApply: (tags: string[]) => void
+  onCancel: () => void
+}) {
+  const [text, setText] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const id = useId()
+  const message = problem ?? (error ? (error instanceof Error ? error.message : String(error)) : null)
+  const cards = `${count} card${count === 1 ? '' : 's'}`
+  const submit = () => {
+    let tags: string[]
+    try {
+      tags = parseTags(text, mode === 'remove' ? { max: Infinity } : {})
+    } catch (e) {
+      if (!(e instanceof TagError)) throw e
+      return setProblem(e.message)
+    }
+    if (!tags.length) return setProblem('Type a tag')
+    setProblem(null)
+    if (!busy) onApply(tags)
+  }
+  return (
+    <form
+      ref={panelRef}
+      className="row tag-panel"
+      aria-label={mode === 'add' ? 'Add tag' : 'Remove tag'}
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
+      <label className="inline">
+        {mode === 'add' ? `Tag to add to ${cards}` : `Tag to remove from ${cards}`}
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+            setProblem(null)
+          }}
+          list={`${id}-tags`}
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? `${id}-error` : undefined}
+        />
+      </label>
+      <datalist id={`${id}-tags`}>
+        {suggestions.map((t) => (
+          <option key={tagKey(t)} value={t} />
+        ))}
+      </datalist>
+      <button type="submit" className="btn small primary" disabled={busy}>
+        {mode === 'add' ? 'Add' : 'Remove'}
+      </button>
+      <button type="button" className="btn small" onClick={onCancel}>
+        Cancel
+      </button>
+      {message && (
+        <span id={`${id}-error`} className="small tag-error" role="alert">
+          {message}
+        </span>
+      )}
+    </form>
   )
 }
 
@@ -233,10 +376,10 @@ export function LibraryScreen({
   // The current deck as used: All decks when it is gone (or, until decks load, unknown); never a hidden archived deck.
   const current = currentDeck(decks ?? [], filters.deckId, filters.showArchived)
   const applied: LibraryFilters = { ...filters, deckId: current }
-  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false }, decks ?? [])
+  const inDeck = filterCards(all, clearSearch(applied), decks ?? [])
   const attention = inDeck.filter(flagged).length
   const shown = filterCards(all, applied, decks ?? [], leechThreshold)
-  // A search, the attention, suspended or leech filter is narrowing the card sections (their counts read "N of M").
+  // A search, the attention, suspended, leech or tag filter is narrowing the card sections (their counts read "N of M").
   const narrowing = searching(filters)
   const sections = paneSections(shown, inDeck, current)
   const labels = useMemo(() => relativeDeckNames(decks ?? [], current), [decks, current])
@@ -292,8 +435,9 @@ export function LibraryScreen({
     if (!selectedIds.length) setPicking(false)
   }, [selectedIds.length])
   // The bulk picker: focus into it, Esc cancels. "Move to…" is replaced by the picker while it is open, so the hook's
-  // trigger is gone by the time it closes: focus goes to the "Move to…" shown again here.
-  const picker = useInlinePanel<HTMLSpanElement>(picking, () => setPicking(false))
+  // trigger is gone by the time it closes: focus goes to the "Move to…" shown again here (never to a tag panel's
+  // trigger that took focus back as the picker opened, hence no trigger for the hook).
+  const picker = useInlinePanel<HTMLSpanElement>(picking, () => setPicking(false), { trigger: null })
   const moveButton = useRef<HTMLButtonElement>(null)
   const wasPicking = useRef(false)
   useEffect(() => {
@@ -303,7 +447,54 @@ export function LibraryScreen({
     if (closed && (!at || at === document.body) && moveButton.current && !moveButton.current.disabled) moveButton.current.focus()
   }, [picking])
 
+  // Every tag in use, for the Tag filter and Add tag's suggestions; reloaded when cards change (a tag edit included).
+  const tagList = useAsync(() => call('tags:list'), [cardsVersion])
+  const tagChoices = tagOptions(tagList.data ?? [], filters.tag)
+  const tagValue = filters.tag ? (tagChoices.find((t) => sameTag(t.tag, filters.tag!))?.tag ?? filters.tag) : ''
+
+  // Bulk Add tag / Remove tag: an inline panel under the toolbar, opened by its trigger, which stays shown (and
+  // enabled) so focus returns to it on Esc or after the edit. The selection is kept, so more tags can follow.
+  const [tagging, setTagging] = useState<'add' | 'remove' | null>(null)
+  const closeTagging = () => setTagging(null)
+  const addPanel = useInlinePanel<HTMLFormElement>(tagging === 'add', closeTagging)
+  const removePanel = useInlinePanel<HTMLFormElement>(tagging === 'remove', closeTagging)
+  useEffect(() => {
+    if (!selectedIds.length) setTagging(null)
+  }, [selectedIds.length])
+  // Remove tag's suggestions: the selected cards' tags.
+  const selectedTags = tagging === 'remove' ? tagsOf(all, selectedIds) : []
+  // A tag edit that changed cards, until the reloaded cards show it: if they then leave the view (the selection empties
+  // and the trigger is disabled), focus goes to the flash. Starting any other bulk action or panel forgets it.
+  const tagReload = useRef<{ mode: 'add' | 'remove'; keys: string[]; ids: string[] } | null>(null)
+  const editTags = useAction(async (mode: 'add' | 'remove', tags: string[]) => {
+    tagReload.current = null
+    const ids = selectedIds
+    const changed = await call(mode === 'add' ? 'cards:addTags' : 'cards:removeTags', ids, tags)
+    tagReload.current = changed ? { mode, keys: tags.map(tagKey), ids } : null
+    setTagging(null)
+    nav({ name: 'library', flash: taggedMessage(mode, tags, changed, ids.length) })
+  })
+  const toggleTagging = (mode: 'add' | 'remove') => {
+    tagReload.current = null
+    editTags.setError(undefined)
+    setPicking(false)
+    setTagging((t) => (t === mode ? null : mode))
+  }
+  useEffect(() => {
+    const edit = tagReload.current
+    if (!edit || !cards.data || !tagEditShown(cards.data, edit)) return
+    tagReload.current = null
+    const at = document.activeElement
+    if (!selectedIds.length && flashRef.current && (!at || at === document.body || (at as HTMLButtonElement).disabled)) landOn(flashRef.current)
+  })
+  const openPicker = () => {
+    tagReload.current = null
+    setTagging(null)
+    setPicking(true)
+  }
+
   const moveCards = useAction(async (deckId: string) => {
+    tagReload.current = null
     await call('cards:move', selectedIds, deckId)
     setSelection(NO_SELECTION)
     setPicking(false)
@@ -326,7 +517,10 @@ export function LibraryScreen({
     focusFlash.current = true
     nav({ name: 'library', flash: bulkMessage(action, selectedIds.length) })
   })
-  const runBulk = (action: 'suspend' | 'unsuspend' | 'bury') => () => !bulk.busy && selectedIds.length > 0 && bulk.run(action)
+  const runBulk = (action: 'suspend' | 'unsuspend' | 'bury') => () => {
+    tagReload.current = null
+    return !bulk.busy && selectedIds.length > 0 && bulk.run(action)
+  }
 
   // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
   useEffect(() => {
@@ -345,7 +539,7 @@ export function LibraryScreen({
     // Cards imported into an archived deck would otherwise be hidden: show archived decks and say why.
     const archived = archivedPaths(res.deckIds, fresh)
     const target = commonAncestor(fresh, res.deckIds)
-    setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false, showArchived: filters.showArchived || archived.length > 0 })
+    setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false, tag: null, showArchived: filters.showArchived || archived.length > 0 })
     // Expand down to the target and the target itself, so the decks that received cards are listed.
     if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
@@ -440,6 +634,17 @@ export function LibraryScreen({
             <input type="checkbox" checked={filters.showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
             Show archived
           </label>
+          <label className="inline">
+            Tag
+            <select className="tag-filter" value={tagValue} onChange={(e) => set({ tag: e.target.value || null })}>
+              <option value="">Any tag</option>
+              {tagChoices.map((t) => (
+                <option key={tagKey(t.tag)} value={t.tag}>
+                  {t.tag} ({t.count})
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="row selection-actions">
             {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
             {picking ? (
@@ -457,7 +662,7 @@ export function LibraryScreen({
                 </button>
               </span>
             ) : (
-              <button ref={moveButton} className="btn small" disabled={!selectedIds.length} onClick={() => setPicking(true)}>
+              <button ref={moveButton} className="btn small" disabled={!selectedIds.length} onClick={openPicker}>
                 Move to…
               </button>
             )}
@@ -470,8 +675,27 @@ export function LibraryScreen({
             <button className="btn small" disabled={!selectedIds.length} onClick={runBulk('bury')}>
               Bury
             </button>
+            <button className="btn small" disabled={!selectedIds.length} aria-expanded={tagging === 'add'} onClick={() => toggleTagging('add')}>
+              Add tag
+            </button>
+            <button className="btn small" disabled={!selectedIds.length} aria-expanded={tagging === 'remove'} onClick={() => toggleTagging('remove')}>
+              Remove tag
+            </button>
           </span>
         </div>
+        {tagging && (
+          <TagPanel
+            key={tagging}
+            mode={tagging}
+            count={selectedIds.length}
+            suggestions={tagging === 'add' ? (tagList.data ?? []).map((t) => t.tag) : selectedTags}
+            busy={editTags.busy}
+            error={editTags.error}
+            panelRef={tagging === 'add' ? addPanel : removePanel}
+            onApply={(tags) => editTags.run(tagging, tags)}
+            onCancel={closeTagging}
+          />
+        )}
 
         {attention > 0 && !filters.attentionOnly && (
           <div className="notice bad spread">
