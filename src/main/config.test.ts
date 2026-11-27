@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AppConfigSchema } from '@shared/ipc'
 import { ConfigStore, DEFAULT_CONFIG, type Cipher } from './config'
+import { DEFAULT_LIMITS } from './domain/limits'
 import { memoryRepo } from './testing/helpers'
 
 const fakeCipher: Cipher = {
@@ -41,6 +42,11 @@ describe('ConfigStore', () => {
     expect(store.get().mcqDefaultOptions).toBe(2)
     repo.setSetting('config', { ...DEFAULT_CONFIG, mcqDefaultOptions: 9 })
     expect(store.get().mcqDefaultOptions).toBe(4)
+  })
+
+  it('takes its default daily limits from the limit engine, so 30/300 is defined once', () => {
+    expect(DEFAULT_CONFIG.limits).toEqual(DEFAULT_LIMITS)
+    expect(DEFAULT_CONFIG.limits).not.toBe(DEFAULT_LIMITS)
   })
 
   it('defaults the daily limits to 30 new and 300 reviews and keeps stored values within 0–9999', () => {

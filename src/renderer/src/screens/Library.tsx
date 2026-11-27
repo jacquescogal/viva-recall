@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
-import type { Card, ImportMode, ImportResult } from '@shared/types'
+import type { Card, DailyLimits, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckNav, useCardSearch } from '../components/DeckNav'
@@ -191,7 +191,8 @@ export function LibraryScreen({
   expanded,
   setExpanded,
   flash,
-  focusCard
+  focusCard,
+  defaultLimits
 }: {
   nav: Nav
   cardsVersion: number
@@ -203,6 +204,8 @@ export function LibraryScreen({
   flash?: string
   /** The card whose row gets focus once listed (coming Back from its page, see `cardRoute`). */
   focusCard?: string
+  /** The Settings daily limits, for the deck header's Study options. */
+  defaultLimits: DailyLimits
 }) {
   // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
   const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
@@ -350,6 +353,7 @@ export function LibraryScreen({
           deckId={current}
           decks={decks ?? []}
           stats={stats}
+          defaultLimits={defaultLimits}
           form={panel === 'none' || panel === 'import' ? null : panel}
           setForm={(f) => setPanel(f ?? 'none')}
           onCreated={(d) => select(afterCreate(decks ?? [], expanded, d))}

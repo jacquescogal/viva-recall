@@ -611,3 +611,14 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .study-session-tools { justify-content: flex-end; margin: -2px 0 8px; }
 .study-session-tools .notice { margin: 0; }
 /* ---- end Study undo ---- */
+
+/* ---- Daily limit controls (T-078) ----
+   Settings' Daily limits fields, and the deck header's Study options form and limits line. */
+.limit-settings { max-width: 480px; }
+.limit-error { color: var(--bad); }
+.deck-options { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.deck-options p { margin: 0; }
+.deck-option { display: flex; flex-direction: column; gap: 4px; }
+.deck-option .row { flex-wrap: wrap; }
+.deck-option-value { width: 7em; }
+/* ---- end Daily limit controls ---- */

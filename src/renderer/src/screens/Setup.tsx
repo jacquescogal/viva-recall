@@ -4,6 +4,7 @@ import { call } from '../api'
 import { BackupsPanel } from '../components/BackupsPanel'
 import { ThemeControl } from '../components/ThemeControl'
 import { Segmented } from '../components/Segmented'
+import { LimitSettings, LIMIT_RANGE_ERROR } from '../components/LimitSettings'
 import { focusableIn, landOn } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
 
@@ -132,6 +133,8 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   // Announced through status regions; cleared when an action starts so a repeated message is announced again.
   const [testStatus, setTestStatus] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
+  // A daily limit field holds something that can't be saved (see LimitSettings).
+  const [limitsInvalid, setLimitsInvalid] = useState(false)
   const stepRef = useRef<HTMLDivElement>(null)
   const shownStep = useRef(step)
   // After Back / Next, focus lands on the new step's heading (its panel title), not the first render.
@@ -172,6 +175,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   const finish = useAction(async () => {
     setSaveStatus('')
     try {
+      if (limitsInvalid) throw new Error(`Daily limits: ${LIMIT_RANGE_ERROR}`)
       const saved = await persist(true)
       if (mode === 'settings') setSaveStatus('Settings saved.')
       onDone(saved)
@@ -344,6 +348,13 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         <Panel title="Appearance">
           <ThemeControl />
         </Panel>
+        <LimitSettings
+          value={cfg.limits}
+          onChange={(limits) => {
+            setLimitsInvalid(!limits)
+            if (limits) setCfg((c) => ({ ...c, limits }))
+          }}
+        />
         {markerStep}
         {agentsStep}
         {testStep}

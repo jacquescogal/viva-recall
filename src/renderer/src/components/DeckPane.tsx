@@ -1,16 +1,17 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { shortPath, subdeckDeleteNote } from '@shared/deckTree'
-import type { Deck, DeckState } from '@shared/types'
+import { DAILY_LIMIT_MAX, type DailyLimits, type Deck, type DeckState } from '@shared/types'
 import { call } from '../api'
-import { breadcrumb, deckFacts, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
+import { breadcrumb, deckFacts, deckLimits, limitsLine, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
 import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
 import { landOn, useInlinePanel } from './keyboard'
+import { LIMIT_RANGE_ERROR, LIMITS_EXPLAINED, parseDailyLimit } from './LimitSettings'
 import { Segmented } from './Segmented'
 import { ConfirmPanel, ErrorNotice, useAction } from './ui'
 
-/** The deck action form open in the pane header ("newdeck" is All decks' only one). */
-export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck'
+/** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options). */
+export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck' | 'options'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -23,6 +24,7 @@ export function DeckHeader({
   deckId,
   decks,
   stats,
+  defaultLimits,
   form,
   setForm,
   onCreated,
@@ -37,6 +39,8 @@ export function DeckHeader({
   decks: Deck[]
   /** Rolled-up per-deck counts. */
   stats: Record<string, { cards: number; due: number } | undefined>
+  /** The Settings daily limits, for decks without their own. */
+  defaultLimits: DailyLimits
   form: DeckForm | null
   setForm: (f: DeckForm | null) => void
   onCreated: (deck: Deck) => void
@@ -50,6 +54,7 @@ export function DeckHeader({
   const facts = deck ? deckFacts(decks, stats, deck.id) : null
   const crumbs = deck ? breadcrumb(decks, deck.id) : null
   const badge = deck ? stateBadge(deck, decks) : null
+  const limits = deck ? limitsLine(deck, defaultLimits) : null
   const setState = useAction(async (state: DeckState) => {
     if (deck) await call('decks:setState', deck.id, state)
   })
@@ -89,6 +94,7 @@ export function DeckHeader({
               {facts.due ? ` · ${facts.due} due` : ''}
             </span>
           )}
+          {limits && <span className="muted small deck-limits">{limits}</span>}
         </div>
         <div className="row deck-actions">
           {deck && control && (
@@ -122,6 +128,9 @@ export function DeckHeader({
               <button className="btn small" onClick={() => setForm('move')}>
                 Move to…
               </button>
+              <button className="btn small" onClick={() => setForm('options')}>
+                Study options
+              </button>
               <button className="btn small danger" onClick={() => setForm('delete')}>
                 Delete
               </button>
@@ -141,6 +150,7 @@ export function DeckHeader({
       {deck && facts && form === 'subdeck' && slot(<CreateForm parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />)}
       {deck && facts && form === 'rename' && slot(<RenameForm deck={deck} path={facts.path} onDone={close} />)}
       {deck && facts && form === 'move' && slot(<MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />)}
+      {deck && facts && form === 'options' && slot(<StudyOptionsForm deck={deck} path={facts.path} defaults={defaultLimits} onDone={close} />)}
       {deck && facts && form === 'delete' && slot(<DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />)}
     </div>
   )
@@ -446,6 +456,121 @@ function DeleteDialog({
         </ConfirmPanel>
       )}
       <ErrorNotice error={del.error} />
+    </>
+  )
+}
+
+type LimitChoice = { choice: 'default' | 'custom'; text: string }
+
+/** One limit in Study options: "Use default (N)" or Custom, and the custom value's field while Custom is chosen. */
+function LimitRow({
+  id,
+  label,
+  fallback,
+  value,
+  onChange
+}: {
+  id: string
+  label: string
+  /** The Settings default. */
+  fallback: number
+  value: LimitChoice
+  onChange: (v: LimitChoice) => void
+}) {
+  const bad = value.choice === 'custom' && parseDailyLimit(value.text) === null
+  return (
+    <div className="deck-option">
+      <span className="field-label">{label}</span>
+      <div className="row">
+        <Segmented
+          name={id}
+          label={label}
+          value={value.choice}
+          options={[
+            { value: 'default', label: `Use default (${fallback})` },
+            { value: 'custom', label: 'Custom' }
+          ]}
+          onChange={(choice) => onChange({ ...value, choice })}
+        />
+        {value.choice === 'custom' && (
+          <input
+            className="deck-option-value"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={DAILY_LIMIT_MAX}
+            step={1}
+            value={value.text}
+            onChange={(e) => onChange({ ...value, text: e.target.value })}
+            aria-label={`Custom ${label.toLowerCase()}`}
+            aria-invalid={bad || undefined}
+            aria-describedby={bad ? `${id}-error` : undefined}
+          />
+        )}
+        {bad && (
+          <span className="small limit-error" id={`${id}-error`}>
+            {LIMIT_RANGE_ERROR}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The current deck's Study options: its own daily limits, each the Settings default or a custom value. Saving sends
+ * the overrides (null for Use default). Later per-deck study settings join this form as further rows.
+ */
+function StudyOptionsForm({ deck, path, defaults, onDone }: { deck: Deck; path: string; defaults: DailyLimits; onDone: () => void }) {
+  const start = deckLimits(deck, defaults)
+  const [newCards, setNewCards] = useState<LimitChoice>({ choice: start.new.source, text: String(start.new.value) })
+  const [reviews, setReviews] = useState<LimitChoice>({ choice: start.review.source, text: String(start.review.value) })
+  const form = useRef<HTMLFormElement>(null)
+  const pick = (v: LimitChoice) => (v.choice === 'default' ? null : parseDailyLimit(v.text))
+  const invalid = (v: LimitChoice) => v.choice === 'custom' && parseDailyLimit(v.text) === null
+  const save = useAction(async () => {
+    await call('decks:setLimits', deck.id, { newPerDay: pick(newCards), reviewsPerDay: pick(reviews) })
+    onDone()
+  })
+  // The panel focuses its first field, which is a group's first radio even when the other one is chosen: move to the
+  // chosen one, so arrow keys start from the deck's current choice.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const at = document.activeElement
+      if (!(at instanceof HTMLInputElement) || at.type !== 'radio' || at.checked || !form.current?.contains(at)) return
+      const checked = [...form.current.querySelectorAll<HTMLInputElement>('input[type="radio"]:checked')].find((r) => r.name === at.name)
+      checked?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  const id = `deck-options-${deck.id}`
+  return (
+    <>
+      <form
+        ref={form}
+        className="deck-form deck-options"
+        aria-label={`Study options for ${path}`}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!invalid(newCards) && !invalid(reviews) && !save.busy) save.run()
+        }}
+      >
+        <span className="small" title={path}>
+          Daily limits for “{shortPath(path)}”
+        </span>
+        <LimitRow id={`${id}-new`} label="New cards per day" fallback={defaults.newPerDay} value={newCards} onChange={setNewCards} />
+        <LimitRow id={`${id}-reviews`} label="Reviews per day" fallback={defaults.reviewsPerDay} value={reviews} onChange={setReviews} />
+        <p className="small muted">{LIMITS_EXPLAINED}</p>
+        <div className="row">
+          <button className="btn small primary" type="submit" disabled={save.busy || invalid(newCards) || invalid(reviews)}>
+            Save
+          </button>
+          <button className="btn small" type="button" onClick={onDone}>
+            Cancel
+          </button>
+        </div>
+      </form>
+      <ErrorNotice error={save.error} />
     </>
   )
 }

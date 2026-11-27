@@ -15,7 +15,9 @@ import {
   breadcrumbText,
   clearSearch,
   deckFacts,
+  deckLimits,
   importDefaults,
+  limitsLine,
   navigateTo,
   paneSections,
   relativeDeckNames,
@@ -339,5 +341,25 @@ describe('subdeck due counts', () => {
   it('an archived subdeck listed with Show archived shows its cards and 0 due', () => {
     expect(rows({ archive: ['b'], showArchived: true })).toEqual([['B', 5, 0]])
     expect(rows({ archive: ['b'] })).toEqual([])
+  })
+})
+
+describe('deck limits', () => {
+  const defaults = { newPerDay: 30, reviewsPerDay: 300 }
+  it("gives each limit the deck's override or the default, with where it comes from", () => {
+    expect(deckLimits({ new_per_day: 10, reviews_per_day: null }, defaults)).toEqual({
+      new: { value: 10, source: 'custom' },
+      review: { value: 300, source: 'default' }
+    })
+    expect(deckLimits({ new_per_day: 0, reviews_per_day: 50 }, defaults)).toEqual({
+      new: { value: 0, source: 'custom' },
+      review: { value: 50, source: 'custom' }
+    })
+  })
+
+  it('shows a header line only when the deck has an override', () => {
+    expect(limitsLine({ new_per_day: null, reviews_per_day: null }, defaults)).toBeNull()
+    expect(limitsLine({ new_per_day: 10, reviews_per_day: null }, defaults)).toBe('Limits: 10 new (custom) · 300 reviews (default)')
+    expect(limitsLine({ new_per_day: null, reviews_per_day: 1 }, defaults)).toBe('Limits: 30 new (default) · 1 review (custom)')
   })
 })

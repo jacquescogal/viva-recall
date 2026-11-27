@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
@@ -8,6 +8,7 @@ import { deck } from '../testing/fixtures'
 import { DeckHeader, type DeckForm } from './DeckPane'
 
 const DECKS = [deck({ id: 'bio', name: 'Biology' }), deck({ id: 'cells', name: 'Cells', parent_id: 'bio' }), deck({ id: 'chem', name: 'Chemistry' })]
+const LIMITS = { newPerDay: 30, reviewsPerDay: 300 }
 const STATS = { bio: { cards: 5, due: 0 }, cells: { cards: 2, due: 0 }, chem: { cards: 1, due: 0 } }
 
 const mount = () => {
@@ -17,6 +18,7 @@ const mount = () => {
       deckId="bio"
       decks={DECKS}
       stats={STATS}
+      defaultLimits={LIMITS}
       form="delete"
       setForm={vi.fn()}
       onCreated={vi.fn()}
@@ -68,6 +70,7 @@ function Host({ start, initial, stats }: { start: string | null; initial: Deck[]
         deckId={deckId}
         decks={decks}
         stats={stats}
+        defaultLimits={LIMITS}
         form={form}
         setForm={setForm}
         onCreated={(d) => {
@@ -95,6 +98,7 @@ const keyboardMount = (start: string | null, decks: Deck[] = DECKS, stats: Recor
     'decks:list': () => decks,
     'decks:stats': () => stats,
     'decks:rename': () => undefined,
+    'decks:setLimits': (id) => decks.find((d) => d.id === id),
     'decks:create': (name, parent) => deck({ id: 'new', name, parent_id: parent ?? null })
   })
   render(<Host start={start} initial={decks} stats={stats} />)
@@ -200,5 +204,72 @@ describe('DeckHeader forms from the keyboard', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Biology'))
     expect(focused()).toBe(screen.getByRole('heading', { level: 1 }))
+  })
+})
+
+describe('DeckHeader Study options', () => {
+  const radio = (name: string | RegExp, group: string) =>
+    within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name }) as HTMLInputElement
+
+  it('opens with focus on the first limit choice; saving a custom 10 new cards sends it with no review override', async () => {
+    const { api, user } = keyboardMount('chem')
+    button('Study options').focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toBe(radio('Use default (30)', 'New cards per day')))
+    expect(radio('Use default (300)', 'Reviews per day').checked).toBe(true)
+    expect(screen.getByText(/Studying a subdeck on its own uses only the subdeck's limits, not its parent's\./)).toBeTruthy()
+    await user.keyboard('{ArrowRight}')
+    const field = screen.getByRole('spinbutton', { name: 'Custom new cards per day' }) as HTMLInputElement
+    expect(field.value).toBe('30')
+    await user.clear(field)
+    await user.type(field, '10{Enter}')
+    await waitFor(() => expect(screen.queryByRole('form', { name: /Study options/ })).toBeNull())
+    expect(api.callsTo('decks:setLimits')).toEqual([['chem', { newPerDay: 10, reviewsPerDay: null }]])
+    expect(focused()).toBe(button('Study options'))
+  })
+
+  it("starts from the deck's own limits, and Use default sends null", async () => {
+    const own = deck({ id: 'own', name: 'Own', new_per_day: 10, reviews_per_day: 50 })
+    const { api, user } = keyboardMount('own', [...DECKS, own], { ...STATS, own: { cards: 1, due: 0 } })
+    expect(screen.getByText('Limits: 10 new (custom) · 50 reviews (custom)')).toBeTruthy()
+    button('Study options').focus()
+    await user.keyboard('{Enter}')
+    // Focus moves to the chosen option (Custom), not the group's first radio.
+    await waitFor(() => expect(focused()).toBe(radio('Custom', 'New cards per day')))
+    expect((screen.getByRole('spinbutton', { name: 'Custom new cards per day' }) as HTMLInputElement).value).toBe('10')
+    expect((screen.getByRole('spinbutton', { name: 'Custom reviews per day' }) as HTMLInputElement).value).toBe('50')
+    await user.click(radio('Use default (30)', 'New cards per day'))
+    expect(screen.queryByRole('spinbutton', { name: 'Custom new cards per day' })).toBeNull()
+    await user.click(button('Save'))
+    await waitFor(() => expect(api.callsTo('decks:setLimits')).toEqual([['own', { newPerDay: null, reviewsPerDay: 50 }]]))
+  })
+
+  it('refuses a custom value outside 0–9999', async () => {
+    const { api, user } = keyboardMount('chem')
+    await user.click(button('Study options'))
+    await user.click(radio('Custom', 'Reviews per day'))
+    const field = screen.getByRole('spinbutton', { name: 'Custom reviews per day' })
+    await user.clear(field)
+    await user.type(field, '10000')
+    expect(screen.getByText('Enter a whole number from 0 to 9999.')).toBeTruthy()
+    expect((button('Save') as HTMLButtonElement).disabled).toBe(true)
+    await user.type(field, '{Enter}')
+    expect(api.callsTo('decks:setLimits')).toEqual([])
+  })
+
+  it('Esc closes it without saving, focus back on Study options', async () => {
+    const { api, user } = keyboardMount('chem')
+    button('Study options').focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toBe(radio('Use default (30)', 'New cards per day')))
+    await user.keyboard('{ArrowRight}{Escape}')
+    expect(screen.queryByRole('radiogroup', { name: 'New cards per day' })).toBeNull()
+    expect(focused()).toBe(button('Study options'))
+    expect(api.callsTo('decks:setLimits')).toEqual([])
+  })
+
+  it('shows no limits line for a deck without overrides', () => {
+    keyboardMount('chem')
+    expect(screen.queryByText(/^Limits:/)).toBeNull()
   })
 })

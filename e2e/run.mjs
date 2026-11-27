@@ -40,11 +40,13 @@ const electronPath = require(join(root, 'node_modules', 'electron'))
 /** Every screenshot each theme must write, in flow order. */
 const EXPECTED_SHOTS = [
   'settings-appearance',
+  'settings-daily-limits',
   'settings-backups',
   'shortcuts-help',
   'library',
   'library-deck',
   'library-deck-delete',
+  'library-deck-study-options',
   'library-search',
   'library-card-search',
   'write-free-text',
@@ -695,7 +697,10 @@ async function settingsKeyboardChecks(page, theme) {
   const names = walk.map((w) => w.name)
   check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
   check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
-  check(names[0] === 'radio:theme' && names[1] === 'radio:marker-kind', `${theme}/settings: the theme bar then the marker bar come first, one stop each`)
+  check(
+    names[0] === 'radio:theme' && names[1] === 'New cards per day' && names[2] === 'Reviews per day' && names[3] === 'radio:marker-kind',
+    `${theme}/settings: the theme bar, the two daily limit fields, then the marker bar come first, one stop each`
+  )
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
   const at = (name) => names.findIndex((n) => n.startsWith(name))
@@ -767,6 +772,40 @@ async function backupsChecks(app, page, theme, userData) {
   check(relaunches === 0, `${theme}/backups: the app never restarted (${relaunches})`)
 }
 
+/** Settings' Daily limits panel: the defaults shown, with the parent/subdeck explanation. */
+async function dailyLimitSettingsChecks(page, theme) {
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Daily limits' }) })
+  await panel.scrollIntoViewIfNeeded()
+  const values = [await page.getByRole('spinbutton', { name: 'New cards per day' }).inputValue(), await page.getByRole('spinbutton', { name: 'Reviews per day' }).inputValue()]
+  check(values[0] === '30' && values[1] === '300', `${theme}/settings: Daily limits shows the 30 / 300 defaults (${values.join(' / ')})`)
+  const explained = await panel.getByText(/a subdeck on its own uses only the subdeck's limits, not its parent's/).count()
+  check(explained === 1, `${theme}/settings: Daily limits explains subdeck and parent limits`)
+  await shot(page, theme, 'settings-daily-limits')
+  await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
+}
+
+/** The current deck's Study options (Cells): a custom new-card limit saved, shown in the header, then cleared. */
+async function studyOptionsChecks(page, theme) {
+  const header = page.locator('.deck-header')
+  await page.getByRole('button', { name: 'Study options' }).click()
+  const newCards = page.getByRole('radiogroup', { name: 'New cards per day' })
+  await newCards.waitFor()
+  await newCards.getByRole('radio', { name: 'Custom' }).check()
+  await page.getByRole('spinbutton', { name: 'Custom new cards per day' }).fill('10')
+  await shot(page, theme, 'library-deck-study-options')
+  await header.getByRole('button', { name: 'Save', exact: true }).click()
+  await newCards.waitFor({ state: 'detached' })
+  const line = header.locator('.deck-limits')
+  await line.waitFor()
+  const text = await line.textContent()
+  check(text === 'Limits: 10 new (custom) · 300 reviews (default)', `${theme}/library: the deck header shows the saved limits ("${text}")`)
+  await page.getByRole('button', { name: 'Study options' }).click()
+  await newCards.getByRole('radio', { name: 'Use default (30)' }).check()
+  await header.getByRole('button', { name: 'Save', exact: true }).click()
+  await line.waitFor({ state: 'detached' })
+  check(true, `${theme}/library: Use default clears the override and the limits line`)
+}
+
 async function run(theme) {
   console.log(`\n${theme}`)
   const { app, page, userData } = await launch()
@@ -818,6 +857,7 @@ async function run(theme) {
       `${theme}/forced-colors: the checked segment stays distinguishable and selects use native drawing (${JSON.stringify(forced)})`
     )
 
+    await dailyLimitSettingsChecks(page, theme)
     await settingsKeyboardChecks(page, theme)
     await backupsChecks(app, page, theme, userData)
     await keyboardChecks(page, theme)
@@ -841,6 +881,7 @@ async function run(theme) {
     check(choices === 2 && clipped.length === 0, `${theme}/library-deck-delete: ${choices} delete choices, none clipped (${JSON.stringify(clipped)})`)
     await shot(page, theme, 'library-deck-delete')
     await page.locator('.confirm').getByRole('button', { name: 'Cancel' }).click()
+    await studyOptionsChecks(page, theme)
     await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
     await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
     // Two cards mention the nucleus: Cells' DNA card and the Exam practice atom card.
@@ -1157,6 +1198,23 @@ async function keyboardWalkthrough(page, theme, app) {
   await wait('.deck-nav')
   await page.waitForFunction((id) => document.activeElement?.getAttribute('data-card-link') === id, cardId)
   await step("Back returns to the card's row")
+
+  // Study options: open a deck from the pane's deck list, open its Study options with Enter, close it with Esc.
+  await tabTo('Shift+Tab to the Biology deck', () => !!document.activeElement?.matches('button.subdeck-name') && document.activeElement.textContent === 'Biology', undefined, { back: true })
+  await press('Enter')
+  await page.waitForFunction(() => document.querySelector('h1.breadcrumb')?.textContent === 'Biology')
+  await step('Enter opens the deck')
+  await tabToButton(/^Study options$/)
+  await press('Enter')
+  await page.waitForFunction(() => !!document.activeElement?.closest('form.deck-options'))
+  const optionsFocus = await page.evaluate(() => document.activeElement.closest('[role="radiogroup"]')?.getAttribute('aria-label'))
+  check(optionsFocus === 'New cards per day', `${theme}/keyboard/library: Study options opens with focus on its first control (${optionsFocus})`)
+  await step('Enter opens Study options')
+  await press('Escape')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Study options')
+  const optionsClosed = await page.locator('form.deck-options').count()
+  check(optionsClosed === 0, `${theme}/keyboard/library: Esc closes Study options with focus back on its button`)
+  await step('Esc closes Study options')
 
   // Write cards: a free-text card with Enter, Enter; Esc shows the session review, Enter goes back to writing.
   await k.begin('write cards')

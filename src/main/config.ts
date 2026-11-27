@@ -1,6 +1,7 @@
 import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_MIN_OPTIONS } from '@shared/mcq'
 import { DAILY_LIMIT_MAX, type AgentConfig, type AgentName, type AppConfig, type DailyLimits, type MarkerConfig } from '@shared/types'
 import type { Repo } from './db/repo'
+import { DEFAULT_LIMITS } from './domain/limits'
 
 /** Encrypts/decrypts secrets. In the app this is Electron safeStorage; tests use a fake. */
 export interface Cipher {
@@ -26,7 +27,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   generationConcurrency: 2,
   mcqDefaultOptions: 2,
   setupComplete: false,
-  limits: { newPerDay: 30, reviewsPerDay: 300 },
+  limits: { ...DEFAULT_LIMITS },
   backups: { keepDays: 7 }
 }
 

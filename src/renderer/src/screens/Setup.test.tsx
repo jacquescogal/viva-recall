@@ -142,6 +142,8 @@ describe('SetupScreen settings keyboard', () => {
     const label = (text: string) => screen.getByLabelText(new RegExp(`^${text}`), { selector: 'input, select' })
     const expected = [
       screen.getByRole('radio', { name: 'Dark' }),
+      label('New cards per day'),
+      label('Reviews per day'),
       screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }),
       label('TypeSafe API key'),
       label('Pinned model version'),
@@ -215,6 +217,48 @@ describe('SetupScreen settings keyboard', () => {
     expect(api.callsTo('config:save')).toHaveLength(1)
     expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
     expect(document.activeElement).toBe(save)
+  })
+})
+
+describe('SetupScreen daily limits', () => {
+  it('saves New cards per day with Save settings and announces the save', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    expect(screen.getByRole('heading', { name: 'Daily limits' })).toBeTruthy()
+    const field = screen.getByRole('spinbutton', { name: 'New cards per day' }) as HTMLInputElement
+    expect(field.value).toBe('30')
+    expect((screen.getByRole('spinbutton', { name: 'Reviews per day' }) as HTMLInputElement).value).toBe('300')
+    expect(screen.getByText(/Studying a subdeck on its own uses only the subdeck's limits, not its parent's\./)).toBeTruthy()
+    await user.clear(field)
+    await user.type(field, '20')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const saved = api.callsTo('config:save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0][0].limits).toEqual({ newPerDay: 20, reviewsPerDay: 300 })
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
+  })
+
+  it('refuses to save a limit outside 0–9999 or left empty', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Reviews per day' })
+    await user.clear(field)
+    await user.type(field, '10000')
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Daily limits: Enter a whole number from 0 to 9999.')
+    await user.clear(field)
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+  })
+
+  it('is not part of the first-run wizard', () => {
+    stubApi()
+    mount('wizard')
+    expect(screen.queryByRole('heading', { name: 'Daily limits' })).toBeNull()
   })
 })
 

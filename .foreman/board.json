@@ -9726,7 +9726,7 @@
       "branch": "foreman/T-072",
       "head": "711df2e23369da18a1d4538f2b424b76ca121332",
       "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
-      "merge_commit": "pending",
+      "merge_commit": "5dccd30406286f1939745b40b6a94696129c508a",
       "approved": true,
       "approved_head": "711df2e23369da18a1d4538f2b424b76ca121332",
       "verify_iterations": 2,
@@ -9836,14 +9836,14 @@
         "Given the 'Suspended only' filter is on, then only suspended cards are listed, and the filter survives navigating to a card and back",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t073-suspend-bury-library",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-073",
+      "branch": "foreman/T-073",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "5dccd30406286f1939745b40b6a94696129c508a",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -9862,6 +9862,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:37Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -10214,21 +10219,28 @@
         "Given the Study options form is open, when Esc is pressed, then it closes with focus back on its trigger",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-019",
       "change": "t078-daily-limit-controls",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-078",
       "branch": "foreman/T-078",
-      "head": null,
+      "head": "4c00963231efc599db65604f60df683416e1bb31",
       "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "4c00963231efc599db65604f60df683416e1bb31",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-078-r1.md",
+          "verdict": "APPROVED",
+          "head": "4c00963231efc599db65604f60df683416e1bb31",
+          "at": "2026-11-27T08:44Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -10245,6 +10257,41 @@
           "at": "2026-11-27T08:24Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T08:37Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:37Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:40Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T08:41Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T08:42Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:44Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:44Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10378,7 +10425,7 @@
       "id": "T-081",
       "requirement": "R-030",
       "title": "Scheduling settings UI: retention, maximum interval, fuzz, and deck retention override",
-      "description": "Settings: a 'Scheduling' panel (src/renderer/src/components/SchedulingSettings.tsx in Setup.tsx Settings mode) with Desired retention (number or slider 70-97%, default 90%, with help text 'higher = more reviews'), Maximum interval (days) and a 'Fuzz due dates' checkbox, saved through config:save. A note says changes apply from each card's next review. Deck pane Study options form (built by r4-t2 in DeckPane.tsx): a 'Desired retention' row with 'Use default (90%)' / custom, calling 'decks:setRetention'. Keyboard order and focus follow 'Settings controls follow the visual Tab order'. Update the e2e Settings Tab walk. HUMAN DECISION: fuzz defaults to ON; configurable in Settings. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "Settings: a 'Scheduling' panel (src/renderer/src/components/SchedulingSettings.tsx in Setup.tsx Settings mode) with Desired retention (number or slider 70-97%, default 90%, with help text 'higher = more reviews'), Maximum interval (days) and a 'Fuzz due dates' checkbox, saved through config:save. A note says changes apply from each card's next review. Deck pane Study options form (built by r4-t2 in DeckPane.tsx): a 'Desired retention' row with 'Use default (90%)' / custom, calling 'decks:setRetention'. Keyboard order and focus follow 'Settings controls follow the visual Tab order'. Update the e2e Settings Tab walk. HUMAN DECISION: fuzz defaults to ON; configurable in Settings. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-078 (Settings + deck Study options form, which you extend with retention/max interval/fuzz rows): (1) Setup.tsx Test connections saves settings even when a daily-limit field is invalid \u2014 block (or validate) consistently with Save settings, and the same for your new scheduling fields; (2) add a Setup test that edits limits + keep-days (+ your fields) and checks ONE config:save carries all of them; (3) test that the deck form's 'Use default (N)' reflects a new default after Settings are saved; (4) add a MODIFIED deck-management 'Manage the current deck' requirement listing Study options. The deck Study options form (DeckPane.tsx StudyOptionsForm) is row-per-option \u2014 add your retention override as a row.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
@@ -10398,7 +10445,9 @@
         "src/renderer/src/testing/api.ts",
         "e2e/run.mjs",
         "openspec/specs/review-scheduling/**",
-        "openspec/specs/setup-wizard/**"
+        "openspec/specs/setup-wizard/**",
+        "src/renderer/src/components/LimitSettings.tsx",
+        "openspec/specs/deck-management/**"
       ],
       "acceptance": [
         "Given Settings, when Desired retention is set to 85% and saved, then config.fsrs.desiredRetention is 0.85",

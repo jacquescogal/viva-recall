@@ -190,6 +190,7 @@ export function App() {
             setExpanded={setLibraryExpanded}
             flash={route.flash}
             focusCard={route.focusCard}
+            defaultLimits={config.data.limits}
           />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}

@@ -13,6 +13,7 @@ const science = deck({ id: 'sci', name: 'Science' })
 const bio = deck({ id: 'bio', name: 'Biology', parent_id: 'sci' })
 const chem = deck({ id: 'chem', name: 'Chemistry' })
 const decks: Deck[] = [science, bio, chem]
+const LIMITS = { newPerDay: 30, reviewsPerDay: 300 }
 
 const hit = (over: Partial<CardSearchHit>): CardSearchHit => ({
   id: 'c1',
@@ -42,7 +43,7 @@ function setup(search: (q: string, opts?: { includeArchived?: boolean }) => Card
     state.filters = filters
     state.expanded = expanded
     state.bumpCards = () => setCardsVersion((v) => v + 1)
-    return <LibraryScreen nav={nav} cardsVersion={cardsVersion} filters={filters} setFilters={setFilters} expanded={expanded} setExpanded={setExpanded} />
+    return <LibraryScreen nav={nav} cardsVersion={cardsVersion} filters={filters} setFilters={setFilters} expanded={expanded} setExpanded={setExpanded} defaultLimits={LIMITS} />
   }
   render(
     <StrictMode>
@@ -302,7 +303,7 @@ describe('Library from the keyboard', () => {
       state.expanded = expanded
       return (
         <main>
-          <LibraryScreen nav={nav} cardsVersion={0} filters={filters} setFilters={setFilters} expanded={expanded} setExpanded={setExpanded} {...props} />
+          <LibraryScreen nav={nav} cardsVersion={0} filters={filters} setFilters={setFilters} expanded={expanded} setExpanded={setExpanded} defaultLimits={LIMITS} {...props} />
         </main>
       )
     }

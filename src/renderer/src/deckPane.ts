@@ -1,5 +1,5 @@
 import { deckPaths, deckTree, descendantIds, PATH_SEP } from '@shared/deckTree'
-import type { Card, Deck } from '@shared/types'
+import type { Card, DailyLimits, Deck } from '@shared/types'
 import { ancestorIds, expandTo } from './deckNav'
 import { isArchived } from './deckStates'
 import type { LibraryFilters } from './libraryFilter'
@@ -244,4 +244,24 @@ export function syncFallback(chosen: string | null, defaultId: string | null, fi
 /** The import panel's starting choices for the Library's current deck (null for All decks). */
 export function importDefaults(currentDeckId: string | null, showArchived: boolean): ImportDefaults {
   return { fallbackDeckId: currentDeckId, includeArchived: showArchived }
+}
+
+/** One of a deck's daily limits and where it comes from: the deck's own override, or the Settings default. */
+export interface DeckLimit {
+  value: number
+  source: 'custom' | 'default'
+}
+
+/** A deck's own daily limits: each override, else the Settings default. */
+export function deckLimits(deck: Pick<Deck, 'new_per_day' | 'reviews_per_day'>, defaults: DailyLimits): { new: DeckLimit; review: DeckLimit } {
+  const one = (override: number | null, fallback: number): DeckLimit =>
+    override === null ? { value: fallback, source: 'default' } : { value: override, source: 'custom' }
+  return { new: one(deck.new_per_day, defaults.newPerDay), review: one(deck.reviews_per_day, defaults.reviewsPerDay) }
+}
+
+/** The deck header's limits line, e.g. "Limits: 10 new (custom) · 300 reviews (default)"; null without an override. */
+export function limitsLine(deck: Pick<Deck, 'new_per_day' | 'reviews_per_day'>, defaults: DailyLimits): string | null {
+  if (deck.new_per_day === null && deck.reviews_per_day === null) return null
+  const l = deckLimits(deck, defaults)
+  return `Limits: ${l.new.value} new (${l.new.source}) · ${l.review.value} review${l.review.value === 1 ? '' : 's'} (${l.review.source})`
 }
