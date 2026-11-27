@@ -1,12 +1,26 @@
+import { useEffect, useRef } from 'react'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { Kbd } from '../components/keyboard'
 import { ErrorNotice, Panel, useAsync } from '../components/ui'
 import { fmtDay, fmtDuration, summarize, type SessionRecord } from '../studyStats'
 
+/**
+ * The missed card whose page the summary opened: when the same session's summary is shown again (coming back
+ * from that page), its link takes focus instead of Back. Used once.
+ */
+let openedMissed: { session: SessionRecord; index: number } | null = null
+
 /** What a finished session achieved, and what's due next. */
 export function SessionSummaryView({ session, nav, onBack }: { session: SessionRecord; nav: Nav; onBack: () => void }) {
   const s = summarize(session)
+  const missedRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const r = openedMissed
+    openedMissed = null
+    if (r?.session !== session) return
+    missedRef.current?.querySelectorAll<HTMLButtonElement>('button.link')[r.index]?.focus()
+  }, [session])
   const next = useAsync(() => call('study:dueNext', session.deckIds, new Date().getTimezoneOffset()), [session])
   const unrated = s.reviewed - s.recalled - s.missed
   const autoTotal = s.verdicts.correct + s.verdicts.wrong + s.verdicts.unsure
@@ -56,10 +70,16 @@ export function SessionSummaryView({ session, nav, onBack }: { session: SessionR
         {s.missedList.length > 0 && (
           <>
             <h3>Missed this time</h3>
-            <ul className="missed">
+            <ul className="missed" ref={missedRef}>
               {s.missedList.map((m, k) => (
                 <li key={`${m.cardId}-${k}`}>
-                  <button className="link" onClick={() => nav({ name: 'card', id: m.cardId, back: { name: 'study' } })}>
+                  <button
+                    className="link"
+                    onClick={() => {
+                      openedMissed = { session, index: k }
+                      nav({ name: 'card', id: m.cardId, back: { name: 'study' } })
+                    }}
+                  >
                     {m.question}
                   </button>
                   {m.retries > 0 && (

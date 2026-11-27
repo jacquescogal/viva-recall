@@ -8430,26 +8430,33 @@
         "openspec/specs/keyboard-navigation/**"
       ],
       "acceptance": [
-        "Given the Study lobby, when the user Tabs into the study history heatmap and presses ArrowLeft, then the previous day is focused with a visible ring and its date and review count are shown as text",
+        "Given the Study lobby, when the user Tabs into the study history heatmap and presses ArrowUp (heatmap arrows follow the layout: up/down a day, left/right a week), then the previous day is focused with a visible ring and its date and review count are shown as text",
         "Given the deck picker is open in multi mode, when the user presses ArrowDown, Space and Escape, then the highlighted deck is toggled, the picker closes and focus is back on its trigger",
         "Given the deck picker is open, when the user presses Tab, then it closes and focus moves to the next control (no trap)",
         "Given the session summary lists a missed card, when the user opens it with Enter and goes back, then focus returns to that card's link; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-017",
       "change": "t062-keyboard-study",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-062",
       "branch": "foreman/T-062",
-      "head": "394e39bdea96e9228035cffe8e6f9692a25c78d6",
+      "head": "08cb22d7a1c6aab17cce6ce1709eb74ff440a387",
       "base_synced_at": "3082a6d9085222f881465c1ad98c89979da7181b",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "08cb22d7a1c6aab17cce6ce1709eb74ff440a387",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-062-r1.md",
+          "verdict": "APPROVED",
+          "head": "08cb22d7a1c6aab17cce6ce1709eb74ff440a387",
+          "at": "2026-11-27T02:54Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -8481,6 +8488,36 @@
           "at": "2026-11-27T02:43Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T02:47Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T02:50Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T02:50Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T02:51Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T02:54Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T02:54Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -8734,7 +8771,7 @@
       "branch": "foreman/T-065",
       "head": "5a7e4b12172a2d9a2060ef840a5554f49156352d",
       "base_synced_at": "3082a6d9085222f881465c1ad98c89979da7181b",
-      "merge_commit": "pending",
+      "merge_commit": "0b6d2bbd8d4b7d25f9f54484c82a941c03a5c52c",
       "approved": true,
       "approved_head": "38090bfdd4b3a45dfb78a29103a9fe3becd20a2a",
       "verify_iterations": 1,
@@ -8873,7 +8910,7 @@
       "id": "T-067",
       "requirement": "R-025",
       "title": "Keyboard polish follow-ups from Library and card page reviews",
-      "description": "Review follow-ups from T-060/T-061 (human asked for the whole app to be keyboard-navigable). (1) src/renderer/src/components/DeckNav.tsx ~l.274: treeitem aria-label={r.path} replaces the entry's text so the card count and Inactive/Archived badge are not announced \u2014 keep the path as the label and add aria-describedby to id'd count/badge spans. (2) src/renderer/src/screens/CardDetail.tsx ~l.937 and ~l.1051 (pre-existing): the appeal's back route {name:'card', id, tab} drops the card's own `back`, so Library \u2192 card \u2192 appeal \u2192 back \u2192 '\u2190 Library' loses focusCard (and a card opened from Study loses 'Session summary') \u2014 carry `back` through. (3) While there, replace T-061's module-level appeal focus memory (CardDetail.tsx ~l.41-53 returnFocus) with a route field (e.g. focusRow?: string on the card route, carried by the appeal's back route; Appeal.tsx passes it through unchanged), and delete the module variable. (4) src/renderer/src/screens/Library.tsx ~l.283: after the first Esc in the bulk 'Move to\u2026' picker's list focus drops to body \u2014 move focus to the picker button when the list closes (reuse CardDetail's deckListKeys pattern, or whatever DeckPicker offers after T-062). (5) Library.test.tsx: add a test (App-level if needed) that Dismiss on the flash moves focus to the pane heading, as the library spec says. (6) T-062 added another module-level focus memory in src/renderer/src/screens/StudySummary.tsx ({session, index} of the opened missed-card link) \u2014 move it into the route too, same pattern as (3). (7) Now that DeckPicker returns focus to its button itself (T-062), drop the redundant refocus part of CardDetail's deckListKeys and, if confirmed redundant, the page-level panelTrigger copy. (8) From T-065: after the setup wizard's Finish, the Library opens with nothing focused \u2014 in App.tsx, land focus on the first screen's heading after setup completes (via focusScreen/landOn). (9) From T-064 review: McqOptionsEditor should pass its 'Fix with assistant' button (e.currentTarget / fixRef.current) to onFixQuestion so Author's rework-chat opener isn't taken from document.activeElement; extend NotesDrafts Tab-order test from the deck picker through the last draft's Discard.",
+      "description": "Review follow-ups from T-060/T-061 (human asked for the whole app to be keyboard-navigable). (1) src/renderer/src/components/DeckNav.tsx ~l.274: treeitem aria-label={r.path} replaces the entry's text so the card count and Inactive/Archived badge are not announced \u2014 keep the path as the label and add aria-describedby to id'd count/badge spans. (2) src/renderer/src/screens/CardDetail.tsx ~l.937 and ~l.1051 (pre-existing): the appeal's back route {name:'card', id, tab} drops the card's own `back`, so Library \u2192 card \u2192 appeal \u2192 back \u2192 '\u2190 Library' loses focusCard (and a card opened from Study loses 'Session summary') \u2014 carry `back` through. (3) While there, replace T-061's module-level appeal focus memory (CardDetail.tsx ~l.41-53 returnFocus) with a route field (e.g. focusRow?: string on the card route, carried by the appeal's back route; Appeal.tsx passes it through unchanged), and delete the module variable. (4) src/renderer/src/screens/Library.tsx ~l.283: after the first Esc in the bulk 'Move to\u2026' picker's list focus drops to body \u2014 move focus to the picker button when the list closes (reuse CardDetail's deckListKeys pattern, or whatever DeckPicker offers after T-062). (5) Library.test.tsx: add a test (App-level if needed) that Dismiss on the flash moves focus to the pane heading, as the library spec says. (6) T-062 added another module-level focus memory in src/renderer/src/screens/StudySummary.tsx ({session, index} of the opened missed-card link) \u2014 move it into the route too, same pattern as (3). (7) Now that DeckPicker returns focus to its button itself (T-062), drop the redundant refocus part of CardDetail's deckListKeys and, if confirmed redundant, the page-level panelTrigger copy. (8) From T-065: after the setup wizard's Finish, the Library opens with nothing focused \u2014 in App.tsx, land focus on the first screen's heading after setup completes (via focusScreen/landOn). (9) From T-064 review: McqOptionsEditor should pass its 'Fix with assistant' button (e.currentTarget / fixRef.current) to onFixQuestion so Author's rework-chat opener isn't taken from document.activeElement; extend NotesDrafts Tab-order test from the deck picker through the last draft's Discard. (10) From T-065 review: assert in Setup.test.tsx that a second press while Test connections / Run calibration is busy calls the API only once; guard Discard while Accept is busy in Calibration.tsx (aria-disabled + early return).",
       "priority": 2,
       "estimate": "S",
       "depends_on": [
@@ -8898,7 +8935,10 @@
         "src/renderer/src/screens/Study.test.tsx",
         "src/renderer/src/components/McqOptionsEditor.tsx",
         "src/renderer/src/screens/Author.tsx",
-        "src/renderer/src/components/NotesDrafts.test.tsx"
+        "src/renderer/src/components/NotesDrafts.test.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/screens/Calibration.tsx",
+        "src/renderer/src/screens/Calibration.test.tsx"
       ],
       "acceptance": [
         "Given the deck tree, then each treeitem's accessible description includes its card count and any Inactive/Archived state",

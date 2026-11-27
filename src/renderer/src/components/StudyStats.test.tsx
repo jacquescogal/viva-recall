@@ -213,6 +213,54 @@ describe('ForecastCalendar', () => {
     expect(screen.queryByRole('button', { name: /^Next due/ })).toBeNull()
   })
 
+  it('keeps focus on the month buttons: through loading, and onto Next month when Previous disables', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    stubApi({
+      'study:forecast': async (_ids, month) => {
+        if (month === '2026-12') await gate
+        return forecastFor({ [TODAY]: 2 }, month)
+      }
+    })
+    render(<ForecastCalendar deckIds={[]} decks={[deck()]} version={0} onStudyAhead={vi.fn()} />)
+    await calendar('2026-11')
+    const next = screen.getByRole('button', { name: 'Next month' }) as HTMLButtonElement
+    next.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('grid', { name: 'Loading forecast' })
+    // Still usable while December loads: a second press goes on to January.
+    expect(next.disabled).toBe(false)
+    expect(document.activeElement).toBe(next)
+    await user.keyboard('{Enter}')
+    release()
+    await calendar('2027-01')
+    expect(document.activeElement).toBe(next)
+
+    const prev = screen.getByRole('button', { name: 'Previous month' }) as HTMLButtonElement
+    prev.focus()
+    await user.keyboard('{Enter}')
+    await calendar('2026-12')
+    expect(document.activeElement).toBe(prev)
+    await user.keyboard('{Enter}')
+    await calendar('2026-11')
+    expect(prev.disabled).toBe(true)
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('"Next due" to a day with nothing to study ahead focuses the day', async () => {
+    const user = userEvent.setup()
+    // aheadCounts left empty: the jumped-to day offers no Study ahead button.
+    stubApi({ 'study:forecast': (_ids, month) => ({ ...forecastFor({ [TODAY]: 2, '2026-12-08': 4 }, month), aheadCounts: {} }) })
+    render(<ForecastCalendar deckIds={[]} decks={[deck()]} version={0} onStudyAhead={vi.fn()} />)
+    await calendar('2026-11')
+    screen.getByRole('button', { name: /^Next due/ }).focus()
+    await user.keyboard('{Enter}')
+    const dec = await calendar('2026-12')
+    const day = dec.querySelector<HTMLButtonElement>('button[data-date="2026-12-08"]')
+    await waitFor(() => expect(document.activeElement).toBe(day))
+  })
+
   it('is disabled from the current month when only today has cards', async () => {
     mount({ [TODAY]: 2 })
     await calendar('2026-11')
@@ -337,6 +385,8 @@ describe('StudyHistoryPanel', () => {
       expect(blocks().map((b) => b.getAttribute('aria-label'))).toEqual(MONTHS)
       expect(footprint()).toEqual(COLS.map((c) => c * 7))
       expect(within(heatmap()).queryAllByRole('img')).toHaveLength(0)
+      // Not a Tab stop until loaded.
+      expect(heatmap().querySelectorAll('[tabindex]')).toHaveLength(0)
       expect(screen.getByTestId('streak').textContent?.trim()).toBe('')
       expect(screen.getByRole('list', { name: 'Recall by deck' })).toBeTruthy()
       resolve(historyOf({}, { streak: { current: 1, longest: 1 } }))
@@ -347,5 +397,70 @@ describe('StudyHistoryPanel', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+  it('is one Tab stop whose arrows follow the layout (← → a week, ↑ ↓ a day), with Home, End and a detail line', async () => {
+    const user = userEvent.setup()
+    render(<button>Before</button>)
+    mountHistory(historyOf({ [TODAY]: 5, '2026-11-22': 3, '2026-11-16': 1 }))
+    const today = await screen.findByRole('img', { name: `${fmtDay(TODAY)}: 5 reviews` })
+    const detail = () => screen.getByTestId('heat-detail')
+    // Nothing focused yet: the line keeps its space, blank.
+    expect(detail().textContent).toBe('\u00a0')
+    const focusable = within(heatmap()).getAllByRole('img').filter((c) => c.tabIndex === 0)
+    expect(focusable).toEqual([today])
+
+    screen.getByRole('button', { name: 'Before' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(today)
+    expect(detail().textContent).toBe(`${fmtDay(TODAY)}: 5 reviews`)
+
+    // Weeks are columns: ↑ is the previous day (Sunday 22nd, bottom of the previous column), ← the previous week.
+    await user.keyboard('{ArrowUp}')
+    const prev = screen.getByRole('img', { name: `${fmtDay('2026-11-22')}: 3 reviews` })
+    expect(document.activeElement).toBe(prev)
+    expect(prev.tabIndex).toBe(0)
+    expect(today.tabIndex).toBe(-1)
+    expect(detail().textContent).toBe(`${fmtDay('2026-11-22')}: 3 reviews`)
+
+    await user.keyboard('{ArrowLeft}')
+    expect(document.activeElement?.getAttribute('data-date')).toBe('2026-11-15')
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    // A week after the 22nd is past today: stops on today.
+    expect(document.activeElement).toBe(today)
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(today)
+    await user.keyboard('{Home}')
+    expect(document.activeElement?.getAttribute('data-date')).toBe('2026-06-01')
+    await user.keyboard('{ArrowUp}{ArrowLeft}')
+    expect(document.activeElement?.getAttribute('data-date')).toBe('2026-06-01')
+    expect(detail().textContent).toBe(`${fmtDay('2026-06-01')}: 0 reviews`)
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement?.getAttribute('data-date')).toBe('2026-06-02')
+    await user.keyboard('{End}')
+    expect(document.activeElement).toBe(today)
+
+    // One Tab stop: Tab leaves the heatmap.
+    await user.tab()
+    expect(heatmap().contains(document.activeElement)).toBe(false)
+  })
+
+  it('clicking a day shows it in the detail line', async () => {
+    const user = userEvent.setup()
+    mountHistory(historyOf({ '2026-08-03': 3 }))
+    await user.click(await screen.findByRole('img', { name: `${fmtDay('2026-08-03')}: 3 reviews` }))
+    expect(screen.getByTestId('heat-detail').textContent).toBe(`${fmtDay('2026-08-03')}: 3 reviews`)
+  })
+
+  it('makes the Recall by deck list a Tab stop only when it overflows', async () => {
+    const many = Array.from({ length: 9 }, (_, k) => ({ deckId: `d${k}`, reviews: 10, recalled: 8, share: 0.8 }))
+    mountHistory(historyOf({}, { decks: many }))
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(9))
+    expect(screen.getByRole('list', { name: 'Recall by deck' }).tabIndex).toBe(0)
+  })
+
+  it('leaves a short Recall by deck list out of the Tab order', async () => {
+    mountHistory(historyOf({}, { decks: [{ deckId: 'bio', reviews: 20, recalled: 16, share: 0.8 }] }))
+    await screen.findByText('Biology')
+    expect(screen.getByRole('list', { name: 'Recall by deck' }).hasAttribute('tabindex')).toBe(false)
   })
 })

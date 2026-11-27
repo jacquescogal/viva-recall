@@ -200,6 +200,8 @@ export function ForecastCalendar({
   const pendingFocus = useRef<'day' | 'ahead' | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const aheadRef = useRef<HTMLButtonElement>(null)
+  const prevRef = useRef<HTMLButtonElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
   const forecast = useAsync(
     () => call('study:forecast', deckIds, month ?? new Date().toISOString().slice(0, 7), tz()),
     [deckIds.join(','), month, version]
@@ -217,8 +219,10 @@ export function ForecastCalendar({
   // Move real focus after an arrow press or a jump, once the target is rendered.
   useEffect(() => {
     if (!pendingFocus.current || !focusDate) return
-    const el =
-      pendingFocus.current === 'ahead' ? aheadRef.current : gridRef.current?.querySelector<HTMLButtonElement>(`button[data-date="${focusDate}"]`)
+    const day = () => gridRef.current?.querySelector<HTMLButtonElement>(`button[data-date="${focusDate}"]`)
+    // A jumped-to day with nothing to study ahead has no button to focus once its month is shown: focus the day.
+    const loaded = !!f && f.month === month
+    const el = pendingFocus.current === 'ahead' ? (aheadRef.current ?? (loaded ? day() : null)) : day()
     if (el) {
       el.focus()
       pendingFocus.current = null
@@ -226,19 +230,36 @@ export function ForecastCalendar({
   })
 
   if (forecast.error) return <ErrorNotice error={forecast.error} />
+
+  // The month buttons are the same elements while a month loads, so a keyboard user's focus stays on them.
+  // Before the first answer (no today yet) they are disabled.
+  const knownToday = f?.today
+  const prevMonth = () => {
+    if (!month || !knownToday) return
+    const m = addMonths(month, -1)
+    // Previous month disables on the current month: hand focus to Next month rather than losing it.
+    if (m <= monthOf(knownToday) && document.activeElement === prevRef.current) nextRef.current?.focus()
+    setMonth(m)
+  }
+  const monthButtons = (
+    <>
+      <button ref={prevRef} className="btn small" disabled={!month || !knownToday || month <= monthOf(knownToday)} onClick={prevMonth} aria-label="Previous month">
+        ←
+      </button>
+      <span className="cal-month">{month ? fmtMonth(month) : '\u00a0'}</span>
+      <button ref={nextRef} className="btn small" disabled={!month || !knownToday} onClick={() => month && setMonth(addMonths(month, 1))} aria-label="Next month">
+        →
+      </button>
+    </>
+  )
+
   if (!f || !month || f.month !== month)
     return (
       <Panel
         title="Forecast"
         actions={
           <div className="row">
-            <button className="btn small" disabled aria-label="Previous month">
-              ←
-            </button>
-            <span className="cal-month">{month ? fmtMonth(month) : '\u00a0'}</span>
-            <button className="btn small" disabled aria-label="Next month">
-              →
-            </button>
+            {monthButtons}
             <button className="btn small cal-next-due" disabled>
               <NextDueLabel later />
             </button>
@@ -294,13 +315,7 @@ export function ForecastCalendar({
       title="Forecast"
       actions={
         <div className="row">
-          <button className="btn small" disabled={month <= thisMonth} onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
-            ←
-          </button>
-          <span className="cal-month">{fmtMonth(month)}</span>
-          <button className="btn small" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
-            →
-          </button>
+          {monthButtons}
           {nextDue ? (
             <button className="btn small cal-next-due" onClick={jump} aria-label={`Next due: ${fmtDay(nextDue)}`} title={`Go to ${fmtDay(nextDue)}, the next day with cards due`}>
               <NextDueLabel later />
@@ -427,13 +442,22 @@ const fmtShortMonth = (month: string) => new Date(`${month}-01T12:00:00Z`).toLoc
 /** Today's local date in the renderer, for laying out the blocks before the main process answers. */
 const localToday = () => new Date(Date.now() - tz() * 60_000).toISOString().slice(0, 10)
 
+/** Rows the Recall by deck box shows before it scrolls (see .heat-decks in styles.css). */
+const RECALL_ROWS = 6
+
 /**
  * Review heatmap of the last 6 months as bordered month blocks, current and longest streak, and recall per
  * deck (all reviews) over 30 days. Fixed size: the same blocks while loading, the streak one line, the deck
  * list a fixed-height box.
+ * Once loaded the heatmap is one Tab stop with a roving focus that moves the way the arrows point on screen: ← / →
+ * the previous / next week (column), ↑ / ↓ the previous / next day (row), Home / End the first day shown / today. The day last focused or clicked is spelled out in the detail line under it.
  */
 export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string[]; decks: Deck[]; version: unknown }) {
   const history = useAsync(() => call('study:history', deckIds, tz()), [deckIds.join(','), version])
+  // The roving tab stop (null: today) and the day the detail line shows (null: none yet).
+  const [focusDate, setFocusDate] = useState<string | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  const heatRef = useRef<HTMLDivElement>(null)
   if (history.error) return <ErrorNotice error={history.error} />
   const h = history.data
   const today = h?.today ?? localToday()
@@ -443,10 +467,29 @@ export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string
   const cols = blocks.reduce((n, b) => n + b.cells.length / 7, 0)
   const paths = deckPaths(decks)
   const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
+  const first = `${blocks[0].month}-01`
+  const inRange = (d: string | null): d is string => !!d && d >= first && d <= today
+  const tabStop = inRange(focusDate) ? focusDate : today
+
+  const onKey = (e: React.KeyboardEvent, date: string) => {
+    // Arrows follow the layout: week columns side by side, weekdays down each column.
+    const by = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key]
+    let next = by !== undefined ? addDays(date, by) : e.key === 'Home' ? first : e.key === 'End' ? today : null
+    if (next === null) return
+    e.preventDefault()
+    if (next < first) next = first
+    if (next > today) next = today
+    heatRef.current?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus()
+  }
+  const show = (date: string) => {
+    setFocusDate(date)
+    setShown(date)
+  }
 
   return (
     <Panel title="Study history">
       <div
+        ref={heatRef}
         className="heat"
         role="group"
         aria-label={`Reviews per day, last ${HISTORY_MONTHS} months`}
@@ -468,15 +511,30 @@ export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string
                   <span
                     key={k}
                     role="img"
+                    data-date={date}
+                    tabIndex={date === tabStop ? 0 : -1}
                     className={`heat-day s${shade(count, max)}${date === today ? ' today' : ''}`}
                     title={text}
                     aria-label={text}
+                    onFocus={() => show(date)}
+                    onClick={() => show(date)}
+                    onKeyDown={(e) => onKey(e, date)}
                   />
                 )
               })}
             </div>
           </div>
         ))}
+      </div>
+      <div className="heat-detail small" data-testid="heat-detail" aria-hidden={!(h && inRange(shown)) || undefined}>
+        {h && inRange(shown) ? (
+          <>
+            <strong>{fmtDay(shown)}</strong>
+            <span className="muted">: {plural(counts.get(shown) ?? 0, 'review')}</span>
+          </>
+        ) : (
+          '\u00a0'
+        )}
       </div>
       <div className="heat-streak" data-testid="streak">
         {h ? (
@@ -489,7 +547,13 @@ export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string
         )}
       </div>
       <div className="stat-label">Recall by deck · all reviews, 30 days</div>
-      <ul className="heat-decks" aria-label="Recall by deck" aria-busy={!h || undefined}>
+      <ul
+        className="heat-decks"
+        aria-label="Recall by deck"
+        aria-busy={!h || undefined}
+        // A scrolling box takes focus only when it has something to scroll to.
+        tabIndex={h && h.decks.length > RECALL_ROWS ? 0 : undefined}
+      >
         {h && !h.decks.length && <li className="muted">No reviews in the last 30 days</li>}
         {h?.decks.map((d) => (
           <li key={d.deckId} className="spread">

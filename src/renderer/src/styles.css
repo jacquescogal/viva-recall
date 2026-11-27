@@ -568,6 +568,16 @@ button.exam-review-row:hover { border-color: var(--accent); }
 @keyframes exam-mark-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 @keyframes exam-mark-pulse { 50% { opacity: 0.45; } }
 
+/* ---- Study keyboard (T-062) ----
+   The study history heatmap's roving focus: a ring in the ink colour (accent would vanish against the busiest
+   cells), offset into the gap between cells and drawn above its neighbours; it replaces today's thin outline while
+   today has focus. The detail line below spells out the focused day in one fixed-height line. */
+.heat-day:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--ink); outline-offset: 1px; }
+.heat-detail { height: 1.4em; line-height: 1.4; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (forced-colors: active) {
+  .heat-day:focus-visible { outline-color: Highlight; }
+}
+
 /* ---- Settings keyboard ----
    Settings, the setup wizard and Calibration. Busy buttons stay focusable (aria-disabled) and look disabled; a
    wizard step heading or calibration result heading focused as a landing spot is not a control, so it has no ring

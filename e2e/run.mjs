@@ -314,7 +314,24 @@ async function historyChecks(page, theme) {
   check(new Set(m.blocks.map((b) => Math.round(b.top))).size === 1, `${theme}: study history month blocks fit in one row`)
   check(m.cells > 0 && m.unsquare === 0, `${theme}: study history heatmap cells are square (${m.unsquare} of ${m.cells} not; first ${m.cell})`)
   check(!m.sideways, `${theme}: Study lobby has no horizontal scroll with the history shown (${m.scroll})`)
+  // Keyboard: focus today's cell and press ↑ (weeks are columns, so ↑ is the previous day); the shot shows the ring
+  // and the detail line.
+  await page.locator('.heat-day.today').focus()
+  const todayDate = await page.locator('.heat-day.today').getAttribute('data-date')
+  await page.keyboard.press('ArrowUp')
+  const focused = await page.evaluate(() => ({
+    date: document.activeElement?.getAttribute('data-date') ?? '',
+    label: document.activeElement?.getAttribute('aria-label') ?? '',
+    outline: getComputedStyle(document.activeElement).outlineStyle,
+    detail: document.querySelector('.heat-detail')?.textContent ?? ''
+  }))
+  const yesterday = new Date(Date.parse(`${todayDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  check(
+    focused.date === yesterday && !!focused.label && focused.detail === focused.label && focused.outline !== 'none',
+    `${theme}: ArrowUp in the heatmap focuses the previous day (${focused.date}, expected ${yesterday}) with a ring and spells it out ("${focused.detail}" for "${focused.label}", outline ${focused.outline})`
+  )
   await shot(page, theme, 'study-history')
+  await page.evaluate(() => document.activeElement?.blur())
   const a = shotBytes.get(`${theme}-study-lobby`)
   const b = shotBytes.get(`${theme}-study-history`)
   check(!!a && !!b && !a.equals(b), `${theme}: study history shot differs from the lobby shot`)

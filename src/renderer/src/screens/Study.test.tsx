@@ -463,3 +463,88 @@ describe('Study session summary marker counts', () => {
     expect(reasons).toBe(' · wrong because: 1 misconception')
   })
 })
+
+describe('Study keyboard: lobby deck picker and summary', () => {
+  it('Esc in the deck picker returns focus to it without starting a session; Tab goes through its footer to Start session', async () => {
+    const user = userEvent.setup()
+    const api = setup()
+    const start = await screen.findByRole('button', { name: /Start session/ })
+    expect(document.activeElement).toBe(start)
+    const picker = document.querySelector<HTMLButtonElement>('.picker-button')!
+    picker.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('option', { name: 'History' })
+    await user.keyboard('{ArrowDown}{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).toBe(picker)
+
+    await user.keyboard('{ArrowDown}')
+    await screen.findByRole('option', { name: 'History' })
+    await user.keyboard(' ')
+    expect(picker.textContent).toContain('History')
+    // Through the list's footer, then on to Start session.
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear' }))
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Select shown' }))
+    await user.tab()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(document.activeElement).toBe(start)
+    expect(api.callsTo('study:due')).toEqual([])
+  })
+
+  it('going back from a missed card puts focus on its link in the summary', async () => {
+    const user = userEvent.setup()
+    function Routed() {
+      const [session, setSession] = useState<SessionRecord | null>(null)
+      const [route, setRoute] = useState<{ name: string; id?: string }>({ name: 'study' })
+      return route.name === 'study' ? (
+        <StudyScreen nav={(r) => setRoute(r as { name: string; id?: string })} calibrated session={session} setSession={setSession} />
+      ) : (
+        <button onClick={() => setRoute({ name: 'study' })}>Back from {route.id}</button>
+      )
+    }
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => cards.slice(0, 2).map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] })),
+      'study:submit': (cardId) => {
+        const first = !seen.has(cardId)
+        seen.add(cardId)
+        return {
+          kind: 'choice',
+          verdict: first ? 'wrong' : 'correct',
+          mark: { id: `mark-${cardId}` },
+          log: { id: `log-${cardId}`, rating: first ? 1 : 3 },
+          chosen: '1945',
+          correct: first ? '1918' : '1945'
+        }
+      }
+    })
+    const seen = new Set<string>()
+    render(<Routed />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText(/Session complete · 2 cards/)
+    const back = screen.getByRole('button', { name: /^Back/ })
+    expect(document.activeElement).toBe(back)
+
+    // The missed links come before Back in Tab order.
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Question 2?' }))
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Question 1?' }))
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'Back from card-2' }))
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Question 2?' }))
+  })
+})

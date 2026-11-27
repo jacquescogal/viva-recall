@@ -61,7 +61,14 @@ const STUDY = block('Study', [
   ['Shift+↵', 'New line in an answer'],
   ['1–8', 'Choose a multiple-choice option'],
   ['← →', 'Move between result actions'],
-  ['1 2 3 4', 'Rate Again, Hard, Good, Easy (when rating buttons show)']
+  ['1 2 3 4', 'Rate Again, Hard, Good, Easy (when rating buttons show)'],
+  ['← → ↑ ↓', 'Forecast: ← → a day, ↑ ↓ a week · Study history: ← → a week, ↑ ↓ a day'],
+  ['Home End', 'Study history: first day shown / today'],
+  ['↓', 'Deck picker: open the list'],
+  ['↑ ↓ Home End', 'Deck picker list: move'],
+  ['Space', 'Deck picker list: add or remove the deck'],
+  ['Esc', 'Deck picker list: close'],
+  ['Tab', 'Deck picker list: Clear, Select shown, then close and move on']
 ])
 
 const EXAM = block('Exam', [
