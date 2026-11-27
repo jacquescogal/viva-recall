@@ -929,3 +929,32 @@ describe('Library tags', () => {
     for (const name of ['Add tag', 'Remove tag']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe('Library plain-text card text', () => {
+  const formatted = 'Solve **for** $x^2 = 4$'
+
+  it('lists a formatted card as its plain text, with no markers and no drawn maths', async () => {
+    stubApi({
+      'cards:list': () => [mcqCard({ id: 'c1', deck_id: 'bio', question: formatted })],
+      'decks:list': () => decks,
+      'decks:stats': () => ({}),
+      'cards:search': () => ({ hits: [], more: 0 })
+    })
+    render(<LibraryScreen nav={vi.fn()} cardsVersion={0} filters={EMPTY_FILTERS} setFilters={vi.fn()} expanded={[]} setExpanded={vi.fn()} defaultLimits={LIMITS} />)
+    const row = await screen.findByRole('button', { name: 'Solve for x^2 = 4' })
+    expect(row.textContent).toBe('Solve for x^2 = 4')
+    expect(screen.getByRole('checkbox', { name: 'Select “Solve for x^2 = 4”' })).toBeTruthy()
+    expect(document.querySelector('.katex')).toBeNull()
+  })
+
+  it('shows deck search matches as plain text', async () => {
+    const { user } = setup(() => ({ hits: [hit({ question: formatted, answer: '**Two** roots', in_answer: true })], more: 0 }))
+    await loaded()
+    await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'for')
+    const results = await screen.findByRole('region', { name: 'Matching cards' })
+    const button = within(results).getByRole('button')
+    expect(button.textContent).toBe('Solve for x^2 = 4Answer: Two roots')
+    expect(button.getAttribute('title')).toBe('Solve for x^2 = 4')
+    expect(results.querySelector('.katex')).toBeNull()
+  })
+})

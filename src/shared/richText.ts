@@ -137,6 +137,19 @@ const isPunct = (c: string | undefined): boolean => c !== undefined && PUNCT.tes
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9'
 const isHex = (c: string): boolean => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
 
+const isHigh = (c: string | undefined): boolean => c !== undefined && c >= '\uD800' && c <= '\uDBFF'
+const isLow = (c: string | undefined): boolean => c !== undefined && c >= '\uDC00' && c <= '\uDFFF'
+/** The code point ending just before `i` (a surrogate pair kept whole), or undefined at `from`. */
+function charBefore(s: string, i: number, from: number): string | undefined {
+  if (i <= from) return undefined
+  return isLow(s[i - 1]) && i - 2 >= from && isHigh(s[i - 2]) ? s.slice(i - 2, i) : s[i - 1]
+}
+/** The code point starting at `j` (a surrogate pair kept whole), or undefined at `to`. */
+function charAt(s: string, j: number, to: number): string | undefined {
+  if (j >= to) return undefined
+  return isHigh(s[j]) && j + 1 < to && isLow(s[j + 1]) ? s.slice(j, j + 2) : s[j]
+}
+
 /** Image spans found while parsing, as source offsets (end exclusive), for `toModelText`. */
 interface ImageSpan {
   start: number
@@ -153,7 +166,11 @@ interface LNode {
   next: LNode | null
   inline: RichInline | null
   delim: Delim | null
-  /** Bold/italic nesting depth of `inline` (0 for leaves and text). */
+  /**
+   * Bold/italic nesting depth of `inline` (0 for leaves and text). Also set to RICH_MAX_NESTING on a delimiter's
+   * node when a match there hit the nesting cap: the node then marks a span already known to be too deep, so an
+   * enclosing match stops at it (it is not a nesting depth of its own content).
+   */
   depth: number
 }
 
@@ -327,8 +344,9 @@ function parseInlineRange(s: string, from: number, to: number, images: ImageSpan
     if (c === '*' || c === '_') {
       let j = i
       while (j < to && s[j] === c) j++
-      const before = i > from ? s[i - 1] : undefined
-      const after = j < to ? s[j] : undefined
+      // Whole code points, so an emoji (a surrogate pair) beside a run reads as the one symbol it is.
+      const before = charBefore(s, i, from)
+      const after = charAt(s, j, to)
       const left = !isWs(after) && (!isPunct(after) || isWs(before) || isPunct(before))
       const right = !isWs(before) && (!isPunct(before) || isWs(after) || isPunct(after))
       flush()

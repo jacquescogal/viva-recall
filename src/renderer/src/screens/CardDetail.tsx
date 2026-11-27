@@ -3,13 +3,14 @@ import { deriveNoteCards } from '@shared/cardNotes'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
+import { toPlainText } from '@shared/richText'
 import type { CardStatus, CheckSetRow, NoteDetail, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
 import { ClozeText } from '../components/ClozeText'
-import { MediaText } from '../components/MediaImage'
+import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
@@ -269,8 +270,7 @@ export function CardDetail({
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
       </button>
       <h1 ref={headingRef} style={{ marginTop: 12 }}>
-        {/* Stand-in until RichText (T-096): text without images shows exactly as before. */}
-        <MediaText text={c.question} />
+        <RichText inline text={c.question} />
       </h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
@@ -357,6 +357,12 @@ export function CardDetail({
         </div>
       )}
       {cloze && note && <ClozeText className="card-cloze" text={note.fields.text ?? ''} extra={note.fields.extra} n={c.note!.ord} />}
+      {!cloze && !isMcq && (
+        <div className="card-answer">
+          <span className="small muted">Answer</span>
+          <RichText className="answer-text" text={c.answer} />
+        </div>
+      )}
       <div className="card-meta">
         {(!c.note || note) && (
           <CardTags
@@ -974,7 +980,7 @@ function Bank({ cardId }: { cardId: string }) {
 export function relatedLabel(note: Pick<NoteDetail, 'kind' | 'fields'>, ord: number): string {
   if (note.kind === 'cloze') return `gap ${ord}`
   const question = deriveNoteCards(note.kind, note.fields).find((d) => d.ord === ord)?.question
-  return question ? `Reverse: ${question}` : 'Reverse card'
+  return question ? `Reverse: ${toPlainText(question)}` : 'Reverse card'
 }
 
 /**

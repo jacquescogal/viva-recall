@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
+import { toPlainText } from '@shared/richText'
 import { readTagText, sameTag, sortTags, tagKey, type TagCount } from '@shared/tags'
 import type { Card, DailyLimits, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
@@ -98,7 +99,7 @@ export function CardTable({
                   type="checkbox"
                   checked={selection.selected.has(c.id)}
                   onChange={() => selection.onChange(toggleId(selection.selected, c.id))}
-                  aria-label={`Select “${c.question}”`}
+                  aria-label={`Select “${toPlainText(c.question)}”`}
                 />
               </td>
             )}
@@ -113,7 +114,7 @@ export function CardTable({
                   nav(cardRoute(c.id))
                 }}
               >
-                {c.question}
+                {toPlainText(c.question)}
               </button>
               <TagChips tags={c.tags} />
               {c.status_reason && flagged(c) && (

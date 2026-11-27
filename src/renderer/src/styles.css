@@ -706,11 +706,46 @@ td .badge.leech { margin-left: 4px; }
 }
 /* ---- end Cloze card page and Study ---- */
 
+/* ---- Formatted card text (T-096) ----
+   components/RichText.tsx and ClozeText: paragraphs, lists, code, KaTeX maths and maths errors (images are drawn
+   by MediaImage, styled under Card images). KaTeX's own stylesheet (katex.min.css) is imported in main.tsx. */
+.rich-text .rt-p { margin: 0; }
+.rich-text .rt-p + .rt-p, .rich-text .rt-p + .rt-list, .rich-text .rt-list + .rt-p,
+.rich-text .rt-pre + *, .rich-text * + .rt-pre { margin-top: 0.5em; }
+.rich-text span.rt-p, .rich-text span.rt-list, .rich-text span.rt-li, .rich-text code.rt-pre { display: block; }
+.rich-text ul.rt-list, .rich-text ol.rt-list { margin: 0.25em 0 0; padding-left: 1.4em; }
+.rich-text .rt-code, .rich-text .rt-pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.rich-text .rt-code { padding: 0 3px; }
+.rich-text .rt-pre { padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-text pre.rt-pre code { font: inherit; }
+/* Long display maths scrolls inside its own box rather than widening the page. */
+.rich-text .rt-math-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.rich-text .rt-math-display .katex-display { margin: 0.4em 0; }
+.rich-text .katex { font-size: 1.1em; }
+.rich-text .katex-error {
+  color: var(--bad) !important;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  border-bottom: 1px dotted var(--bad);
+  white-space: pre-wrap;
+}
+.cloze-passage-filled .rt-p + .rt-p { margin-top: 0.6em; }
+/* The card page's read-only answer, under the action row (where a cloze card shows its passage). */
+.card-answer { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.card-answer > .small { display: block; margin-bottom: 2px; }
+@media (forced-colors: active) {
+  .rich-text .katex-error { color: CanvasText !important; border-bottom-color: CanvasText; }
+}
+/* ---- end Formatted card text ---- */
+
 /* ---- Card images (T-097, card-media spec) ----
-   A card's image (components/MediaImage.tsx), the placeholder shown when it cannot be loaded, and the blocks of the
-   card page heading's MediaText stand-in. */
-.media-text-block { display: block; white-space: pre-wrap; }
-.media-text-block + .media-text-block { margin-top: 8px; }
+   A card's image (components/MediaImage.tsx), and the placeholder shown when it cannot be loaded. */
 .media-image { display: block; max-width: 100%; max-height: 320px; margin: 8px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
 .media-missing {
   display: inline-flex;

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { shortPath } from '@shared/deckTree'
+import { toPlainText } from '@shared/richText'
 import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
 import { call } from '../api'
 import { badgeText, stateBadge } from '../deckStates'
@@ -81,7 +82,8 @@ export function useCardSearch(query: string, includeArchived: boolean, version: 
 }
 
 function Snippet({ text, query }: { text: string; query: string }) {
-  const [before, hit, after] = textSnippet(text, query)
+  // Card text as plain text: no formatting markers, maths as its source.
+  const [before, hit, after] = textSnippet(toPlainText(text), query)
   return (
     <>
       {before}
@@ -106,7 +108,7 @@ function CardResults({ results, decks, query, onOpen }: { results: CardSearchRes
           <ul>
             {g.hits.map((h) => (
               <li key={h.id}>
-                <button className="deck-nav-card" onClick={() => onOpen(h)} title={h.question}>
+                <button className="deck-nav-card" onClick={() => onOpen(h)} title={toPlainText(h.question)}>
                   <span className="deck-nav-card-q">
                     <Snippet text={h.question} query={query} />
                   </span>

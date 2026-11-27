@@ -2,9 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ExamAnswerReply, ExamDetail, ExamQuestion } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
+import { toPlainText } from '@shared/richText'
 import { DeckPicker } from '../components/DeckPicker'
 import { ExamMarkingView } from '../components/ExamMarking'
 import { QuestionNavigator } from '../components/QuestionNavigator'
+import { RichText } from '../components/RichText'
 import { SessionProgress } from '../components/SessionProgress'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useInlinePanel, useKey } from '../components/keyboard'
 import { ConfirmPanel, ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
@@ -446,8 +448,8 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
                 <button type="button" className="exam-review-row" onClick={() => goTo(x.position)}>
                   <span className="qnav-num">{x.position + 1}</span>
                   <span className="exam-review-main">
-                    <span className="exam-review-q">{snippet(x.question, 90)}</span>
-                    <span className={`exam-review-a${x.answer === null ? ' muted' : ''}`}>{x.answer === null ? 'No answer' : snippet(x.answer, 90)}</span>
+                    <span className="exam-review-q">{snippet(toPlainText(x.question), 90)}</span>
+                    <span className={`exam-review-a${x.answer === null ? ' muted' : ''}`}>{x.answer === null ? 'No answer' : snippet(x.choices ? toPlainText(x.answer) : x.answer, 90)}</span>
                   </span>
                   {x.flagged && <span className="badge warn">⚑ flagged</span>}
                   <span className={`badge${x.answered ? ' info' : ''}`}>{x.answered ? 'answered' : 'unanswered'}</span>
@@ -488,7 +490,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     <div>
       {header}
       <div className="panel" ref={panelRef}>
-        <div className="question">{q.question}</div>
+        <RichText className="question" text={q.question} />
         {choices ? (
           <div className="mcq-choices" ref={choicesRef} tabIndex={-1} role="radiogroup" aria-label="Options">
             {choices.map((text, k) => (
@@ -502,7 +504,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
                 onClick={() => setChoice(k)}
               >
                 <Kbd>{k + 1}</Kbd>
-                {text}
+                <RichText inline text={text} />
               </button>
             ))}
           </div>

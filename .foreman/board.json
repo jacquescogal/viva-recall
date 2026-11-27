@@ -12707,7 +12707,7 @@
         "Given the Library and deck search, when a card with maths or bold is listed, then the row shows toPlainText output, with no markup characters such as ** and no drawn maths.",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green."
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-021",
       "change": "t096-render-formatted-text",
       "followup_changes": [],
@@ -12715,13 +12715,20 @@
       "branch": "foreman/T-096",
       "head": null,
       "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "12150c293f053ed42b81e9f5839d9463e66206b0",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-096-r1.md",
+          "verdict": "APPROVED",
+          "head": "12150c293f053ed42b81e9f5839d9463e66206b0",
+          "at": "2026-11-27T15:16Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12748,6 +12755,31 @@
           "at": "2026-11-27T14:50Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:06Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:06Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:09Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:16Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T15:16Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -12886,7 +12918,7 @@
         "Given a database file picked from outside the backups folder that references images available nowhere, when it is restored, then the restore succeeds and the user is told how many images could not be found.",
         "Given copying media fails during a backup, when the backup runs, then the failure is recorded as backup failures are today and the app keeps working."
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-021",
       "change": "t098-media-backups",
       "followup_changes": [],
@@ -12897,7 +12929,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -12917,6 +12949,16 @@
           "at": "2026-11-27T14:54Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T15:12Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:12Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -13092,7 +13134,7 @@
       "approved": false,
       "approved_head": null,
       "verify_iterations": 1,
-      "review_rounds": 1,
+      "review_rounds": 2,
       "resolve_attempts": 0,
       "reviews": [
         {
@@ -13100,6 +13142,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "7a117bff19bc1eb1dd69826e3c89b3bc51a0ec71",
           "at": "2026-11-27T14:35Z"
+        },
+        {
+          "path": ".foreman/reviews/T-101-r2.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "ce3eb82156130266023155766ea72dee3797465b",
+          "at": "2026-11-27T15:06Z"
         }
       ],
       "blocked_reason": null,
@@ -13186,6 +13234,31 @@
         },
         {
           "at": "2026-11-27T15:02Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:06Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:14Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:14Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:14Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:14Z",
           "from": "syncing_base",
           "to": "in_review"
         }
@@ -13428,7 +13501,7 @@
       "id": "T-106",
       "requirement": "R-039",
       "title": "Cloze engine: one card per passage, with existing notes merged",
-      "description": "A cloze note makes exactly ONE card whatever its gap numbers: the question is the passage with every hidden span shown as a blank ('[\u2026]' or '[hint]', numbered in order for display), the answer key is the hidden texts in passage order joined by '; '. src/shared/cloze.ts: replace the per-number derivation (clozeCard(text,n)/clozeCards) with a single derivation (keep parseCloze's validation; numbers are accepted but ignored; at most a sensible number of gaps, e.g. 50). CardService.createCloze/previewCloze/editCloze: one card (ord 1); editing re-derives it \u2014 if the hidden texts or hints changed the card regenerates checks (keep or reset schedule as chosen), if only surrounding text changed it keeps its checks and its question follows; no gap-removal deletion and no confirmation dialog any more (a passage with no gaps is refused as before). Migration 23 (22 is reserved for T-104): for each cloze note with more than one card, keep the card with the most review_log rows (ties: lowest ord), rewrite its question/answer to the one-card form, mark it to regenerate checks (queue it), and delete the note's other cards (their checks/marks/logs go with them as deleteCard does); single-card notes are just rewritten to the new form. Delimited import (T-090 path): a cloze row is one note with one card; preview says 'N cloze cards' not 'cloze notes making M cards'. Write cards: Ctrl/Cmd+Shift+C wraps the selection as the next gap (numbers are cosmetic); remove the 'same number' shortcut (Ctrl/Cmd+Alt+Shift+C) and its help entry; the hint reads 'Makes 1 card with N blanks'. Card page: drop cloze 'Related cards' gap links and the gap-removal dialog; keep the passage editor. Sibling burying is unaffected (a cloze note has one card). Specs: rewrite the cloze-cards requirements (one card per passage) as MODIFIED deltas and adjust card-import-export, card-authoring and keyboard-navigation where they describe per-gap cards or the same-number key. No mention of other apps. From the cloze repair fix (fix/cloze-repair-appeals): (a) CLOZE_REPAIR_RULES in src/main/prompts/repair.ts tells the agent to keep every gap 'with its number', and RepairService.apply checks r.unchanged.includes(note.ord) \u2014 revisit both for the one-card model (the passage only needs at least one gap; the single card is ord 1); (b) a cloze answer_key_wrong whose new texts equal the current ones is a no-op editCloze that doesn't regenerate, unlike a standalone editText \u2014 regenerate when editCloze reports the card unchanged, as repair does; (c) card-repair spec's generic correct_answer/rewrite_question wording still says 'update the card' \u2014 fold in the passage path.",
+      "description": "A cloze note makes exactly ONE card whatever its gap numbers: the question is the passage with every hidden span shown as a blank ('[\u2026]' or '[hint]', numbered in order for display), the answer key is the hidden texts in passage order joined by '; '. src/shared/cloze.ts: replace the per-number derivation (clozeCard(text,n)/clozeCards) with a single derivation (keep parseCloze's validation; numbers are accepted but ignored; at most a sensible number of gaps, e.g. 50). CardService.createCloze/previewCloze/editCloze: one card (ord 1); editing re-derives it \u2014 if the hidden texts or hints changed the card regenerates checks (keep or reset schedule as chosen), if only surrounding text changed it keeps its checks and its question follows; no gap-removal deletion and no confirmation dialog any more (a passage with no gaps is refused as before). Migration 23 (22 is reserved for T-104): for each cloze note with more than one card, keep the card with the most review_log rows (ties: lowest ord), rewrite its question/answer to the one-card form, mark it to regenerate checks (queue it), and delete the note's other cards (their checks/marks/logs go with them as deleteCard does); single-card notes are just rewritten to the new form. Delimited import (T-090 path): a cloze row is one note with one card; preview says 'N cloze cards' not 'cloze notes making M cards'. Write cards: Ctrl/Cmd+Shift+C wraps the selection as the next gap (numbers are cosmetic); remove the 'same number' shortcut (Ctrl/Cmd+Alt+Shift+C) and its help entry; the hint reads 'Makes 1 card with N blanks'. Card page: drop cloze 'Related cards' gap links and the gap-removal dialog; keep the passage editor. Sibling burying is unaffected (a cloze note has one card). Specs: rewrite the cloze-cards requirements (one card per passage) as MODIFIED deltas and adjust card-import-export, card-authoring and keyboard-navigation where they describe per-gap cards or the same-number key. No mention of other apps. From the cloze repair fix (fix/cloze-repair-appeals): (a) CLOZE_REPAIR_RULES in src/main/prompts/repair.ts tells the agent to keep every gap 'with its number', and RepairService.apply checks r.unchanged.includes(note.ord) \u2014 revisit both for the one-card model (the passage only needs at least one gap; the single card is ord 1); (b) a cloze answer_key_wrong whose new texts equal the current ones is a no-op editCloze that doesn't regenerate, unlike a standalone editText \u2014 regenerate when editCloze reports the card unchanged, as repair does; (c) card-repair spec's generic correct_answer/rewrite_question wording still says 'update the card' \u2014 fold in the passage path. From the cloze fix round-2 review (merged): (d) CLOZE_QUALITY_RULE's Paris example uses raw {{cN::}} syntax the generator never sees \u2014 phrase it as 'Paris is in [\u2026] (hiding France)'; (e) 'warn only when' drops the system prompt's 'clearly bounded' and 'specific enough to check' criteria for cloze gaps (e.g. a gap hiding a whole paragraph) \u2014 decide whether to keep those for cloze; (f) a single hidden text containing '; ' can't be corrected through an appeal \u2014 with one card per passage consider structured per-gap answers; (g) mirror the round-2 marking-checks/card-repair spec wording into the archived fix-cloze-repair-appeals deltas.",
       "priority": 1,
       "estimate": "M",
       "depends_on": [

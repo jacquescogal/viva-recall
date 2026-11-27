@@ -4,6 +4,7 @@ import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { ClozeText } from '../components/ClozeText'
+import { RichText } from '../components/RichText'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ForecastCalendar, ProgressPanel, StudyHistoryPanel } from '../components/StudyStats'
 import { SessionProgress } from '../components/SessionProgress'
@@ -581,7 +582,7 @@ export function StudyScreen({
             </span>
           </div>
         )}
-        <div className="question">{item.card.question}</div>
+        <RichText className="question" text={item.card.question} />
         {choices ? (
           <div className="mcq-choices" ref={choicesRef} tabIndex={-1} role="radiogroup" aria-label="Options">
             {choices.map((text, k) => {
@@ -604,7 +605,7 @@ export function StudyScreen({
                   onClick={() => setChoice(k)}
                 >
                   <Kbd>{k + 1}</Kbd>
-                  {text}
+                  <RichText inline text={text} />
                 </button>
               )
             })}
@@ -640,7 +641,9 @@ export function StudyScreen({
 
       {result?.kind === 'choice' && (
         <Panel title={<VerdictBadge verdict={result.verdict} />}>
-          {result.verdict === 'correct' ? <p>Correct.</p> : <p>The correct option is “{result.correct}”.</p>}
+          {result.verdict === 'correct' ? <p>Correct.</p> : <p>
+              The correct option is “<RichText inline text={result.correct} />”.
+            </p>}
           <ErrorNotice error={rate.error} />
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
@@ -658,7 +661,7 @@ export function StudyScreen({
 
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">
-          <p className="answer-text">{result.answerKey}</p>
+          <RichText className="answer-text" text={result.answerKey} />
           {clozeReveal}
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
@@ -682,7 +685,7 @@ export function StudyScreen({
         <Panel title="The marker could not mark this answer">
           <div className="notice bad">{result.message}</div>
           <p className="small muted">No verdict was recorded. Retry, or rate yourself against your card:</p>
-          <p className="answer-text">{item.card.answer}</p>
+          <RichText className="answer-text" text={item.card.answer} />
           {clozeReveal}
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
@@ -744,7 +747,7 @@ export function StudyScreen({
           {clozeReveal}
           <details style={{ margin: '8px 0' }}>
             <summary className="small muted">Your card&apos;s answer</summary>
-            <p className="answer-text">{result.answerKey}</p>
+            <RichText className="answer-text" text={result.answerKey} />
           </details>
           <ErrorNotice error={rate.error || dispute.error} />
           {leechNotice}

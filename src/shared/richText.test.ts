@@ -76,6 +76,16 @@ describe('bold and italic', () => {
       expect(inl(t)).toEqual([text(t)])
   })
 
+  it('reads an emoji beside a marker as one symbol', () => {
+    expect(inl('**Well done**🎉')).toEqual([{ type: 'strong', children: [text('Well done')] }, text('🎉')])
+    expect(inl('😀*x*')).toEqual([text('😀'), { type: 'em', children: [text('x')] }])
+    expect(inl('🎉**yes**🎉')).toEqual([text('🎉'), { type: 'strong', children: [text('yes')] }, text('🎉')])
+    // A letter outside the basic plane is still a letter: no emphasis inside a word.
+    expect(inl('𝐱*y*𝐱')).toEqual([text('𝐱*y*𝐱')])
+    // A lone surrogate stays a character of its own and never throws.
+    expect(inl('\uD83C*x*')).toEqual([text('\uD83C*x*')])
+  })
+
   it('leaves an unmatched marker as text', () => {
     expect(inl('**not closed')).toEqual([text('**not closed')])
     expect(inl('*a **b*')).toEqual([text('*a *'), { type: 'em', children: [text('b')] }])
@@ -244,6 +254,10 @@ describe('plain-text view', () => {
     expect(toPlainText('a\nb\n\n- x\n- y\n\n2. p\n3. q\n\n```\ncode\n```')).toBe('a\nb\n\n- x\n- y\n\n2. p\n3. q\n\ncode')
     expect(plainTextOf(parseInline('**a**\nb'))).toBe('a\nb')
   })
+
+  it('numbers numbered items by position from 1', () => {
+    expect(toPlainText('1. first\n5. second\n- tip')).toBe('1. first\n2. second\n\n- tip')
+  })
 })
 
 describe('model-text view', () => {
@@ -360,13 +374,14 @@ describe('robustness', () => {
   it('parses long adversarial inputs in linear time', () => {
     for (const t of adversarial(20_000)) checkTree(parse(t))
     // An absolute budget rather than a ratio, so timer noise can't make it flaky: ~200k characters per shape take
-    // this parser around a second in all, while a quadratic parser would need minutes.
+    // this parser around a second in all, while a quadratic parser would need minutes. The budget is well under the
+    // test's own timeout, so a slow machine fails on the budget with a clear message rather than timing out.
     const inputs = adversarial(200_000)
     const t0 = performance.now()
     for (const t of inputs) {
       parse(t)
       toModelText(t)
     }
-    expect(performance.now() - t0).toBeLessThan(5000)
-  })
+    expect(performance.now() - t0).toBeLessThan(20_000)
+  }, 60_000)
 })

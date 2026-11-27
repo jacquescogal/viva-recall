@@ -90,6 +90,8 @@ const EXPECTED_SHOTS = [
   'card-cloze',
   'card-cloze-remove',
   'study-cloze',
+  'card-maths',
+  'study-maths',
   'card-image',
   'card-image-missing'
 ]
@@ -1286,6 +1288,7 @@ async function run(theme) {
     // Last: it adds a card (and its generation), which the counts above must not see.
     await cardNoteChecks(page, theme)
     await clozeChecks(page, theme)
+    await richTextChecks(app, page, theme)
     await mediaChecks(page, theme)
   } finally {
     await app.close()
@@ -1585,6 +1588,110 @@ async function clozeChecks(page, theme) {
     `${theme}/study-cloze: the result shows the passage with the hidden span highlighted and the extra (${JSON.stringify(result)})`
   )
   await shot(page, theme, 'study-cloze')
+}
+
+/** The fixture's formatted card (inactive "Maths" deck): maths and bold in its question, display maths in its answer. */
+const MATHS_PLAIN = 'What is \\frac{a}{b} when a is 6 and b is 3?'
+
+/**
+ * What the page shows of KaTeX: drawn fractions under `root`, whether the KaTeX fonts in use loaded (and from
+ * where: every font request must be a file of the app), and no markup characters left in the text.
+ */
+const mathsShown = (page, root) =>
+  page.evaluate(async (sel) => {
+    await document.fonts.ready
+    const el = document.querySelector(sel)
+    const fonts = [...document.fonts].filter((f) => f.family.replace(/"/g, '').startsWith('KaTeX_'))
+    // Every URL the KaTeX @font-face rules may load, resolved against their stylesheet.
+    const fontSources = [...document.styleSheets].flatMap((sheet) =>
+      [...sheet.cssRules]
+        .filter((r) => r instanceof CSSFontFaceRule && r.style.getPropertyValue('font-family').includes('KaTeX_'))
+        .flatMap((r) => [...r.style.getPropertyValue('src').matchAll(/url\("?([^")]+)"?\)/g)].map((m) => new URL(m[1], sheet.href ?? document.baseURI).href))
+    )
+    return {
+      fractions: el ? el.querySelectorAll('.katex .mfrac').length : -1,
+      bold: el?.querySelector('strong')?.textContent ?? null,
+      text: el?.querySelector('.katex-html')?.closest('.rich-text')?.textContent?.includes('**') ?? null,
+      loaded: fonts.filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')),
+      fontSources,
+      mainFont: getComputedStyle(el?.querySelector('.katex') ?? document.body).fontFamily
+    }
+  }, root)
+
+/**
+ * Formatted text end to end: the Library row shows the formatted card as plain text; its card page heading draws
+ * the fraction and the bold word, its answer the display maths; a Study session on the deck draws the question the
+ * same way. KaTeX's fonts load from the app's own files, and the renderer guard records no request. Runs last: it
+ * makes the inactive Maths deck active, which nothing before it may count.
+ */
+async function richTextChecks(app, page, theme) {
+  const deckId = await page.evaluate(async () => {
+    const decks = await window.api.invoke('decks:list', [])
+    const d = decks.find((x) => x.name === 'Maths')
+    await window.api.invoke('decks:setState', [d.id, 'active'])
+    return d.id
+  })
+  check(!!deckId, `${theme}/card-maths: the fixture's Maths deck is made active`)
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.locator('.deck-nav-name', { hasText: 'Maths' }).click()
+  const row = page.locator('button.card-link', { hasText: MATHS_PLAIN })
+  await row.waitFor()
+  const rowShown = await row.evaluate((b) => ({ text: b.textContent, drawn: !!b.closest('tr')?.querySelector('.katex') }))
+  check(rowShown.text === MATHS_PLAIN && !rowShown.drawn, `${theme}/card-maths: the Library row is plain text with no markers or drawn maths (${JSON.stringify(rowShown)})`)
+
+  await row.click()
+  await page.waitForSelector('h1 .katex')
+  const heading = await mathsShown(page, 'h1')
+  check(
+    heading.fractions === 1 && heading.bold === 'a' && heading.text === false,
+    `${theme}/card-maths: the card page heading draws the fraction and the bold word (${JSON.stringify({ fractions: heading.fractions, bold: heading.bold, markers: heading.text })})`
+  )
+  check(
+    heading.loaded.includes('KaTeX_Main') && heading.loaded.includes('KaTeX_Math') && /KaTeX_Main/.test(heading.mainFont),
+    `${theme}/card-maths: KaTeX's fonts are loaded (${heading.loaded.join(', ')}; ${heading.mainFont})`
+  )
+  check(
+    heading.fontSources.length > 0 && heading.fontSources.every((u) => u.startsWith('file://') && /\/out\/renderer\/assets\/KaTeX_[\w-]+\.(woff2|woff|ttf)$/.test(u)),
+    `${theme}/card-maths: every KaTeX font is one of the app's own files (${heading.fontSources.length} sources${heading.fontSources.filter((u) => !u.startsWith('file://')).map((u) => `, not a file: ${u}`).join('')})`
+  )
+  const answer = await page.evaluate(() => {
+    const a = document.querySelector('.card-answer')
+    const d = a?.querySelector('.rt-math-display')
+    return { display: !!d?.querySelector('.katex-display .mfrac'), label: d?.getAttribute('aria-label') ?? null, role: d?.getAttribute('role') ?? null }
+  })
+  check(
+    answer.display && answer.label === '\\frac{6}{3} = 2' && answer.role === 'math',
+    `${theme}/card-maths: the answer draws display maths labelled with its source (${JSON.stringify(answer)})`
+  )
+  await shot(page, theme, 'card-maths')
+
+  await nav(page, 'Study')
+  await page.waitForFunction(() => !!document.querySelector('.cal') || document.body.textContent.includes('Session complete'))
+  if (await page.getByText('Session complete').count()) await page.getByRole('button', { name: /^Back/ }).click()
+  await page.waitForSelector('.cal:not([aria-busy])')
+  // Only the Maths deck (the cloze checks left their deck chosen).
+  const chips = page.locator('.picker-button .chip')
+  for (let n = await chips.count(); n > 0; n--) await page.locator('.picker-button .chip-x').first().click()
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name: 'Maths' }).click()
+  await page.keyboard.press('Escape')
+  const chosen = await chips.allTextContents()
+  check(chosen.length === 1 && chosen[0].includes('Maths'), `${theme}/study-maths: the session uses only the Maths deck (${chosen.join(', ') || 'none'})`)
+  await page.getByRole('button', { name: /^Start session/ }).click()
+  await page.waitForSelector('.panel .question .katex')
+  const studied = await mathsShown(page, '.panel .question')
+  check(
+    studied.fractions === 1 && studied.bold === 'a' && studied.text === false,
+    `${theme}/study-maths: the question draws the fraction and the bold word (${JSON.stringify({ fractions: studied.fractions, bold: studied.bold, markers: studied.text })})`
+  )
+  await shot(page, theme, 'study-maths')
+  await answerFree(page, 'It equals two.')
+  const revealed = await page.evaluate(() => !!document.querySelector('.answer-text .rt-math-display .mfrac'))
+  check(revealed, `${theme}/study-maths: the revealed answer draws its display maths`)
+
+  const blocked = await app.evaluate(() => globalThis.__vivaRecallE2e?.blocked.filter((b) => b.via === 'renderer') ?? null)
+  check(Array.isArray(blocked) && blocked.length === 0, `${theme}/study-maths: drawing maths made no renderer request (${JSON.stringify(blocked)})`)
 }
 
 /** Write cards' reverse card toggle and cloze mode, filled in but not submitted. */

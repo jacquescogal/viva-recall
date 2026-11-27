@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ExamDetail, ExamResult, ExamSummary } from '@shared/types'
 import { QuestionNavigator } from '../components/QuestionNavigator'
+import { RichText } from '../components/RichText'
 import { SessionProgress } from '../components/SessionProgress'
 import { isTypingTarget, Kbd, keyAction, landOn, useKey } from '../components/keyboard'
 import { ErrorNotice, fmtDate, Panel, VerdictBadge } from '../components/ui'
@@ -88,7 +89,7 @@ export function ExamResultsView({
           {results.map((r) => (
             <li key={r.position}>
               <div className="spread">
-                <span className="exam-q">{r.question}</span>
+                <RichText inline className="exam-q" text={r.question} />
                 <span className="row" style={{ gap: 6, flex: 'none' }}>
                   {r.flagged && <span className="badge warn">⚑ flagged</span>}
                   <AdjustedBadge r={r} />
@@ -97,9 +98,20 @@ export function ExamResultsView({
               </div>
               <dl>
                 <dt>Your answer</dt>
-                <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>{r.learner_answer ?? 'not answered'}</dd>
+                <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>
+                  {r.learner_answer === null ? (
+                    'not answered'
+                  ) : r.choices ? (
+                    // A chosen option is card text, so it is drawn formatted like the options themselves.
+                    <RichText inline text={r.learner_answer} />
+                  ) : (
+                    r.learner_answer
+                  )}
+                </dd>
                 <dt>Correct answer</dt>
-                <dd className="answer-text">{r.answer_key}</dd>
+                <dd>
+                  <RichText className="answer-text" text={r.answer_key} />
+                </dd>
                 <dt>Reason</dt>
                 <dd>{r.verdict === null && r.mark_error ? r.mark_error : r.reason}</dd>
               </dl>
@@ -219,7 +231,7 @@ export function ExamReviewView({
       <div className="panel exam-reviewed">
         <div className="spread">
           <div ref={headingRef} className="question" role="heading" aria-level={2}>
-            {r.question}
+            <RichText inline text={r.question} />
           </div>
           <span className="row" style={{ gap: 6, flex: 'none' }}>
             {r.flagged && <span className="badge warn">⚑ flagged</span>}
@@ -240,7 +252,7 @@ export function ExamReviewView({
                   disabled
                   className={`btn mcq-choice${correct ? ' correct' : chosen ? ' wrong' : ''}${chosen ? ' chosen' : ''}`}
                 >
-                  {text}
+                  <RichText inline text={text} />
                   {chosen && <span className="small"> · your answer</span>}
                   {correct && <span className="small"> · correct answer</span>}
                 </button>
@@ -257,7 +269,9 @@ export function ExamReviewView({
             </>
           )}
           <dt>Correct answer</dt>
-          <dd className="answer-text">{r.answer_key}</dd>
+          <dd>
+            <RichText className="answer-text" text={r.answer_key} />
+          </dd>
           <dt>Reason</dt>
           <dd>{notMarked && r.mark_error ? r.mark_error : r.reason}</dd>
           {r.adjusted_from && (

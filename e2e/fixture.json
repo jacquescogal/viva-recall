@@ -31,6 +31,20 @@
       ]
     },
     {
+      "name": "Maths",
+      "state": "inactive",
+      "cards": [
+        {
+          "question": "What is $\\frac{a}{b}$ when **a** is 6 and **b** is 3?",
+          "answer": "It equals two:\n$$\\frac{6}{3} = 2$$",
+          "keyPoints": ["Does `learner_answer` say it equals two?"],
+          "testAnswers": ["It equals two.", "That equals 2.", "Eighteen."],
+          "reviews": [{ "daysAgo": 5, "grade": 3, "seconds": 20 }],
+          "dueInHours": -1
+        }
+      ]
+    },
+    {
       "name": "Biology",
       "children": [
         {

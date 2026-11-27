@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { toPlainText } from '@shared/richText'
 import { listMove, snippet } from '../exam'
 import { progressText } from './SessionProgress'
 
@@ -12,7 +13,7 @@ export interface NavigatorItem {
 /** The screen-reader name of a navigator row, e.g. "3. What is ATP? — answered, flagged". */
 export function itemLabel(q: NavigatorItem): string {
   const marks = [q.answered ? 'answered' : 'unanswered', ...(q.flagged ? ['flagged'] : [])]
-  return `${q.position + 1}. ${snippet(q.question)} — ${marks.join(', ')}`
+  return `${q.position + 1}. ${snippet(toPlainText(q.question))} — ${marks.join(', ')}`
 }
 
 /**
@@ -129,7 +130,7 @@ export function QuestionNavigator({
               onClick={() => jump(q.position)}
             >
               <span className="qnav-num">{q.position + 1}</span>
-              <span className="qnav-snippet">{snippet(q.question)}</span>
+              <span className="qnav-snippet">{snippet(toPlainText(q.question))}</span>
               <span className="qnav-marks" aria-hidden="true">
                 {q.flagged && <span className="qnav-flag">⚑</span>}
                 <span className={`qnav-dot${q.answered ? ' on' : ''}`}>{q.answered ? '●' : '○'}</span>

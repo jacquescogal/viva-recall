@@ -1116,3 +1116,40 @@ describe('CardDetail cloze cards', () => {
     expect(api.callsTo('cards:editCloze')).toEqual([])
   })
 })
+
+describe('CardDetail formatted text', () => {
+  const mount = (over: Partial<Card>) => {
+    stubApi({
+      'cards:get': () => mcqCard(over),
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({})
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
+  }
+
+  it('draws the heading and the answer formatted', async () => {
+    mount({ kind: 'free', mcq: null, question: 'What is $\\frac{a}{b}$ for **a** = 6?', answer: 'Steps:\n- mix\n- bake' })
+    const h1 = await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(h1.querySelector('.katex .mfrac')).toBeTruthy())
+    expect(h1.querySelector('strong')?.textContent).toBe('a')
+    expect(h1.querySelectorAll('p, div, ul')).toHaveLength(0)
+    const answer = document.querySelector('.card-answer')!
+    expect(answer.querySelector('.rt-p')?.textContent).toBe('Steps:')
+    expect([...answer.querySelectorAll('ul li')].map((li) => li.textContent)).toEqual(['mix', 'bake'])
+  })
+
+  it('shows HTML in card text literally', async () => {
+    mount({ kind: 'free', mcq: null, question: '<img src=x onerror=alert(1)>', answer: '<b>bold</b>' })
+    const h1 = await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(h1.textContent).toBe('<img src=x onerror=alert(1)>'))
+    expect(document.querySelectorAll('h1 img, .card-answer b')).toHaveLength(0)
+    expect(document.querySelector('.card-answer .answer-text')?.textContent).toBe('<b>bold</b>')
+  })
+
+  it('shows no answer line for a multiple-choice card', async () => {
+    mount({})
+    await screen.findByRole('heading', { level: 1 })
+    expect(document.querySelector('.card-answer')).toBeNull()
+  })
+})

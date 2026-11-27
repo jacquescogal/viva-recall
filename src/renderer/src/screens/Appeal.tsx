@@ -3,6 +3,7 @@ import type { CheckSet } from '@shared/checkSet'
 import type { AppealRow, LeechOutcome, RegressionResult } from '@shared/types'
 import { call } from '../api'
 import { ErrorNotice, Formatted, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { RichText } from '../components/RichText'
 import { RegressionTable } from './CardDetail'
 import { CONFIRM_HINT, Kbd, keyAction, useKey } from '../components/keyboard'
 
@@ -140,11 +141,11 @@ export function AppealScreen({ appealId, onClose: close }: { appealId: string; o
       </div>
       {context.data?.card && m && (
         <Panel>
-          <div className="question">{context.data.card.question}</div>
+          <RichText className="question" text={context.data.card.question} />
           <div className="grid2">
             <div>
               <div className="muted small">Your card&apos;s answer</div>
-              <p className="answer-text">{context.data.card.answer}</p>
+              <RichText className="answer-text" text={context.data.card.answer} />
             </div>
             <div>
               <div className="muted small">{m.source === 'exam' ? 'Your exam answer' : 'Your answer this time'}</div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
+import { toPlainText } from '@shared/richText'
 import type { ExamDetail, ExamMarkProgress, ExamResult } from '@shared/types'
 import { call, on } from '../api'
 import { snippet } from '../exam'
@@ -134,7 +135,7 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
             return (
               <li key={r.position} className="exam-marking-row">
                 <span className="qnav-num">{r.position + 1}</span>
-                <span className="exam-marking-q">{snippet(r.question, 90)}</span>
+                <span className="exam-marking-q">{snippet(toPlainText(r.question), 90)}</span>
                 {st === 'marking' ? (
                   <span className="exam-mark pending">marking…</span>
                 ) : (

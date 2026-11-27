@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { toPlainText } from '@shared/richText'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { Kbd } from '../components/keyboard'
@@ -103,7 +104,7 @@ export function SessionSummaryView({
                     className="link"
                     onClick={() => nav({ name: 'card', id: m.cardId, back: { name: 'study', focusMissed: k } })}
                   >
-                    {m.question}
+                    {toPlainText(m.question)}
                   </button>
                   {m.retries > 0 && (
                     <span className="small muted">

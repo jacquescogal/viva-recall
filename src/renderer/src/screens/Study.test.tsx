@@ -1399,3 +1399,73 @@ describe('Study cloze result', () => {
     expect(api.callsTo('cards:getNote')).toEqual([])
   })
 })
+
+describe('Study formatted card text', () => {
+  const PASSAGE = '{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}'
+  const cloze1 = mcqCard({ id: 'card-c1', kind: 'free', mcq: null, question: '[…] was proposed by Einstein', answer: '$E=mc^2$', note: { id: 'note-1', kind: 'cloze', ord: 1 } })
+  const cloze2 = mcqCard({ id: 'card-c2', kind: 'free', mcq: null, question: '$E=mc^2$ was proposed by […]', answer: 'Einstein', note: { id: 'note-1', kind: 'cloze', ord: 2 } })
+  const start = (card: Card) => {
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z' }],
+      'cards:getNote': (id) => ({ id, kind: 'cloze', fields: { text: PASSAGE, extra: '' }, created_at: '', updated_at: '', cards: [] }),
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'correct', subtype: null, reason: 'Right.' },
+        log: { id: `log-${cardId}`, rating: 3 },
+        answerKey: card.answer
+      })
+    })
+    render(<Harness />)
+  }
+  const question = () => document.querySelector('.panel .question') as HTMLElement
+
+  it('draws the question formatted, with a fraction as maths and HTML as text', async () => {
+    const user = userEvent.setup()
+    start(mcqCard({ id: 'card-f', kind: 'free', mcq: null, question: 'Simplify **this** $\\frac{a}{b}$ <img src=x onerror=alert(1)>', answer: '- one\n- two' }))
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await waitFor(() => expect(question()).toBeTruthy())
+    expect(question().querySelector('strong')?.textContent).toBe('this')
+    expect(question().querySelector('.katex .mfrac')).toBeTruthy()
+    expect(question().querySelectorAll('img')).toHaveLength(0)
+    expect(question().textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(question().textContent).not.toContain('**')
+    await user.type(screen.getByPlaceholderText(/Answer from memory/), 'one two')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    expect([...document.querySelectorAll('.answer-text li')].map((li) => li.textContent)).toEqual(['one', 'two'])
+  })
+
+  it('card 1 of a maths cloze: revealed, its gap shows the formula drawn and highlighted', async () => {
+    const user = userEvent.setup()
+    start(cloze1)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await waitFor(() => expect(question()?.textContent).toBe('[…] was proposed by Einstein'))
+    expect(question().querySelector('.katex')).toBeNull()
+    await user.type(screen.getByPlaceholderText(/Answer from memory/), 'E equals m c squared')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    const mark = await waitFor(() => {
+      const m = document.querySelector('.study-cloze mark.cloze-gap')
+      expect(m).toBeTruthy()
+      return m!
+    })
+    expect(mark.querySelector('.katex')).toBeTruthy()
+    expect(mark.textContent).not.toContain('$')
+  })
+
+  it('card 2 of a maths cloze: its question shows the formula drawn, not hidden', async () => {
+    const user = userEvent.setup()
+    start(cloze2)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await waitFor(() => expect(question()?.querySelector('.katex')).toBeTruthy())
+    expect(question().textContent).toContain(' was proposed by […]')
+    expect(question().textContent).not.toContain('Einstein')
+  })
+})

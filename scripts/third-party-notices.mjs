@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(root, 'THIRD_PARTY_NOTICES.md')
 
 // Bundled into the renderer by Vite even though they are devDependencies.
-const BUNDLED = ['react', 'react-dom']
+const BUNDLED = ['react', 'react-dom', 'katex']
 
 // Permissive licences that allow shipping in proprietary software.
 const ALLOWED = new Set([

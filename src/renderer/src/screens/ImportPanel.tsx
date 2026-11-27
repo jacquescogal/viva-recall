@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
 import { shortPath } from '@shared/deckTree'
+import { toPlainText } from '@shared/richText'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { useInlinePanel } from '../components/keyboard'
@@ -242,12 +243,12 @@ function Preview({
           <tbody>
             {plan.sample.map((c) => (
               <tr key={c.line}>
-                <td style={{ whiteSpace: 'pre-wrap' }}>{c.question}</td>
+                <td style={{ whiteSpace: 'pre-wrap' }}>{toPlainText(c.question)}</td>
                 <td style={{ whiteSpace: 'pre-wrap' }}>
                   {c.clozeCards !== undefined ? (
                     <>
                       <span className="small muted">Cloze note, {plural(c.clozeCards, 'card')}</span>
-                      {c.answer && <>{'\n'}{c.answer}</>}
+                      {c.answer && <>{'\n'}{toPlainText(c.answer)}</>}
                     </>
                   ) : c.options ? (
                     <>
@@ -255,12 +256,12 @@ function Preview({
                       {c.options.map((o, i) => (
                         <span key={i}>
                           {i > 0 && ' · '}
-                          {o === c.answer ? <strong>{o}</strong> : o}
+                          {o === c.answer ? <strong>{toPlainText(o)}</strong> : toPlainText(o)}
                         </span>
                       ))}
                     </>
                   ) : (
-                    c.answer
+                    toPlainText(c.answer)
                   )}
                 </td>
                 <td className="muted" title={c.deckName || undefined}>
