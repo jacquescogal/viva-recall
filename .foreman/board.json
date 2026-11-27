@@ -12715,7 +12715,7 @@
       "branch": "foreman/T-096",
       "head": null,
       "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
-      "merge_commit": "pending",
+      "merge_commit": "ec0bca38d425d1a4dfcad3740178d5d112504b90",
       "approved": true,
       "approved_head": "12150c293f053ed42b81e9f5839d9463e66206b0",
       "verify_iterations": 1,
@@ -13122,7 +13122,7 @@
         "Given a package that only has the newer collection format, when it is read before r38-t2 lands, then the user-facing error explains that the format isn't supported yet.",
         "Given a media entry named '../../evil', when media is read, then it is only reachable through the map by index, and nothing is written to disk by name."
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-021",
       "change": "t101-deck-package-reader",
       "followup_changes": [],
@@ -13130,9 +13130,9 @@
       "branch": "foreman/T-101",
       "head": null,
       "base_synced_at": "f5b6b9b2cf6f5550ee94e186c8425b09fd3469b1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "5cf2f52d108e320562b7a71c8efe4463e49589a5",
       "verify_iterations": 1,
       "review_rounds": 2,
       "resolve_attempts": 0,
@@ -13148,6 +13148,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "ce3eb82156130266023155766ea72dee3797465b",
           "at": "2026-11-27T15:06Z"
+        },
+        {
+          "path": ".foreman/reviews/T-101-r3.md",
+          "verdict": "APPROVED",
+          "head": "5cf2f52d108e320562b7a71c8efe4463e49589a5",
+          "at": "2026-11-27T15:16Z"
         }
       ],
       "blocked_reason": null,
@@ -13261,6 +13267,16 @@
           "at": "2026-11-27T15:14Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:16Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T15:19Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -13583,7 +13599,7 @@
       "id": "T-107",
       "requirement": "R-039",
       "title": "Answer cloze cards in place, with a box at each blank",
-      "description": "In Study and in Exam, a cloze card's question is drawn as the passage (with formatting from RichText) with a text input at each hidden span instead of the single answer box below. Inputs are labelled 'Blank 1 of 3' etc. (hint shown as placeholder when there is one), sized to their content, Tab/Shift+Tab move between them, and the existing submit key submits from any blank (Enter in a blank moves to the next blank and submits from the last, matching the writing-keys feel; keep Ctrl/Cmd+Enter submitting anywhere). The learner answer sent to marking is the inputs in order joined by '; ' (the answer key's form), so marking, checks, disputes and appeals are unchanged. Empty blanks count as unanswered text. After marking, the inputs stay in place read-only showing what was typed, each blank coloured by nothing (marking is per card), and the full passage with the hidden texts highlighted shows in the result as now. Undo/back to the question restores the typed blanks. Exam answers and results show the same in-place form. The keyboard walkthrough answers a 2-blank cloze card in Study using only the keyboard. Screenshots of a 3-blank card before and after answering (light and dark) in EXPECTED_SHOTS, read and checked. No mention of other apps. From the T-096 verify: ClozeText puts a gap inside a fenced code block back with plain() and loses its <mark> highlight (spec says gaps stay highlighted) \u2014 render code_block text through fill(..., literalGap) like inline code; and when a passage already contains a private-use character the fallback parses fragments inline only (lists/code/paragraphs lost) \u2014 consider noncharacters or a counted escape. Also run prettier on Study.tsx (~644) and ExamResults.tsx (~103).",
+      "description": "In Study and in Exam, a cloze card's question is drawn as the passage (with formatting from RichText) with a text input at each hidden span instead of the single answer box below. Inputs are labelled 'Blank 1 of 3' etc. (hint shown as placeholder when there is one), sized to their content, Tab/Shift+Tab move between them, and the existing submit key submits from any blank (Enter in a blank moves to the next blank and submits from the last, matching the writing-keys feel; keep Ctrl/Cmd+Enter submitting anywhere). The learner answer sent to marking is the inputs in order joined by '; ' (the answer key's form), so marking, checks, disputes and appeals are unchanged. Empty blanks count as unanswered text. After marking, the inputs stay in place read-only showing what was typed, each blank coloured by nothing (marking is per card), and the full passage with the hidden texts highlighted shows in the result as now. Undo/back to the question restores the typed blanks. Exam answers and results show the same in-place form. The keyboard walkthrough answers a 2-blank cloze card in Study using only the keyboard. Screenshots of a 3-blank card before and after answering (light and dark) in EXPECTED_SHOTS, read and checked. No mention of other apps. From the T-096 verify: ClozeText puts a gap inside a fenced code block back with plain() and loses its <mark> highlight (spec says gaps stay highlighted) \u2014 render code_block text through fill(..., literalGap) like inline code; and when a passage already contains a private-use character the fallback parses fragments inline only (lists/code/paragraphs lost) \u2014 consider noncharacters or a counted escape. Also run prettier on Study.tsx (~644) and ExamResults.tsx (~103). From the T-096 review (merged): ClozeText draws gaps with closures inside filledPassage that always emit <mark> \u2014 lift this into a renderGap(gap, inner, context) parameter so a gap can become an input; set a policy for gaps that can't hold an input (inside a code block, maths crossing a gap boundary, image alt text): draw that context as source with inputs inline, or refuse such passages at save time. Also add a RichText test with two images where one fails to load (placeholder shown, rest intact) and a media: reference inside inline code staying text; check whether display maths (role=math + aria-label + KaTeX MathML) is announced twice and hide .katex-mathml inside labelled display maths if so.",
       "priority": 1,
       "estimate": "M",
       "depends_on": [

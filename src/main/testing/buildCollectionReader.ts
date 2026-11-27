@@ -1,0 +1,28 @@
+import { dirname, resolve } from 'node:path'
+
+/**
+ * Vitest global setup: bundles the deck package collection reader (collectionReader.ts) into one CommonJS file, as
+ * electron-vite does for the app, so readPackage can fork it under Electron-as-Node during the tests. vitest.config.ts
+ * points `VR_COLLECTION_READER` at the result.
+ */
+export const TEST_COLLECTION_READER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/collectionReader.js')
+
+export default async function setup(): Promise<void> {
+  // Loaded here, not at the top: vitest.config.ts imports this file for the path, and vite's ESM build must be used.
+  const { build } = await import('vite')
+  await build({
+    configFile: false,
+    logLevel: 'warn',
+    build: {
+      ssr: resolve(__dirname, '../import/package/collectionReader.ts'),
+      outDir: dirname(TEST_COLLECTION_READER),
+      emptyOutDir: true,
+      target: 'node20',
+      minify: false,
+      rollupOptions: {
+        external: ['better-sqlite3'],
+        output: { format: 'cjs', entryFileNames: 'collectionReader.js' }
+      }
+    }
+  })
+}
