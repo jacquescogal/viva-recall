@@ -705,3 +705,28 @@ td .badge.leech { margin-left: 4px; }
   .cloze-gap { background: Mark; color: MarkText; border-bottom-color: CanvasText; }
 }
 /* ---- end Cloze card page and Study ---- */
+
+/* ---- Card images (T-097, card-media spec) ----
+   A card's image (components/MediaImage.tsx), the placeholder shown when it cannot be loaded, and the blocks of the
+   card page heading's MediaText stand-in. */
+.media-text-block { display: block; white-space: pre-wrap; }
+.media-text-block + .media-text-block { margin-top: 8px; }
+.media-image { display: block; max-width: 100%; max-height: 320px; margin: 8px 0; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+.media-missing {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.media-missing-label { font-weight: 600; }
+.media-missing-alt { color: var(--ink); }
+@media (forced-colors: active) {
+  .media-missing { border-color: CanvasText; color: CanvasText; }
+}
+/* ---- end Card images ---- */

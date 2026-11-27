@@ -89,7 +89,9 @@ const EXPECTED_SHOTS = [
   'card-tags',
   'card-cloze',
   'card-cloze-remove',
-  'study-cloze'
+  'study-cloze',
+  'card-image',
+  'card-image-missing'
 ]
 const THEMES = ['light', 'dark']
 
@@ -1284,6 +1286,7 @@ async function run(theme) {
     // Last: it adds a card (and its generation), which the counts above must not see.
     await cardNoteChecks(page, theme)
     await clozeChecks(page, theme)
+    await mediaChecks(page, theme)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
@@ -1385,6 +1388,74 @@ async function cardNoteChecks(page, theme) {
   await shot(page, theme, 'card-tags')
   await page.getByRole('button', { name: '← Library' }).click()
   await page.waitForSelector('.deck-nav')
+}
+
+/**
+ * Card images (card-media spec): the fixture's Diagrams deck has a card whose seeded image shows on its page, and a
+ * card whose image file is missing, which shows a placeholder while the page keeps working. From the window, only
+ * vr-media://m/<stored hash> loads: an unknown hash, a traversal, another host and fetch() all fail. media:add over
+ * real IPC stores the same bytes under the same hash and refuses bytes that only claim to be an image.
+ */
+async function mediaChecks(page, theme) {
+  const question = 'Which shape in this picture is purple?'
+  const alt = 'Shapes: a large green oval holding a purple circle and a small orange oval'
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.locator('.deck-nav-name', { hasText: 'Diagrams' }).click()
+  await page.locator('button.card-link', { hasText: question }).click()
+  await page.waitForSelector('[role="tablist"]')
+  const img = page.locator('h1 img.media-image')
+  await img.waitFor()
+  await page.waitForFunction(() => document.querySelector('h1 img.media-image')?.complete)
+  const shown = await img.evaluate((el) => ({ alt: el.alt, src: el.getAttribute('src'), width: el.naturalWidth, height: el.naturalHeight }))
+  const hash = /^vr-media:\/\/m\/([0-9a-f]{64})$/.exec(shown.src ?? '')?.[1]
+  check(!!hash && shown.alt === alt && shown.width === 240 && shown.height === 150, `${theme}/card-image: the seeded image loads from vr-media:// with its alt text (${JSON.stringify(shown)})`)
+  await shot(page, theme, 'card-image')
+
+  const loads = await page.evaluate(async (h) => {
+    const probe = (src) =>
+      new Promise((resolve) => {
+        const i = new Image()
+        i.onload = () => resolve('load')
+        i.onerror = () => resolve('error')
+        i.src = src
+      })
+    const urls = [`vr-media://m/${h}`, `vr-media://m/${'0'.repeat(64)}`, 'vr-media://m/../study.db', 'vr-media://m/%2e%2e/study.db', `vr-media://other/${h}`, `vr-media://m/${h}?x`]
+    const out = {}
+    for (const u of urls) out[u] = await probe(u)
+    out.fetch = await fetch(`vr-media://m/${h}`).then(
+      () => 'fetched',
+      () => 'refused'
+    )
+    return out
+  }, hash)
+  const results = Object.values(loads)
+  check(
+    results[0] === 'load' && results.slice(1, -1).every((r) => r === 'error') && loads.fetch === 'refused',
+    `${theme}/card-image: only vr-media://m/<stored hash> loads; unknown hash, traversal, other host, query and fetch() fail (${JSON.stringify(loads)})`
+  )
+
+  const png = [...readFileSync(join(root, 'e2e', 'fixture-shapes.png'))]
+  const added = await page.evaluate(async (bytes) => {
+    const ok = await window.api.invoke('media:add', [new Uint8Array(bytes)])
+    const svg = await window.api.invoke('media:add', [new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>')])
+    return { ok, svg }
+  }, png)
+  check(added.ok === hash, `${theme}/card-image: media:add over IPC returns the stored image's hash (${JSON.stringify(added.ok)})`)
+  check(added.svg?.__ipcError && /not supported/.test(added.svg.message), `${theme}/card-image: media:add refuses SVG bytes with a readable message (${added.svg?.message})`)
+
+  await page.getByRole('button', { name: '← Library' }).click()
+  await page.waitForSelector('.deck-nav')
+  await page.locator('button.card-link', { hasText: 'What does this diagram show?' }).click()
+  await page.waitForSelector('[role="tablist"]')
+  const missing = page.getByRole('img', { name: 'Missing image: A diagram that was deleted' })
+  await missing.waitFor()
+  check((await page.locator('h1 img').count()) === 0, `${theme}/card-image-missing: the missing image shows a placeholder with its alt text`)
+  await shot(page, theme, 'card-image-missing')
+  // The rest of the page keeps working: the tabs still switch.
+  await page.getByRole('tab', { name: 'Edit card' }).click()
+  await page.getByRole('tab', { name: 'Edit card', selected: true }).waitFor()
+  check(true, `${theme}/card-image-missing: the card page keeps working around the missing image`)
 }
 
 /** The main run's cloze note: three gaps, so removing gap 2 leaves cards to study. */

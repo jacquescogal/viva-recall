@@ -1613,4 +1613,51 @@ export class Repo {
   deleteSecret(name: string): void {
     this.db.prepare('DELETE FROM secrets WHERE name = ?').run(name)
   }
+
+  // ---------- media (src/main/services/media.ts) ----------
+  getMedia(hash: string): MediaRow | undefined {
+    return this.db.prepare('SELECT hash, mime, bytes, created_at FROM media WHERE hash = ?').get(hash) as MediaRow | undefined
+  }
+  /** Inserts the row, or refreshes an existing row's added time (the sweep's grace counts from the latest add). */
+  upsertMedia(row: MediaRow): void {
+    this.db
+      .prepare(
+        'INSERT INTO media (hash, mime, bytes, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(hash) DO UPDATE SET created_at = excluded.created_at'
+      )
+      .run(row.hash, row.mime, row.bytes, row.created_at)
+  }
+  listMedia(): MediaRow[] {
+    return this.db.prepare('SELECT hash, mime, bytes, created_at FROM media ORDER BY created_at, hash').all() as MediaRow[]
+  }
+  deleteMedia(hash: string): void {
+    this.db.prepare('DELETE FROM media WHERE hash = ?').run(hash)
+  }
+  /**
+   * Every stored text that may reference media, one at a time: card questions and answers, note fields_json (raw
+   * JSON) and exam question snapshots. `kind` says which, so note JSON can be read field by field.
+   */
+  *mediaReferenceTexts(): Generator<{ kind: 'text' | 'note_json'; text: string }> {
+    for (const r of this.db.prepare('SELECT question, answer, options_json FROM cards').iterate() as Iterable<{ question: string; answer: string; options_json: string | null }>) {
+      yield { kind: 'text', text: r.question }
+      yield { kind: 'text', text: r.answer }
+      // Multiple-choice options (distractors too): scanned as raw JSON text, like a note that doesn't parse.
+      if (r.options_json) yield { kind: 'note_json', text: r.options_json }
+    }
+    for (const r of this.db.prepare('SELECT fields_json FROM notes').iterate() as Iterable<{ fields_json: string }>) {
+      yield { kind: 'note_json', text: r.fields_json }
+    }
+    for (const r of this.db.prepare('SELECT question, answer_key, mcq_json FROM exam_answers').iterate() as Iterable<{ question: string; answer_key: string; mcq_json: string | null }>) {
+      yield { kind: 'text', text: r.question }
+      yield { kind: 'text', text: r.answer_key }
+      if (r.mcq_json) yield { kind: 'note_json', text: r.mcq_json }
+    }
+  }
+}
+
+/** One stored image (migration 21). */
+export interface MediaRow {
+  hash: string
+  mime: string
+  bytes: number
+  created_at: string
 }

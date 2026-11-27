@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LEECH_THRESHOLD_MAX, LEECH_THRESHOLD_MIN } from './leech'
+import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from './media'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
 import { DAILY_LIMIT_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
@@ -276,7 +277,10 @@ export const CHANNELS = {
   'backup:pickFile': z.tuple([]),
   // Restores the file last picked with backup:pickFile, like backup:restore.
   'backup:restoreFile': z.tuple([]),
-  'backup:openFolder': z.tuple([])
+  'backup:openFolder': z.tuple([]),
+
+  // Stores image bytes (PNG/JPEG/GIF/WebP by magic bytes, at most 5 MB); returns the sha256 hash for mediaRef.
+  'media:add': z.tuple([z.instanceof(Uint8Array).refine((b) => b.byteLength <= MEDIA_MAX_BYTES, MEDIA_TOO_LARGE)])
 } as const
 
 export type Channel = keyof typeof CHANNELS

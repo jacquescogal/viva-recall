@@ -15,6 +15,7 @@ import { CalibrationService } from './services/calibration'
 import { CardService } from './services/cards'
 import { ExamService } from './services/exam'
 import { GenerationQueue } from './services/generation'
+import { MediaService } from './services/media'
 import { MarkingService } from './services/marking'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
@@ -39,6 +40,8 @@ export class AppContext {
   readonly templates: TemplateSeeder
   readonly backups: BackupService
   readonly tags: TagService
+  /** Card images under `mediaDir` (card-media spec). */
+  readonly media: MediaService
   private markerCache?: { key: string; marker: Marker }
   /** e2e only (src/main/e2e): local stand-ins for the marker and the agents. */
   private stubs?: { marker: Marker; llm: LlmClient }
@@ -47,6 +50,8 @@ export class AppContext {
     dbFile: string
     /** The backups folder; defaults to `backups` next to the database file. */
     backupsDir?: string
+    /** The card image folder; defaults to `media` next to the database file. */
+    mediaDir?: string
     fixturesFile: string
     /** The bundled Solar System deck template (resources/templates/solar-system.json). */
     solarSystemTemplateFile: string
@@ -92,9 +97,12 @@ export class AppContext {
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking, opts.onCardChanged)
     this.tags = new TagService(this.repo, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
+    this.media = new MediaService(this.repo, opts.mediaDir ?? join(dirname(opts.dbFile), 'media'))
   }
 
   start(): void {
+    // Images no card, note or exam result uses and not added in the last 24 hours. Never throws.
+    this.media.sweep()
     // Today's daily backup (if none yet), then hourly re-checks. Async; failures are logged, never thrown.
     void this.backups.startDaily()
     // Every launch, not just setup, so existing users get the starter deck too. Never blocks startup.

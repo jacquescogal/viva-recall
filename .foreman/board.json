@@ -1,8 +1,8 @@
 {
   "version": 1,
   "counters": {
-    "R": 38,
-    "T": 105,
+    "R": 39,
+    "T": 108,
     "S": 21
   },
   "sprint": {
@@ -1060,6 +1060,19 @@
         "T-105"
       ],
       "created": "2026-11-27T13:41Z"
+    },
+    {
+      "id": "R-039",
+      "title": "One card per cloze passage, answered in place",
+      "detail": "A cloze passage is one card: every gap in it is hidden together and answered at once, never split into several cards. In Study and Exam the learner types into a box at each blank in the passage, not a single answer box below. Gap numbers in {{cN::text}} no longer matter (still accepted for compatibility). Existing multi-card cloze notes are merged into one card (keeping the card with the most review history and regenerating its checks). Imports (text files and deck packages) bring a cloze note in as one card.",
+      "source": "human, 2026-11-27",
+      "priority": 1,
+      "tasks": [
+        "T-106",
+        "T-107",
+        "T-108"
+      ],
+      "created": "2026-11-27T14:34Z"
     }
   ],
   "tasks": [
@@ -12575,7 +12588,7 @@
       "branch": "foreman/T-095",
       "head": null,
       "base_synced_at": "f5b6b9b2cf6f5550ee94e186c8425b09fd3469b1",
-      "merge_commit": "pending",
+      "merge_commit": "924feba89bea631dcf34c946baa0bb2976a14fbb",
       "approved": true,
       "approved_head": "72aeea06e1eef630a2fb27b785feeaa25ec9c774",
       "verify_iterations": 2,
@@ -12657,7 +12670,7 @@
       "id": "T-096",
       "requirement": "R-036",
       "title": "Render formatted text and maths everywhere cards are shown",
-      "description": "Add the katex dependency, with its CSS and fonts bundled by Vite and served from 'self'. Regenerate THIRD_PARTY_NOTICES.md (npm run licenses) and keep the CSP free of remote sources. Add src/renderer/src/components/RichText.tsx: it maps the r36-t1 tree to React elements. Maths is the only injected HTML, through katex.renderToString({throwOnError:false, trust:false, strict:'ignore', maxSize, maxExpand}); a maths error shows the source in an error style with the message as its title. Images render as a placeholder until r37 (alt text in a box) so this task doesn't depend on the media store. Use RichText for the question and answer in Study, Exam, ExamResults, Appeal and the card page heading and answer. Make ClozeText format the text between gaps and inside gaps (maths that crosses a gap boundary falls back to source). Use toPlainText in Library rows, DeckNav snippets, StudySummary and the ImportPanel preview. Display maths gets an aria-label with the source, so screen readers and keyboard users aren't lost.",
+      "description": "Add the katex dependency, with its CSS and fonts bundled by Vite and served from 'self'. Regenerate THIRD_PARTY_NOTICES.md (npm run licenses) and keep the CSP free of remote sources. Add src/renderer/src/components/RichText.tsx: it maps the r36-t1 tree to React elements. Maths is the only injected HTML, through katex.renderToString({throwOnError:false, trust:false, strict:'ignore', maxSize, maxExpand}); a maths error shows the source in an error style with the message as its title. Images render as a placeholder until r37 (alt text in a box) so this task doesn't depend on the media store. Use RichText for the question and answer in Study, Exam, ExamResults, Appeal and the card page heading and answer. Make ClozeText format the text between gaps and inside gaps (maths that crosses a gap boundary falls back to source). Use toPlainText in Library rows, DeckNav snippets, StudySummary and the ImportPanel preview. Display maths gets an aria-label with the source, so screen readers and keyboard users aren't lost. From the T-095 review (parser merged): (a) emoji next to a marker blocks emphasis \u2014 flanking checks in richText.ts (~330) use single UTF-16 units, so '**Well done**\ud83c\udf89' and '\ud83d\ude00*x*' stay literal; classify the whole code point on each side (surrogate pairs) and add tests; (b) the timing test in richText.test.ts uses a 5 s budget equal to vitest's default timeout \u2014 give the it() an explicit timeout (e.g. 60_000) and loosen the budget to ~20 s; (c) document that LNode.depth also marks a capped span (or add a separate flag); (d) the card-formatting spec says plain text keeps list markers but toPlainText renumbers items \u2014 align the spec.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -12682,7 +12695,10 @@
         "src/renderer/src/components/DeckNav.tsx",
         "src/renderer/src/screens/StudySummary.tsx",
         "src/renderer/src/styles.css",
-        "src/renderer/src/main.tsx"
+        "src/renderer/src/main.tsx",
+        "src/shared/richText.ts",
+        "src/shared/richText.test.ts",
+        "openspec/specs/card-formatting/**"
       ],
       "acceptance": [
         "Given a card whose question contains $\\frac{a}{b}$, when it is studied, then the fraction is drawn with the bundled fonts, and no network request is made (checked with the e2e renderer guard).",
@@ -12691,18 +12707,18 @@
         "Given the Library and deck search, when a card with maths or bold is listed, then the row shows toPlainText output, with no markup characters such as ** and no drawn maths.",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green."
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-021",
-      "change": null,
+      "change": "t096-render-formatted-text",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-096",
+      "branch": "foreman/T-096",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -12717,6 +12733,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T14:15Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T14:50Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T14:50Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -12752,21 +12783,28 @@
         "Given a card showing ![x](media:<hash>) whose file was deleted, when it is displayed, then a 'missing image' placeholder shows the alt text and the screen keeps working.",
         "Given one media file referenced by a card, one unreferenced file older than 24 hours and one unreferenced file from the last hour, when the start-up sweep runs, then only the old unreferenced file and its row are removed."
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-021",
-      "change": null,
+      "change": "t097-media-store",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-097",
+      "branch": "foreman/T-097",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "8ee4be2c033e4ac556d1e2589ac28c539d08eeb7",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-097-r1.md",
+          "verdict": "APPROVED",
+          "head": "8ee4be2c033e4ac556d1e2589ac28c539d08eeb7",
+          "at": "2026-11-27T14:53Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12778,6 +12816,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T14:15Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T14:35Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T14:35Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T14:50Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T14:50Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T14:50Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T14:53Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T14:53Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -12841,7 +12919,7 @@
       "id": "T-099",
       "requirement": "R-037",
       "title": "Add images and preview formatting in Write cards and the card editor",
-      "description": "In Write cards (Author.tsx) and the card page edit forms (the cardEdit module from r35-t1, including the cloze passage and extra), the question and answer textareas accept pasting an image (Ctrl/Cmd+V) and dropping an image file. Each image goes through media:add and ![](media:<hash>) is inserted at the caret. An 'Insert image\u2026' button opens a native file dialog through a main-side host function (pickImageFile in IpcHost, with an e2e stub like pickDatabaseFile). Each editor gets a Preview toggle that renders the draft with RichText, so maths and images can be checked before saving. Alt text is edited in the source. If answer images are not allowed (see the questions), the answer field refuses them with a message. All controls can be reached by Tab and named; any shortcut is added to ShortcutsHelp, and the e2e keyboard walkthrough gains a step that inserts an image and previews it using only the keyboard.",
+      "description": "In Write cards (Author.tsx) and the card page edit forms (the cardEdit module from r35-t1, including the cloze passage and extra), the question and answer textareas accept pasting an image (Ctrl/Cmd+V) and dropping an image file. Each image goes through media:add and ![](media:<hash>) is inserted at the caret. An 'Insert image\u2026' button opens a native file dialog through a main-side host function (pickImageFile in IpcHost, with an e2e stub like pickDatabaseFile). Each editor gets a Preview toggle that renders the draft with RichText, so maths and images can be checked before saving. Alt text is edited in the source. If answer images are not allowed (see the questions), the answer field refuses them with a message. All controls can be reached by Tab and named; any shortcut is added to ShortcutsHelp, and the e2e keyboard walkthrough gains a step that inserts an image and previews it using only the keyboard. HUMAN DECISION (R-039): cloze is becoming one card per passage (T-106 removes the same-number gap shortcut and the gap-removal dialog); keep image insertion in the cloze passage/extra editors independent of per-gap logic.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -12930,14 +13008,14 @@
         "Given a card with maths in its answer, when checks are generated, then the generator receives the LaTeX source unchanged and the new prompt version is recorded on the check set.",
         "Given a prompt test, when the prompts are built, then they contain the image and maths note."
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-021",
-      "change": null,
+      "change": "t100-model-text-for-images",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-100",
+      "branch": "foreman/T-100",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -12956,6 +13034,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T14:44Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -12982,7 +13065,7 @@
         "Given a package that only has the newer collection format, when it is read before r38-t2 lands, then the user-facing error explains that the format isn't supported yet.",
         "Given a media entry named '../../evil', when media is read, then it is only reachable through the map by index, and nothing is written to disk by name."
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-021",
       "change": "t101-deck-package-reader",
       "followup_changes": [],
@@ -12993,10 +13076,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 3,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-101-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "7a117bff19bc1eb1dd69826e3c89b3bc51a0ec71",
+          "at": "2026-11-27T14:35Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -13043,6 +13133,26 @@
           "at": "2026-11-27T14:14Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T14:19Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T14:19Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T14:21Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T14:35Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
@@ -13103,7 +13213,7 @@
       "id": "T-103",
       "requirement": "R-038",
       "title": "Plan a package import: note types, fields, decks, tags and media",
-      "description": "Add src/main/import/package/plan.ts, which turns PackageContents plus the existing cards into a PackagePlan, in the same spirit as plan.ts. Each note type gets a mapping with defaults that the user can change in the preview. Normal types use the first field as the question and the second as the answer. A note with cards at template 0 and 1 becomes a reverse note, and one with only template 0 a standalone free card; templates 2 and above are skipped and counted. Cloze types use the Text field (or the first field) as the passage and Extra (or Back Extra) as the extra, and each card's ord+1 is its gap. Add htmlToSource to clean.ts: <b>/<strong> become **, <i>/<em> become *, <br>, <div> and <p> become newlines, <li> becomes '- ', \\(\u2026\\) becomes $\u2026$, \\[\u2026\\] becomes $$\u2026$$, <img src=name> becomes ![](media:<pending name>), [sound:\u2026] is dropped and counted, and other tags are stripped with entities decoded. Literal '$', '*' and '_' are escaped so plain text stays plain. Decks use deckLevels and the existing deck resolution, tags use normaliseTags (invalid ones dropped and counted), queue -1 becomes suspended 'user', duplicates are skipped by questionKey or the cloze passage, and images over the limit or of a type not allowed are skipped and counted. The plan includes counts, per-note-type summaries, samples and skipped reasons, and every planned text is checked with the r36-t1 parser.",
+      "description": "Add src/main/import/package/plan.ts, which turns PackageContents plus the existing cards into a PackagePlan, in the same spirit as plan.ts. Each note type gets a mapping with defaults that the user can change in the preview. Normal types use the first field as the question and the second as the answer. A note with cards at template 0 and 1 becomes a reverse note, and one with only template 0 a standalone free card; templates 2 and above are skipped and counted. Cloze types use the Text field (or the first field) as the passage and Extra (or Back Extra) as the extra, and each card's ord+1 is its gap. Add htmlToSource to clean.ts: <b>/<strong> become **, <i>/<em> become *, <br>, <div> and <p> become newlines, <li> becomes '- ', \\(\u2026\\) becomes $\u2026$, \\[\u2026\\] becomes $$\u2026$$, <img src=name> becomes ![](media:<pending name>), [sound:\u2026] is dropped and counted, and other tags are stripped with entities decoded. Literal '$', '*' and '_' are escaped so plain text stays plain. Decks use deckLevels and the existing deck resolution, tags use normaliseTags (invalid ones dropped and counted), queue -1 becomes suspended 'user', duplicates are skipped by questionKey or the cloze passage, and images over the limit or of a type not allowed are skipped and counted. The plan includes counts, per-note-type summaries, samples and skipped reasons, and every planned text is checked with the r36-t1 parser. From the T-095 review: add and export escapeText(plain) from src/shared/richText.ts \u2014 backslash-escape ASCII punctuation (always safe there) plus line-start list/fence markers \u2014 with a round-trip test toPlainText(escapeText(x)) === x, and use it in htmlToSource for literal text. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. Count it as 1 card in the preview.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -13118,7 +13228,9 @@
         "src/main/import/package/plan.test.ts",
         "src/main/import/clean.ts",
         "src/main/import/clean.test.ts",
-        "src/shared/types.ts"
+        "src/shared/types.ts",
+        "src/shared/richText.ts",
+        "src/shared/richText.test.ts"
       ],
       "acceptance": [
         "Given a note type with fields Front and Back and two templates, when it is planned, then each note becomes one reverse note with two cards, and changing the mapping to Back\u2192Front swaps question and answer.",
@@ -13160,7 +13272,7 @@
       "id": "T-104",
       "requirement": "R-038",
       "title": "Replay review history and commit a package import atomically",
-      "description": "Migration 22 rebuilds review_log so its source CHECK allows 'imported' (keeping every column and index, using the rebuild pattern from migrations.ts). Add a pure replayHistory(revlog, params, schedulerVersion) in src/main/domain/. It keeps entries with ease 1-4 and types learn, review, relearn and filtered, skips manual reschedules (type 4 or ease 0), maps learning ease 3 to 4 for old v1-scheduler collections, and steps through scheduler.step in time order from emptyState at the first review. It returns entries with state before and after, the review time and the answer time (capped), plus the final state. Add CardService.importPackage(plan, options): first it writes the needed media through MediaService.add, swapping pending names for hashes. Then, in one transaction re-planned against current data, it creates decks, cards, notes, tags and the suspended state. With history on, it inserts review_log rows (source 'imported', no mark) and fsrs_cards from the replay; with history off, cards start new. Generation is queued per the import mode as cards:import does. It returns counts. Undo and appeal code ignore imported entries; stats and leech counting include them.",
+      "description": "Migration 22 rebuilds review_log so its source CHECK allows 'imported' (keeping every column and index, using the rebuild pattern from migrations.ts). Add a pure replayHistory(revlog, params, schedulerVersion) in src/main/domain/. It keeps entries with ease 1-4 and types learn, review, relearn and filtered, skips manual reschedules (type 4 or ease 0), maps learning ease 3 to 4 for old v1-scheduler collections, and steps through scheduler.step in time order from emptyState at the first review. It returns entries with state before and after, the review time and the answer time (capped), plus the final state. Add CardService.importPackage(plan, options): first it writes the needed media through MediaService.add, swapping pending names for hashes. Then, in one transaction re-planned against current data, it creates decks, cards, notes, tags and the suspended state. With history on, it inserts review_log rows (source 'imported', no mark) and fsrs_cards from the replay; with history off, cards start new. Generation is queued per the import mode as cards:import does. It returns counts. Undo and appeal code ignore imported entries; stats and leech counting include them. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. History: replay the review log of the note's card that has the most reviews (ties: lowest ord) onto that single card; ignore the other ords' logs (count them as not imported).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -13274,6 +13386,214 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-106",
+      "requirement": "R-039",
+      "title": "Cloze engine: one card per passage, with existing notes merged",
+      "description": "A cloze note makes exactly ONE card whatever its gap numbers: the question is the passage with every hidden span shown as a blank ('[\u2026]' or '[hint]', numbered in order for display), the answer key is the hidden texts in passage order joined by '; '. src/shared/cloze.ts: replace the per-number derivation (clozeCard(text,n)/clozeCards) with a single derivation (keep parseCloze's validation; numbers are accepted but ignored; at most a sensible number of gaps, e.g. 50). CardService.createCloze/previewCloze/editCloze: one card (ord 1); editing re-derives it \u2014 if the hidden texts or hints changed the card regenerates checks (keep or reset schedule as chosen), if only surrounding text changed it keeps its checks and its question follows; no gap-removal deletion and no confirmation dialog any more (a passage with no gaps is refused as before). Migration 23 (22 is reserved for T-104): for each cloze note with more than one card, keep the card with the most review_log rows (ties: lowest ord), rewrite its question/answer to the one-card form, mark it to regenerate checks (queue it), and delete the note's other cards (their checks/marks/logs go with them as deleteCard does); single-card notes are just rewritten to the new form. Delimited import (T-090 path): a cloze row is one note with one card; preview says 'N cloze cards' not 'cloze notes making M cards'. Write cards: Ctrl/Cmd+Shift+C wraps the selection as the next gap (numbers are cosmetic); remove the 'same number' shortcut (Ctrl/Cmd+Alt+Shift+C) and its help entry; the hint reads 'Makes 1 card with N blanks'. Card page: drop cloze 'Related cards' gap links and the gap-removal dialog; keep the passage editor. Sibling burying is unaffected (a cloze note has one card). Specs: rewrite the cloze-cards requirements (one card per passage) as MODIFIED deltas and adjust card-import-export, card-authoring and keyboard-navigation where they describe per-gap cards or the same-number key. No mention of other apps. From the cloze repair fix (fix/cloze-repair-appeals): (a) CLOZE_REPAIR_RULES in src/main/prompts/repair.ts tells the agent to keep every gap 'with its number', and RepairService.apply checks r.unchanged.includes(note.ord) \u2014 revisit both for the one-card model (the passage only needs at least one gap; the single card is ord 1); (b) a cloze answer_key_wrong whose new texts equal the current ones is a no-op editCloze that doesn't regenerate, unlike a standalone editText \u2014 regenerate when editCloze reports the card unchanged, as repair does; (c) card-repair spec's generic correct_answer/rewrite_question wording still says 'update the card' \u2014 fold in the passage path.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-096"
+      ],
+      "capabilities": [
+        "cloze-cards",
+        "card-notes",
+        "card-import-export",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/shared/cloze.ts",
+        "src/shared/cloze.test.ts",
+        "src/shared/cardNotes.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cloze.test.ts",
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/renderer/src/clozeDraft.ts",
+        "src/renderer/src/useGapShortcut.ts",
+        "src/renderer/src/shortcuts.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/cardEdit/**",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "e2e/run.mjs",
+        "openspec/specs/**"
+      ],
+      "acceptance": [
+        "Given 'The {{c1::mitochondria}} makes {{c2::ATP}} from {{c3::glucose}}', when it is saved from Write cards, then exactly one card exists whose question shows three blanks and whose answer key is 'mitochondria; ATP; glucose', and the hint said 'Makes 1 card with 3 blanks'",
+        "Given an existing 3-card cloze note where gap 2's card has the most reviews, when migration 23 runs, then the note has one card (that card, with its schedule and review history), rewritten to the all-blanks form and queued to regenerate checks, and the other two cards are gone",
+        "Given a cloze card, when only words outside the gaps are edited on the card page, then it keeps its checks and schedule; when a hidden text changes, it regenerates checks; no confirmation dialog appears",
+        "Given a text-file import with a cloze row of 3 gap numbers, when it is previewed and imported, then it is 1 card",
+        "npm test, typecheck, lint and npm run e2e pass (keyboard walkthrough updated for the single shortcut)"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T14:34Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T14:37Z",
+          "from": "backlog",
+          "to": "cancelled",
+          "note": "Human: remove cloze and reverse cards entirely (feature bloat)"
+        },
+        {
+          "at": "2026-11-27T14:39Z",
+          "from": "cancelled",
+          "to": "backlog",
+          "note": "Human: keep cloze and reverse after all"
+        }
+      ]
+    },
+    {
+      "id": "T-107",
+      "requirement": "R-039",
+      "title": "Answer cloze cards in place, with a box at each blank",
+      "description": "In Study and in Exam, a cloze card's question is drawn as the passage (with formatting from RichText) with a text input at each hidden span instead of the single answer box below. Inputs are labelled 'Blank 1 of 3' etc. (hint shown as placeholder when there is one), sized to their content, Tab/Shift+Tab move between them, and the existing submit key submits from any blank (Enter in a blank moves to the next blank and submits from the last, matching the writing-keys feel; keep Ctrl/Cmd+Enter submitting anywhere). The learner answer sent to marking is the inputs in order joined by '; ' (the answer key's form), so marking, checks, disputes and appeals are unchanged. Empty blanks count as unanswered text. After marking, the inputs stay in place read-only showing what was typed, each blank coloured by nothing (marking is per card), and the full passage with the hidden texts highlighted shows in the result as now. Undo/back to the question restores the typed blanks. Exam answers and results show the same in-place form. The keyboard walkthrough answers a 2-blank cloze card in Study using only the keyboard. Screenshots of a 3-blank card before and after answering (light and dark) in EXPECTED_SHOTS, read and checked. No mention of other apps.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-106"
+      ],
+      "capabilities": [
+        "cloze-cards",
+        "study-session",
+        "exam-mode",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/Exam.test.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/components/ClozeAnswer.tsx",
+        "src/renderer/src/components/ClozeText.tsx",
+        "src/renderer/src/components/RichText.tsx",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/shortcuts.ts",
+        "e2e/run.mjs",
+        "openspec/specs/**"
+      ],
+      "acceptance": [
+        "Given a cloze card with 3 blanks in Study, when it is shown, then the passage has three labelled text inputs where the blanks are, focus is in the first, and there is no separate answer box",
+        "Given the learner types 'mitochondria', Tab, 'ATP', Tab, 'glucose' and submits, then the marker receives 'mitochondria; ATP; glucose' and the result shows the inputs read-only with the passage highlighted below",
+        "Given a cloze question in an exam, when answered and the exam is finished, then the in-place answers are saved and shown in the results the same way",
+        "Given the keyboard walkthrough, when it answers a 2-blank cloze card with only the keyboard, then it is green",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T14:34Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T14:37Z",
+          "from": "backlog",
+          "to": "cancelled",
+          "note": "Human: remove cloze and reverse cards entirely (feature bloat)"
+        },
+        {
+          "at": "2026-11-27T14:39Z",
+          "from": "cancelled",
+          "to": "backlog",
+          "note": "Human: keep cloze and reverse after all"
+        }
+      ]
+    },
+    {
+      "id": "T-108",
+      "requirement": "R-039",
+      "title": "Write cards: 'Mark these myself' option skips check generation",
+      "description": "Write cards has no way to save a card for self-marking; every free-text, reverse or cloze card is queued for generation and can only be switched to manual afterwards (card page or repair). Add a sticky 'Mark these myself' checkbox to Write cards (next to Tags; stays checked across the writing loop and card-type switches; hidden for multiple choice, which never generates). When checked, CardService.create, createReverse and createCloze (new optional {manual: true}) save the card(s) ready, manual_marking on and scheduled, in the same transaction, with no generation job \u2014 exactly as import's manual mode does (reuse that path). IPC create channels gain the optional flag (keep 3/4-arg calls working; zod unions as the other create channels do). The flash after saving says the card is self-marked. Studying such a card uses the existing self-marked flow. Spec deltas: card-authoring (+ manual-marking if that capability exists; check the spec list). Keyboard-reachable; e2e keyboard walkthrough writes one self-marked card. No mention of other apps.",
+      "priority": 1,
+      "estimate": "S",
+      "depends_on": [
+        "T-106"
+      ],
+      "capabilities": [
+        "card-authoring",
+        "manual-marking"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/main/services/cards.ts",
+        "src/main/services/createTags.test.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "e2e/run.mjs",
+        "openspec/specs/**"
+      ],
+      "acceptance": [
+        "Given Write cards with 'Mark these myself' checked, when a free-text card is saved, then it is ready, manually marked and due, and no generation job is created",
+        "Given the box checked, when a reverse pair or a cloze passage is saved, then every card it makes is ready and manually marked with no generation job",
+        "Given the box checked, when three cards are written in a row and the card type is switched, then it stays checked; it is not shown for multiple choice",
+        "Given an older caller sending 3 or 4 arguments to cards:create, when called, then it behaves as before (queued for generation)",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T14:41Z",
+          "to": "backlog"
         }
       ]
     }

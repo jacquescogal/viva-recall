@@ -1,11 +1,13 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppContext } from './context'
 import { CHANNELS } from '@shared/ipc'
+import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
 import { DEFAULT_CONFIG } from './config'
 import { buildHandlers } from './ipc'
+import { MEDIA_UNSUPPORTED, MediaService } from './services/media'
 import { memoryRepo } from './testing/helpers'
 import { LEGACY_WINDOW_THEME_SETTING, WINDOW_THEME_SETTING } from './windowTheme'
 
@@ -166,5 +168,51 @@ describe('daily limit channels', () => {
     const { limits: _, ...older } = DEFAULT_CONFIG
     expect(CHANNELS['config:save'].safeParse([older]).success).toBe(true)
     expect(CHANNELS['config:save'].safeParse([{ ...DEFAULT_CONFIG, limits: { newPerDay: 10000, reviewsPerDay: 1 } }]).success).toBe(false)
+  })
+})
+
+describe('media:add', () => {
+  const temps: string[] = []
+  afterEach(() => {
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const setup = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'viva-ipc-media-'))
+    temps.push(dir)
+    const repo = memoryRepo()
+    const media = new MediaService(repo, join(dir, 'media'), () => {})
+    const handlers = buildHandlers({ repo, media } as unknown as AppContext, () => undefined)
+    // As registerIpc does: validate with the channel schema, then call the handler.
+    const invoke = (bytes: unknown) => {
+      const parsed = CHANNELS['media:add'].safeParse([bytes])
+      if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join('; '))
+      return handlers['media:add'](...parsed.data)
+    }
+    const rows = () => (repo.db.prepare('SELECT COUNT(*) AS n FROM media').get() as { n: number }).n
+    const files = () => (existsSync(join(dir, 'media')) ? readdirSync(join(dir, 'media')) : [])
+    return { invoke, rows, files }
+  }
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+
+  it('stores PNG bytes added twice as one file and one row with the same hash', () => {
+    const { invoke, rows, files } = setup()
+    const a = invoke(png)
+    const b = invoke(png)
+    expect(a).toMatch(/^[0-9a-f]{64}$/)
+    expect(b).toBe(a)
+    expect(files()).toEqual([a])
+    expect(rows()).toBe(1)
+  })
+
+  it('refuses non-images, non-byte payloads and images over 5 MB with a readable message, writing nothing', () => {
+    const { invoke, rows, files } = setup()
+    expect(() => invoke(new TextEncoder().encode('<svg/>'))).toThrow(MEDIA_UNSUPPORTED)
+    expect(() => invoke('iVBORw0KGgo=')).toThrow()
+    expect(() => invoke([0x89, 0x50])).toThrow()
+    const big = new Uint8Array(MEDIA_MAX_BYTES + 1)
+    big.set(png)
+    expect(() => invoke(big)).toThrow(MEDIA_TOO_LARGE)
+    expect(rows()).toBe(0)
+    expect(files()).toEqual([])
   })
 })

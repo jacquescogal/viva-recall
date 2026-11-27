@@ -1,11 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, nativeTheme, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
+import { MEDIA_SCHEME } from '@shared/media'
 import { EVENTS } from '@shared/ipc'
 import type { Cipher } from './config'
 import { AppContext } from './context'
 import { startE2e, type E2eRun } from './e2e/run'
 import { readE2eSwitch } from './e2e/switch'
 import { DESKTOP_HOST, registerIpc } from './ipc'
+import { mediaResponse } from './services/media'
 import { storedWindowTheme, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
@@ -15,6 +17,11 @@ let ctx: AppContext | undefined
 // because it moves the user-data directory.
 const e2eSwitch = readE2eSwitch(process.env, app.isPackaged)
 const e2e: E2eRun | undefined = e2eSwitch ? startE2e(app, e2eSwitch) : undefined
+
+// Card images (card-media spec). Must run before `ready`. standard: host/path parsing with dot segments resolved;
+// secure: not mixed content in the app page. No bypassCSP (the page CSP lists it in img-src only), no
+// supportFetchAPI or corsEnabled (page script can't fetch the bytes), no stream or service workers.
+protocol.registerSchemesAsPrivileged([{ scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true } }])
 
 const cipher: Cipher = {
   isAvailable: () => safeStorage.isEncryptionAvailable(),
@@ -82,6 +89,7 @@ app.whenReady().then(() => {
   ctx = new AppContext({
     dbFile: join(app.getPath('userData'), 'study.db'),
     backupsDir: join(app.getPath('userData'), 'backups'),
+    mediaDir: join(app.getPath('userData'), 'media'),
     fixturesFile: fixturesFile(),
     solarSystemTemplateFile: solarSystemTemplateFile(),
     cipher,
@@ -97,6 +105,9 @@ app.whenReady().then(() => {
         }
   })
   e2e?.seed(ctx)
+  // Only vr-media://m/<hash> with a row and a file is served; anything else is 404 (mediaResponse).
+  const media = ctx.media
+  session.defaultSession.protocol.handle(MEDIA_SCHEME, (request) => mediaResponse(media, request.url, request.method))
   // In e2e runs no folder or native file dialog opens: the backups folder is recorded and a file pick is cancelled.
   registerIpc(
     ctx,

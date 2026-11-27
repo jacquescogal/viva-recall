@@ -9,6 +9,7 @@ import { JevMarker } from '../marker/jev'
 import { solarSystemTemplatePath } from '../templates/template'
 import { startE2e } from './run'
 import { E2E_SEEDED_KEY, loadFixture, seedE2eFixture } from './seed'
+import { mediaRefs } from '@shared/richText'
 import { guardMainFetch, StubLlm, StubMarker, STUB_MARKER_VERSION, type BlockedRequest } from './stubs'
 import { readE2eSwitch } from './switch'
 
@@ -211,6 +212,16 @@ describe('e2e fixture seeding', () => {
       { tag: 'dna', count: 2 },
       { tag: 'energy', count: 2 }
     ])
+
+    // One card with a stored image (kept by the start-up sweep) and one whose image is missing.
+    const diagrams = ctx.repo.listCards(byName('Diagrams').id)
+    const refsOf = (start: string) => mediaRefs(diagrams.find((c) => c.question.startsWith(start))!.question)
+    const stored = refsOf('Which shape')
+    const missing = refsOf('What does this diagram')
+    expect(stored).toHaveLength(1)
+    expect(ctx.media.has(stored[0])).toBe(true)
+    expect(missing).toEqual(['f'.repeat(64)])
+    expect(ctx.media.has(missing[0])).toBe(false)
 
     expect(seedE2eFixture(ctx, loadFixture(FIXTURE), now)).toBe(false)
     expect(ctx.repo.listCards(undefined, { includeArchived: true })).toHaveLength(cards.length)

@@ -9,6 +9,7 @@ import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
 import { ClozeText } from '../components/ClozeText'
+import { MediaText } from '../components/MediaImage'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
@@ -268,7 +269,8 @@ export function CardDetail({
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
       </button>
       <h1 ref={headingRef} style={{ marginTop: 12 }}>
-        {c.question}
+        {/* Stand-in until RichText (T-096): text without images shows exactly as before. */}
+        <MediaText text={c.question} />
       </h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />

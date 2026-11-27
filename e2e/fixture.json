@@ -11,6 +11,26 @@
   },
   "decks": [
     {
+      "name": "Diagrams",
+      "cards": [
+        {
+          "question": "Which shape in this picture is purple?",
+          "image": { "file": "fixture-shapes.png", "alt": "Shapes: a large green oval holding a purple circle and a small orange oval" },
+          "answer": "The circle.",
+          "keyPoints": ["Does `learner_answer` name the circle?"],
+          "testAnswers": ["The circle.", "It is the round one.", "The oval."],
+          "dueInHours": 2000
+        },
+        {
+          "question": "What does this diagram show?\n\n![A diagram that was deleted](media:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff)",
+          "answer": "A triangle.",
+          "keyPoints": ["Does `learner_answer` name a triangle?"],
+          "testAnswers": ["A triangle.", "Triangle.", "A square."],
+          "dueInHours": 2100
+        }
+      ]
+    },
+    {
       "name": "Biology",
       "children": [
         {

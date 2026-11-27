@@ -169,3 +169,14 @@ describe('styles.css tokens', () => {
     expect(css).toMatch(/:root\[data-theme='dark'\] \{ color-scheme: dark; \}/)
   })
 })
+
+describe('content security policy (index.html)', () => {
+  const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8')
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? ''
+  const directives = csp.split(';').map((d) => d.trim().split(/\s+/))
+
+  it('allows vr-media: in img-src and in no other directive', () => {
+    const withMedia = directives.filter((d) => d.slice(1).includes('vr-media:')).map((d) => d[0])
+    expect(withMedia).toEqual(['img-src'])
+  })
+})

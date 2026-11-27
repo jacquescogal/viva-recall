@@ -4,13 +4,16 @@
  * coming months, and a few cards due right now for the study flow.
  */
 import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { CheckSetSchema, semanticErrors, type CheckSet } from '@shared/checkSet'
+import { mediaRef } from '@shared/richText'
 import { normaliseTags } from '@shared/tags'
 import type { AppConfig, DeckState, Grade } from '@shared/types'
 import type { ConfigStore } from '../config'
 import { DEFAULT_CONFIG } from '../config'
 import type { Repo } from '../db/repo'
 import type { Scheduler, StoredFsrs } from '../domain/scheduler'
+import type { MediaService } from '../services/media'
 import type { TemplateSeeder } from '../templates/seed'
 
 export const E2E_SEEDED_KEY = 'e2e_seeded'
@@ -32,6 +35,8 @@ interface FixtureCardBase {
   dueInHours?: number
   /** The card's tags (normalised as given). */
   tags?: string[]
+  /** An image (a file next to the fixture) stored through the media service and referenced after the question. */
+  image?: { file: string; alt: string }
 }
 export interface FixtureFreeCard extends FixtureCardBase {
   answer: string
@@ -58,10 +63,12 @@ export interface E2eFixture {
   decks: FixtureDeck[]
   /** Spreads the bundled Solar System template's cards over the coming months. */
   template: { reviews: FixtureReview[]; firstDueInDays: number; spacingDays: number }
+  /** Where image files are read from: the fixture file's folder (set by loadFixture). */
+  baseDir?: string
 }
 
 export function loadFixture(file: string): E2eFixture {
-  return JSON.parse(readFileSync(file, 'utf8')) as E2eFixture
+  return { ...(JSON.parse(readFileSync(file, 'utf8')) as E2eFixture), baseDir: dirname(file) }
 }
 
 const crit = (yes: string, no: string) => ({ true: yes, false: no })
@@ -96,6 +103,7 @@ export interface SeedTarget {
   scheduler: Scheduler
   config: ConfigStore
   templates: TemplateSeeder
+  media: Pick<MediaService, 'add'>
 }
 
 /** Replays the reviews in the past, then pins the due date. */
@@ -112,15 +120,16 @@ function schedule(t: SeedTarget, cardId: string, reviews: FixtureReview[], dueAt
   t.repo.setFsrsState(cardId, { ...state, due }, due)
 }
 
-function seedDeck(t: SeedTarget, d: FixtureDeck, parentId: string | null, now: Date): void {
+function seedDeck(t: SeedTarget, d: FixtureDeck, parentId: string | null, now: Date, baseDir: string): void {
   const deck = t.repo.createDeck(d.name, parentId)
   if (d.state && d.state !== 'active') t.repo.setDeckState(deck.id, d.state)
   for (const c of d.cards ?? []) {
     let cardId: string
+    const question = c.image ? `${c.question}\n\n${mediaRef(t.media.add(readFileSync(resolve(baseDir, c.image.file)), now), c.image.alt)}` : c.question
     if ('options' in c) {
-      cardId = t.repo.createMcqCard(deck.id, c.question, { options: c.options, correct: c.correct }).id
+      cardId = t.repo.createMcqCard(deck.id, question, { options: c.options, correct: c.correct }).id
     } else {
-      const card = t.repo.createCard(deck.id, c.question, c.answer, { status: 'ready', manualMarking: false })
+      const card = t.repo.createCard(deck.id, question, c.answer, { status: 'ready', manualMarking: false })
       const cs = checkSetFor(c)
       const row = t.repo.insertCheckSet({ card_id: card.id, parent_id: null, author: 'generator', prompt_version: 'e2e-fixture', json: cs })
       t.repo.setMarkability(row.id, true)
@@ -131,7 +140,7 @@ function seedDeck(t: SeedTarget, d: FixtureDeck, parentId: string | null, now: D
     schedule(t, cardId, c.reviews ?? [], new Date(now.getTime() + (c.dueInHours ?? 24) * HOUR), now)
     if (c.tags?.length) t.repo.replaceCardTags(cardId, normaliseTags(c.tags))
   }
-  for (const child of d.children ?? []) seedDeck(t, child, deck.id, now)
+  for (const child of d.children ?? []) seedDeck(t, child, deck.id, now, baseDir)
 }
 
 /** The app config for e2e: set up, Jev (stubbed), agents pointed at an unroutable stub address. */
@@ -151,7 +160,7 @@ export function seedE2eFixture(t: SeedTarget, fixture: E2eFixture, now = new Dat
       const due = new Date(now.getTime() + (fixture.template.firstDueInDays + i * fixture.template.spacingDays) * DAY)
       schedule(t, c.id, fixture.template.reviews, due, now)
     })
-    for (const d of fixture.decks) seedDeck(t, d, null, now)
+    for (const d of fixture.decks) seedDeck(t, d, null, now, fixture.baseDir ?? '.')
     t.repo.setSetting(E2E_SEEDED_KEY, { at: now.toISOString() })
   })
   return true

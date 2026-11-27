@@ -479,5 +479,19 @@ CREATE UNIQUE INDEX cards_note_ord ON cards(note_id, note_ord) WHERE note_id IS 
 ALTER TABLE cards ADD COLUMN buried_by_log TEXT;
 CREATE INDEX cards_buried_by_log ON cards(buried_by_log) WHERE buried_by_log IS NOT NULL;
 `
+  },
+  {
+    id: 21,
+    name: 'media',
+    // Card images, stored once as userData/media/<hash> (src/main/services/media.ts). hash is the SHA-256 of the
+    // bytes (64 lowercase hex), mime the type detected from magic bytes, created_at the latest add (the sweep's grace).
+    sql: `
+CREATE TABLE media (
+  hash TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+`
   }
 ]

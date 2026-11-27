@@ -5,7 +5,7 @@
   "lint_command": "npm run typecheck && npm run lint",
   "push_after_merge": true,
   "worktree_dir": ".foreman/worktrees",
-  "max_parallel": 3,
+  "max_parallel": 5,
   "max_verify_iterations": 3,
   "max_review_rounds": 2,
   "max_resolve_attempts": 2,

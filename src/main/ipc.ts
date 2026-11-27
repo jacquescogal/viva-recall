@@ -239,7 +239,9 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       mkdirSync(ctx.backups.dir, { recursive: true })
       const error = await host.openPath(ctx.backups.dir)
       if (error) throw new Error(`Could not open the backups folder: ${error}`)
-    }
+    },
+
+    'media:add': (bytes): string => ctx.media.add(bytes)
   } satisfies Handlers
 }
 
