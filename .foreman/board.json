@@ -2,10 +2,32 @@
   "version": 1,
   "counters": {
     "R": 44,
-    "T": 121,
-    "S": 21
+    "T": 122,
+    "S": 22
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-022",
+    "status": "planning",
+    "goal": "Remove cloze and reverse cards; card-level question variants; exam-date planner; cards from PDF, Word, slides, text and Markdown files; manual marking in Write cards; S-021 polish and hardening",
+    "tasks": [
+      "T-108",
+      "T-109",
+      "T-110",
+      "T-111",
+      "T-112",
+      "T-113",
+      "T-114",
+      "T-115",
+      "T-116",
+      "T-117",
+      "T-118",
+      "T-119",
+      "T-120",
+      "T-121",
+      "T-122"
+    ],
+    "created": "2026-11-27T18:12Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -1154,7 +1176,8 @@
       "priority": 4,
       "tasks": [
         "T-120",
-        "T-121"
+        "T-121",
+        "T-122"
       ],
       "created": "2026-11-27T16:44Z"
     }
@@ -14903,8 +14926,8 @@
     {
       "id": "T-121",
       "requirement": "R-044",
-      "title": "Harden backup media, model-text prompt notes and deep deck paths",
-      "description": "Backups: storeImages re-hashes an existing store file when the live source is intact and replaces it if damaged; syncMediaStore delete loop wraps stat/unlink per file; list() treats an unreadable backup-named file as unreadable before any delete; missing-image count counts only referenced hashes; the restore notice also shows where the app opens. Prompts: notes-to-cards and MCQ options use a MODEL_TEXT_NOTE variant without the copy-images sentence (bump versions); clear auto manual marking when status_reason is IMAGE_ANSWER_REASON and the answer regains text. Import: memoise deckPathMap (src/main/import/plan.ts) so path building is linear in deck count for deep chains.",
+      "title": "Harden backup media and model-text prompt notes",
+      "description": "Backups: storeImages re-hashes an existing store file when the live source is intact and replaces it if damaged; syncMediaStore delete loop wraps stat/unlink per file; list() treats an unreadable backup-named file as unreadable before any delete; missing-image count counts only referenced hashes; the restore notice also shows where the app opens. Prompts: notes-to-cards and MCQ options use a MODEL_TEXT_NOTE variant without the copy-images sentence (bump versions); clear auto manual marking when status_reason is IMAGE_ANSWER_REASON and the answer regains text.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
@@ -14925,16 +14948,13 @@
         "src/main/prompts/modelText.ts",
         "src/main/prompts/**",
         "src/main/services/modelText.test.ts",
-        "src/main/services/cards.ts",
-        "src/main/import/plan.ts",
-        "src/main/import/plan.test.ts"
+        "src/main/services/cards.ts"
       ],
       "acceptance": [
         "Given a damaged store image whose live source is intact, when a backup runs, then the store file is replaced with matching bytes",
         "Given a file whose unlink throws, when syncMediaStore runs, then the other files are still processed",
         "Given a restored backup, when the app next opens, then the restore notice shows on the opening screen",
-        "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued",
-        "Given a chain of 20,000 nested decks, when an import is planned, then deck paths are built in under a second"
+        "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued"
       ],
       "state": "backlog",
       "sprint": null,
@@ -14955,6 +14975,64 @@
       "history": [
         {
           "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-122",
+      "requirement": "R-044",
+      "title": "Harden deck package import after S-021 reviews",
+      "description": "From S-021 reviews. Service: PackageImportService.open refuses while a commit runs (a new open after leaving and returning mid-commit must not end the committing worker). Commit cost: prepare the imported-card and history insert statements once per import; compute questionKey in the package worker and send it with each card. Tests: imported lapses count toward leech status. IPC: optional-only zod tuples accept [] (cards:list with no args). UI: Library's post-import setExpanded uses a functional update; the package panel shows the closed state whenever the latest image request closed the session; the app announcement region clears before setting so identical summaries re-announce. Import planning: memoise deckPathMap (src/main/import/plan.ts) so path building is linear for deep chains.",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "deck-package-import",
+        "card-import-export"
+      ],
+      "paths": [
+        "src/main/services/packageImport.ts",
+        "src/main/services/packageImport.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/import/package/**",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/db/repo.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/PackageImport.tsx"
+      ],
+      "acceptance": [
+        "Given a package commit in progress, when packageImport:open is called, then it is refused with a readable message and the commit completes",
+        "Given an import of history with relearning lapses, when committed, then the card's lapses and leech status reflect them",
+        "Given a chain of 20,000 nested decks, when an import is planned, then deck paths are built in under a second",
+        "Given two imports with identical summaries finishing while away from the Library, when each finishes, then each is announced",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T18:12Z",
           "to": "backlog"
         }
       ]
