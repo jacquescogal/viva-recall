@@ -1,8 +1,8 @@
 {
   "version": 1,
   "counters": {
-    "R": 39,
-    "T": 108,
+    "R": 40,
+    "T": 109,
     "S": 21
   },
   "sprint": {
@@ -1073,6 +1073,17 @@
         "T-108"
       ],
       "created": "2026-11-27T14:34Z"
+    },
+    {
+      "id": "R-040",
+      "title": "Remove cloze and reverse cards",
+      "detail": "Human decision (final, 2026-11-27): the app does not support cloze or reverse cards. Existing cloze and reverse cards are deleted with their history (a backup is taken first). Imports skip cloze notes and reverse cards and count them in the summary. Manual marking in Write cards stays, for all cards.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-109"
+      ],
+      "created": "2026-11-27T15:56Z"
     }
   ],
   "tasks": [
@@ -13046,7 +13057,7 @@
       "branch": "foreman/T-099",
       "head": null,
       "base_synced_at": "f686fd366a050ccf8a2e5499cc85edcc43468382",
-      "merge_commit": "pending",
+      "merge_commit": "f12d65f03cb4639383fe86a003b2dd1528a617fa",
       "approved": true,
       "approved_head": "ef6a5b57ced982106d7e615f02529c2b6ad3f39c",
       "verify_iterations": 2,
@@ -13435,18 +13446,18 @@
         "Given a package with both collection.anki21b and a placeholder collection.anki2, when it is read, then the newer collection is used.",
         "Given a corrupt zstd stream or protobuf, when it is read, then a readable error is thrown and temp files are removed."
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-021",
       "change": "t102-newer-package-format",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-102",
       "branch": "foreman/T-102",
       "head": null,
-      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
+      "base_synced_at": "5f27206b8693c492b6d3564ec0c9e9ae60a3c95e",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -13481,6 +13492,36 @@
           "at": "2026-11-27T15:47Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:59Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T16:06Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T16:28Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -13514,21 +13555,34 @@
         "Given deck 'Bio::Cells', tags 'ch4 exam::1' and a suspended card, when it is planned, then the card targets nested decks Bio / Cells, gets valid tags (invalid ones counted) and is planned as suspended.",
         "Given a note whose question already exists in the target deck, when it is planned, then it is skipped as a duplicate and counted."
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-021",
       "change": "t103-package-plan",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-103",
       "branch": "foreman/T-103",
       "head": null,
-      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
-      "review_rounds": 0,
+      "base_synced_at": "5f27206b8693c492b6d3564ec0c9e9ae60a3c95e",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "54b249d6d62522f68013e3ce2a062f4e740b68a7",
+      "verify_iterations": 2,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-103-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "5d56e22e79dc40c995c50d1ebc290ed3161d72d5",
+          "at": "2026-11-27T15:58Z"
+        },
+        {
+          "path": ".foreman/reviews/T-103-r2.md",
+          "verdict": "APPROVED",
+          "head": "54b249d6d62522f68013e3ce2a062f4e740b68a7",
+          "at": "2026-11-27T16:38Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -13560,6 +13614,71 @@
           "at": "2026-11-27T15:42Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:51Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:51Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:51Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:58Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T16:09Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T16:16Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T16:21Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T16:35Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T16:38Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T16:38Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -13731,7 +13850,7 @@
         "Given a text-file import with a cloze row of 3 gap numbers, when it is previewed and imported, then it is 1 card",
         "npm test, typecheck, lint and npm run e2e pass (keyboard walkthrough updated for the single shortcut)"
       ],
-      "state": "backlog",
+      "state": "cancelled",
       "sprint": null,
       "change": null,
       "followup_changes": [],
@@ -13763,6 +13882,12 @@
           "from": "cancelled",
           "to": "backlog",
           "note": "Human: keep cloze and reverse after all"
+        },
+        {
+          "at": "2026-11-27T15:56Z",
+          "from": "backlog",
+          "to": "cancelled",
+          "note": "Human: cloze and reverse are not supported (R-040)"
         }
       ]
     },
@@ -13803,7 +13928,7 @@
         "Given the keyboard walkthrough, when it answers a 2-blank cloze card with only the keyboard, then it is green",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
+      "state": "cancelled",
       "sprint": null,
       "change": null,
       "followup_changes": [],
@@ -13835,6 +13960,12 @@
           "from": "cancelled",
           "to": "backlog",
           "note": "Human: keep cloze and reverse after all"
+        },
+        {
+          "at": "2026-11-27T15:56Z",
+          "from": "backlog",
+          "to": "cancelled",
+          "note": "Human: cloze and reverse are not supported (R-040)"
         }
       ]
     },
@@ -13842,11 +13973,11 @@
       "id": "T-108",
       "requirement": "R-039",
       "title": "Write cards: 'Mark these myself' option skips check generation",
-      "description": "Write cards has no way to save a card for self-marking; every free-text, reverse or cloze card is queued for generation and can only be switched to manual afterwards (card page or repair). Add a sticky 'Mark these myself' checkbox to Write cards (next to Tags; stays checked across the writing loop and card-type switches; hidden for multiple choice, which never generates). When checked, CardService.create, createReverse and createCloze (new optional {manual: true}) save the card(s) ready, manual_marking on and scheduled, in the same transaction, with no generation job \u2014 exactly as import's manual mode does (reuse that path). IPC create channels gain the optional flag (keep 3/4-arg calls working; zod unions as the other create channels do). The flash after saving says the card is self-marked. Studying such a card uses the existing self-marked flow. Spec deltas: card-authoring (+ manual-marking if that capability exists; check the spec list). Keyboard-reachable; e2e keyboard walkthrough writes one self-marked card. No mention of other apps.",
+      "description": "Write cards has no way to save a card for self-marking; every free-text card is queued for generation and can only be switched to manual afterwards. Add a sticky 'Mark these myself' checkbox to Write cards (next to Tags; stays checked across the writing loop; hidden for multiple choice, which never generates). When checked, CardService.create (new optional {manual: true}) saves the card ready, manual_marking on and scheduled, in one transaction, with no generation job, reusing import's manual path. The IPC create channel gains the optional flag (keep existing calls working). The flash after saving says the card is self-marked. Keyboard-reachable; the e2e keyboard walkthrough writes one self-marked card. Runs after T-109 (cloze and reverse removed; R-040). No mention of other apps.",
       "priority": 1,
       "estimate": "S",
       "depends_on": [
-        "T-106"
+        "T-109"
       ],
       "capabilities": [
         "card-authoring",
@@ -13888,6 +14019,57 @@
       "history": [
         {
           "at": "2026-11-27T14:41Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-109",
+      "requirement": "R-040",
+      "title": "Remove cloze and reverse cards, deleting existing ones",
+      "description": "HUMAN DECISION (final): the app supports no cloze and no reverse cards. A new migration deletes every cloze card and every card belonging to a reverse note (both directions), with their checks, review history, buried/sibling records, card_notes rows and exam references handled so no row dangles; the existing pre-migration backup is the safety copy, so confirm it is taken before this migration runs and say so in the spec. Remove from the product: the Write cards Reverse checkbox and Cloze type, the cloze passage/extra editors and gap shortcut, card page cloze and note editing, Study and Exam cloze drawing (ClozeText) and reverse handling, sibling burying, cloze/reverse branches in the generator, repair (new_passage, editCloze), appeals (replaceHiddenTexts), CLOZE_QUALITY_RULE and related prompt text (bump prompt versions), text-file import cloze/reverse rows (skip and count them in the import summary), export of cloze/reverse, IPC channels and types that only serve them, ShortcutsHelp entries and stats. Keep the generic card_notes/media/formatting pieces only if something else uses them; otherwise drop them. Specs: remove the cloze-cards capability and the reverse/sibling/card-notes requirements (REMOVED deltas with reasons), update every spec that mentions cloze or reverse. e2e: remove cloze/reverse screenshots from EXPECTED_SHOTS and the keyboard walkthrough steps; nothing else regresses. Do not mention other apps.",
+      "priority": 1,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "cloze-cards",
+        "card-notes",
+        "card-authoring",
+        "study-session",
+        "card-import-export",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/**",
+        "e2e/**",
+        "openspec/specs/**"
+      ],
+      "acceptance": [
+        "Given a library with a cloze card, a reverse pair and two free cards, when the app starts on the new version, then a pre-migration backup exists, only the two free cards remain, and no orphan rows reference the deleted cards",
+        "Write cards offers no Cloze type and no Reverse checkbox; the card page has no cloze or note editing",
+        "A text-file import containing cloze and reverse rows imports the plain rows and the summary counts the skipped cloze and reverse rows",
+        "No prompt sent to a model mentions cloze or gaps",
+        "npm test, typecheck, lint, npm run e2e and openspec validate --specs --strict pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T15:56Z",
           "to": "backlog"
         }
       ]

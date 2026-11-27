@@ -757,6 +757,91 @@ export interface ImportResult {
   deckIds: string[]
 }
 
+// ---------- deck package (.apkg) import ----------
+
+/** Which fields of a package note type fill a card's question and answer (0-based indexes into its field names). */
+export interface PackageFieldMapping {
+  question: number
+  answer: number
+}
+
+export interface PackageImportOptions {
+  /** By note type id (as a string); a note type left out uses its default mapping. */
+  mappings?: Record<string, PackageFieldMapping>
+  /** Deck for notes whose package deck is missing. */
+  fallbackDeckId?: string | null
+}
+
+/**
+ * Why package notes or cards are not imported. Notes: `cloze` (cloze notes aren't supported), `reverseOnly` (only a
+ * reverse card), `invalid`, `duplicate`, `missingNoteType`, `noCards`. Cards of imported notes: `reverse` (reverse
+ * cards aren't supported) and `extraTemplates` (a third or later card template).
+ */
+export type PackageSkipReason = 'cloze' | 'reverseOnly' | 'invalid' | 'duplicate' | 'missingNoteType' | 'noCards' | 'reverse' | 'extraTemplates'
+
+/** One skip reason with a count, and the sentence the preview shows for it. */
+export interface PackageSkipCount {
+  reason: PackageSkipReason
+  /** Notes for note reasons, cards for card reasons. */
+  count: number
+  unit: 'notes' | 'cards'
+  message: string
+}
+
+/** A planned card (each imported note makes one free card) as the preview shows it. */
+export interface PackageSampleNote {
+  noteTypeName: string
+  question: string
+  answer: string
+  deckName: string
+  /** Sorted. */
+  tags: string[]
+  suspended: boolean
+}
+
+/** One package note type in the preview: its fields, the mapping in use and what its notes become. */
+export interface PackageNoteTypeSummary {
+  id: number
+  name: string
+  cloze: boolean
+  fieldNames: string[]
+  mapping: PackageFieldMapping
+  /** The package's notes of this type, and how many of them are imported (one card each). */
+  notes: number
+  plannedNotes: number
+  /** Non-zero skip counts for this note type's notes and cards. */
+  skipped: PackageSkipCount[]
+  /** The first planned card, if any. */
+  sample: PackageSampleNote | null
+}
+
+export interface PackageImportPlan {
+  noteTypes: PackageNoteTypeSummary[]
+  /** Every card the import will create: one free card per imported note. */
+  toImport: number
+  /** Planned cards that stay suspended. */
+  suspended: number
+  /** Planned cards that have review log entries, and the entries they carry. */
+  history: { cards: number; reviews: number }
+  /** Notes skipped, by reason. */
+  skipped: { cloze: number; reverseOnly: number; invalid: number; duplicate: number; missingNoteType: number; noCards: number }
+  /** Package cards of imported notes that are not imported, by reason. */
+  skippedCards: { reverse: number; extraTemplates: number }
+  /** Every non-zero skip count with its message, notes first. */
+  skipReasons: PackageSkipCount[]
+  newDecks: string[]
+  /** Some notes' decks are missing from the package and no fallback deck is chosen. */
+  needsFallback: boolean
+  /** Over the planned notes: distinct tags (case-insensitive) and tags dropped for breaking the tag rules. */
+  tags: { distinct: number; dropped: number }
+  /**
+   * Images planned for storing (distinct), references left out by reason, sounds dropped, and planned notes some of
+   * whose formatting was dropped because it would not read back.
+   */
+  media: { images: number; tooLarge: number; unsupported: number; damaged: number; missing: number; sounds: number; formattingDropped: number }
+  sample: PackageSampleNote[]
+}
+
 // ---------- exams ----------
 
 /** A deck as selected for an exam; `name` is its path when the exam started. */

@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMediaHash, mediaRefs } from '@shared/richText'
-import { MEDIA_MAX_BYTES, MEDIA_SCHEME, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED, type MediaMime } from '@shared/media'
+import { MEDIA_MAX_BYTES, MEDIA_SCHEME, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED, sniffImage } from '@shared/media'
 import type { MediaRow, Repo } from '../db/repo'
 
 const HOUR = 3_600_000
@@ -21,17 +21,8 @@ const TEMP_PREFIX = '.tmp-'
 
 export { MEDIA_UNSUPPORTED }
 
-const startsWith = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v)
-const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0))
-
-/** The image type from the bytes' signature, or null for anything else (including SVG and other text). */
-export function sniffImage(bytes: Uint8Array): MediaMime | null {
-  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
-  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg'
-  if (startsWith(bytes, ascii('GIF87a')) || startsWith(bytes, ascii('GIF89a'))) return 'image/gif'
-  if (startsWith(bytes, ascii('RIFF')) && startsWith(bytes, ascii('WEBP'), 8)) return 'image/webp'
-  return null
-}
+/** Re-exported from the shared module, where the package import planner also uses it. */
+export { sniffImage }
 
 /** What one sweep removed. */
 export interface MediaSweepResult {

@@ -734,3 +734,16 @@ export function mediaRefs(text: string): string[] {
   }
   return out
 }
+
+/**
+ * Plain text as source text that reads back as exactly that text: backslashes, backticks, `*`, `_` and `$` are
+ * backslash-escaped everywhere, `!` before `[`, and a list marker (`- `, `N. `) at the start of a line. Every other
+ * character is kept, so `<tag>` stays literal as always. `toPlainText(escapeText(x)) === x` for any `x` without blank
+ * or whitespace-only lines and without leading or trailing newlines (paragraph rules normalise those).
+ */
+export function escapeText(plain: string): string {
+  return plain
+    .replace(/[\\`*_$]|!(?=\[)/g, (c) => `\\${c}`)
+    .replace(/^([ \t]*)-(?= )/gm, '$1\\-')
+    .replace(/^([ \t]*\d{1,9})\.(?= )/gm, '$1\\.')
+}

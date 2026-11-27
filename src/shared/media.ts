@@ -18,3 +18,15 @@ export const MEDIA_SCHEME = 'vr-media'
 export function mediaUrl(hash: string): string {
   return `${MEDIA_SCHEME}://m/${hash}`
 }
+
+const startsWith = (b: Uint8Array, sig: readonly number[], at = 0) => b.length >= at + sig.length && sig.every((v, i) => b[at + i] === v)
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0))
+
+/** The image type from the bytes' signature, or null for anything else (including SVG and other text). */
+export function sniffImage(bytes: Uint8Array): MediaMime | null {
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg'
+  if (startsWith(bytes, ascii('GIF87a')) || startsWith(bytes, ascii('GIF89a'))) return 'image/gif'
+  if (startsWith(bytes, ascii('RIFF')) && startsWith(bytes, ascii('WEBP'), 8)) return 'image/webp'
+  return null
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MEDIA_REF,
   RICH_MAX_NESTING,
+  escapeText,
   isMediaHash,
   mediaRef,
   mediaRefs,
@@ -384,4 +385,58 @@ describe('robustness', () => {
     }
     expect(performance.now() - t0).toBeLessThan(20_000)
   }, 60_000)
+})
+
+describe('escapeText', () => {
+  const tricky = [
+    'It costs $5 and $10',
+    '$x$ and $$y$$',
+    '**not bold** and *not italic* and _not_ __either__',
+    '2*3*4 = snake_case',
+    '`not code` and ```',
+    '```js\nconst x = 1\n```',
+    '- not a list\n1. not numbered\n  - indented\n12. twelve',
+    `![alt](media:${A}) is text`,
+    'a \\ backslash \\$ and \\*',
+    'trailing backslash \\',
+    '<b>hi</b> & <img src="x.png">',
+    '{{c1::Paris}} stays a gap',
+    'mixed: \\(x\\) [link](url) !important',
+    'emoji 😀*x*😀 and \u00e9_t_\u00e9',
+    'line one\nline two'
+  ]
+
+  it('round-trips plain text through the parser', () => {
+    for (const x of tricky) {
+      const src = escapeText(x)
+      expect(toPlainText(src)).toBe(x)
+      expect([...types(src)].filter((t) => t !== 'text' && t !== 'break')).toEqual([])
+    }
+  })
+
+  it('round-trips random punctuation-heavy text', () => {
+    const alphabet = 'ab 1.-*_$`\\![]()<>{}:~#\n'
+    let seed = 7
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      return seed / 2147483648
+    }
+    for (let n = 0; n < 2000; n++) {
+      let x = ''
+      const len = Math.floor(rand() * 30)
+      for (let i = 0; i < len; i++) x += alphabet[Math.floor(rand() * alphabet.length)]
+      // Blank lines, whitespace-only lines and edge newlines are normalised by the paragraph rules, not escapes.
+      x = x.replace(/\n[ \t]*(?=\n)/g, '\n').replace(/\n[ \t]*\n/g, '\n')
+      x = x.split('\n').filter((l) => l.trim()).join('\n')
+      expect(toPlainText(escapeText(x))).toBe(x)
+    }
+  })
+
+  it('keeps ordinary text readable', () => {
+    expect(escapeText('What is ATP? It’s energy (mostly).')).toBe('What is ATP? It’s energy (mostly).')
+    expect(escapeText('- item\n3. step')).toBe('\\- item\n3\\. step')
+    // Ten digits never start a numbered item, so the dot stays as written.
+    expect(escapeText('1234567890. year')).toBe('1234567890. year')
+    expect(toPlainText('1234567890. year')).toBe('1234567890. year')
+  })
 })

@@ -110,6 +110,73 @@ export function rowTags(cell: string): { tags: string[]; dropped: number } {
   return { tags, dropped }
 }
 
+/** Where a planned card goes: an existing deck, new decks below the deepest existing ancestor, or the fallback. */
+export interface DeckTarget {
+  /** Identifies the target among this plan's cards (for duplicate keys); `'fallback'`: no deck and no fallback deck. */
+  key: string
+  /** Null: a new deck (`newDeck` says how to create it) or no deck yet (`key` is `'fallback'`). */
+  deckId: string | null
+  /** Display path, levels joined by " / "; empty for `'fallback'`. */
+  deckName: string
+  newDeck?: { parentId: string | null; names: string[] }
+  /** The new levels this target needs, recorded by `commit` once its card is kept. */
+  newLevels: [string, { name: string; path: string }][]
+}
+
+/**
+ * Resolves deck paths (levels from the top down) against the existing decks, as every import does: walk existing
+ * decks level by level, case-insensitively; the first unmatched level and everything below it are new decks. No
+ * levels: the fallback deck, if it exists. `commit` records a kept card's new levels so later cards name them the
+ * same way; `newDecks` lists them as display paths, parents before subdecks.
+ */
+export function createDeckResolver(
+  existing: Pick<ExistingCards, 'decks'>,
+  fallbackDeckId?: string | null
+): { resolve(levels: string[]): DeckTarget; commit(target: DeckTarget): void; newDecks(): string[] } {
+  const childKey = (parentId: string | null, name: string) => `${parentId ?? ''}\u0000${deckKey(name)}`
+  const decksByKey = new Map(existing.decks.map((d) => [childKey(d.parent_id ?? null, d.name), d]))
+  const paths = deckPathMap(existing.decks, DISPLAY_PATH_SEP)
+  const fallback = existing.decks.find((d) => d.id === fallbackDeckId) ?? null
+  /** New deck path key -> its level name and display path, in first-seen order, so parents come before subdecks. */
+  const newDecks = new Map<string, { name: string; path: string }>()
+  return {
+    resolve(levels) {
+      const newLevels: DeckTarget['newLevels'] = []
+      if (levels.length) {
+        let parent: { id: string; name: string } | null = null
+        let i = 0
+        for (; i < levels.length; i++) {
+          const found = decksByKey.get(childKey(parent?.id ?? null, levels[i]))
+          if (!found) break
+          parent = found
+        }
+        if (i === levels.length) {
+          return { key: `id:${parent!.id}`, deckId: parent!.id, deckName: paths.get(parent!.id) ?? parent!.name, newLevels }
+        }
+        const parentId = parent?.id ?? null
+        const names: string[] = []
+        let key = `new:${parentId ?? ''}`
+        let path = parent ? (paths.get(parent.id) ?? parent.name) : ''
+        for (const level of levels.slice(i)) {
+          key += `\u0000${deckKey(level)}`
+          // Keep the first spelling seen for a new level, so every card names it the same way.
+          const known = newDecks.get(key) ?? { name: level, path: path ? path + DISPLAY_PATH_SEP + level : level }
+          names.push(known.name)
+          path = known.path
+          newLevels.push([key, known])
+        }
+        return { key, deckId: null, deckName: path, newDeck: { parentId, names }, newLevels }
+      }
+      if (fallback) return { key: `id:${fallback.id}`, deckId: fallback.id, deckName: paths.get(fallback.id) ?? fallback.name, newLevels }
+      return { key: 'fallback', deckId: null, deckName: '', newLevels }
+    },
+    commit(target) {
+      for (const [key, level] of target.newLevels) if (!newDecks.has(key)) newDecks.set(key, level)
+    },
+    newDecks: () => [...newDecks.values()].map((d) => d.path)
+  }
+}
+
 /**
  * Plans an import without touching the database: maps columns, cleans fields, plans cloze rows as cloze
  * notes, skips invalid and duplicate rows, and resolves decks. Used for both the preview and the commit.
@@ -143,10 +210,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     // A mapped tags column is read as tags, so it is no longer just metadata.
     metadata: metaCols.has(index) && index !== mapping.tags
   }))
-  const childKey = (parentId: string | null, name: string) => `${parentId ?? ''}\u0000${deckKey(name)}`
-  const decksByKey = new Map(existing.decks.map((d) => [childKey(d.parent_id ?? null, d.name), d]))
-  const paths = deckPathMap(existing.decks, DISPLAY_PATH_SEP)
-  const fallback = existing.decks.find((d) => d.id === options.fallbackDeckId) ?? null
+  const decks = createDeckResolver(existing, options.fallbackDeckId)
   const seen = new Set(existing.questions.map((q) => `id:${q.deck_id}\u0000${questionKey(q.question)}`))
   // Cloze rows are compared by passage, in a key space of their own.
   for (const p of existing.clozePassages ?? []) seen.add(`cloze:id:${p.deck_id}\u0000${questionKey(p.text)}`)
@@ -156,8 +220,6 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   let clozeNotes = 0
   let clozeCards = 0
   const invalidLines: number[] = []
-  /** New deck path key -> its level name and display path, in first-seen order, so parents come before subdecks. */
-  const newDecks = new Map<string, { name: string; path: string }>()
   let mediaRemoved = 0
   let shortAnswers = 0
   let needsFallback = false
@@ -192,41 +254,8 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
       continue
     }
 
-    const newLevels: [string, { name: string; path: string }][] = []
-    const levels = deckLevels(cleanField(field(mapping.deck), false).text)
-    let target: { key: string; deckId: string | null; deckName: string; newDeck?: PlannedCard['newDeck'] }
-    if (levels.length) {
-      // Walk down existing decks level by level; the first unmatched level and everything below it is new.
-      let parent: { id: string; name: string } | null = null
-      let i = 0
-      for (; i < levels.length; i++) {
-        const found = decksByKey.get(childKey(parent?.id ?? null, levels[i]))
-        if (!found) break
-        parent = found
-      }
-      if (i === levels.length) {
-        target = { key: `id:${parent!.id}`, deckId: parent!.id, deckName: paths.get(parent!.id) ?? parent!.name }
-      } else {
-        const parentId = parent?.id ?? null
-        const names: string[] = []
-        let key = `new:${parentId ?? ''}`
-        let path = parent ? (paths.get(parent.id) ?? parent.name) : ''
-        for (const level of levels.slice(i)) {
-          key += `\u0000${deckKey(level)}`
-          // Keep the first spelling seen for a new level, so every row names it the same way.
-          const known = newDecks.get(key) ?? { name: level, path: path ? path + DISPLAY_PATH_SEP + level : level }
-          names.push(known.name)
-          path = known.path
-          newLevels.push([key, known])
-        }
-        target = { key, deckId: null, deckName: path, newDeck: { parentId, names } }
-      }
-    } else if (fallback) {
-      target = { key: `id:${fallback.id}`, deckId: fallback.id, deckName: paths.get(fallback.id) ?? fallback.name }
-    } else {
-      needsFallback = true
-      target = { key: 'fallback', deckId: null, deckName: '' }
-    }
+    const target = decks.resolve(deckLevels(cleanField(field(mapping.deck), false).text))
+    if (target.key === 'fallback') needsFallback = true
 
     const dupKey = `${cloze ? 'cloze:' : ''}${target.key}\u0000${questionKey(q.text)}`
     if (seen.has(dupKey)) {
@@ -235,7 +264,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     }
     seen.add(dupKey)
 
-    for (const [key, level] of newLevels) if (!newDecks.has(key)) newDecks.set(key, level)
+    decks.commit(target)
     if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
     // The short-answer warning is about auto-marking, which multiple-choice cards never use.
     // Cloze cards' answers are their hidden text, short by design, so they are left out too.
@@ -264,7 +293,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     clozeNotes,
     clozeCards,
     invalidLines,
-    newDecks: [...newDecks.values()].map((d) => d.path),
+    newDecks: decks.newDecks(),
     mediaRemoved,
     shortAnswers,
     sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags, cloze }) => ({
