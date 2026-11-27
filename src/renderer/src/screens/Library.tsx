@@ -281,7 +281,7 @@ function SelectAll({ state, onClick }: { state: 'none' | 'some' | 'all'; onClick
 function EmptyLibrary({ nav, onImport }: { nav: Nav; onImport: () => void }) {
   return (
     <div className="row">
-      <span className="muted">No cards yet. Write your first, or import them from a CSV or Anki export.</span>
+      <span className="muted">No cards yet. Write your first, or import them from a CSV or a plain-text note export.</span>
       <button className="btn small" onClick={() => nav({ name: 'author' })}>
         Write cards
       </button>

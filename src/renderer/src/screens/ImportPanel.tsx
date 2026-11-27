@@ -10,7 +10,7 @@ import { syncFallback, type ImportDefaults } from '../deckPane'
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-/** Library panel: pick a CSV or Anki plain-text file, check the preview, then import as manual or for generation. */
+/** Library panel: pick a CSV or a plain-text note export, check the preview, then import as manual or for generation. */
 export function ImportPanel({
   cardsVersion,
   defaults = { fallbackDeckId: null, includeArchived: false },
@@ -70,7 +70,7 @@ export function ImportPanel({
         }
       >
         <p className="small muted">
-          A CSV with question and answer columns (and optionally deck, options and tags columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
+          A CSV with question and answer columns (and optionally deck, options and tags columns), or a plain-text note export (.txt) whose header lines name its columns.
         </p>
         <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
         {fileError && <div className="notice bad">{fileError}</div>}
@@ -103,7 +103,7 @@ export function ImportPanel({
 function columnLabel(c: ImportColumn): string {
   const text = (c.name ?? c.example).replace(/\s+/g, ' ').trim()
   const short = text.length > 30 ? `${text.slice(0, 30)}…` : text
-  return `${c.index + 1}${short ? `: ${short}` : ''}${c.metadata ? ' (Anki metadata)' : ''}`
+  return `${c.index + 1}${short ? `: ${short}` : ''}${c.metadata ? ' (note metadata)' : ''}`
 }
 
 function ColumnSelect({ label, value, columns, optional, onChange }: { label: string; value: number | null; columns: ImportColumn[]; optional?: boolean; onChange: (v: number | null) => void }) {
