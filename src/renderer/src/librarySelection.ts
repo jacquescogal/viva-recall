@@ -39,12 +39,18 @@ export function toggleAllShown(sel: Selection, shownIds: readonly string[]): Sel
 
 /** A stable key for the filters; the selection is cleared whenever it changes. */
 export function filtersKey(f: LibraryFilters): string {
-  return JSON.stringify([f.deckId, f.q, f.attentionOnly, !!f.showArchived])
+  return JSON.stringify([f.deckId, f.q, f.attentionOnly, !!f.showArchived, !!f.suspendedOnly])
 }
 
 /** Flash after a move, naming the deck by its path (shortened to its last 3 levels when deeper). */
 export function movedMessage(count: number, deckPath: string): string {
   return `Moved ${count} card${count === 1 ? '' : 's'} to ${shortPath(deckPath)}`
+}
+
+/** Flash after a bulk suspend, unsuspend or bury, e.g. "Suspended 12 cards" or "Buried 1 card until tomorrow". */
+export function bulkMessage(action: 'suspend' | 'unsuspend' | 'bury', count: number): string {
+  const verb = action === 'suspend' ? 'Suspended' : action === 'unsuspend' ? 'Unsuspended' : 'Buried'
+  return `${verb} ${count} card${count === 1 ? '' : 's'}${action === 'bury' ? ' until tomorrow' : ''}`
 }
 
 /** Decks to leave out of the Move picker: the one deck every selected card is already in, if there is one. */

@@ -9836,21 +9836,28 @@
         "Given the 'Suspended only' filter is on, then only suspended cards are listed, and the filter survives navigating to a card and back",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-019",
       "change": "t073-suspend-bury-library",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-073",
       "branch": "foreman/T-073",
-      "head": "72b7b81429e57d5693524ad043f6d0ef282ad4a0",
+      "head": "4e98440b74d6cc5b722bd38a01818af97677fc56",
       "base_synced_at": "e50e01bf5f109805dc026e6d21a7bda14361a9e1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "72b7b81429e57d5693524ad043f6d0ef282ad4a0",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-073-r1.md",
+          "verdict": "APPROVED",
+          "head": "72b7b81429e57d5693524ad043f6d0ef282ad4a0",
+          "at": "2026-11-27T09:09Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9892,6 +9899,16 @@
           "at": "2026-11-27T09:04Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T09:09Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T09:09Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10364,7 +10381,7 @@
       "branch": "foreman/T-079",
       "head": "30d52c723ac72d1e8d763855fbc78bfe1c7baf44",
       "base_synced_at": "648945f63429ab5e9314c5f40cc50b1fc58a4a13",
-      "merge_commit": "pending",
+      "merge_commit": "1af609735b0c9147d8c16c9dc77b21f18853de38",
       "approved": true,
       "approved_head": "fb92edd03776573edb444134374533254c40d2fa",
       "verify_iterations": 2,

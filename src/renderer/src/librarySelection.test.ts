@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '@shared/types'
 import { EMPTY_FILTERS } from './libraryFilter'
-import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId } from './librarySelection'
+import { bulkMessage, filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId } from './librarySelection'
 
 const card = (id: string, deck_id: string) => ({ id, deck_id }) as Card
 const shown = ['a', 'b', 'c', 'd']
@@ -55,6 +55,7 @@ describe('library selection', () => {
     expect(filtersKey({ ...EMPTY_FILTERS, q: 'enzyme' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, attentionOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, showArchived: true })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, suspendedOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(filtersKey({ ...EMPTY_FILTERS, deckId: 'chem' }))
     expect(filtersKey({ ...EMPTY_FILTERS })).toBe(base)
@@ -71,5 +72,13 @@ describe('library selection', () => {
     expect(moveExclude(cards, ['a', 'b'])).toEqual(['bio'])
     expect(moveExclude(cards, ['a', 'c'])).toEqual([])
     expect(moveExclude(cards, [])).toEqual([])
+  })
+})
+
+describe('bulkMessage', () => {
+  it('names the action and count', () => {
+    expect(bulkMessage('suspend', 12)).toBe('Suspended 12 cards')
+    expect(bulkMessage('unsuspend', 1)).toBe('Unsuspended 1 card')
+    expect(bulkMessage('bury', 3)).toBe('Buried 3 cards until tomorrow')
   })
 })

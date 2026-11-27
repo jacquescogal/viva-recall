@@ -70,6 +70,8 @@ const EXPECTED_SHOTS = [
   'exam-marked',
   'exam-review-dispute',
   'exam-not-answered',
+  'card-suspended',
+  'library-suspended',
   'keyboard-help',
   'keyboard-focus-ring'
 ]
@@ -1011,6 +1013,8 @@ async function run(theme) {
     await shot(page, theme, 'study-summary')
 
     const examMarked = await examChecks(app, page, theme)
+    // After study and the exams, so suspending a card changes neither.
+    await suspensionChecks(page, theme)
 
     // A link the app would open in the browser: in e2e it must be recorded, never opened.
     await page.evaluate(() => window.open('https://example.invalid/e2e-external-link'))
@@ -1038,6 +1042,30 @@ async function run(theme) {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
   }
+}
+
+/** Suspends a card from its page (badge, toggled button), then finds it in the Library with "Suspended only". */
+async function suspensionChecks(page, theme) {
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  const link = page.locator('button.card-link').first()
+  const question = (await link.textContent()).trim()
+  await link.click()
+  await page.waitForSelector('[role="tablist"]')
+  await page.getByRole('button', { name: 'Suspend', exact: true }).click()
+  await page.getByRole('button', { name: 'Unsuspend', exact: true }).waitFor()
+  const badge = await page.locator('.badge.suspension').allTextContents()
+  check(badge.includes('Suspended'), `${theme}/card-suspended: the card page shows a Suspended badge (${badge.join(', ') || 'none'})`)
+  await shot(page, theme, 'card-suspended')
+  await page.getByRole('button', { name: '← Library' }).click()
+  await page.waitForSelector('.deck-nav')
+  await page.getByRole('checkbox', { name: 'Suspended only' }).check()
+  await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
+  const rows = await page.locator('button.card-link').allTextContents()
+  const rowBadge = await page.locator('tbody .badge.suspension').allTextContents()
+  check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
+  await shot(page, theme, 'library-suspended')
+  await page.getByRole('checkbox', { name: 'Suspended only' }).uncheck()
 }
 
 /** The walkthrough's written card, as question → answer. */
@@ -1255,6 +1283,35 @@ async function keyboardWalkthrough(page, theme, app) {
   await wait('.deck-nav')
   await page.waitForFunction((id) => document.activeElement?.getAttribute('data-card-link') === id, cardId)
   await step("Back returns to the card's row")
+  // Bulk suspend: Space selects the row (its checkbox is just before the question), then Suspend; focus on the flash.
+  // Then the same for Unsuspend, so the study flow below finds the card as before.
+  const rowBox = (id) => !!document.activeElement?.matches('input[type="checkbox"]') && !!document.activeElement.closest('tr')?.querySelector(`[data-card-link="${id}"]`)
+  for (const [action, flash] of [
+    ['Suspend', 'Suspended 1 card'],
+    ['Unsuspend', 'Unsuspended 1 card']
+  ]) {
+    await tabTo('Tab to the row checkbox', rowBox, cardId, { back: action === 'Suspend' })
+    await press('Space')
+    await page.getByText('1 selected').waitFor()
+    await step('Space selects the row')
+    await tabToButton(new RegExp(`^${action}$`), { back: true })
+    await press('Enter')
+    await page.getByRole('status').filter({ hasText: flash }).waitFor()
+    await page.waitForFunction((text) => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.includes(text), flash)
+    await step(`Enter on ${action} shows "${flash}" with focus on it`)
+    const want = action === 'Suspend' ? 'suspended' : null
+    const rowBadge = () =>
+      page.evaluate((id) => document.querySelector(`[data-card-link="${id}"]`)?.closest('tr')?.querySelector('.badge.suspension')?.textContent ?? null, cardId)
+    let badge = await rowBadge()
+    // The rows are refetched once main reports the change.
+    for (let n = 0; n < 40 && badge !== want; n++) {
+      await page.waitForTimeout(50)
+      badge = await rowBadge()
+    }
+    check(badge === want, `${theme}/keyboard/library: after ${action} the row's badge is ${badge}`)
+  }
+  // Back down to the card's row (the flash is above the deck list), where the next step Shift+Tabs up from.
+  await tabTo("Tab back to the card's row", (id) => document.activeElement?.getAttribute('data-card-link') === id, cardId)
 
   // Study options: open a deck from the pane's deck list, open its Study options with Enter, close it with Esc.
   await tabTo('Shift+Tab to the Biology deck', () => !!document.activeElement?.matches('button.subdeck-name') && document.activeElement.textContent === 'Biology', undefined, { back: true })

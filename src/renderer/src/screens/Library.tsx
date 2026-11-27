@@ -6,7 +6,8 @@ import type { Nav, Route } from '../App'
 import { DeckNav, useCardSearch } from '../components/DeckNav'
 import { DeckHeader, SubdeckList, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { nothingFocused, useInlinePanel } from '../components/keyboard'
+import { landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
+import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
 import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, selectFromSearch, subtreeCounts, toggleExpanded } from '../deckNav'
 import {
@@ -26,7 +27,7 @@ import {
 } from '../deckPane'
 import { archivedNote, archivedPaths, isArchived } from '../deckStates'
 import { filterCards, flagged, visibleCards, type LibraryFilters } from '../libraryFilter'
-import { filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
+import { bulkMessage, filtersKey, movedMessage, moveExclude, NO_SELECTION, selectAllState, selectedShown, toggleAllShown, toggleId, type Selection } from '../librarySelection'
 import { ImportPanel } from './ImportPanel'
 
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
@@ -111,6 +112,7 @@ export function CardTable({
             )}
             <td>
               <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
+              <SuspensionBadge card={c} variant="row" />
             </td>
           </tr>
         ))}
@@ -223,10 +225,10 @@ export function LibraryScreen({
   // The current deck as used: All decks when it is gone (or, until decks load, unknown); never a hidden archived deck.
   const current = currentDeck(decks ?? [], filters.deckId, filters.showArchived)
   const applied: LibraryFilters = { ...filters, deckId: current }
-  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false }, decks ?? [])
+  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false, suspendedOnly: false }, decks ?? [])
   const attention = inDeck.filter(flagged).length
   const shown = filterCards(all, applied, decks ?? [])
-  // A search or the attention filter is narrowing the card sections (their counts read "N of M").
+  // A search, the attention or the suspended filter is narrowing the card sections (their counts read "N of M").
   const narrowing = searching(filters)
   const sections = paneSections(shown, inDeck, current)
   const labels = useMemo(() => relativeDeckNames(decks ?? [], current), [decks, current])
@@ -300,6 +302,24 @@ export function LibraryScreen({
     nav({ name: 'library', flash: movedMessage(selectedIds.length, deckNames.get(deckId) ?? 'the deck') })
   })
 
+  // Bulk suspend, unsuspend and bury: like Move, the selection is cleared and a flash says what happened. The buttons
+  // are then disabled, so focus moves to the flash (as a landing spot) before the route change would put it elsewhere.
+  const flashRef = useRef<HTMLDivElement>(null)
+  const focusFlash = useRef(false)
+  useEffect(() => {
+    if (!focusFlash.current || !flashRef.current) return
+    focusFlash.current = false
+    landOn(flashRef.current)
+  })
+  const bulk = useAction(async (action: 'suspend' | 'unsuspend' | 'bury') => {
+    if (action === 'bury') await call('cards:bury', selectedIds, new Date().getTimezoneOffset())
+    else await call('cards:suspend', selectedIds, action === 'suspend')
+    setSelection(NO_SELECTION)
+    focusFlash.current = true
+    nav({ name: 'library', flash: bulkMessage(action, selectedIds.length) })
+  })
+  const runBulk = (action: 'suspend' | 'unsuspend' | 'bury') => () => !bulk.busy && selectedIds.length > 0 && bulk.run(action)
+
   // Once nothing needs attention (e.g. right after a repair), the attention-only filter would just show an empty list.
   useEffect(() => {
     if (cards.data && filters.attentionOnly && attention === 0) setFilters({ ...filters, attentionOnly: false })
@@ -317,7 +337,7 @@ export function LibraryScreen({
     // Cards imported into an archived deck would otherwise be hidden: show archived decks and say why.
     const archived = archivedPaths(res.deckIds, fresh)
     const target = commonAncestor(fresh, res.deckIds)
-    setFilters({ deckId: target, q: '', attentionOnly: false, showArchived: filters.showArchived || archived.length > 0 })
+    setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, showArchived: filters.showArchived || archived.length > 0 })
     // Expand down to the target and the target itself, so the decks that received cards are listed.
     if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
@@ -368,10 +388,10 @@ export function LibraryScreen({
             Export {shown.length} card{shown.length === 1 ? '' : 's'}…
           </button>
         </DeckHeader>
-        <ErrorNotice error={exportCards.error || moveCards.error} />
+        <ErrorNotice error={exportCards.error || moveCards.error || bulk.error} />
 
         {flash && (
-          <div className="notice ok spread" role="status">
+          <div className="notice ok spread" role="status" ref={flashRef}>
             <span>{flash}</span>
             <button className="btn small" onClick={() => nav({ name: 'library' })} aria-label="Dismiss">
               ×
@@ -401,6 +421,10 @@ export function LibraryScreen({
             Needs attention only
           </label>
           <label className="inline">
+            <input type="checkbox" checked={filters.suspendedOnly} onChange={(e) => set({ suspendedOnly: e.target.checked })} />
+            Suspended only
+          </label>
+          <label className="inline">
             <input type="checkbox" checked={filters.showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
             Show archived
           </label>
@@ -425,6 +449,15 @@ export function LibraryScreen({
                 Move to…
               </button>
             )}
+            <button className="btn small" disabled={!selectedIds.length} onClick={runBulk('suspend')}>
+              Suspend
+            </button>
+            <button className="btn small" disabled={!selectedIds.length} onClick={runBulk('unsuspend')}>
+              Unsuspend
+            </button>
+            <button className="btn small" disabled={!selectedIds.length} onClick={runBulk('bury')}>
+              Bury
+            </button>
           </span>
         </div>
 

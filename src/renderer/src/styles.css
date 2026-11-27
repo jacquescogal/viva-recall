@@ -612,6 +612,14 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .study-session-tools .notice { margin: 0; }
 /* ---- end Study undo ---- */
 
+/* ---- Card suspension (T-073) ---- */
+.badge.suspension { font-size: 11px; padding: 0 6px; }
+.badge.suspension.suspended { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.badge.suspension.buried { color: var(--muted); }
+td .badge.suspension { margin-left: 4px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* ---- end Card suspension ---- */
+
 /* ---- Daily limit controls (T-078) ----
    Settings' Daily limits fields, and the deck header's Study options form and limits line. */
 .limit-settings { max-width: 480px; }

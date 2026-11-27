@@ -435,3 +435,66 @@ describe('CardDetail from the keyboard', () => {
     expect((document.activeElement as HTMLInputElement).value).toBe('1945')
   })
 })
+
+describe('CardDetail suspend and bury', () => {
+  /** A ready card whose state follows the suspend and bury calls, like the main process. */
+  function mountCard(over: Partial<Card> = {}) {
+    let current = mcqCard(over)
+    const api = stubApi({
+      'cards:get': () => current,
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:suspend': (_ids, on) => void (current = { ...current, suspended: on ? 'user' : null }),
+      'cards:bury': () => void (current = { ...current, buried_until: new Date(Date.now() + 3_600_000).toISOString() }),
+      'cards:unbury': () => void (current = { ...current, buried_until: null })
+    })
+    render(
+      <StrictMode>
+        <CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+
+  it('Suspend suspends the card, shows the badge and reads Unsuspend with focus kept on it', async () => {
+    const { api, user } = mountCard()
+    const button = await screen.findByRole('button', { name: 'Suspend' })
+    expect(screen.queryByText('Suspended')).toBeNull()
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('cards:suspend')).toEqual([[['card-1'], true]])
+    await waitFor(() => expect(button.textContent).toBe('Unsuspend'))
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByText('Suspended', { selector: '.badge' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Card suspended')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(button.textContent).toBe('Suspend'))
+    expect(api.callsTo('cards:suspend')[1]).toEqual([['card-1'], false])
+    expect(document.activeElement).toBe(button)
+    expect(screen.queryByText('Suspended', { selector: '.badge' })).toBeNull()
+  })
+
+  it('Bury until tomorrow buries the card in the local time zone; Unbury ends it, focus kept', async () => {
+    const { api, user } = mountCard()
+    const button = await screen.findByRole('button', { name: 'Bury until tomorrow' })
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('cards:bury')).toEqual([[['card-1'], new Date().getTimezoneOffset()]])
+    await waitFor(() => expect(button.textContent).toBe('Unbury'))
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByText(/^Buried until /)).toBeTruthy()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(button.textContent).toBe('Bury until tomorrow'))
+    expect(api.callsTo('cards:unbury')).toEqual([[['card-1']]])
+    expect(screen.queryByText(/^Buried until /)).toBeNull()
+  })
+
+  it('shows "Suspended (leech)" for a leech and no badge for an ended burial', async () => {
+    mountCard({ suspended: 'leech', buried_until: new Date(Date.now() - 86_400_000).toISOString() })
+    expect(await screen.findByText('Suspended (leech)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Unsuspend' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bury until tomorrow' })).toBeTruthy()
+    expect(screen.queryByText(/^Buried until /)).toBeNull()
+  })
+})

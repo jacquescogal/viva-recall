@@ -444,3 +444,133 @@ describe('Library from the keyboard', () => {
     expect(nav).toHaveBeenCalledWith({ name: 'library' })
   })
 })
+
+describe('Library suspend and bury', () => {
+  const future = new Date(Date.now() + 3_600_000).toISOString()
+  const past = new Date(Date.now() - 86_400_000).toISOString()
+  const cards = [
+    mcqCard({ id: 'c1', deck_id: 'chem', question: 'What is an ion?', suspended: 'user' }),
+    mcqCard({ id: 'c2', deck_id: 'chem', question: 'What is a mole?', buried_until: future }),
+    mcqCard({ id: 'c3', deck_id: 'chem', question: 'What is a bond?', buried_until: past })
+  ]
+  function bulkSetup(stubs: { fail?: boolean } = {}) {
+    const fail = () => {
+      if (stubs.fail) throw new Error('disk full')
+    }
+    const api = stubApi({
+      'cards:list': () => cards,
+      'decks:list': () => decks,
+      'decks:stats': () => ({}),
+      'cards:search': () => ({ hits: [], more: 0 }),
+      'cards:suspend': () => fail(),
+      'cards:bury': () => fail()
+    })
+    const state: { filters: LibraryFilters; open: (r: Route) => void } = { filters: EMPTY_FILTERS, open: () => {} }
+    const nav = vi.fn<(r: Route) => void>()
+    function Host() {
+      const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+      const [route, setRoute] = useState<Route>({ name: 'library' })
+      state.filters = filters
+      state.open = setRoute
+      const go = (r: Route) => {
+        nav(r)
+        setRoute(r)
+      }
+      return (
+        <main>
+          {route.name === 'library' ? (
+            <LibraryScreen nav={go} cardsVersion={0} filters={filters} setFilters={setFilters} expanded={[]} setExpanded={() => {}} defaultLimits={LIMITS} flash={route.flash} />
+          ) : (
+            <p>card page</p>
+          )}
+        </main>
+      )
+    }
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    )
+    return { api, nav, state, user: userEvent.setup() }
+  }
+  const row = (q: string) => screen.getByRole('button', { name: q }).closest('tr')!
+  const tick = (user: ReturnType<typeof userEvent.setup>, q: string) => user.click(screen.getByRole('checkbox', { name: `Select “${q}”` }))
+
+  it('rows show suspended and current burial badges, none for an ended burial', async () => {
+    bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    expect(within(row('What is an ion?')).getByText('suspended')).toBeTruthy()
+    expect(within(row('What is a mole?')).getByText('buried')).toBeTruthy()
+    expect(within(row('What is a bond?')).queryByText(/buried|suspended/)).toBeNull()
+  })
+
+  it('the bulk buttons are disabled with nothing selected', async () => {
+    bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    for (const name of ['Suspend', 'Unsuspend', 'Bury']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Bury buries the 3 selected cards in the local time zone, clears the selection and focuses the flash', async () => {
+    const { api, user } = bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select all shown cards' }))
+    expect(screen.getByText('3 selected')).toBeTruthy()
+    screen.getByRole('button', { name: 'Bury' }).focus()
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('cards:bury')).toEqual([[['c1', 'c2', 'c3'], new Date().getTimezoneOffset()]])
+    const flash = await screen.findByText('Buried 3 cards until tomorrow')
+    await waitFor(() => expect(document.activeElement).toBe(flash.closest('[role="status"]')))
+    expect(screen.queryByText('3 selected')).toBeNull()
+  })
+
+  it('Suspend and Unsuspend act on the selected cards with a flash', async () => {
+    const { api, user } = bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await tick(user, 'What is a mole?')
+    await user.click(screen.getByRole('button', { name: 'Suspend' }))
+    expect(await screen.findByText('Suspended 1 card')).toBeTruthy()
+    await tick(user, 'What is an ion?')
+    await tick(user, 'What is a mole?')
+    await user.click(screen.getByRole('button', { name: 'Unsuspend' }))
+    expect(await screen.findByText('Unsuspended 2 cards')).toBeTruthy()
+    expect(api.callsTo('cards:suspend')).toEqual([
+      [['c2'], true],
+      [['c1', 'c2'], false]
+    ])
+  })
+
+  it('a failed request shows the error and keeps the selection', async () => {
+    const { user } = bulkSetup({ fail: true })
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await tick(user, 'What is an ion?')
+    await tick(user, 'What is a mole?')
+    await user.click(screen.getByRole('button', { name: 'Suspend' }))
+    expect(await screen.findByText(/disk full/)).toBeTruthy()
+    expect(screen.getByText('2 selected')).toBeTruthy()
+  })
+
+  it('"Suspended only" lists only suspended cards and survives opening a card and going back', async () => {
+    const { state, user } = bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Suspended only' }))
+    expect(state.filters.suspendedOnly).toBe(true)
+    expect(screen.getByRole('heading', { name: 'Cards · 1 of 3' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'What is a mole?' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'What is an ion?' }))
+    expect(await screen.findByText('card page')).toBeTruthy()
+    act(() => state.open({ name: 'library', focusCard: 'c1' }))
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    expect((screen.getByRole('checkbox', { name: 'Suspended only' }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByRole('button', { name: 'What is a mole?' })).toBeNull()
+  })
+
+  it('Clear search also turns "Suspended only" off', async () => {
+    const { state, user } = bulkSetup()
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Suspended only' }))
+    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.click(await screen.findByRole('button', { name: 'Clear search' }))
+    expect(state.filters).toMatchObject({ q: '', suspendedOnly: false })
+    expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
+  })
+})

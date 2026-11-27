@@ -8,9 +8,10 @@ import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { isHeldEnter, keyAction, nothingFocused, useInlinePanel } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { Segmented } from '../components/Segmented'
+import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
-import { flagged } from '../libraryFilter'
+import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { QuestionReworkChat, RepairChat } from './Repair'
 
@@ -121,6 +122,7 @@ export function CardDetail({
     setPanel('none')
     setRepairing(false)
     setRework(null)
+    setAnnounce('')
     if (returnFor.current !== id) {
       returnFor.current = id
       returnRow.current = focusRow
@@ -147,6 +149,20 @@ export function CardDetail({
     setPanel('none')
     card.reload()
   })
+  // Suspend and bury are direct toggles: their buttons stay enabled (a press while busy is ignored), so focus stays
+  // on the pressed button as its label changes, and `announce` says what happened.
+  const [announce, setAnnounce] = useState('')
+  const suspend = useAction(async (on: boolean) => {
+    await call('cards:suspend', [id], on)
+    card.reload()
+    setAnnounce(on ? 'Card suspended' : 'Card unsuspended')
+  })
+  const bury = useAction(async (on: boolean) => {
+    if (on) await call('cards:bury', [id], new Date().getTimezoneOffset())
+    else await call('cards:unbury', [id])
+    card.reload()
+    setAnnounce(on ? 'Card buried until tomorrow' : 'Card unburied')
+  })
   const duplicate = useAction(async (deckId: string) => {
     const copy = await call('cards:duplicate', id, deckId)
     nav({ name: 'card', id: copy.id, back })
@@ -171,6 +187,7 @@ export function CardDetail({
   const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
+  const buried = isBuried(c)
 
   return (
     <div className={repairing || reworking ? 'with-pane' : undefined}>
@@ -181,6 +198,7 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>{c.question}</h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
+        <SuspensionBadge card={c} variant="page" />
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
@@ -198,6 +216,12 @@ export function CardDetail({
             </button>
           </>
         )}
+        <button className="btn small" onClick={() => !suspend.busy && suspend.run(!c.suspended)}>
+          {c.suspended ? 'Unsuspend' : 'Suspend'}
+        </button>
+        <button className="btn small" onClick={() => !bury.busy && bury.run(!buried)}>
+          {buried ? 'Unbury' : 'Bury until tomorrow'}
+        </button>
         <button className="btn small" onClick={togglePanel('move')} aria-expanded={panel === 'move'}>
           Move to…
         </button>
@@ -208,6 +232,9 @@ export function CardDetail({
           Delete
         </button>
       </div>
+      <span className="visually-hidden" role="status">
+        {announce}
+      </span>
       {panel === 'move' && (
         <div className="row card-action-panel" ref={moveRef} onKeyDownCapture={listEscapeCloses(closePanel)}>
           <span className="small">Move this card to</span>
@@ -270,7 +297,7 @@ export function CardDetail({
           </button>
         </div>
       )}
-      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error} />
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error} />
 
       {/* An ARIA tab list: one Tab stop (the selected tab); ← / → / Home / End select and focus, like the segmented bars. */}
       <div

@@ -160,14 +160,14 @@ export function relativeDeckNames(decks: Deck[], deckId: string | null): Map<str
   return out
 }
 
-/** A section's count for its title: "N", or "N of M" while a search or the attention filter applies. */
+/** A section's count for its title: "N", or "N of M" while a search, the attention or the suspended filter applies. */
 export function sectionCount(shown: number, total: number, filtering: boolean): string {
   return filtering ? `${shown} of ${total}` : `${total}`
 }
 
-/** Whether a search or the attention filter is narrowing the card sections. */
-export function searching(f: Pick<LibraryFilters, 'q' | 'attentionOnly'>): boolean {
-  return !!f.q.trim() || f.attentionOnly
+/** Whether a search, the attention or the suspended filter is narrowing the card sections. */
+export function searching(f: Pick<LibraryFilters, 'q' | 'attentionOnly' | 'suspendedOnly'>): boolean {
+  return !!f.q.trim() || f.attentionOnly || f.suspendedOnly
 }
 
 /**
@@ -181,9 +181,9 @@ export function sectionEmpty(kind: 'own' | 'sub', shown: number, total: number):
   return { text: kind === 'own' ? 'No cards in this deck.' : 'No cards in subdecks.', offerClear: false }
 }
 
-/** The filters with the search text and attention filter cleared; the current deck and Show archived are kept. */
+/** The filters with the search text, attention and suspended filters cleared; the current deck and Show archived are kept. */
 export function clearSearch(f: LibraryFilters): LibraryFilters {
-  return { ...f, q: '', attentionOnly: false }
+  return { ...f, q: '', attentionOnly: false, suspendedOnly: false }
 }
 
 /** The Library's current deck and the panel's expanded decks. */

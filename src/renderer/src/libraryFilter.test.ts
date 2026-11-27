@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deckPaths } from '@shared/deckTree'
 import type { Card, Deck } from '@shared/types'
-import { EMPTY_FILTERS, filterCards, flagged, visibleCards } from './libraryFilter'
+import { EMPTY_FILTERS, filterCards, flagged, isBuried, isSuspended, visibleCards } from './libraryFilter'
 
 const card = (id: string, deck_id: string, question: string, answer: string, status: Card['status'] = 'ready'): Card =>
   ({ id, deck_id, question, answer, status, status_reason: null, manual_marking: false, active_check_set_id: null, created_at: '', updated_at: '' }) as Card
@@ -88,5 +88,26 @@ describe('flagged', () => {
   it('attention only leaves out a fixing card', () => {
     const list = [c('needs_attention'), { ...c('needs_attention', 'fixing'), id: '2' }]
     expect(ids(filterCards(list, { ...EMPTY_FILTERS, attentionOnly: true }, []))).toEqual(['1'])
+  })
+})
+
+describe('suspended and buried cards', () => {
+  const list = [
+    { ...cards[0], suspended: 'user' },
+    { ...cards[1], suspended: 'leech' },
+    { ...cards[2], suspended: null }
+  ] as Card[]
+  it('suspended only lists cards suspended for any reason', () =>
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, suspendedOnly: true }, []))).toEqual(['1', '2']))
+  it('combines with the other filters', () =>
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, suspendedOnly: true, attentionOnly: true }, []))).toEqual(['2']))
+  it('isSuspended reads either reason', () => {
+    expect(list.map(isSuspended)).toEqual([true, true, false])
+  })
+  it('isBuried only while the burial has not ended', () => {
+    const now = Date.parse('2026-11-27T15:00:00Z')
+    expect(isBuried({ buried_until: '2026-11-28T00:00:00.000Z' }, now)).toBe(true)
+    expect(isBuried({ buried_until: '2026-11-27T00:00:00.000Z' }, now)).toBe(false)
+    expect(isBuried({ buried_until: null }, now)).toBe(false)
   })
 })
