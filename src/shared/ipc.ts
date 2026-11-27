@@ -158,6 +158,12 @@ export const CHANNELS = {
   'cards:getNote': z.tuple([id]),
   // Note id, its new fields (rules checked in main), keepSchedule; re-derives and regenerates its cards; returns NoteDetail.
   'cards:editNote': z.tuple([id, z.record(z.string().max(100), z.string().max(100_000)), z.boolean()]),
+  // Cloze cards (src/shared/cloze.ts rules, checked in main). Deck id, passage, extra, optional tags: saves a cloze note and one queued card per gap number; returns them in ord order.
+  'cards:createCloze': z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList.optional()]),
+  // Passage, optional cloze note id; returns ClozePreview (cards, filled passage, and with a note which ords saving adds, changes, keeps or removes). Saves nothing.
+  'cards:previewCloze': z.tuple([z.string().max(100_000), id.nullable().optional()]),
+  // Cloze note id, passage, extra, keepSchedule; returns ClozeEditResult. Removed gap numbers' cards are deleted.
+  'cards:editCloze': z.tuple([id, z.string().max(100_000), z.string().max(100_000), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
   // Card ids, then the target deck id.

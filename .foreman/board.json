@@ -11189,7 +11189,7 @@
       "branch": "foreman/T-084",
       "head": null,
       "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
-      "merge_commit": "pending",
+      "merge_commit": "1ad1e27e63c23f646f4e1e0d20ef421f2a43ad55",
       "approved": true,
       "approved_head": "c0630ad7718f1bb43c0a6f0fc3d8cd775297f66f",
       "verify_iterations": 1,
@@ -11290,7 +11290,7 @@
         "Given selected cards with tag 'old', when Remove tag 'old' is applied, then the tag is removed from them and the tag filter's list updates its counts",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-020",
       "change": "t085-library-tags",
       "followup_changes": [],
@@ -11301,10 +11301,17 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-085-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "b5b8c2f0349570091a106c4e7788081a5c54b620",
+          "at": "2026-11-27T11:30Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11331,6 +11338,26 @@
           "at": "2026-11-27T11:18Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:25Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:25Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:27Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:30Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
@@ -11479,14 +11506,14 @@
         "Given a study-ahead queue to a date where both cards of a pair are due, when it is built, then it holds only one of them",
         "Given ratings sent without tz (older callers), when they are applied, then they still succeed and bury siblings using tz 0"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
       "change": "t087-sibling-burying",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-087",
       "branch": "foreman/T-087",
       "head": null,
-      "base_synced_at": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
+      "base_synced_at": "1ad1e27e63c23f646f4e1e0d20ef421f2a43ad55",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11505,6 +11532,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -11606,7 +11638,7 @@
         "Given a cloze card being generated, when the generator is called, then its user message marks the question as a gap passage, and the check set it stores carries the new prompt version",
         "Given a 3-gap note, when editCloze changes gap 2's text, removes gap 3 and adds gap 4, then card 1 keeps its checks and schedule, card 2 regenerates, card 3 is deleted and card 4 is queued; previewCloze reported ord 3 as removed beforehand"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-020",
       "change": "t089-cloze-cards",
       "followup_changes": [],
@@ -11614,13 +11646,26 @@
       "branch": "foreman/T-089",
       "head": null,
       "base_synced_at": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "8a1e02dee188dc88b57e3246f23af02853a6ffed",
       "verify_iterations": 1,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-089-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "782ffe9e7cfc5fc51849dfb60bcfaa56f4b25791",
+          "at": "2026-11-27T11:27Z"
+        },
+        {
+          "path": ".foreman/reviews/T-089-r2.md",
+          "verdict": "APPROVED",
+          "head": "8a1e02dee188dc88b57e3246f23af02853a6ffed",
+          "at": "2026-11-27T11:31Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11652,6 +11697,61 @@
           "at": "2026-11-27T11:20Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:25Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:27Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:30Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:30Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:30Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:30Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:31Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T11:31Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11659,7 +11759,7 @@
       "id": "T-090",
       "requirement": "R-034",
       "title": "Import cloze notes instead of skipping them",
-      "description": "buildPlan: a row that isCloze (by notetype column or {{cN::}} in the question field) becomes a planned cloze note. The passage is the question field, cleaned so the gap markup survives; the answer field becomes the note's extra; tags come from r1-t2. A passage parseCloze rejects counts as invalid (with its line). Duplicates are detected on the passage within the target deck, as for questions. ImportPlan replaces skipped.cloze with clozeNotes and clozeCards counts. The preview line in ImportPanel says e.g. '12 cloze notes making 30 cards', and the short-answer warning ignores cloze cards. CardService.import creates the notes through the r3-t1 service inside the same transaction: generate mode queues each card, manual mode saves them ready, manually marked and scheduled. Spec delta: card-import-export ('Skipped rows' no longer skips cloze; new 'Cloze rows on import'). No mention of other apps in new text.",
+      "description": "buildPlan: a row that isCloze (by notetype column or {{cN::}} in the question field) becomes a planned cloze note. The passage is the question field, cleaned so the gap markup survives; the answer field becomes the note's extra; tags come from r1-t2. A passage parseCloze rejects counts as invalid (with its line). Duplicates are detected on the passage within the target deck, as for questions. ImportPlan replaces skipped.cloze with clozeNotes and clozeCards counts. The preview line in ImportPanel says e.g. '12 cloze notes making 30 cards', and the short-answer warning ignores cloze cards. CardService.import creates the notes through the r3-t1 service inside the same transaction: generate mode queues each card, manual mode saves them ready, manually marked and scheduled. Spec delta: card-import-export ('Skipped rows' no longer skips cloze; new 'Cloze rows on import'). No mention of other apps in new text. Base notes: T-084 (merged) exports rowTags(cell) -> {tags, dropped} from src/main/import/plan.ts \u2014 reuse it for cloze rows. From T-084 review: in CardService.import, hold each created card's id instead of created[created.length - 1] when passing it to insertCardTags.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

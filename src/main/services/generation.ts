@@ -1,5 +1,5 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import { FIX_UNFINISHED_REASON, type ChatMessage } from '@shared/types'
+import { FIX_UNFINISHED_REASON, type ChatMessage, type NoteKind } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
@@ -11,9 +11,9 @@ export class GenerationError extends Error {}
 /** The error on a generation job that no longer applies to its card. */
 export const SUPERSEDED_REASON = 'Superseded: the card changed while its checks were generated'
 
-/** Generate + validate, with one repair retry that feeds validation errors back. */
-export async function generateCheckSet(llm: LlmClient, question: string, answer: string): Promise<CheckSet> {
-  const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer) }]
+/** Generate + validate, with one repair retry that feeds validation errors back. `noteKind`: the card's note kind, if any. */
+export async function generateCheckSet(llm: LlmClient, question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): Promise<CheckSet> {
+  const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer, opts) }]
   let lastErrors: string[] = []
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await llm.chat(messages, { system: GENERATOR_SYSTEM, json: true })
@@ -110,7 +110,7 @@ export class GenerationQueue {
     const since = card.fixing_since
     const current = () => repo.getJobStatus(jobId) === 'generating' && repo.getCard(cardId)?.fixing_since === since
     try {
-      const cs = await generateCheckSet(this.d.llm(), card.question, card.answer)
+      const cs = await generateCheckSet(this.d.llm(), card.question, card.answer, { noteKind: card.note?.kind })
       const row = repo.tx(() => {
         if (!current()) return null
         const previous = repo.activeCheckSet(cardId)

@@ -48,7 +48,7 @@ Adding a reverse to a standalone free-text card SHALL make a reverse note from i
 - **THEN** it is refused and nothing changes
 
 ### Requirement: Editing a note
-Editing a note's fields SHALL save the new fields and re-derive the text of every card the note still has; each such card SHALL regenerate its checks, and keep its schedule or have it reset as chosen, as when a card's text is edited. Blank or unknown fields SHALL be refused and change nothing. Editing the text of a card in a reverse note SHALL edit its note (the sibling follows); editing the text of a card in another kind of note SHALL be refused.
+Editing a reverse note's fields SHALL save them and re-derive every card it still has; each SHALL regenerate its checks and keep or reset its schedule as chosen, as when a card's text is edited. Blank or unknown reverse fields SHALL be refused and change nothing. Cloze notes SHALL follow the cloze-cards requirement "Editing a cloze note". Editing a reverse card's text SHALL edit its note (the sibling follows); editing the text of a card in another kind of note SHALL be refused.
 
 #### Scenario: Changing the back updates both cards
 - **GIVEN** a reverse note with two scheduled cards

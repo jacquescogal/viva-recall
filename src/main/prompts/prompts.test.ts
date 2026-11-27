@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Card, CheckSetRow } from '@shared/types'
 import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
+import { CLOZE_CARD_NOTE, GENERATOR_PROMPT_VERSION, generatorUserMessage } from './generator'
 import { escapeTagged, questionReworkContext, repairContext } from './repair'
 
 // The chats render only inline emphasis, so both agents are told to write plain prose.
@@ -130,5 +131,26 @@ describe('question rework prompt', () => {
     expect(p).not.toMatch(/<\s+\/?\s*(question|answer|option|reason)\b/i)
     expect(p).not.toMatch(/<\/\s+(question|answer|option|reason)\b/i)
     expect(p.match(/<\/reason>/g)).toHaveLength(1)
+  })
+})
+
+describe('generator user message', () => {
+  it('has a bumped version for the cloze message', () => {
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.1')
+  })
+
+  it('introduces a cloze card as a gap passage whose answer key fills the gap', () => {
+    const m = generatorUserMessage('The […] makes ATP', 'mitochondria', { noteKind: 'cloze' })
+    expect(m.startsWith(CLOZE_CARD_NOTE)).toBe(true)
+    expect(CLOZE_CARD_NOTE).toContain('The question is a passage with a gap')
+    expect(CLOZE_CARD_NOTE).toContain('Write key points from the hidden text only')
+    expect(CLOZE_CARD_NOTE).toContain('Write misconceptions as plausible wrong fill-ins for the gap')
+    expect(m).toContain('<question>\nThe […] makes ATP\n</question>\n<answer_key>\nmitochondria\n</answer_key>')
+  })
+
+  it('keeps other cards’ message unchanged', () => {
+    const plain = '<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>'
+    expect(generatorUserMessage('Q?', 'A.')).toBe(plain)
+    expect(generatorUserMessage('Q?', 'A.', { noteKind: 'reverse' })).toBe(plain)
   })
 })

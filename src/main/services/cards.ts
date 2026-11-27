@@ -1,7 +1,26 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
 import { validateMcq } from '@shared/mcq'
-import { deriveNoteCards, fieldsFromCardText, validateNoteFields } from '@shared/cardNotes'
-import type { Card, CardSearchResults, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, NoteDetail, RegressionResult } from '@shared/types'
+import { deriveNoteCards, fieldsFromCardText, validateNoteFields, type DerivedCard } from '@shared/cardNotes'
+import { clozePassage, parseCloze } from '@shared/cloze'
+import { normaliseTags } from '@shared/tags'
+import type {
+  Card,
+  CardSearchResults,
+  CheckSetRow,
+  ClozeEditResult,
+  NoteEditResult,
+  ClozePreview,
+  McqOptionInput,
+  ImportMode,
+  ImportOptions,
+  ImportPlan,
+  ImportResult,
+  NoteCardChanges,
+  NoteDetail,
+  NoteFields,
+  NoteKind,
+  RegressionResult
+} from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { localDate, localDayStart } from '../domain/stats'
@@ -19,6 +38,14 @@ export type SaveChecksResult =
 
 /** Most card matches the Library's panel search lists; the rest are only counted. */
 export const CARD_SEARCH_LIMIT = 50
+
+/** A cloze passage's gaps per number, as a comparable key (hidden text and hint, in order); empty if invalid. */
+function gapsByNumber(text: string): Map<number, string> {
+  const p = parseCloze(text)
+  const out = new Map<number, [string, string | null][]>()
+  if (p.ok) for (const g of p.gaps) out.set(g.n, [...(out.get(g.n) ?? []), [g.text, g.hint]])
+  return new Map([...out].map(([n, gaps]) => [n, JSON.stringify(gaps)]))
+}
 
 export class CardService {
   constructor(
@@ -85,28 +112,155 @@ export class CardService {
   }
 
   /**
-   * Replaces a note's fields and re-derives the text of every card it still has, each as `editText` would: checks
-   * regenerate, the schedule is kept unless `keepSchedule` is false. Deleted cards are not recreated.
+   * Replaces a note's fields and re-derives its cards' text, each changed card as `editText` would: checks
+   * regenerate, the schedule is kept unless `keepSchedule` is false. A reverse note re-derives every card it still
+   * has; a cloze note leaves unchanged cards alone, creates cards for new gap numbers and deletes removed numbers'
+   * cards (see `editCloze`). Cards deleted on their own are not recreated.
    */
   editNote(noteId: string, fields: Record<string, string>, keepSchedule: boolean): NoteDetail {
+    return this.reviseNote(noteId, fields, keepSchedule).note
+  }
+
+  /**
+   * Cloze cards: one cloze note {text, extra} and one queued free-text card per gap number (ord = the number) in the
+   * deck, each given `tags`, all in one transaction. Passage rules in `src/shared/cloze.ts`; an invalid passage, tag
+   * list or deck saves nothing. Returns the cards in ord order.
+   */
+  createCloze(deckId: string, text: string, extra: string, tags: readonly string[] = []): Card[] {
+    const v = validateNoteFields('cloze', { text, extra })
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    const tagList = normaliseTags(tags)
+    if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
+    const ids = this.repo.tx(() => {
+      const note = this.repo.createNote('cloze', v.value)
+      const ids = deriveNoteCards('cloze', v.value).map((d) => {
+        const card = this.repo.createCard(deckId, d.question, d.answer, { note: { id: note.id, ord: d.ord } })
+        if (tagList.length) this.repo.insertCardTags(card.id, tagList)
+        return card.id
+      })
+      this.queue.enqueueMany(ids)
+      return ids
+    })
+    return ids.map((cardId) => this.repo.getCard(cardId)!)
+  }
+
+  /**
+   * The cards a passage would make and its filled passage, saving nothing. With `noteId` (a cloze note), also what
+   * `editCloze` with this passage would do to that note's cards; without, every ord is `added`. Throws the same
+   * readable error as `createCloze` for an invalid passage.
+   */
+  previewCloze(text: string, noteId?: string | null): ClozePreview {
+    const v = validateNoteFields('cloze', { text, extra: '' })
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    const cards = deriveNoteCards('cloze', v.value)
+    const passage = clozePassage(v.value.text)
+    if (!noteId) return { cards, passage, added: cards.map((c) => c.ord), changed: [], unchanged: [], removed: [] }
+    const note = this.requireNote(noteId, 'cloze')
+    return { cards, passage, ...this.noteChanges(note, { ...note.fields, text: v.value.text }).changes }
+  }
+
+  /**
+   * Saves a cloze note's new passage and extra. Cards whose own gaps (hidden text and hint) are unchanged keep their
+   * checks, status and schedule, their question following the new passage; cards whose gaps changed get the new text and
+   * regenerate (schedule kept unless `keepSchedule` is false); gap numbers new since the previous passage get queued
+   * cards (in the deck, and with the tags, of the note's lowest-ord card); removed numbers' cards are deleted. One
+   * transaction; `previewCloze` reports the same changes beforehand.
+   */
+  editCloze(noteId: string, text: string, extra: string, keepSchedule: boolean): ClozeEditResult {
+    return this.reviseNote(noteId, { text, extra }, keepSchedule, 'cloze')
+  }
+
+  private requireNote(noteId: string, kind?: NoteKind): NoteDetail {
     const note = this.repo.getNote(noteId)
     if (!note) throw new Error('This note no longer exists')
-    const v = validateNoteFields(note.kind, fields)
-    if (!v.ok) throw new Error(v.errors.join('; '))
-    const derived = new Map(deriveNoteCards(note.kind, v.value).map((d) => [d.ord, d]))
-    const edited: string[] = []
-    this.repo.tx(() => {
-      this.repo.updateNoteFields(noteId, v.value)
-      for (const c of note.cards) {
-        const d = derived.get(c.ord)
-        if (!d) continue
-        this.repo.updateCardText(c.id, d.question, d.answer)
-        if (!keepSchedule && this.repo.getFsrsState(c.id)) this.scheduler.resetSchedule(c.id)
-        edited.push(c.id)
+    if (kind && note.kind !== kind) throw new Error(`This is not a ${kind} note`)
+    return note
+  }
+
+  /**
+   * What new fields would do to a note's cards. Removed: cards whose ord the fields no longer derive. Added: derived
+   * ords the previous fields did not derive (so a card deleted on its own is not recreated). Changed/unchanged: the
+   * rest. When every card would be removed, every derived ord without a card is added instead, so an edit never
+   * deletes the note with its last card. A cloze card is unchanged while its own gaps (hidden text and hint, in order) are; its question then only
+   * follows the passage around them, which needs no new checks. Every card of a reverse note counts as changed.
+   */
+  private noteChanges(note: NoteDetail, fields: NoteFields): { derived: Map<number, DerivedCard>; changes: NoteCardChanges } {
+    const derived = new Map(deriveNoteCards(note.kind, fields).map((d) => [d.ord, d]))
+    let before: Set<number>
+    try {
+      before = new Set(deriveNoteCards(note.kind, note.fields).map((d) => d.ord))
+    } catch {
+      before = new Set()
+    }
+    const have = new Set(note.cards.map((c) => c.ord))
+    const changes: NoteCardChanges = { added: [], changed: [], unchanged: [], removed: [] }
+    const oldGaps = note.kind === 'cloze' ? gapsByNumber(note.fields.text) : null
+    const newGaps = note.kind === 'cloze' ? gapsByNumber(fields.text) : null
+    for (const c of note.cards) {
+      if (!derived.has(c.ord)) changes.removed.push(c.ord)
+      else {
+        const same = oldGaps && newGaps && oldGaps.get(c.ord) !== undefined && oldGaps.get(c.ord) === newGaps.get(c.ord)
+        ;(same ? changes.unchanged : changes.changed).push(c.ord)
       }
-      this.queue.enqueueMany(edited)
+    }
+    // If no card would remain, every derived ord without a card is added, so the note keeps its passage's cards.
+    const noneLeft = changes.removed.length === note.cards.length
+    for (const ord of derived.keys()) if ((noneLeft || !before.has(ord)) && !have.has(ord)) changes.added.push(ord)
+    changes.added.sort((a, b) => a - b)
+    return { derived, changes }
+  }
+
+  /** Saves a note's fields and applies `noteChanges`, in one transaction that also reads the note. */
+  private reviseNote(noteId: string, fields: Record<string, string>, keepSchedule: boolean, kind?: NoteKind): NoteEditResult {
+    const { saved, changes, queued, refreshed } = this.repo.tx(() => {
+      let refreshed = 0
+      const note = this.requireNote(noteId, kind)
+      const v = validateNoteFields(note.kind, fields)
+      if (!v.ok) throw new Error(v.errors.join('; '))
+      const { derived, changes } = this.noteChanges(note, v.value)
+      const idAt = new Map(note.cards.map((c) => [c.ord, c.id]))
+      const toQueue: string[] = []
+      this.repo.updateNoteFields(noteId, v.value)
+      // Unchanged cloze cards keep their checks, status and schedule; only the passage around their gaps is refreshed.
+      for (const ord of changes.unchanged) {
+        const cardId = idAt.get(ord)!
+        const d = derived.get(ord)!
+        const card = this.repo.getCard(cardId)
+        if (card && (card.question !== d.question || card.answer !== d.answer)) {
+          this.repo.updateCardText(cardId, d.question, d.answer)
+          refreshed++
+        }
+      }
+      for (const ord of changes.changed) {
+        const cardId = idAt.get(ord)!
+        const d = derived.get(ord)!
+        this.repo.updateCardText(cardId, d.question, d.answer)
+        if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
+        toQueue.push(cardId)
+      }
+      if (changes.added.length) {
+        const base = note.cards[0] && this.repo.getCard(note.cards[0].id)
+        if (!base) throw new Error('This note has no cards')
+        const tags = this.repo.cardTags(base.id)
+        for (const ord of changes.added) {
+          const d = derived.get(ord)!
+          const card = this.repo.createCard(base.deck_id, d.question, d.answer, { note: { id: noteId, ord } })
+          if (tags.length) this.repo.insertCardTags(card.id, tags)
+          toQueue.push(card.id)
+        }
+      }
+      // After any additions, so the note never loses its last card part-way.
+      for (const ord of changes.removed) this.repo.deleteCard(idAt.get(ord)!)
+      // The note goes with its last card; an edit must never do that, so refuse (and roll back) rather than lose it.
+      const saved = this.repo.getNote(noteId)
+      if (!saved) throw new Error('This edit would leave the note with no cards')
+      // Last, so nothing can fail after it; generation itself runs only after the commit.
+      this.queue.enqueueMany(toQueue)
+      return { saved, changes, queued: toQueue.length, refreshed }
     })
-    return this.repo.getNote(noteId)!
+    // enqueueMany notifies the renderer itself; otherwise notify once for deleted or refreshed cards.
+    if (!queued && (changes.removed.length || refreshed)) this.onChange(null)
+    return { note: saved, ...changes }
   }
 
   /**

@@ -216,7 +216,7 @@ export interface Card {
  */
 export type NoteKind = 'reverse' | 'cloze'
 
-/** A note's named text fields (reverse: front, back). Values are trimmed and never blank. */
+/** A note's named text fields (reverse: front, back; cloze: text, extra). Values are trimmed; only a cloze extra may be blank. */
 export type NoteFields = Record<string, string>
 
 /** Where a card sits in its note: `ord` is unique within the note. */
@@ -239,6 +239,34 @@ export interface Note {
 export interface NoteDetail extends Note {
   cards: { id: string; ord: number }[]
 }
+
+/**
+ * What saving a note's new fields does to its cards, by ord: `added` get new queued cards, `changed` get the new
+ * text and regenerate, `unchanged` are left alone, `removed` are deleted. Each list is ascending.
+ */
+export interface NoteCardChanges {
+  added: number[]
+  changed: number[]
+  unchanged: number[]
+  removed: number[]
+}
+
+/**
+ * A cloze passage's preview (cards:previewCloze); nothing is saved. `cards` are the cards the passage makes, by ord
+ * (= gap number); `passage` has every gap filled in. Without a note every ord is `added`.
+ */
+export interface ClozePreview extends NoteCardChanges {
+  cards: { ord: number; question: string; answer: string }[]
+  passage: string
+}
+
+/** The result of a note edit (cards:editCloze; editNote returns its `note`): the note as saved and what happened to its cards. */
+export interface NoteEditResult extends NoteCardChanges {
+  note: NoteDetail
+}
+
+/** The result of cards:editCloze. */
+export type ClozeEditResult = NoteEditResult
 
 /** One card the Library's panel search matched (see `cards:search`). */
 export interface CardSearchHit {

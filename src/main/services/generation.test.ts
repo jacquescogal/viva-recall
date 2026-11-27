@@ -3,6 +3,7 @@ import { Scheduler } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
+import { CLOZE_CARD_NOTE, GENERATOR_PROMPT_VERSION } from '../prompts/generator'
 import { generateCheckSet, GenerationQueue, SUPERSEDED_REASON } from './generation'
 import { MarkingService } from './marking'
 
@@ -55,6 +56,45 @@ describe('generateCheckSet', () => {
 
   it('fails after two invalid outputs', async () => {
     await expect(generateCheckSet(scripted(['nope', '{"x":1}']), 'q', 'a')).rejects.toThrow(/invalid twice/)
+  })
+})
+
+describe('cloze cards', () => {
+  /** A queue whose generator records the first user message of every call. */
+  function recording() {
+    const repo = memoryRepo()
+    const deck = repo.createDeck('bio')
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const messages: string[] = []
+    const llm: LlmClient = {
+      async chat(m) {
+        messages.push(m[0].content)
+        return JSON.stringify(sampleCheckSet())
+      }
+    }
+    const q = new GenerationQueue({ repo, scheduler: new Scheduler(repo), marking, llm: () => llm, concurrency: () => 2, onChange: () => {} })
+    return { repo, deck, q, messages }
+  }
+
+  it('marks a cloze card’s question as a gap passage and stores the current prompt version', async () => {
+    const { repo, deck, q, messages } = recording()
+    const note = repo.createNote('cloze', { text: 'The {{c1::mitochondria}} makes ATP', extra: '' })
+    const card = repo.createCard(deck.id, 'The […] makes ATP', 'mitochondria', { note: { id: note.id, ord: 1 } })
+    q.enqueue(card.id)
+    await drain(repo, card.id)
+    expect(messages).toHaveLength(1)
+    expect(messages[0].startsWith(CLOZE_CARD_NOTE)).toBe(true)
+    expect(messages[0]).toContain('<question>\nThe […] makes ATP\n</question>\n<answer_key>\nmitochondria\n</answer_key>')
+    expect(repo.activeCheckSet(card.id)!.prompt_version).toBe(GENERATOR_PROMPT_VERSION)
+  })
+
+  it('leaves a standalone card’s message as the plain question and answer key', async () => {
+    const { repo, deck, q, messages } = recording()
+    const card = repo.createCard(deck.id, 'Why do rate hikes slow inflation?', 'Borrowing costs more.')
+    q.enqueue(card.id)
+    await drain(repo, card.id)
+    expect(messages[0]).toBe('<question>\nWhy do rate hikes slow inflation?\n</question>\n<answer_key>\nBorrowing costs more.\n</answer_key>')
+    expect(repo.activeCheckSet(card.id)!.prompt_version).toBe(GENERATOR_PROMPT_VERSION)
   })
 })
 

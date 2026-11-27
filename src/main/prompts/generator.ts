@@ -1,4 +1,6 @@
-export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-22.2'
+import type { NoteKind } from '@shared/types'
+
+export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-27.1'
 
 export const GENERATOR_SYSTEM = `You write the checks used to mark a learner's answers to one flashcard.
 
@@ -57,8 +59,13 @@ Return only a JSON object:
   "accuracy_warnings": []
 }`
 
-export function generatorUserMessage(question: string, answer: string): string {
-  return `<question>\n${question}\n</question>\n<answer_key>\n${answer}\n</answer_key>`
+/** Opens the user message of a cloze card (a card of a cloze note). */
+export const CLOZE_CARD_NOTE = `This is a cloze card. The question is a passage with a gap, shown as […] or as a hint in square brackets; the learner answers with the text that fills the gap. The answer key is that hidden text (several gaps are joined by "; "). Write key points from the hidden text only, not from the rest of the passage, which the learner can already see. Write misconceptions as plausible wrong fill-ins for the gap. Test answers are fill-ins, not sentences about the passage.`
+
+/** The card to write checks for; a cloze card (`noteKind` 'cloze') is introduced as a gap passage. */
+export function generatorUserMessage(question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): string {
+  const card = `<question>\n${question}\n</question>\n<answer_key>\n${answer}\n</answer_key>`
+  return opts.noteKind === 'cloze' ? `${CLOZE_CARD_NOTE}\n\n${card}` : card
 }
 
 export function repairMessage(errors: string[]): string {
