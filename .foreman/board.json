@@ -3,9 +3,25 @@
   "counters": {
     "R": 25,
     "T": 66,
-    "S": 16
+    "S": 17
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-017",
+    "status": "running",
+    "goal": "Make every screen usable with the keyboard alone, proven by a keyboard-only e2e walkthrough",
+    "tasks": [
+      "T-060",
+      "T-061",
+      "T-062",
+      "T-063",
+      "T-064",
+      "T-065",
+      "T-066"
+    ],
+    "created": "2026-11-27T02:08Z",
+    "approved": "2026-11-27T02:08Z",
+    "started": "2026-11-27T02:08Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -8208,8 +8224,8 @@
         "Given a deck is selected, when the user activates Rename with Enter, then focus is in the name field; pressing Escape closes the form and focus is back on Rename",
         "Given the Delete deck confirmation is open, then Tab reaches Cancel and Delete and Escape cancels; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8228,6 +8244,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8259,8 +8281,8 @@
         "Given the repair assistant is opened from the keyboard, then focus is in its reply box; Escape closes it and focus returns to the button that opened it",
         "Given the user opens an appeal from the Appeals tab and closes it, then CardDetail shows the Appeals tab with focus on that appeal's Open button; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8279,6 +8301,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8312,8 +8340,8 @@
         "Given the deck picker is open, when the user presses Tab, then it closes and focus moves to the next control (no trap)",
         "Given the session summary lists a missed card, when the user opens it with Enter and goes back, then focus returns to that card's link; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8332,6 +8360,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8368,8 +8402,8 @@
         "Given the submit confirmation is shown, then focus is inside it; Escape cancels it and focus is back on Submit exam",
         "Given the marking screen has failed answers, then Retry and Retry all failed are reachable by Tab and work with Enter; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8388,6 +8422,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8420,8 +8460,8 @@
         "Given the question rework chat was opened from Write cards and is closed with Escape, then focus returns to the control that opened it",
         "Given the Write cards screen, when the user Tabs through it, then every control is reached once in visual order; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8440,6 +8480,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8471,8 +8517,8 @@
         "Given Test connections is activated from the keyboard, then the result is announced and focus stays on the button",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8491,6 +8537,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     },
@@ -8527,8 +8579,8 @@
         "Given the shortcuts help is opened with '?', then the 'keyboard-help' screenshot is written for both themes and Escape closes it",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-017",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -8547,6 +8599,12 @@
         {
           "at": "2026-11-26T17:33Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T02:08Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-017"
         }
       ]
     }
