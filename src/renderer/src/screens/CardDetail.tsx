@@ -3,34 +3,18 @@ import { deriveNoteCards } from '@shared/cardNotes'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
-import { readTagText, tagKey } from '@shared/tags'
-import type { CardStatus, CheckSetRow, NoteDetail, NoteEditResult, QuestionReworkContext, RegressionResult } from '@shared/types'
+import type { CardStatus, CheckSetRow, NoteDetail, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { isHeldEnter, keyAction, landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
+import { landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
 import { ClozeText } from '../components/ClozeText'
-import { Dialog } from '../components/Dialog'
-import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
-import { Segmented } from '../components/Segmented'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
-import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
-import { clozeSummary } from '../clozeDraft'
-import { useGapShortcut } from '../useGapShortcut'
+import { CardTags, ClozeEditCard, EditCard, McqEditCard, sameTagSet } from './cardEdit'
 import { QuestionReworkChat, RepairChat } from './Repair'
-
-const SCHEDULE_CHOICES = [
-  { value: 'keep', label: 'Keep schedule' },
-  { value: 'reset', label: 'Reset schedule' }
-] as const
-/** A reverse card's edit resets (or keeps) both cards' schedules. */
-const REVERSE_SCHEDULE_CHOICES = [
-  { value: 'keep', label: 'Keep both schedules' },
-  { value: 'reset', label: 'Reset both schedules' }
-] as const
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
@@ -117,6 +101,10 @@ export function CardDetail({
   const focusRelated = useRef<string | null>(null)
   // Opened from a related card link (which this page's links replace): focus lands on the new card's heading.
   const landOnOpen = useRef<string | null>(null)
+  // A cloze edit deleted this card's gap: the landing on the remaining card's heading also takes focus from the tab
+  // panel (where the closed deletion dialog put it back), as that panel now belongs to another card.
+  const landOverPanel = useRef(false)
+  const panelRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
@@ -210,7 +198,9 @@ export function CardDetail({
   useEffect(() => {
     if (!landOnOpen.current || card.data?.id !== landOnOpen.current) return
     landOnOpen.current = null
-    if (headingRef.current && (nothingFocused() || !document.activeElement?.isConnected)) landOn(headingRef.current)
+    const overPanel = landOverPanel.current && !!panelRef.current?.contains(document.activeElement)
+    landOverPanel.current = false
+    if (headingRef.current && (nothingFocused() || !document.activeElement?.isConnected || overPanel)) landOn(headingRef.current)
   }, [card.data, note])
   const addReverse = useAction(async () => {
     const [, reverse] = await call('cards:addReverse', id)
@@ -385,6 +375,7 @@ export function CardDetail({
             cardId={c.id}
             onOpen={(sibling) => {
               landOnOpen.current = sibling
+              landOverPanel.current = false
               nav({ name: 'card', id: sibling, back })
             }}
           />
@@ -466,7 +457,7 @@ export function CardDetail({
         ))}
       </div>
 
-      <div role="tabpanel" id="card-tabpanel" aria-labelledby={`card-tab-${shown}`}>
+      <div ref={panelRef} role="tabpanel" id="card-tabpanel" aria-labelledby={`card-tab-${shown}`}>
         {shown === 'options' && (
           <McqEditCard
             key={c.updated_at}
@@ -517,6 +508,7 @@ export function CardDetail({
                     const first = r.note.cards[0]
                     if (first) {
                       landOnOpen.current = first.id
+                      landOverPanel.current = true
                       nav({ name: 'card', id: first.id, back, tab: 'edit' })
                     } else nav(back ?? { name: 'library' })
                     return
@@ -974,386 +966,7 @@ function Bank({ cardId }: { cardId: string }) {
   )
 }
 
-// ---------------- edit card ----------------
-
-/**
- * The Edit card tab. A standalone card edits its own question and answer; a reverse card (`note` given) edits its
- * note's front and back, which saving writes to both cards.
- */
-function EditCard({
-  card,
-  note,
-  hasSchedule,
-  onSaved
-}: {
-  card: NonNullable<Returns<'cards:get'>>
-  /** The card's reverse note: the form edits its front and back. */
-  note?: NoteDetail
-  hasSchedule: boolean
-  onSaved: () => void
-}) {
-  const initialQ = note ? note.fields.front : card.question
-  const initialA = note ? note.fields.back : card.answer
-  const [q, setQ] = useState(initialQ)
-  const [a, setA] = useState(initialA)
-  const [keep, setKeep] = useState(true)
-  // A reverse note's save says both cards were updated, until the text is changed again.
-  const [savedBoth, setSavedBoth] = useState(false)
-  const save = useAction(async () => {
-    if (note) {
-      await call('cards:editNote', note.id, { front: q, back: a }, keep)
-      setSavedBoth(true)
-    } else await call('cards:editText', card.id, q, a, keep)
-    onSaved()
-  })
-  const changed = q !== initialQ || a !== initialA
-  const qRef = useRef<HTMLTextAreaElement>(null)
-  const aRef = useRef<HTMLTextAreaElement>(null)
-  // The Write cards keys: Enter in Question goes to Answer, Enter in Answer saves; Shift+Enter is a new line.
-  const onQuestionKey = (e: React.KeyboardEvent) => {
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (q.trim()) aRef.current?.focus()
-  }
-  const onAnswerKey = (e: React.KeyboardEvent) => {
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (!a.trim()) return
-    if (!q.trim()) qRef.current?.focus()
-    else if (changed && !save.busy) save.run()
-  }
-  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    set(e.target.value)
-    setSavedBoth(false)
-  }
-  return (
-    <Panel>
-      <div className="col">
-        <label>
-          {note ? 'Front' : 'Question'}
-          <textarea ref={qRef} value={q} onChange={edit(setQ)} onKeyDown={onQuestionKey} />
-        </label>
-        <label>
-          {note ? 'Back' : 'Answer'}
-          <textarea ref={aRef} value={a} onChange={edit(setA)} onKeyDown={onAnswerKey} />
-        </label>
-        {hasSchedule && (
-          <div>
-            <Segmented
-              name="edit-schedule"
-              label={note ? 'Schedule of both cards' : 'Schedule'}
-              value={keep ? 'keep' : 'reset'}
-              options={note ? REVERSE_SCHEDULE_CHOICES : SCHEDULE_CHOICES}
-              onChange={(v) => setKeep(v === 'keep')}
-            />
-          </div>
-        )}
-        <p className="small muted">
-          {note
-            ? 'This card and its reverse share this front and back: saving updates both cards and regenerates their checks as new versions.'
-            : 'Saving regenerates the checks as a new version.'}
-        </p>
-        <ErrorNotice error={save.error} />
-        <div className="row">
-          <button className="btn primary" disabled={!changed || save.busy} onClick={() => save.run()}>
-            {note ? 'Save both cards' : 'Save and regenerate'}
-          </button>
-          <span className="small" role="status">
-            {savedBoth ? 'Both cards were updated.' : ''}
-          </span>
-        </div>
-      </div>
-    </Panel>
-  )
-}
-
-const cardsWord = (n: number) => `${n} card${n === 1 ? '' : 's'}`
-const gapList = (ords: number[]) => ords.map((n) => `gap ${n}`).join(', ')
-
-/** What a cloze note save did, for the form's status line. */
-export function clozeSavedMessage(r: Pick<NoteEditResult, 'added' | 'changed' | 'removed'>): string {
-  const parts = [
-    r.added.length && `${cardsWord(r.added.length)} added`,
-    r.changed.length && `${cardsWord(r.changed.length)} updated`,
-    r.removed.length && `${cardsWord(r.removed.length)} deleted`
-  ].filter(Boolean)
-  return parts.length ? `Saved: ${parts.join(', ')}.` : 'Saved.'
-}
-
-/**
- * The Edit card tab of a cloze card: its note's passage and extra. The gap shortcuts and the writing keys work as on
- * Write cards (Enter in Passage goes to Extra, Enter in Extra saves). While valid, the line beside Save says how many
- * cards the passage makes (from cards:previewCloze); a save that drops gap numbers asks first, in a dialog naming how
- * many cards would be deleted.
- */
-function ClozeEditCard({
-  card,
-  note,
-  hasSchedule,
-  onSaved
-}: {
-  card: NonNullable<Returns<'cards:get'>>
-  note: NoteDetail
-  hasSchedule: boolean
-  onSaved: (result: NoteEditResult) => void
-}) {
-  const savedText = note.fields.text ?? ''
-  const savedExtra = note.fields.extra ?? ''
-  const [passage, setPassage] = useState(savedText)
-  const [extra, setExtra] = useState(savedExtra)
-  const [keep, setKeep] = useState(true)
-  // The gap numbers a save would remove, while the confirmation is open.
-  const [removing, setRemoving] = useState<number[] | null>(null)
-  const [status, setStatus] = useState('')
-  const pRef = useRef<HTMLTextAreaElement>(null)
-  const xRef = useRef<HTMLTextAreaElement>(null)
-  const gapKey = useGapShortcut(pRef, passage, setPassage)
-  const summary = clozeSummary(passage)
-  const preview = useAsync(
-    async () => (summary.ok ? { passage, preview: await call('cards:previewCloze', passage, note.id) } : null),
-    [passage, summary.ok, note.id, note.updated_at]
-  )
-  const fresh = preview.data?.passage === passage ? preview.data.preview : null
-  const changed = passage.trim() !== savedText || extra.trim() !== savedExtra
-  const canSave = summary.ok && changed
-
-  const commit = useAction(async () => {
-    const r = await call('cards:editCloze', note.id, passage, extra, keep)
-    setRemoving(null)
-    setPassage(r.note.fields.text ?? '')
-    setExtra(r.note.fields.extra ?? '')
-    setStatus(clozeSavedMessage(r))
-    onSaved(r)
-  })
-  // A fresh preview at save time, so the confirmation counts exactly what this save removes.
-  const save = useAction(async () => {
-    const p = await call('cards:previewCloze', passage, note.id)
-    if (p.removed.length) setRemoving(p.removed)
-    else await commit.run()
-  })
-  const trySave = () => {
-    if (canSave && !save.busy && !commit.busy && !removing) void save.run()
-  }
-
-  const onPassageKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (gapKey(e)) return
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (passage.trim()) xRef.current?.focus()
-  }
-  const onExtraKey = (e: React.KeyboardEvent) => {
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (!summary.ok) pRef.current?.focus()
-    else trySave()
-  }
-  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    set(e.target.value)
-    setStatus('')
-  }
-  const thisCardGoes = !!removing && !!card.note && removing.includes(card.note.ord)
-  return (
-    <Panel>
-      <div className="col">
-        <label>
-          Passage
-          <textarea
-            ref={pRef}
-            className="cloze-passage"
-            value={passage}
-            onChange={edit(setPassage)}
-            onKeyDown={onPassageKey}
-            aria-describedby="card-cloze-hint"
-            aria-invalid={!summary.ok || undefined}
-          />
-        </label>
-        <label>
-          Extra (optional)
-          <textarea ref={xRef} className="cloze-extra" value={extra} onChange={edit(setExtra)} onKeyDown={onExtraKey} />
-        </label>
-        {hasSchedule && (
-          <div>
-            <Segmented
-              name="edit-schedule"
-              label="Schedule of cards whose gaps change"
-              value={keep ? 'keep' : 'reset'}
-              options={SCHEDULE_CHOICES}
-              onChange={(v) => setKeep(v === 'keep')}
-            />
-          </div>
-        )}
-        <p className="small muted">
-          Every card of this passage follows the edit. Cards whose own gaps change regenerate their checks; the others keep
-          theirs. A gap number you remove deletes its card.
-        </p>
-        <ErrorNotice error={save.error || (removing ? undefined : commit.error) || preview.error} />
-        <div className="row">
-          <button className="btn primary" aria-disabled={!canSave || undefined} onClick={trySave}>
-            Save passage
-          </button>
-          <span id="card-cloze-hint" aria-live="polite">
-            {!summary.ok ? (
-              <McqHint errors={summary.errors} />
-            ) : (
-              <span className="muted small">
-                {fresh ? `Makes ${cardsWord(fresh.cards.length)}` : summary.message}
-                {fresh?.removed.length ? ` · saving deletes ${cardsWord(fresh.removed.length)} (${gapList(fresh.removed)})` : ''}
-              </span>
-            )}
-          </span>
-          <span className="small" role="status">
-            {status}
-          </span>
-        </div>
-      </div>
-      {removing && (
-        <Dialog
-          title={`Delete ${cardsWord(removing.length)}?`}
-          onClose={() => {
-            if (!commit.busy) setRemoving(null)
-          }}
-          className="cloze-delete-dialog"
-        >
-          <p>
-            The passage no longer has {gapList(removing)}, so saving deletes {removing.length === 1 ? 'its card' : 'their cards'} with
-            {removing.length === 1 ? ' its' : ' their'} checks, marks and review history. This can&apos;t be undone.
-            {thisCardGoes && ' This card is one of them.'}
-          </p>
-          <ErrorNotice error={commit.error} />
-          <div className="dialog-actions">
-            <button className="btn" aria-disabled={commit.busy || undefined} onClick={() => !commit.busy && setRemoving(null)}>
-              Cancel
-            </button>
-            <button className="btn danger" aria-disabled={commit.busy || undefined} onClick={() => !commit.busy && void commit.run()}>
-              {commit.busy ? 'Saving…' : `Delete ${cardsWord(removing.length)} and save`}
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </Panel>
-  )
-}
-
-// ---------------- tags and related cards ----------------
-
-/**
- * The card's tags as space-separated text. Enter, or leaving the field after a change, saves them (tag rules in
- * src/shared/tags.ts) on the card and its `siblings`; a broken rule is shown by the field and saves nothing.
- */
-function CardTags({
-  cardId,
-  tags,
-  siblings,
-  siblingsDiffer = false,
-  onSaved
-}: {
-  cardId: string
-  tags: string[]
-  siblings: string[]
-  /** Some related card has other tags than this one: saving gives them all this card's tags. */
-  siblingsDiffer?: boolean
-  onSaved: () => void
-}) {
-  const saved = tags.join(' ')
-  const [text, setText] = useState(saved)
-  const [problem, setProblem] = useState<string | null>(null)
-  // The field's text, for the reset effect; the tags last saved (or being or about to be saved), so Enter followed by
-  // leaving the field saves once; and a save in flight with the latest list typed meanwhile, saved after it.
-  const textNow = useRef(saved)
-  textNow.current = text
-  const savedNow = useRef(saved)
-  savedNow.current = saved
-  const last = useRef(saved)
-  const shownFor = useRef(cardId)
-  const saving = useRef(false)
-  const queued = useRef<string[] | null>(null)
-  // Another card, or tags changed elsewhere: show them. Not while saving (a reload between saves would undo what
-  // was typed meanwhile) or over text typed since the last save.
-  useEffect(() => {
-    const otherCard = shownFor.current !== cardId
-    shownFor.current = cardId
-    if (!otherCard && (saving.current || textNow.current !== last.current)) return
-    if (otherCard) queued.current = null
-    setText(saved)
-    setProblem(null)
-    last.current = saved
-  }, [cardId, saved])
-  const save = useAction(async (list: string[]) => {
-    await call('cards:setTags', [cardId, ...siblings], list)
-    onSaved()
-    return true
-  })
-  /** Saves the queued lists one after another; on a failure `last` goes back to the saved tags, so Enter retries. */
-  const drain = async () => {
-    saving.current = true
-    try {
-      for (let list = queued.current; list; list = queued.current) {
-        queued.current = null
-        if (!(await save.run(list))) {
-          last.current = savedNow.current
-          queued.current = null
-        }
-      }
-    } finally {
-      saving.current = false
-    }
-  }
-  const commit = () => {
-    const read = readTagText(text)
-    setProblem(read.problem)
-    if (!read.tags) return
-    const list = read.tags
-    const next = list.join(' ')
-    setText(next)
-    textNow.current = next
-    if (next === last.current) return
-    last.current = next
-    queued.current = list
-    if (!saving.current) void drain()
-  }
-  const hint = siblingsDiffer
-    ? 'The related cards have other tags: saving gives every card in the note this card’s tags.'
-    : siblings.length
-      ? 'Separate tags with spaces; Enter saves them on this card and its related cards.'
-      : 'Separate tags with spaces; Enter saves them.'
-  return (
-    <div className="card-tags">
-      <label htmlFor="card-tags-input">Tags</label>
-      <input
-        id="card-tags-input"
-        className="grow"
-        value={text}
-        spellCheck={false}
-        aria-invalid={!!problem}
-        aria-describedby="card-tags-hint"
-        onChange={(e) => {
-          setText(e.target.value)
-          setProblem(null)
-        }}
-        onKeyDown={(e) => {
-          if (keyAction(e) !== 'enter') return
-          e.preventDefault()
-          if (!isHeldEnter(e)) commit()
-        }}
-        onBlur={() => commit()}
-      />
-      <span id="card-tags-hint" className={problem ? 'small bad-text' : 'small muted'}>
-        {problem ?? hint}
-      </span>
-      <ErrorNotice error={save.error} />
-    </div>
-  )
-}
-
-/** Whether two tag lists hold the same tags (case-insensitively, as the tag rules compare them). */
-export function sameTagSet(a: readonly string[], b: readonly string[]): boolean {
-  const key = (t: readonly string[]) => [...new Set(t.map(tagKey))].sort().join(' ')
-  return key(a) === key(b)
-}
+// ---------------- related cards ----------------
 
 /** How a related card is named: a reverse card by its question, a cloze card by its gap number. */
 export function relatedLabel(note: Pick<NoteDetail, 'kind' | 'fields'>, ord: number): string {
@@ -1392,91 +1005,6 @@ export function RelatedCards({ note, cardId, onOpen }: { note: NoteDetail; cardI
         ))}
       </ul>
     </div>
-  )
-}
-
-// ---------------- multiple-choice options ----------------
-
-function McqEditCard({
-  card,
-  onSaved,
-  onFixQuestion,
-  onQuestionEdit,
-  fixing
-}: {
-  card: NonNullable<Returns<'cards:get'>>
-  onSaved: () => void
-  /** The user typed in the question: the rework chat, opened for the old wording, closes. */
-  onQuestionEdit: () => void
-  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft, `opener` is the button. */
-  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void, opener: HTMLElement) => void
-  fixing: boolean
-}) {
-  const [q, setQ] = useState(card.question)
-  const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
-  // Generate is filling rows: the question and Save are locked so a late result can't land on a saved card.
-  const [generating, setGenerating] = useState(false)
-  const errors = draftErrors(q, draft)
-  const changed = draftChanged(q, draft, card.question, card.mcq)
-  const save = useAction(async () => {
-    await call('cards:editMcq', card.id, q, toInputs(draft))
-    onSaved()
-  })
-  const canSave = changed && errors.length === 0 && !save.busy && !generating
-  const qRef = useRef<HTMLTextAreaElement>(null)
-  const optionsRef = useRef<McqOptionsEditorHandle>(null)
-  // The Write cards keys: Enter in Question goes to the first option; the option rows' Enter can save.
-  const onQuestionKey = (e: React.KeyboardEvent) => {
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (q.trim()) optionsRef.current?.focus(0)
-  }
-  return (
-    <Panel>
-      <div className="col">
-        <label>
-          Question
-          <textarea
-            ref={qRef}
-            value={q}
-            disabled={generating}
-            onKeyDown={onQuestionKey}
-            onChange={(e) => {
-              setQ(e.target.value)
-              onQuestionEdit()
-            }}
-          />
-        </label>
-        <McqOptionsEditor
-          ref={optionsRef}
-          onSubmit={() => canSave && save.run()}
-          question={q}
-          draft={draft}
-          onChange={setDraft}
-          valid={errors.length === 0}
-          onBusyChange={setGenerating}
-          onFixQuestion={(context, opener) =>
-            onFixQuestion(
-              context,
-              (question) => {
-                setQ(question)
-                qRef.current?.focus()
-              },
-              opener
-            )
-          }
-          fixing={fixing}
-        />
-        <ErrorNotice error={save.error} />
-        <div className="row">
-          <button className="btn primary" disabled={!canSave} onClick={() => save.run()}>
-            Save
-          </button>
-          {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}
-        </div>
-      </div>
-    </Panel>
   )
 }
 

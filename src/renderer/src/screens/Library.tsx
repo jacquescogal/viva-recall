@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
-import { parseTags, sameTag, sortTags, TagError, tagKey, type TagCount } from '@shared/tags'
+import { readTagText, sameTag, sortTags, tagKey, type TagCount } from '@shared/tags'
 import type { Card, DailyLimits, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav, Route } from '../App'
@@ -212,16 +212,13 @@ function TagPanel({
   const message = problem ?? (error ? (error instanceof Error ? error.message : String(error)) : null)
   const cards = `${count} card${count === 1 ? '' : 's'}`
   const submit = () => {
-    let tags: string[]
-    try {
-      tags = parseTags(text, mode === 'remove' ? { max: Infinity } : {})
-    } catch (e) {
-      if (!(e instanceof TagError)) throw e
-      return setProblem(e.message)
-    }
-    if (!tags.length) return setProblem('Type a tag')
+    // Read as Write cards and the card page read tag text, so a broken rule gets the same message; tags to remove
+    // aren't one card's whole set, so any number may be given.
+    const read = readTagText(text, mode === 'remove' ? { max: Infinity } : {})
+    if (!read.tags) return setProblem(read.problem)
+    if (!read.tags.length) return setProblem('Type a tag')
     setProblem(null)
-    if (!busy) onApply(tags)
+    if (!busy) onApply(read.tags)
   }
   return (
     <form

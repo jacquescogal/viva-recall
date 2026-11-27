@@ -1,5 +1,5 @@
 import { StrictMode, useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppealRow, Card, NoteDetail, ReviewLogRow } from '@shared/types'
@@ -871,7 +871,8 @@ describe('CardDetail cloze cards', () => {
 
   /** A fake main process holding one cloze note; its cards are made and deleted as editCloze would. */
   function fakeCloze(text: string, extra = 'Chapter 4') {
-    const state = { text, extra, updated: 0, ids: new Map<number, string>() }
+    // `hold`, while set, keeps every passage preview waiting until it settles.
+    const state = { text, extra, updated: 0, ids: new Map<number, string>(), hold: null as Promise<void> | null }
     for (const n of clozeCards(text).map((c) => c.ord)) state.ids.set(n, `card-${n}`)
     const numbers = (t: string) => clozeCards(t).map((c) => c.ord)
     const note = (): NoteDetail => ({
@@ -906,7 +907,10 @@ describe('CardDetail cloze cards', () => {
       'decks:list': () => [deck()],
       'decks:stats': () => ({}),
       'cards:getNote': () => note(),
-      'cards:previewCloze': (t) => ({ cards: clozeCards(t), passage: clozePassage(t), ...changes(t) }),
+      'cards:previewCloze': async (t) => {
+        await state.hold
+        return { cards: clozeCards(t), passage: clozePassage(t), ...changes(t) }
+      },
       'cards:editCloze': (_id, t, x) => {
         const c = changes(t)
         for (const n of c.removed) state.ids.delete(n)
@@ -1013,6 +1017,85 @@ describe('CardDetail cloze cards', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete 1 card and save' }))
     await waitFor(() => expect(document.querySelector('.card-cloze mark')?.textContent).toBe('mitochondria'))
     expect(await screen.findByRole('heading', { name: 'The […] makes ATP' })).toBeTruthy()
+  })
+
+  it('focuses the heading of the card it moves to after deleting this card’s own gap', async () => {
+    fakeCloze(TWO)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-2', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(TWO))
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste('The {{c1::mitochondria}} makes ATP')
+    await user.click(screen.getByRole('button', { name: 'Save passage' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 1 card and save' }))
+    const heading = await screen.findByRole('heading', { name: 'The […] makes ATP' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it('drops the confirmation when the passage changes behind it, and saves only what it previewed', async () => {
+    const { api } = fakeCloze(THREE)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(THREE))
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste('The {{c1::mitochondria}} makes ATP from {{c3::glucose}}')
+    const save = screen.getByRole('button', { name: 'Save passage' })
+    await user.click(save)
+    expect(await screen.findByRole('dialog', { name: 'Delete 1 card?' })).toBeTruthy()
+
+    const other = 'The {{c1::mitochondria}} makes ATP from glucose'
+    fireEvent.change(passage(), { target: { value: other } })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.callsTo('cards:editCloze')).toEqual([])
+    expect(passage().value).toBe(other)
+
+    // Saving again previews the changed passage, and Confirm saves exactly that one.
+    await user.click(save)
+    const again = await screen.findByRole('dialog', { name: 'Delete 2 cards?' })
+    await user.click(within(again).getByRole('button', { name: 'Delete 2 cards and save' }))
+    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', other, 'Chapter 4', true]]))
+  })
+
+  it('saves nothing when the passage changes while the save’s preview loads', async () => {
+    const { api, state } = fakeCloze(THREE)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(THREE))
+    const edited = 'The {{c1::mitochondria}} makes ATP from {{c3::glucose}}'
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste(edited)
+    expect(await screen.findByText(/saving deletes 1 card \(gap 2\)/)).toBeTruthy()
+
+    let release!: () => void
+    state.hold = new Promise((r) => (release = r))
+    const previews = api.callsTo('cards:previewCloze').length
+    await user.click(screen.getByRole('button', { name: 'Save passage' }))
+    await waitFor(() => expect(api.callsTo('cards:previewCloze').length).toBe(previews + 1))
+    await user.type(passage(), ' today')
+    state.hold = null
+    release()
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.callsTo('cards:editCloze')).toEqual([])
+    expect(passage().value).toBe(`${edited} today`)
+
+    // A save with no gap removed sends the text it previewed too, and nothing when the form changed meanwhile.
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste(`${THREE} again`)
+    state.hold = new Promise((r) => (release = r))
+    await user.click(screen.getByRole('button', { name: 'Save passage' }))
+    await user.type(passage(), '!')
+    state.hold = null
+    release()
+    await settle()
+    expect(api.callsTo('cards:editCloze')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Save passage' }))
+    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', `${THREE} again!`, 'Chapter 4', true]]))
   })
 
   it('names an invalid passage’s problem and saves nothing, Enter in Extra going back to Passage', async () => {

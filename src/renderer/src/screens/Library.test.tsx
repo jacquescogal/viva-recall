@@ -2,6 +2,7 @@ import { StrictMode, useState } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readTagText } from '@shared/tags'
 import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
@@ -826,6 +827,32 @@ describe('Library tags', () => {
     await user.keyboard('fine{Enter}')
     expect(await screen.findByText(/at most 20 tags/)).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Tag to add to 1 card' })).toBeTruthy()
+  })
+
+  it('the bulk panels read tag text as Write cards does: same message, Remove takes any number, empty asks for a tag', async () => {
+    const { api, user } = tagsSetup()
+    await screen.findByRole('button', { name: 'What is force?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
+    await user.click(screen.getByRole('button', { name: 'Add tag' }))
+    const add = await screen.findByRole('combobox', { name: 'Tag to add to 1 card' })
+    await waitFor(() => expect(document.activeElement).toBe(add))
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('alert').textContent).toBe('Type a tag')
+    const bad = `ok ${'x'.repeat(41)}`
+    await user.keyboard(`${bad}{Enter}`)
+    expect(screen.getByRole('alert').textContent).toBe(readTagText(bad).problem)
+    const many = Array.from({ length: 21 }, (_, i) => `t${i + 1}`)
+    await user.clear(add)
+    await user.keyboard(`${many.join(' ')}{Enter}`)
+    expect(screen.getByRole('alert').textContent).toBe(readTagText(many.join(' ')).problem)
+    expect(api.callsTo('cards:addTags')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: 'Remove tag' }))
+    const remove = await screen.findByRole('combobox', { name: 'Tag to remove from 1 card' })
+    await waitFor(() => expect(document.activeElement).toBe(remove))
+    await user.keyboard(`${many.join(' ')}{Enter}`)
+    expect(api.callsTo('cards:removeTags')).toEqual([[['t1'], many]])
   })
 
   /** Moves the selected cards to Chemistry from the keyboard, starting on Move to…; resolves once the flash shows. */

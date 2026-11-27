@@ -1,0 +1,92 @@
+import { useRef, useState } from 'react'
+import type { QuestionReworkContext } from '@shared/types'
+import { call } from '../../api'
+import { isHeldEnter, keyAction } from '../../components/keyboard'
+import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../../components/McqOptionsEditor'
+import { ErrorNotice, Panel, useAction } from '../../components/ui'
+import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../../mcqDraft'
+import type { CardData } from './common'
+
+/** The Options tab of a multiple-choice card: its question and options, saved keeping the schedule. */
+export function McqEditCard({
+  card,
+  onSaved,
+  onFixQuestion,
+  onQuestionEdit,
+  fixing
+}: {
+  card: CardData
+  onSaved: () => void
+  /** The user typed in the question: the rework chat, opened for the old wording, closes. */
+  onQuestionEdit: () => void
+  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft, `opener` is the button. */
+  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void, opener: HTMLElement) => void
+  fixing: boolean
+}) {
+  const [q, setQ] = useState(card.question)
+  const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
+  // Generate is filling rows: the question and Save are locked so a late result can't land on a saved card.
+  const [generating, setGenerating] = useState(false)
+  const errors = draftErrors(q, draft)
+  const changed = draftChanged(q, draft, card.question, card.mcq)
+  const save = useAction(async () => {
+    await call('cards:editMcq', card.id, q, toInputs(draft))
+    onSaved()
+  })
+  const canSave = changed && errors.length === 0 && !save.busy && !generating
+  const qRef = useRef<HTMLTextAreaElement>(null)
+  const optionsRef = useRef<McqOptionsEditorHandle>(null)
+  // The Write cards keys: Enter in Question goes to the first option; the option rows' Enter can save.
+  const onQuestionKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (q.trim()) optionsRef.current?.focus(0)
+  }
+  return (
+    <Panel>
+      <div className="col">
+        <label>
+          Question
+          <textarea
+            ref={qRef}
+            value={q}
+            disabled={generating}
+            onKeyDown={onQuestionKey}
+            onChange={(e) => {
+              setQ(e.target.value)
+              onQuestionEdit()
+            }}
+          />
+        </label>
+        <McqOptionsEditor
+          ref={optionsRef}
+          onSubmit={() => canSave && save.run()}
+          question={q}
+          draft={draft}
+          onChange={setDraft}
+          valid={errors.length === 0}
+          onBusyChange={setGenerating}
+          onFixQuestion={(context, opener) =>
+            onFixQuestion(
+              context,
+              (question) => {
+                setQ(question)
+                qRef.current?.focus()
+              },
+              opener
+            )
+          }
+          fixing={fixing}
+        />
+        <ErrorNotice error={save.error} />
+        <div className="row">
+          <button className="btn primary" disabled={!canSave} onClick={() => save.run()}>
+            Save
+          </button>
+          {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}
+        </div>
+      </div>
+    </Panel>
+  )
+}
