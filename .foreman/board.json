@@ -1,31 +1,11 @@
 {
   "version": 1,
   "counters": {
-    "R": 34,
+    "R": 35,
     "T": 93,
     "S": 20
   },
-  "sprint": {
-    "id": "S-020",
-    "status": "running",
-    "goal": "Card model: tags, reverse (both-ways) cards with linked schedules, and cloze cards; plus S-019 polish",
-    "tasks": [
-      "T-083",
-      "T-084",
-      "T-085",
-      "T-086",
-      "T-087",
-      "T-088",
-      "T-089",
-      "T-090",
-      "T-091",
-      "T-092",
-      "T-093"
-    ],
-    "created": "2026-11-27T10:38Z",
-    "approved": "2026-11-27T10:38Z",
-    "started": "2026-11-27T10:38Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -532,6 +512,46 @@
         "blocked": [],
         "cancelled": []
       }
+    },
+    {
+      "id": "S-020",
+      "status": "done",
+      "goal": "Card model: tags, reverse (both-ways) cards with linked schedules, and cloze cards; plus S-019 polish",
+      "tasks": [
+        "T-083",
+        "T-084",
+        "T-085",
+        "T-086",
+        "T-087",
+        "T-088",
+        "T-089",
+        "T-090",
+        "T-091",
+        "T-092",
+        "T-093"
+      ],
+      "created": "2026-11-27T10:38Z",
+      "approved": "2026-11-27T10:38Z",
+      "started": "2026-11-27T10:38Z",
+      "closed": "2026-11-27T13:03Z",
+      "summary": {
+        "done": [
+          "T-083",
+          "T-084",
+          "T-085",
+          "T-086",
+          "T-087",
+          "T-088",
+          "T-089",
+          "T-090",
+          "T-091",
+          "T-092",
+          "T-093"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
     }
   ],
   "requirements": [
@@ -967,6 +987,15 @@
         "T-092"
       ],
       "created": "2026-11-27T10:38Z"
+    },
+    {
+      "id": "R-035",
+      "title": "S-020 polish follow-ups",
+      "detail": "Small leftovers from S-020 reviews: (1) card page cloze editor: Confirm should save exactly the passage/extra it previewed, not the form's current text; (2) move CardDetail.tsx's edit forms (ClozeEditCard, EditCard, CardTags) into their own module (file ~1630 lines); (3) Library bulk tag panel still parses with parseTags directly \u2014 use readTagText; (4) daily-limits 'Unlimited queues' sibling clause reads as covering exams; (5) tests: multiple-choice sibling burying, focus after a cloze edit deletes this card's gap, an e2e confirm of a cloze deletion; (6) cloze import re-parses passages after validation and rebuilds manual options per row; (7) card-import-export spec tidy-up: 'Cloze note skipped' scenario name and 'Duplicate rows skipped' pointing at the cloze comparison.",
+      "source": "S-020 reviews",
+      "priority": 5,
+      "tasks": [],
+      "created": "2026-11-27T13:03Z"
     }
   ],
   "tasks": [
@@ -12183,7 +12212,7 @@
       "branch": "foreman/T-092",
       "head": null,
       "base_synced_at": "d012b7f4f4bc926576d2559e060f6e8ca6e54059",
-      "merge_commit": "pending",
+      "merge_commit": "4af8f63d1dc2f552c98589c0ad0fc75a7dc57a50",
       "approved": true,
       "approved_head": "9dbfd6e52e37a1593cb98f0ea984cd9b3843c9d1",
       "verify_iterations": 1,
