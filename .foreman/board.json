@@ -12477,7 +12477,7 @@
       "branch": "foreman/T-094",
       "head": null,
       "base_synced_at": "f5b6b9b2cf6f5550ee94e186c8425b09fd3469b1",
-      "merge_commit": "pending",
+      "merge_commit": "16bae519c30e00eeafe3c1f34da5f1f841d79629",
       "approved": true,
       "approved_head": "f6a85e3678b6dd7e03b92a666908f47dfa7e0cea",
       "verify_iterations": 1,
@@ -12567,7 +12567,7 @@
         "Given 'See ![heart](media:<sha>) here', when mediaRefs and toModelText are called, then mediaRefs returns [<sha>] and toModelText returns 'See [Image: heart] here'. A malformed hash is not treated as a reference.",
         "Given an unterminated '$$' block or deeply nested markers, when it is parsed, then the parser returns without throwing, falls back to literal text, and finishes in linear time (a fuzz or long-input test)."
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-021",
       "change": "t095-rich-text-parser",
       "followup_changes": [],
@@ -12575,13 +12575,20 @@
       "branch": "foreman/T-095",
       "head": null,
       "base_synced_at": "f5b6b9b2cf6f5550ee94e186c8425b09fd3469b1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "72aeea06e1eef630a2fb27b785feeaa25ec9c774",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-095-r1.md",
+          "verdict": "APPROVED",
+          "head": "72aeea06e1eef630a2fb27b785feeaa25ec9c774",
+          "at": "2026-11-27T14:15Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12608,6 +12615,41 @@
           "at": "2026-11-27T13:57Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T14:03Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T14:08Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T14:08Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T14:08Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T14:08Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T14:15Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T14:15Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -12940,7 +12982,7 @@
         "Given a package that only has the newer collection format, when it is read before r38-t2 lands, then the user-facing error explains that the format isn't supported yet.",
         "Given a media entry named '../../evil', when media is read, then it is only reachable through the map by index, and nothing is written to disk by name."
       ],
-      "state": "applying",
+      "state": "verifying",
       "sprint": "S-021",
       "change": "t101-deck-package-reader",
       "followup_changes": [],
@@ -12951,7 +12993,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -12986,6 +13028,21 @@
           "at": "2026-11-27T13:58Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T14:03Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T14:09Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T14:14Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
