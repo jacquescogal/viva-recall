@@ -78,6 +78,15 @@ describe('CardService.addReverse', () => {
     expect(cards.getNote(a.note!.id)!.fields).toEqual({ front: 'Mitochondria', back: 'Powerhouse of the cell' })
   })
 
+  it('gives the new reverse card the card’s tags', () => {
+    const { repo, cards, deck } = setup()
+    const card = cards.create(deck.id, 'Mitochondria', 'Powerhouse of the cell')
+    repo.insertCardTags(card.id, ['bio', 'Ch-4'])
+    const [a, b] = cards.addReverse(card.id)
+    expect(b.tags).toEqual(a.tags)
+    expect(b.tags).toEqual(['bio', 'Ch-4'])
+  })
+
   it('refuses multiple-choice cards and cards already in a note', () => {
     const { repo, cards, deck, noteCount } = setup()
     const mcq = cards.createMcq(deck.id, 'Which organelle makes ATP?', [

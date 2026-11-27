@@ -2,7 +2,7 @@ import { StrictMode, useState } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppealRow, Card, ReviewLogRow } from '@shared/types'
+import type { AppealRow, Card, NoteDetail, ReviewLogRow } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
@@ -623,5 +623,242 @@ describe('CardDetail leech notice', () => {
       await waitFor(() => expect(api.callsTo('repair:open').at(-1)).toEqual(['card-b']))
       expect(await box()).toBeTruthy()
     })
+  })
+})
+
+describe('CardDetail notes and tags', () => {
+  const free = (over: Partial<Card> = {}) => mcqCard({ kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse of the cell', ...over })
+
+  /** A fake main process for one card that may become, or already is, ord 0 of a reverse note with card-2. */
+  function fakeMain(opts: { reverse?: boolean; cloze?: boolean; kind?: 'mcq' } = {}) {
+    const fields = { front: 'Mitochondria', back: 'Powerhouse of the cell' }
+    const tags = new Map<string, string[]>([
+      ['card-1', []],
+      ['card-2', []]
+    ])
+    let inNote = !!opts.reverse
+    const note = (): NoteDetail => ({
+      id: 'note-1',
+      kind: opts.cloze ? 'cloze' : 'reverse',
+      fields: opts.cloze ? { text: '{{c1::A}} {{c2::B}} {{c3::C}}', extra: '' } : { ...fields },
+      created_at: '',
+      updated_at: '',
+      cards: opts.cloze
+        ? [
+            { id: 'card-1', ord: 1 },
+            { id: 'card-2', ord: 2 },
+            { id: 'card-3', ord: 3 }
+          ]
+        : [
+            { id: 'card-1', ord: 0 },
+            { id: 'card-2', ord: 1 }
+          ]
+    })
+    const card = (id: string): Card => {
+      if (opts.kind === 'mcq') return mcqCard()
+      const ord = id === 'card-1' ? 0 : 1
+      if (!inNote && !opts.cloze) return free({ id, tags: tags.get(id) ?? [] })
+      const [q, a] = ord === 0 ? [fields.front, fields.back] : [fields.back, fields.front]
+      return free({ id, question: q, answer: a, tags: tags.get(id) ?? [], note: { id: 'note-1', kind: opts.cloze ? 'cloze' : 'reverse', ord: opts.cloze ? Number(id.slice(-1)) : ord } })
+    }
+    const api = stubApi({
+      'cards:get': (id) => card(id),
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:getNote': () => note(),
+      'cards:setTags': (ids, list) => ids.forEach((id) => tags.set(id, [...list].sort())),
+      'cards:addReverse': () => {
+        inNote = true
+        return [card('card-1'), card('card-2')]
+      },
+      'cards:editNote': (_id, f) => {
+        Object.assign(fields, f)
+        return note()
+      }
+    })
+    return { api, tags, fields }
+  }
+
+  /** Renders the card page inside a tiny router, so related links and Back really navigate. */
+  function Router({ initial }: { initial: Route }) {
+    const [route, setRoute] = useState<Route>(initial)
+    if (route.name !== 'card') return <p>At {route.name}</p>
+    return <CardDetail id={route.id} back={route.back} nav={setRoute} cardsVersion={0} initialTab={route.tab} />
+  }
+
+  const tabUntil = async (user: ReturnType<typeof userEvent.setup>, pred: (el: Element | null) => boolean) => {
+    for (let n = 0; n < 40 && !pred(document.activeElement); n++) await user.tab()
+    expect(pred(document.activeElement)).toBe(true)
+  }
+
+  it('saves typed tags on Enter on the card and its reverse, and shows them', async () => {
+    const { api, tags } = fakeMain({ reverse: true })
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    const field = (await screen.findByLabelText('Tags')) as HTMLInputElement
+    await user.click(field)
+    await user.keyboard('bio ch-4{Enter}')
+    await waitFor(() => expect(api.callsTo('cards:setTags')).toEqual([[['card-1', 'card-2'], ['bio', 'ch-4']]]))
+    expect(tags.get('card-1')).toEqual(['bio', 'ch-4'])
+    expect(tags.get('card-2')).toEqual(['bio', 'ch-4'])
+    await waitFor(() => expect(screen.getByRole('status', { name: '' }).textContent).toContain('Tags saved'))
+    expect(field.value).toBe('bio ch-4')
+    expect(document.activeElement).toBe(field)
+    // Leaving the field afterwards saves nothing more.
+    await user.tab()
+    expect(api.callsTo('cards:setTags')).toHaveLength(1)
+  })
+
+  it('saves on leaving the field, and shows a broken rule without saving', async () => {
+    const { api } = fakeMain()
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    const field = await screen.findByLabelText('Tags')
+    await user.click(field)
+    await user.keyboard('formula')
+    await user.tab()
+    await waitFor(() => expect(api.callsTo('cards:setTags')).toEqual([[['card-1'], ['formula']]]))
+    await user.click(field)
+    await user.keyboard(` ${'x'.repeat(41)}{Enter}`)
+    expect(await screen.findByText(/at most 40 characters/)).toBeTruthy()
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(api.callsTo('cards:setTags')).toHaveLength(1)
+  })
+
+  it('saves tags typed while a save is in flight once it finishes, keeping them in the field', async () => {
+    const { tags } = fakeMain()
+    let release: () => void = () => {}
+    const first = new Promise<void>((r) => (release = r))
+    let n = 0
+    const setTags: unknown[] = []
+    stubApi({
+      'cards:get': (id) => mcqCard({ kind: 'free', mcq: null, id, question: 'Mitochondria', tags: tags.get(id) ?? [] }),
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:setTags': async (ids, list) => {
+        setTags.push([ids, list])
+        if (n++ === 0) await first
+        ids.forEach((id) => tags.set(id, [...list]))
+      }
+    })
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    const field = (await screen.findByLabelText('Tags')) as HTMLInputElement
+    await user.click(field)
+    await user.keyboard('bio{Enter}')
+    await waitFor(() => expect(setTags).toHaveLength(1))
+    await user.keyboard(' ch-4{Enter}')
+    expect(field.value).toBe('bio ch-4')
+    release()
+    await waitFor(() => expect(setTags).toEqual([[['card-1'], ['bio']], [['card-1'], ['bio', 'ch-4']]]))
+    await waitFor(() => expect(tags.get('card-1')).toEqual(['bio', 'ch-4']))
+    await settle()
+    expect(field.value).toBe('bio ch-4')
+  })
+
+  it('says when the related cards have other tags', async () => {
+    const { tags } = fakeMain({ reverse: true })
+    tags.set('card-2', ['other'])
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    const note = /The related cards have other tags: saving gives every card in the note this card’s tags/
+    expect(await screen.findByText(note)).toBeTruthy()
+    await user.click(screen.getByLabelText('Tags'))
+    await user.keyboard('bio{Enter}')
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull())
+    expect(screen.getByText(/Enter saves them on this card and its related cards/)).toBeTruthy()
+  })
+
+  it('opens the reverse card from its link with the keyboard, keeping Back', async () => {
+    fakeMain({ reverse: true })
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', back: { name: 'study' } }} />)
+    await screen.findByRole('heading', { name: 'Mitochondria' })
+    const link = await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
+    expect(screen.getByText('Related cards')).toBeTruthy()
+    await tabUntil(user, (el) => el === link)
+    await user.keyboard('{Enter}')
+    const heading = await screen.findByRole('heading', { name: 'Powerhouse of the cell' })
+    expect(await screen.findByRole('button', { name: 'Reverse: Mitochondria' })).toBeTruthy()
+    // The link pressed is gone with the page it was on: focus lands on the new card's heading.
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    await user.click(screen.getByRole('button', { name: '← Session summary' }))
+    expect(screen.getByText('At study')).toBeTruthy()
+  })
+
+  it('labels cloze siblings by gap', async () => {
+    fakeMain({ cloze: true })
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    expect(await screen.findByRole('button', { name: 'gap 2' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'gap 3' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'gap 1' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
+  })
+
+  it('adds a reverse card from the keyboard: announced, focus on the new link', async () => {
+    const { api } = fakeMain()
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    const add = await screen.findByRole('button', { name: 'Add reverse card' })
+    expect(screen.queryByText('Related cards')).toBeNull()
+    await tabUntil(user, (el) => el === add)
+    await user.keyboard('{Enter}')
+    const link = await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
+    await waitFor(() => expect(document.activeElement).toBe(link))
+    expect(api.callsTo('cards:addReverse')).toEqual([['card-1']])
+    expect(screen.getByText('Reverse card added')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
+  })
+
+  it('offers no Add reverse card for a multiple-choice or reverse card', async () => {
+    fakeMain({ kind: 'mcq' })
+    const { unmount } = render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    await screen.findByText('multiple choice')
+    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
+    unmount()
+    fakeMain({ reverse: true })
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
+    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
+  })
+
+  it('edits a reverse note’s front and back with the writing keys and says both cards were updated', async () => {
+    const { api } = fakeMain({ reverse: true })
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    const front = (await screen.findByLabelText('Front')) as HTMLTextAreaElement
+    expect(front.value).toBe('Mitochondria')
+    expect(screen.getByText(/saving updates both cards and regenerates their checks/)).toBeTruthy()
+    await user.clear(front)
+    await user.type(front, 'The mitochondrion{Enter}')
+    expect(document.activeElement).toBe(screen.getByLabelText('Back'))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsTo('cards:editNote')).toEqual([['note-1', { front: 'The mitochondrion', back: 'Powerhouse of the cell' }, true]]))
+    expect(await screen.findByText('Both cards were updated.')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'The mitochondrion' })).toBeTruthy()
+    // The reverse card shows the new text too.
+    await user.click(screen.getByRole('button', { name: 'Reverse: Powerhouse of the cell' }))
+    expect(await screen.findByRole('heading', { name: 'Powerhouse of the cell' })).toBeTruthy()
+    expect((screen.getByLabelText('Back') as HTMLTextAreaElement).value).toBe('Powerhouse of the cell')
+    expect((screen.getByLabelText('Front') as HTMLTextAreaElement).value).toBe('The mitochondrion')
+  })
+
+  it('names both cards in the schedule choice and the repair copy', async () => {
+    // Only the version's id matters here: the Edit card tab offers the schedule choice once the card has checks.
+    const versions = [{ id: 'cs-1', version: 1, json: {} }]
+    stubApi({
+      'cards:get': () =>
+        free({ status: 'needs_attention', status_reason: 'Hard to mark', active_check_set_id: 'cs-1', note: { id: 'note-1', kind: 'reverse', ord: 0 } }),
+      'checks:versions': () => versions,
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:getNote': () => ({ id: 'note-1', kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse of the cell' }, created_at: '', updated_at: '', cards: [{ id: 'card-1', ord: 0 }, { id: 'card-2', ord: 1 }] })
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
+    expect(await screen.findByText(/also updates the reverse card and regenerates its checks/)).toBeTruthy()
+    expect(await screen.findByText('Reset both schedules')).toBeTruthy()
+    expect(screen.getByText('Keep both schedules')).toBeTruthy()
   })
 })

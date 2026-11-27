@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
 import { DEFAULT_LEECH } from '@shared/leech'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type Card, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
 import type { ExamAnswerRow, Repo } from '../db/repo'
 import { lapsesOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
@@ -152,6 +152,11 @@ export class AppealService {
       const parsed = parseProposal(reply)
       errors = parsed.errors
       proposal = parsed.proposal
+      const refused = proposal && refusedOutcome(card, proposal)
+      if (refused) {
+        errors = [refused]
+        proposal = null
+      }
       gate = null
       if (errors.length) {
         if (revision === MAX_AUTO_REVISIONS) break
@@ -191,24 +196,43 @@ export class AppealService {
     /** The disputed answer marked by the new check set, from the save's regression run. */
     let newResults: Record<string, CheckResult> | null = null
 
-    if (p.fix_type === 'ambiguous_question' && p.new_question) {
-      this.repo.updateCardText(card.id, p.new_question, card.answer)
+    const refused = refusedOutcome(card, p)
+    if (refused) throw new Error(refused)
+    // A note card's clarified question must suit its note before anything is saved (throws, changing nothing).
+    if (p.fix_type === 'ambiguous_question' && p.new_question) this.cards.clarifiedNoteFields(card, p.new_question)
+    // The gate and the check save read the card's question: it changes first (put back if the checks aren't saved),
+    // and once the checks are saved `clarifyQuestion` brings a reverse card's note and sibling in step.
+    const clarifying = p.fix_type === 'ambiguous_question' && !!p.new_question
+    if (clarifying) this.repo.updateCardText(card.id, p.new_question!, card.answer)
+    /** Puts the old question back: on every path where the new checks are not saved. */
+    const revert = () => {
+      if (clarifying) this.repo.updateCardText(card.id, card.question, card.answer)
     }
     if (p.check_set) {
-      const res = await this.cards.saveChecks(card.id, p.check_set, {
-        saveAnyway: opts.saveAnyway,
-        author: 'appeal_agent',
-        fixType: p.fix_type,
-        extraBank: [{ answer: disputed.learner_answer, expected_verdict: p.final_verdict }]
-      })
+      let res: Awaited<ReturnType<CardService['saveChecks']>>
+      try {
+        res = await this.cards.saveChecks(card.id, p.check_set, {
+          saveAnyway: opts.saveAnyway,
+          author: 'appeal_agent',
+          fixType: p.fix_type,
+          extraBank: [{ answer: disputed.learner_answer, expected_verdict: p.final_verdict }]
+        })
+      } catch (e) {
+        revert()
+        throw e
+      }
       if (res.status === 'blocked') {
-        if (p.fix_type === 'ambiguous_question') this.repo.updateCardText(card.id, card.question, card.answer) // revert
+        revert()
         return { appeal: a, blocked: res.regression }
       }
-      if (res.status === 'invalid') throw new Error(`proposal check set is invalid: ${res.errors.join('; ')}`)
+      if (res.status === 'invalid') {
+        revert()
+        throw new Error(`proposal check set is invalid: ${res.errors.join('; ')}`)
+      }
       newCheckSetId = res.checkSet.id
       newResults = res.regression.entries.find((e) => e.entry.id === DISPUTED_BANK_ID)?.results ?? null
     }
+    if (p.fix_type === 'ambiguous_question' && p.new_question) this.cards.clarifyQuestion(card.id, p.new_question)
     if (p.fix_type === 'ambiguous_question') this.repo.flagMarksSuspect(card.id, new Date().toISOString())
     if (p.fix_type === 'answer_key_wrong' && p.new_answer) {
       this.cards.editText(card.id, card.question, p.new_answer, true)
@@ -254,6 +278,17 @@ export class AppealService {
       this.repo.setMarkOverridden(markId)
     }
   }
+}
+
+/**
+ * Why an outcome can't be applied to this card, or null when it can. A cloze card's question comes from its whole
+ * passage, so an appeal can't rewrite it on its own.
+ */
+export function refusedOutcome(card: Pick<Card, 'note'>, p: Pick<AppealProposal, 'fix_type'>): string | null {
+  if (p.fix_type === 'ambiguous_question' && card.note?.kind === 'cloze') {
+    return 'ambiguous_question can’t be used on a cloze card: its question comes from the whole passage, so choose another outcome'
+  }
+  return null
 }
 
 /**

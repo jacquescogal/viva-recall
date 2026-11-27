@@ -11650,7 +11650,7 @@
         "Given a reverse card's edit form, when the user changes the front and saves with the writing keys, then both cards show the new text and the form states that both were updated",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-020",
       "change": "t088-card-page-notes-tags",
       "followup_changes": [],
@@ -11658,10 +11658,10 @@
       "branch": "foreman/T-088",
       "head": null,
       "base_synced_at": "1c2030c2c5ffffd8b0af000743ce946dbc56a8a4",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "f7ac0589143f425f3cad1da9926cbe0a6798174a",
+      "verify_iterations": 1,
       "review_rounds": 1,
       "resolve_attempts": 0,
       "reviews": [
@@ -11670,6 +11670,12 @@
           "verdict": "CHANGES_REQUESTED",
           "head": "b683b8c282d12619af29ff8127e10ff5ff12ea45",
           "at": "2026-11-27T12:08Z"
+        },
+        {
+          "path": ".foreman/reviews/T-088-r2.md",
+          "verdict": "APPROVED",
+          "head": "f7ac0589143f425f3cad1da9926cbe0a6798174a",
+          "at": "2026-11-27T12:21Z"
         }
       ],
       "blocked_reason": null,
@@ -11728,6 +11734,36 @@
           "at": "2026-11-27T12:08Z",
           "from": "in_review",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-27T12:15Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T12:15Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T12:15Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T12:18Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T12:21Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T12:21Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11925,7 +11961,7 @@
       "branch": "foreman/T-090",
       "head": null,
       "base_synced_at": "2db61522bec9424a3fe99a3341f8fd2f6d264ad1",
-      "merge_commit": "pending",
+      "merge_commit": "d8cfb3522b27a4d3f248509122a7ce0e83da0f82",
       "approved": true,
       "approved_head": "3311ba9e9ec4f3cbf7c8623d9beb98ebb0d6261e",
       "verify_iterations": 1,
@@ -12026,7 +12062,7 @@
         "Given Tags 'bio ch-4', when three cards are written in a row, then all three have both tags and the field still shows them",
         "Given the e2e keyboard walkthrough including a cloze and a both-ways card, when it runs, then it is green and the shortcuts help lists the cloze keys"
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-020",
       "change": "t091-write-cloze-reverse-tags",
       "followup_changes": [],
@@ -12067,6 +12103,21 @@
           "at": "2026-11-27T12:02Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T12:18Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T12:18Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T12:20Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },

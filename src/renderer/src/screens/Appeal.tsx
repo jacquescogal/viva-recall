@@ -223,6 +223,9 @@ export function AppealScreen({ appealId, onClose: close }: { appealId: string; o
               <b>New question:</b> {p.new_question}
             </p>
           )}
+          {p.new_question && p.fix_type === 'ambiguous_question' && context.data?.card?.note?.kind === 'reverse' && (
+            <p className="small muted">This card has a reverse card: its answer becomes the new question too, and it gets new checks.</p>
+          )}
           {p.new_answer && (
             <p>
               <b>New answer key:</b> {p.new_answer}

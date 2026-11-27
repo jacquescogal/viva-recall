@@ -664,3 +664,13 @@ td .badge.leech { margin-left: 4px; }
 .tag-panel input[type='text'] { width: 16em; max-width: 100%; }
 .tag-error { color: var(--bad); flex-basis: 100%; text-align: right; }
 /* ---- end Library tags ---- */
+
+/* ---- Card page tags and related cards (T-088) ---- */
+.card-meta { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.card-tags { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; }
+.card-tags > label { flex-direction: row; color: var(--ink); }
+.card-tags > .small, .card-tags > .notice { grid-column: 2; }
+.card-tags .bad-text { color: var(--bad); }
+.related-cards { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.related-cards ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+/* ---- end Card page tags and related cards ---- */

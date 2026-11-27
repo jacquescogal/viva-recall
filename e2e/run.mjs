@@ -82,7 +82,9 @@ const EXPECTED_SHOTS = [
   'settings-leeches',
   'library-leech',
   'card-leech',
-  'library-import-tags'
+  'library-import-tags',
+  'card-reverse-related',
+  'card-tags'
 ]
 const THEMES = ['light', 'dark']
 
@@ -1273,6 +1275,8 @@ async function run(theme) {
     )
     check(outbound.length === 0, `${theme}: no outbound requests${outbound.length ? `: ${outbound.map((b) => `${b.via} ${b.url}`).join(', ')}` : ''}`)
     check(probe?.markerCalls === 3 + examMarked, `${theme}: stub marker marked the ${3 + examMarked} free-text answers (${probe?.markerCalls})`)
+    // Last: it adds a card (and its generation), which the counts above must not see.
+    await cardNoteChecks(page, theme)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
@@ -1338,6 +1342,42 @@ async function suspensionChecks(page, theme) {
   check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
   await shot(page, theme, 'library-suspended')
   await page.getByRole('checkbox', { name: 'Suspended only' }).uncheck()
+}
+
+/**
+ * Card page notes and tags: Add reverse card on a standalone card (announced, focus on the new related link), tags
+ * typed on it reach the reverse card, and the related link opens the reverse card's page.
+ */
+async function cardNoteChecks(page, theme) {
+  const question = 'What is an allele?'
+  const answer = 'A different version of the same gene.'
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.locator('button.card-link', { hasText: question }).click()
+  await page.getByRole('heading', { name: question, level: 1 }).waitFor()
+  await page.getByRole('button', { name: 'Add reverse card' }).click()
+  const link = page.getByRole('button', { name: `Reverse: ${answer}` })
+  await link.waitFor()
+  await page.waitForFunction(() => document.activeElement?.hasAttribute('data-related-card'))
+  const status = await page.locator('[role="status"]', { hasText: 'Reverse card added' }).count()
+  check(status === 1, `${theme}/card-reverse-related: Add reverse card is announced and focus is on the new related card link`)
+  const gone = await page.getByRole('button', { name: 'Add reverse card' }).count()
+  check(gone === 0, `${theme}/card-reverse-related: Add reverse card is gone once the card has a reverse`)
+  await shot(page, theme, 'card-reverse-related')
+
+  const tags = page.getByLabel('Tags', { exact: true })
+  await tags.fill('bio ch-4')
+  await tags.press('Enter')
+  await page.locator('[role="status"]', { hasText: 'Tags saved' }).waitFor()
+  await link.click()
+  await page.getByRole('heading', { name: answer, level: 1 }).waitFor()
+  await page.getByRole('button', { name: `Reverse: ${question}` }).waitFor()
+  await page.waitForFunction(() => document.querySelector('#card-tags-input')?.value === 'bio ch-4')
+  check(true, `${theme}/card-tags: tags typed on a card reach its reverse card, whose page links back`)
+  await tags.focus()
+  await shot(page, theme, 'card-tags')
+  await page.getByRole('button', { name: '← Library' }).click()
+  await page.waitForSelector('.deck-nav')
 }
 
 /** The walkthrough's written card, as question → answer. */
@@ -1862,6 +1902,30 @@ async function keyboardWalkthrough(page, theme, app) {
   await press('Escape')
   await heading('Exam results')
   await step('Esc returns to the results')
+
+  // Card notes: Add reverse card from the keyboard, then its related card link, and Back to the Library.
+  await k.begin('card notes')
+  await section(1)
+  await wait('.deck-nav')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  const reversed = 'What is an allele?'
+  await tabTo('Tab to a free-text card', (q) => !!document.activeElement?.matches('button.card-link') && document.activeElement.textContent.trim() === q, reversed)
+  await press('Enter')
+  await page.getByRole('heading', { name: reversed, level: 1 }).waitFor()
+  await step('Enter opens the card page')
+  await tabToButton(/^Add reverse card$/)
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.hasAttribute('data-related-card'))
+  const added = await page.locator('[role="status"]', { hasText: 'Reverse card added' }).count()
+  check(added === 1, `${theme}/keyboard/card notes: Add reverse card is announced`)
+  await step('Enter on Add reverse card: focus on the new related card link')
+  await press('Enter')
+  await page.getByRole('button', { name: `Reverse: ${reversed}` }).waitFor()
+  await step('Enter on the related card link opens the reverse card')
+  await tabToButton(/^← Library/, { back: true })
+  await press('Enter')
+  await wait('.deck-nav')
+  await step('Back returns to the Library')
   await k.begin('done')
   // The guard itself is live: a synthetic mousedown is counted (and then dropped).
   const counted = await page.evaluate(() => {

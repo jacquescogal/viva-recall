@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { deriveNoteCards } from '@shared/cardNotes'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
-import type { CardStatus, CheckSetRow, QuestionReworkContext, RegressionResult } from '@shared/types'
+import { parseTags, tagKey, tagProblem } from '@shared/tags'
+import type { CardStatus, CheckSetRow, NoteDetail, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { isHeldEnter, keyAction, nothingFocused, useInlinePanel } from '../components/keyboard'
+import { isHeldEnter, keyAction, landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { Segmented } from '../components/Segmented'
 import { SuspensionBadge } from '../components/SuspensionBadge'
@@ -19,6 +21,11 @@ import { QuestionReworkChat, RepairChat } from './Repair'
 const SCHEDULE_CHOICES = [
   { value: 'keep', label: 'Keep schedule' },
   { value: 'reset', label: 'Reset schedule' }
+] as const
+/** A reverse card's edit resets (or keeps) both cards' schedules. */
+const REVERSE_SCHEDULE_CHOICES = [
+  { value: 'keep', label: 'Keep both schedules' },
+  { value: 'reset', label: 'Reset both schedules' }
 ] as const
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
@@ -94,6 +101,22 @@ export function CardDetail({
   leechThreshold?: number
 }) {
   const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
+  // The card's note (siblings and fields), when it has one: Related cards, the tags' cards and the reverse edit form.
+  const noteId = card.data?.note?.id ?? null
+  const noteQuery = useAsync(() => (noteId ? call('cards:getNote', noteId) : Promise.resolve(null)), [noteId, cardsVersion])
+  const note = noteId && noteQuery.data?.id === noteId ? noteQuery.data : null
+  // The related cards' tags, to say when saving this card's tags would change theirs.
+  const siblingIds = note ? note.cards.filter((s) => s.id !== id).map((s) => s.id) : []
+  const siblingKey = siblingIds.join(' ')
+  const siblingTags = useAsync(
+    async () => ({ key: siblingKey, tags: await Promise.all(siblingIds.map((s) => call('cards:get', s).then((c) => c?.tags ?? []))) }),
+    [siblingKey, cardsVersion, card.data?.tags.join(' ')]
+  )
+  // After Add reverse card: the new card, whose related card link takes focus once it is shown.
+  const focusRelated = useRef<string | null>(null)
+  // Opened from a related card link (which this page's links replace): focus lands on the new card's heading.
+  const landOnOpen = useRef<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
@@ -183,6 +206,26 @@ export function CardDetail({
     card.reload()
     setAnnounce(on ? 'Card buried until tomorrow' : 'Card unburied')
   })
+  useEffect(() => {
+    if (!landOnOpen.current || card.data?.id !== landOnOpen.current) return
+    landOnOpen.current = null
+    if (headingRef.current && (nothingFocused() || !document.activeElement?.isConnected)) landOn(headingRef.current)
+  }, [card.data, note])
+  const addReverse = useAction(async () => {
+    const [, reverse] = await call('cards:addReverse', id)
+    focusRelated.current = reverse.id
+    card.reload()
+    setAnnounce('Reverse card added')
+  })
+  // Add reverse card goes once the card is in a note, so focus moves to the new card's link when it appears.
+  useEffect(() => {
+    const want = focusRelated.current
+    if (!want || !note) return
+    const link = [...document.querySelectorAll<HTMLElement>('[data-related-card]')].find((el) => el.dataset.relatedCard === want)
+    if (!link) return
+    focusRelated.current = null
+    link.focus()
+  }, [note])
   const duplicate = useAction(async (deckId: string) => {
     const copy = await call('cards:duplicate', id, deckId)
     nav({ name: 'card', id: copy.id, back })
@@ -218,6 +261,13 @@ export function CardDetail({
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
+  const reverse = c.note?.kind === 'reverse'
+  // A repair fix to a reverse card's text goes through its note (see the card-notes spec), so say what else changes.
+  const reverseRepairNote = reverse && (
+    <span className="small" style={{ display: 'block', marginTop: 4 }}>
+      A fix to the question or answer also updates the reverse card and regenerates its checks; only this card shows as being fixed.
+    </span>
+  )
 
   return (
     <div className={repairing || reworking ? 'with-pane' : undefined}>
@@ -225,7 +275,9 @@ export function CardDetail({
       <button className="btn small" onClick={() => nav(back ?? { name: 'library' })}>
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
       </button>
-      <h1 style={{ marginTop: 12 }}>{c.question}</h1>
+      <h1 ref={headingRef} style={{ marginTop: 12 }}>
+        {c.question}
+      </h1>
       <div className="row" style={{ marginBottom: 12 }}>
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
         <SuspensionBadge card={c} variant="page" />
@@ -252,6 +304,11 @@ export function CardDetail({
         <button className="btn small" onClick={() => !bury.busy && bury.run(!buried)}>
           {buried ? 'Unbury' : 'Bury until tomorrow'}
         </button>
+        {!isMcq && !c.note && (
+          <button className="btn small" onClick={() => !addReverse.busy && addReverse.run()}>
+            Add reverse card
+          </button>
+        )}
         <button className="btn small" onClick={togglePanel('move')} aria-expanded={panel === 'move'}>
           Move to…
         </button>
@@ -305,6 +362,30 @@ export function CardDetail({
           />
         </div>
       )}
+      <div className="card-meta">
+        {(!c.note || note) && (
+          <CardTags
+            cardId={c.id}
+            tags={c.tags}
+            siblings={siblingIds}
+            siblingsDiffer={siblingTags.data?.key === siblingKey && siblingTags.data.tags.some((t) => !sameTagSet(t, c.tags))}
+            onSaved={() => {
+              card.reload()
+              setAnnounce('Tags saved')
+            }}
+          />
+        )}
+        {note && (
+          <RelatedCards
+            note={note}
+            cardId={c.id}
+            onOpen={(sibling) => {
+              landOnOpen.current = sibling
+              nav({ name: 'card', id: sibling, back })
+            }}
+          />
+        )}
+      </div>
       {!isMcq && flagged(c) && (
         <div className="notice bad spread">
           <span>
@@ -312,6 +393,7 @@ export function CardDetail({
             <span className="small" style={{ display: 'block', marginTop: 4 }}>
               This card stays out of study until it&apos;s fixed.
             </span>
+            {reverseRepairNote}
           </span>
           <button className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
             {repairing ? 'Assistant open' : 'Fix with assistant'}
@@ -327,6 +409,7 @@ export function CardDetail({
                 Suspended as a leech: it stays out of study until you unsuspend it.
               </span>
             )}
+            {!isMcq && reverseRepairNote}
           </span>
           {isMcq ? (
             <button className="btn" onClick={() => setTab('options')}>
@@ -339,7 +422,7 @@ export function CardDetail({
           )}
         </div>
       )}
-      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error} />
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error || addReverse.error} />
 
       {/* An ARIA tab list: one Tab stop (the selected tab); ← / → / Home / End select and focus, like the segmented bars. */}
       <div
@@ -416,7 +499,23 @@ export function CardDetail({
           ))}
         {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
         {shown === 'bank' && <Bank cardId={id} />}
-        {shown === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
+        {shown === 'edit' &&
+          (reverse ? (
+            note && (
+              <EditCard
+                key={c.id}
+                card={c}
+                note={note}
+                hasSchedule={!!active}
+                onSaved={() => {
+                  card.reload()
+                  noteQuery.reload()
+                }}
+              />
+            )
+          ) : (
+            <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />
+          ))}
         {shown === 'history' && (
           <History cardId={id} versions={versions.data ?? []} nav={nav} back={back} returnRow={initialTab === 'history' ? returnRow : undefined} />
         )}
@@ -851,15 +950,37 @@ function Bank({ cardId }: { cardId: string }) {
 
 // ---------------- edit card ----------------
 
-function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'cards:get'>>; hasSchedule: boolean; onSaved: () => void }) {
-  const [q, setQ] = useState(card.question)
-  const [a, setA] = useState(card.answer)
+/**
+ * The Edit card tab. A standalone card edits its own question and answer; a reverse card (`note` given) edits its
+ * note's front and back, which saving writes to both cards.
+ */
+function EditCard({
+  card,
+  note,
+  hasSchedule,
+  onSaved
+}: {
+  card: NonNullable<Returns<'cards:get'>>
+  /** The card's reverse note: the form edits its front and back. */
+  note?: NoteDetail
+  hasSchedule: boolean
+  onSaved: () => void
+}) {
+  const initialQ = note ? note.fields.front : card.question
+  const initialA = note ? note.fields.back : card.answer
+  const [q, setQ] = useState(initialQ)
+  const [a, setA] = useState(initialA)
   const [keep, setKeep] = useState(true)
+  // A reverse note's save says both cards were updated, until the text is changed again.
+  const [savedBoth, setSavedBoth] = useState(false)
   const save = useAction(async () => {
-    await call('cards:editText', card.id, q, a, keep)
+    if (note) {
+      await call('cards:editNote', note.id, { front: q, back: a }, keep)
+      setSavedBoth(true)
+    } else await call('cards:editText', card.id, q, a, keep)
     onSaved()
   })
-  const changed = q !== card.question || a !== card.answer
+  const changed = q !== initialQ || a !== initialA
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
   // The Write cards keys: Enter in Question goes to Answer, Enter in Answer saves; Shift+Enter is a new line.
@@ -877,31 +998,197 @@ function EditCard({ card, hasSchedule, onSaved }: { card: NonNullable<Returns<'c
     if (!q.trim()) qRef.current?.focus()
     else if (changed && !save.busy) save.run()
   }
+  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    set(e.target.value)
+    setSavedBoth(false)
+  }
   return (
     <Panel>
       <div className="col">
         <label>
-          Question
-          <textarea ref={qRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onQuestionKey} />
+          {note ? 'Front' : 'Question'}
+          <textarea ref={qRef} value={q} onChange={edit(setQ)} onKeyDown={onQuestionKey} />
         </label>
         <label>
-          Answer
-          <textarea ref={aRef} value={a} onChange={(e) => setA(e.target.value)} onKeyDown={onAnswerKey} />
+          {note ? 'Back' : 'Answer'}
+          <textarea ref={aRef} value={a} onChange={edit(setA)} onKeyDown={onAnswerKey} />
         </label>
         {hasSchedule && (
           <div>
-            <Segmented name="edit-schedule" label="Schedule" value={keep ? 'keep' : 'reset'} options={SCHEDULE_CHOICES} onChange={(v) => setKeep(v === 'keep')} />
+            <Segmented
+              name="edit-schedule"
+              label={note ? 'Schedule of both cards' : 'Schedule'}
+              value={keep ? 'keep' : 'reset'}
+              options={note ? REVERSE_SCHEDULE_CHOICES : SCHEDULE_CHOICES}
+              onChange={(v) => setKeep(v === 'keep')}
+            />
           </div>
         )}
-        <p className="small muted">Saving regenerates the checks as a new version.</p>
+        <p className="small muted">
+          {note
+            ? 'This card and its reverse share this front and back: saving updates both cards and regenerates their checks as new versions.'
+            : 'Saving regenerates the checks as a new version.'}
+        </p>
         <ErrorNotice error={save.error} />
-        <div>
+        <div className="row">
           <button className="btn primary" disabled={!changed || save.busy} onClick={() => save.run()}>
-            Save and regenerate
+            {note ? 'Save both cards' : 'Save and regenerate'}
           </button>
+          <span className="small" role="status">
+            {savedBoth ? 'Both cards were updated.' : ''}
+          </span>
         </div>
       </div>
     </Panel>
+  )
+}
+
+// ---------------- tags and related cards ----------------
+
+/**
+ * The card's tags as space-separated text. Enter, or leaving the field after a change, saves them (tag rules in
+ * src/shared/tags.ts) on the card and its `siblings`; a broken rule is shown by the field and saves nothing.
+ */
+function CardTags({
+  cardId,
+  tags,
+  siblings,
+  siblingsDiffer = false,
+  onSaved
+}: {
+  cardId: string
+  tags: string[]
+  siblings: string[]
+  /** Some related card has other tags than this one: saving gives them all this card's tags. */
+  siblingsDiffer?: boolean
+  onSaved: () => void
+}) {
+  const saved = tags.join(' ')
+  const [text, setText] = useState(saved)
+  const [problem, setProblem] = useState<string | null>(null)
+  // The field's text, for the reset effect; the tags last saved (or being or about to be saved), so Enter followed by
+  // leaving the field saves once; and a save in flight with the latest list typed meanwhile, saved after it.
+  const textNow = useRef(saved)
+  textNow.current = text
+  const savedNow = useRef(saved)
+  savedNow.current = saved
+  const last = useRef(saved)
+  const shownFor = useRef(cardId)
+  const saving = useRef(false)
+  const queued = useRef<string[] | null>(null)
+  // Another card, or tags changed elsewhere: show them. Not while saving (a reload between saves would undo what
+  // was typed meanwhile) or over text typed since the last save.
+  useEffect(() => {
+    const otherCard = shownFor.current !== cardId
+    shownFor.current = cardId
+    if (!otherCard && (saving.current || textNow.current !== last.current)) return
+    if (otherCard) queued.current = null
+    setText(saved)
+    setProblem(null)
+    last.current = saved
+  }, [cardId, saved])
+  const save = useAction(async (list: string[]) => {
+    await call('cards:setTags', [cardId, ...siblings], list)
+    onSaved()
+    return true
+  })
+  /** Saves the queued lists one after another; on a failure `last` goes back to the saved tags, so Enter retries. */
+  const drain = async () => {
+    saving.current = true
+    try {
+      for (let list = queued.current; list; list = queued.current) {
+        queued.current = null
+        if (!(await save.run(list))) {
+          last.current = savedNow.current
+          queued.current = null
+        }
+      }
+    } finally {
+      saving.current = false
+    }
+  }
+  const commit = () => {
+    const p = tagProblem(text.split(/\s+/))
+    setProblem(p)
+    if (p) return
+    const list = parseTags(text)
+    const next = list.join(' ')
+    setText(next)
+    textNow.current = next
+    if (next === last.current) return
+    last.current = next
+    queued.current = list
+    if (!saving.current) void drain()
+  }
+  const hint = siblingsDiffer
+    ? 'The related cards have other tags: saving gives every card in the note this card’s tags.'
+    : siblings.length
+      ? 'Separate tags with spaces; Enter saves them on this card and its related cards.'
+      : 'Separate tags with spaces; Enter saves them.'
+  return (
+    <div className="card-tags">
+      <label htmlFor="card-tags-input">Tags</label>
+      <input
+        id="card-tags-input"
+        className="grow"
+        value={text}
+        spellCheck={false}
+        aria-invalid={!!problem}
+        aria-describedby="card-tags-hint"
+        onChange={(e) => {
+          setText(e.target.value)
+          setProblem(null)
+        }}
+        onKeyDown={(e) => {
+          if (keyAction(e) !== 'enter') return
+          e.preventDefault()
+          if (!isHeldEnter(e)) commit()
+        }}
+        onBlur={() => commit()}
+      />
+      <span id="card-tags-hint" className={problem ? 'small bad-text' : 'small muted'}>
+        {problem ?? hint}
+      </span>
+      <ErrorNotice error={save.error} />
+    </div>
+  )
+}
+
+/** Whether two tag lists hold the same tags (case-insensitively, as the tag rules compare them). */
+export function sameTagSet(a: readonly string[], b: readonly string[]): boolean {
+  const key = (t: readonly string[]) => [...new Set(t.map(tagKey))].sort().join(' ')
+  return key(a) === key(b)
+}
+
+/** How a related card is named: a reverse card by its question, a cloze card by its gap number. */
+export function relatedLabel(note: Pick<NoteDetail, 'kind' | 'fields'>, ord: number): string {
+  if (note.kind === 'cloze') return `gap ${ord}`
+  const question = deriveNoteCards(note.kind, note.fields).find((d) => d.ord === ord)?.question
+  return question ? `Reverse: ${question}` : 'Reverse card'
+}
+
+/**
+ * The other cards of `cardId`'s note, as links that open their pages (`onOpen`). Shared by every note kind; nothing
+ * is shown when the note has no other card.
+ */
+export function RelatedCards({ note, cardId, onOpen }: { note: NoteDetail; cardId: string; onOpen: (id: string) => void }) {
+  const others = note.cards.filter((c) => c.id !== cardId)
+  if (!others.length) return null
+  return (
+    <div className="related-cards">
+      <span className="small muted" id="related-cards-label">
+        Related cards
+      </span>
+      <ul aria-labelledby="related-cards-label">
+        {others.map((c) => (
+          <li key={c.id}>
+            <button type="button" className="link" data-related-card={c.id} onClick={() => onOpen(c.id)}>
+              {relatedLabel(note, c.ord)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

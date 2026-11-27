@@ -86,8 +86,8 @@ export class CardService {
 
   /**
    * Turns a standalone free-text card into ord 0 of a new reverse note (its question is the front, its answer the
-   * back), leaving its status, checks, schedule and history alone, and adds a queued ord-1 sibling in its deck.
-   * Returns both cards in ord order.
+   * back), leaving its status, checks, schedule and history alone, and adds a queued ord-1 sibling in its deck with
+   * the card's tags. Returns both cards in ord order.
    */
   addReverse(cardId: string): Card[] {
     const ids = this.repo.tx(() => {
@@ -101,6 +101,9 @@ export class CardService {
       this.repo.setCardNote(cardId, note.id, 0)
       const reverse = deriveNoteCards('reverse', v.value).find((d) => d.ord === 1)!
       const sibling = this.repo.createCard(card.deck_id, reverse.question, reverse.answer, { note: { id: note.id, ord: 1 } })
+      // The note's cards share the card's tags from the start.
+      const tags = this.repo.cardTags(cardId)
+      if (tags.length) this.repo.insertCardTags(sibling.id, tags)
       this.queue.enqueueMany([sibling.id])
       return [cardId, sibling.id]
     })
@@ -464,6 +467,50 @@ export class CardService {
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
     this.queue.enqueue(cardId)
+  }
+
+  /**
+   * An appeal's clarified question for a card whose new checks are already saved: the card's question becomes
+   * `question` without regenerating it. A reverse card's note takes the matching field, and its siblings get the
+   * re-derived text and regenerate (schedules kept), so the note and its cards stay in step. Refused for cards of
+   * other note kinds (a cloze gap's question comes from its whole passage).
+   */
+  clarifyQuestion(cardId: string, question: string): void {
+    this.repo.tx(() => {
+      const card = this.repo.getCard(cardId)
+      if (!card) throw new Error('card not found')
+      const fields = this.clarifiedNoteFields(card, question)
+      if (!card.note || !fields) {
+        this.repo.updateCardText(cardId, question.trim(), card.answer)
+        return
+      }
+      const note = this.requireNote(card.note.id)
+      this.repo.updateNoteFields(note.id, fields)
+      const derived = new Map(deriveNoteCards(note.kind, fields).map((d) => [d.ord, d]))
+      const toQueue: string[] = []
+      for (const c of note.cards) {
+        const d = derived.get(c.ord)
+        if (!d) continue
+        this.repo.updateCardText(c.id, d.question, d.answer)
+        if (c.id !== cardId) toQueue.push(c.id)
+      }
+      // Last, so nothing can fail after it; generation itself runs only after the commit.
+      this.queue.enqueueMany(toQueue)
+    })
+  }
+
+  /**
+   * The note fields `clarifyQuestion` would save for `card` with this question, or null for a standalone card.
+   * Throws a readable error, changing nothing, when the card's note can't take it (a cloze card, or fields that break
+   * the note's rules), so a caller can refuse before saving anything else.
+   */
+  clarifiedNoteFields(card: Pick<Card, 'note' | 'answer'>, question: string): NoteFields | null {
+    if (!card.note) return null
+    const fields = fieldsFromCardText(card.note.kind, card.note.ord, question.trim(), card.answer)
+    if (!fields) throw new Error('This card’s question comes from its note: edit the note instead')
+    const v = validateNoteFields(card.note.kind, fields)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    return v.value
   }
 
   async setManual(cardId: string, manual: boolean): Promise<void> {
