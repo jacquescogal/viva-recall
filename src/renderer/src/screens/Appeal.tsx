@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
-import type { AppealRow, RegressionResult } from '@shared/types'
+import type { AppealRow, LeechOutcome, RegressionResult } from '@shared/types'
 import { call } from '../api'
 import { ErrorNotice, Formatted, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RegressionTable } from './CardDetail'
@@ -57,7 +57,12 @@ const FIX_LABEL: Record<string, string> = {
   answer_key_wrong: 'Your answer key was wrong: update it and regenerate'
 }
 
-export function AppealScreen({ appealId, onClose }: { appealId: string; onClose: () => void }) {
+/**
+ * `onClose` gets the leech outcome of a confirm made here (see `LeechOutcome`), or nothing when none was confirmed.
+ */
+export function AppealScreen({ appealId, onClose: close }: { appealId: string; onClose: (leech?: LeechOutcome) => void }) {
+  const confirmed = useRef<LeechOutcome | undefined>(undefined)
+  const onClose = () => close(confirmed.current)
   const [appeal, setAppeal] = useState<AppealRow | null>(null)
   const [gate, setGate] = useState<RegressionResult | null>(null)
   const [blocked, setBlocked] = useState<RegressionResult | null>(null)
@@ -88,7 +93,10 @@ export function AppealScreen({ appealId, onClose }: { appealId: string; onClose:
   const confirm = useAction(async (saveAnyway: boolean) => {
     const r = await call('appeals:confirm', appealId, saveAnyway)
     if (r.blocked) setBlocked(r.blocked)
-    else setAppeal(r.appeal)
+    else {
+      confirmed.current = { becameLeech: r.becameLeech, leechSuspended: r.leechSuspended }
+      setAppeal(r.appeal)
+    }
   })
 
   // Type straight away: the reply box has focus on open and after each reply.

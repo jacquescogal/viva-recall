@@ -76,7 +76,10 @@ const EXPECTED_SHOTS = [
   'card-suspended',
   'library-suspended',
   'keyboard-help',
-  'keyboard-focus-ring'
+  'keyboard-focus-ring',
+  'settings-leeches',
+  'library-leech',
+  'card-leech'
 ]
 const THEMES = ['light', 'dark']
 
@@ -765,8 +768,10 @@ async function settingsKeyboardChecks(page, theme) {
       names[3] === 'Desired retention (%)' &&
       names[4] === 'Maximum interval (days)' &&
       names[5] === 'Fuzz due dates' &&
-      names[6] === 'radio:marker-kind',
-    `${theme}/settings: the theme bar, the two daily limit fields, the three scheduling controls, then the marker bar come first, one stop each`
+      names[6] === 'Leech threshold' &&
+      names[7] === 'Suspend leeches automatically' &&
+      names[8] === 'radio:marker-kind',
+    `${theme}/settings: the theme bar, the two daily limit fields, the three scheduling controls, the two leech controls, then the marker bar come first, one stop each`
   )
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
@@ -885,6 +890,72 @@ async function schedulingSettingsChecks(page, theme) {
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
+/** Settings' Leeches panel: threshold 8 and automatic suspension off, with the no-bulk-suspension explanation. */
+async function leechSettingsChecks(page, theme) {
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Leeches' }) })
+  await panel.scrollIntoViewIfNeeded()
+  const threshold = await page.getByRole('spinbutton', { name: 'Leech threshold' }).inputValue()
+  const auto = await page.getByRole('checkbox', { name: 'Suspend leeches automatically' }).isChecked()
+  check(threshold === '8' && !auto, `${theme}/settings: Leeches shows threshold 8 and automatic suspension off (${threshold}, ${auto})`)
+  const explained = await panel.getByText(/A new threshold applies from now on.*never\s+suspends cards in bulk/s).count()
+  check(explained === 1, `${theme}/settings: Leeches explains a new threshold never suspends cards in bulk`)
+  await shot(page, theme, 'settings-leeches')
+  await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
+}
+
+/** Saves the leech threshold from Settings (typed, then Save settings) and waits for the save to be announced. */
+async function saveLeechThreshold(page, n) {
+  await nav(page, 'Settings')
+  const field = page.getByRole('spinbutton', { name: 'Leech threshold' })
+  await field.fill(String(n))
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await page.getByText('Settings saved.').waitFor()
+}
+
+/**
+ * The seeded leech (8 lapses): "Leeches only" lists it with its Leech badge; its page shows the leech notice, whose
+ * Fix with assistant (from the keyboard) opens the repair pane. Then the threshold from Settings: 9 hides it, 5 shows it.
+ */
+async function leechChecks(page, theme) {
+  const question = 'What is the difference between a genotype and a phenotype?'
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.getByRole('checkbox', { name: 'Leeches only' }).check()
+  await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
+  const rows = await page.locator('button.card-link').allTextContents()
+  const badges = await page.locator('tbody .badge.leech').allTextContents()
+  check(rows.length === 1 && rows[0].trim() === question && badges.join() === 'Leech', `${theme}/library-leech: "Leeches only" lists the seeded leech with its badge (${rows.join(', ')}; ${badges.join(', ')})`)
+  await shot(page, theme, 'library-leech')
+
+  await page.locator('button.card-link', { hasText: question }).click()
+  await page.waitForSelector('[role="tablist"]')
+  const notice = (await page.locator('.leech-notice').textContent()) ?? ''
+  check(notice.includes('This card has lapsed 8 times — it may be badly worded'), `${theme}/card-leech: the card page shows the leech notice ("${notice.trim()}")`)
+  const fix = page.locator('.leech-notice').getByRole('button', { name: 'Fix with assistant' })
+  await fix.focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.repair-pane').getByRole('heading', { name: 'Fix with assistant' }).waitFor()
+  check(true, `${theme}/card-leech: Fix with assistant in the leech notice opens the repair pane`)
+  await shot(page, theme, 'card-leech')
+  await page.locator('.repair-pane').getByRole('button', { name: 'Close' }).click()
+  const back = await page.evaluate(() => document.activeElement?.textContent)
+  check(back === 'Fix with assistant', `${theme}/card-leech: closing the chat returns focus to the notice's button ("${back}")`)
+
+  // The threshold applies from the saved settings: at 9 the 8-lapse card is no leech, at 5 it is one again.
+  await saveLeechThreshold(page, 9)
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.getByRole('heading', { name: /^Cards · 0 of \d+$/ }).waitFor()
+  check(true, `${theme}/library-leech: with threshold 9 "Leeches only" lists no cards`)
+  await saveLeechThreshold(page, 5)
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.getByRole('heading', { name: /^Cards · \d+ of \d+$/ }).waitFor()
+  const at5 = await page.locator('tbody tr', { has: page.locator('.badge.leech') }).allTextContents()
+  check(at5.some((t) => t.includes(question)), `${theme}/library-leech: with threshold 5 saved, the 8-lapse card shows the Leech badge again (${at5.length} leech rows)`)
+  await page.getByRole('checkbox', { name: 'Leeches only' }).uncheck()
+}
+
 /** The current deck's Study options (Cells): a custom new-card limit saved, shown in the header, then cleared. */
 async function studyOptionsChecks(page, theme) {
   const header = page.locator('.deck-header')
@@ -981,6 +1052,7 @@ async function run(theme) {
 
     await dailyLimitSettingsChecks(page, theme)
     await schedulingSettingsChecks(page, theme)
+    await leechSettingsChecks(page, theme)
     await settingsKeyboardChecks(page, theme)
     await backupsChecks(app, page, theme, userData)
     await keyboardChecks(page, theme)
@@ -1089,6 +1161,7 @@ async function run(theme) {
     const examMarked = await examChecks(app, page, theme)
     // After study and the exams, so suspending a card changes neither.
     await suspensionChecks(page, theme)
+    await leechChecks(page, theme)
 
     // A link the app would open in the browser: in e2e it must be recorded, never opened.
     await page.evaluate(() => window.open('https://example.invalid/e2e-external-link'))

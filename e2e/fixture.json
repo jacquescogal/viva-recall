@@ -69,7 +69,8 @@
               "correct": 0,
               "reviews": [{ "daysAgo": 50, "grade": 3, "seconds": 6 }, { "daysAgo": 20, "grade": 4, "seconds": 5 }],
               "dueInHours": 400
-            }
+            },
+            {"question": "What is the difference between a genotype and a phenotype?", "answer": "The genotype is the set of alleles an organism carries; the phenotype is the traits it shows.", "keyPoints": ["Does `learner_answer` say the genotype is the alleles or genes an organism carries?", "Does `learner_answer` say the phenotype is the observable traits?"], "testAnswers": ["Genotype is the genes you carry, phenotype is what you look like.", "The alleles present versus the traits that are expressed.", "They are the same thing."], "reviews": [{"daysAgo": 120, "grade": 3}, {"daysAgo": 110, "grade": 3}, {"daysAgo": 100, "grade": 1, "seconds": 35}, {"daysAgo": 98, "grade": 3, "seconds": 28}, {"daysAgo": 90, "grade": 1, "seconds": 35}, {"daysAgo": 88, "grade": 3, "seconds": 28}, {"daysAgo": 80, "grade": 1, "seconds": 35}, {"daysAgo": 78, "grade": 3, "seconds": 28}, {"daysAgo": 70, "grade": 1, "seconds": 35}, {"daysAgo": 68, "grade": 3, "seconds": 28}, {"daysAgo": 60, "grade": 1, "seconds": 35}, {"daysAgo": 58, "grade": 3, "seconds": 28}, {"daysAgo": 50, "grade": 1, "seconds": 35}, {"daysAgo": 48, "grade": 3, "seconds": 28}, {"daysAgo": 40, "grade": 1, "seconds": 35}, {"daysAgo": 38, "grade": 3, "seconds": 28}, {"daysAgo": 30, "grade": 1, "seconds": 35}, {"daysAgo": 28, "grade": 3, "seconds": 28}], "dueInHours": 220}
           ]
         }
       ]

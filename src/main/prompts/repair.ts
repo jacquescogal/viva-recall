@@ -1,6 +1,6 @@
 import type { BankEntry, Card, CheckSetRow } from '@shared/types'
 
-export const REPAIR_PROMPT_VERSION = 'repair-2026-11-23.1'
+export const REPAIR_PROMPT_VERSION = 'repair-2026-11-27.1'
 
 /** Hidden first user turn: chat APIs need a user message before the assistant speaks. */
 export const REPAIR_KICKOFF = '[system] Diagnose this card and offer fixes.'
@@ -41,6 +41,19 @@ Actions:
 
 Check-set rules for edit_checks: same JSON shape as the current check set. One judgment per check, no negations, no counting, never refer to the answer key or other checks. \`true\` says any wording counts and gives one example paraphrase; \`false\` describes a concrete near-miss. Every key point follows from the card's answer. Each key point is in exactly one rule group. test_answers: 3–5, at least one correct paraphrase and one misconception; an incomplete one only when the rule has two or more groups.`
 
+/**
+ * The card's lapses (times the learner forgot it after learning it), when it has any. A ready card isn't flagged: the
+ * learner opened the chat because it keeps being forgotten, which usually means unclear or overloaded wording.
+ */
+function lapsesText(card: Card): string {
+  const n = card.lapses ?? 0
+  if (n <= 0) return ''
+  const line = `\nLapses: the learner has forgotten this card ${n} time${n === 1 ? '' : 's'} after learning it.`
+  return card.status === 'ready'
+    ? `${line} The card is not flagged; it keeps being forgotten, so look for wording that is unclear, too broad or asks several things at once.`
+    : line
+}
+
 export function repairContext(input: {
   card: Card
   checkSet: CheckSetRow | undefined
@@ -61,7 +74,7 @@ export function repairContext(input: {
   return `${SYSTEM}
 
 ## This card
-Status: ${card.status}${card.status_reason ? `\nWhy it is flagged: ${card.status_reason}` : ''}
+Status: ${card.status}${card.status_reason ? `\nWhy it is flagged: ${card.status_reason}` : ''}${lapsesText(card)}
 <question>${card.question}</question>
 <answer>${card.answer}</answer>
 

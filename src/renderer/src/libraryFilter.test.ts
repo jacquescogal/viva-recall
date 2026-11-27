@@ -91,6 +91,18 @@ describe('flagged', () => {
   })
 })
 
+describe('leech cards', () => {
+  const list = [
+    { ...cards[0], status: 'ready', lapses: 8 },
+    { ...cards[1], status: 'ready', lapses: 7 },
+    { ...cards[2], status: 'needs_attention', lapses: 12 }
+  ] as Card[]
+  it('leeches only lists ready cards at or past the threshold (default 8)', () =>
+    expect(ids(filterCards(list, { ...EMPTY_FILTERS, leechOnly: true }, []))).toEqual(['1']))
+  it('uses the threshold given', () => expect(ids(filterCards(list, { ...EMPTY_FILTERS, leechOnly: true }, [], 7))).toEqual(['1', '2']))
+  it('is off by default', () => expect(ids(filterCards(list, EMPTY_FILTERS, []))).toEqual(['1', '2', '3']))
+})
+
 describe('suspended and buried cards', () => {
   const list = [
     { ...cards[0], suspended: 'user' },

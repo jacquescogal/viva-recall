@@ -3,7 +3,7 @@ import type { ConnectionTestResult, MarkerProfile } from '@shared/types'
 import { ConfigStore, type Cipher } from './config'
 import { openDatabase } from './db/connection'
 import { Repo } from './db/repo'
-import { leechHook } from './domain/leech'
+import { leechHook, pinnedLeech } from './domain/leech'
 import { cardParams, Scheduler } from './domain/scheduler'
 import { makeLlmClient, type LlmClient } from './llm/llm'
 import { JevMarker } from './marker/jev'
@@ -68,8 +68,9 @@ export class AppContext {
       keepDays: () => this.config.get().backups!.keepDays
     })
     if (preMigrationError) this.backups.recordFailure('Could not back up before migrating', preMigrationError)
-    const leech = () => this.config.get().leech!
-    this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!), leechHook(this.repo, leech))
+    // Read once per rating (see `pinnedLeech`); a leech suspension made or lifted announces the card change.
+    const leech = pinnedLeech(() => this.config.get().leech!)
+    this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!), leechHook(this.repo, leech, opts.onCardChanged))
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
     this.queue = new GenerationQueue({
       repo: this.repo,
@@ -84,7 +85,7 @@ export class AppContext {
     this.study = new StudyService(this.repo, this.marking, this.scheduler, undefined, undefined, limits, leech)
     this.studyStats = new StudyStatsService(this.repo, undefined, limits)
     this.exams = new ExamService(this.repo, () => this.marker(), () => this.activeProfile())
-    this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
+    this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler, leech)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)

@@ -10173,7 +10173,7 @@
         "Given the 'Leeches only' filter, then only leech cards are listed",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-019",
       "change": "t076-leech-ui",
       "followup_changes": [],
@@ -10181,13 +10181,20 @@
       "branch": "foreman/T-076",
       "head": null,
       "base_synced_at": "d59d59395359ccae592e72fafad7011461c62f79",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "3837228793d85f23a2735e7cf0e10663b6835d1d",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-076-r1.md",
+          "verdict": "APPROVED",
+          "head": "3837228793d85f23a2735e7cf0e10663b6835d1d",
+          "at": "2026-11-27T09:55Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -10204,6 +10211,51 @@
           "at": "2026-11-27T09:20Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T09:41Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:46Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:49Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:52Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:52Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T09:55Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T09:55Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10709,7 +10761,7 @@
       "branch": "foreman/T-081",
       "head": null,
       "base_synced_at": "5193929ce24123491839ccc3baffaf906b0601ca",
-      "merge_commit": "pending",
+      "merge_commit": "5902c30d02005a3515c27720a4a67f35797f704d",
       "approved": true,
       "approved_head": "a37eff2ef75993c2f10e634b0b7b5efffbb69a2f",
       "verify_iterations": 1,
@@ -10781,7 +10833,7 @@
       "id": "T-082",
       "requirement": "R-030",
       "title": "Workload trade-off estimate for desired retention",
-      "description": "Main: StudyStatsService.workload(selected, retentions[]) in src/main/services/studyStats.ts, with the pure part in src/main/domain/stats.ts. For each ready, non-suspended card in Review state, the steady-state daily rate is 1 / max(1, interval at R for its stability), using the ts-fsrs interval function for an fsrs instance with request_retention R (verify `next_interval` in 4.7.1; otherwise use the FSRS formula with its DECAY and FACTOR constants). The sum is reviews per day, plus new cards per day at the limit. IPC 'study:workload' [ids, retentions (1-7 numbers 0.70-0.97)]. UI: under the retention field in SchedulingSettings, and in the deck Study options form for that deck, a line like 'About 42 reviews/day at 90% \u00b7 30 at 85% \u00b7 70 at 95% (rough estimate)', refreshed after saving. The text says it's rough. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "Main: StudyStatsService.workload(selected, retentions[]) in src/main/services/studyStats.ts, with the pure part in src/main/domain/stats.ts. For each ready, non-suspended card in Review state, the steady-state daily rate is 1 / max(1, interval at R for its stability), using the ts-fsrs interval function for an fsrs instance with request_retention R (verify `next_interval` in 4.7.1; otherwise use the FSRS formula with its DECAY and FACTOR constants). The sum is reviews per day, plus new cards per day at the limit. IPC 'study:workload' [ids, retentions (1-7 numbers 0.70-0.97)]. UI: under the retention field in SchedulingSettings, and in the deck Study options form for that deck, a line like 'About 42 reviews/day at 90% \u00b7 30 at 85% \u00b7 70 at 95% (rough estimate)', refreshed after saving. The text says it's rough. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Base (T-081, merged 5902c30): SchedulingSettings.tsx has a marked slot in .scheduling-retention under the help text for the estimate; DeckPane StudyOptionsForm has the Desired retention row (Use default / Inherit from \u201cX\u201d / Custom) fed by decks:inheritedRetention; NumberField.tsx shared input. Carry-overs from T-081 review: (1) add a scheduler.test.ts test for 'Short intervals are not fuzzed' (fuzz on, 1-2 day scheduled_days stays exact across several review times); (2) move the 'override ?? global' retention fallback into one helper (e.g. effectiveRetention) used by ipc.ts decks:inheritedRetention and scheduler.ts cardParams; (3) review-scheduling spec: restore 'existing'/'already-set' in 'due dates SHALL stay unchanged' (stay under 500 chars); (4) DeckPane Study options save: short comment that setLimits then setRetention is non-atomic but idempotent; (5) Setup.tsx: a refused Test connections shows the status plus a duplicate 'Settings not saved' ErrorNotice and doesn't clear the status first \u2014 clear it first so a repeat is announced, and show only the status.",
       "priority": 5,
       "estimate": "S",
       "depends_on": [
@@ -10802,7 +10854,13 @@
         "src/renderer/src/components/SchedulingSettings.tsx",
         "src/renderer/src/components/DeckPane.tsx",
         "src/renderer/src/screens/Setup.test.tsx",
-        "openspec/specs/study-stats/**"
+        "openspec/specs/study-stats/**",
+        "src/main/domain/scheduler.ts",
+        "src/main/domain/scheduler.test.ts",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/components/DeckPane.test.tsx",
+        "openspec/specs/review-scheduling/**",
+        "e2e/run.mjs"
       ],
       "acceptance": [
         "Given cards with known stabilities, when workload is computed at 0.85, 0.90 and 0.95, then the estimates strictly increase with retention and match a hand-computed value in a domain test",
@@ -10810,18 +10868,18 @@
         "Given the Scheduling panel, then the estimate line is shown under Desired retention and is read as the field's description (aria-describedby)",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-019",
-      "change": null,
+      "change": "t082-workload-estimate",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-082",
+      "branch": "foreman/T-082",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "5902c30d02005a3515c27720a4a67f35797f704d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -10836,6 +10894,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T09:34Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T09:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:51Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }

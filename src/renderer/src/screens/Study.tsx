@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { Deck, Grade } from '@shared/types'
+import type { Deck, Grade, LeechOutcome } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
@@ -113,6 +113,10 @@ export function StudyScreen({
   const aside = useRef({ buried: 0, suspended: 0, ids: new Set<string>() })
   // Set while an undo, bury or suspend request is in flight, before React re-renders: the session can't move on.
   const locked = useRef(false)
+  // Set while a submit, rating or dispute request is in flight, before React re-renders: the card can't be set aside.
+  const answering = useRef(false)
+  // The current card's rating made it a leech: its lapses now, and whether it was suspended as one (see LeechNotice).
+  const [leech, setLeech] = useState<{ lapses: number; suspended: boolean } | null>(null)
 
   const start = useAction(async (ahead: string | null = null, opts: { ignoreLimits?: boolean } = {}) => {
     const q = opts.ignoreLimits
@@ -135,7 +139,24 @@ export function StudyScreen({
     setChoice(null)
     setResult(null)
     setRated(false)
+    setLeech(null)
     cur.current = { grade: null, disputed: false, changed: false }
+    // An error from the previous card's bury, suspend or undo doesn't belong to the next one.
+    setAside.setError(undefined)
+    undo.setError(undefined)
+  }
+  /** Notes a rating's leech crossing for the result's notice (lapses from the rating's new schedule). */
+  const noteLeech = (o: LeechOutcome & { state_after?: unknown }) => {
+    if (o.becameLeech) setLeech({ lapses: (o.state_after as { lapses?: number } | null)?.lapses ?? 0, suspended: !!o.leechSuspended })
+  }
+  /** Runs a submit, rating or dispute request with `answering` set, so Bury and Suspend wait for it. */
+  const whileAnswering = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    answering.current = true
+    try {
+      return await fn()
+    } finally {
+      answering.current = false
+    }
   }
   const item = queue?.[i]
   const choices = item?.choices
@@ -186,13 +207,14 @@ export function StudyScreen({
     thinkMs.current = Math.max(0, Math.round(performance.now() - shownAt.current))
     // A multiple-choice answer is sent as the chosen option itself, not its displayed position.
     const sent = choices ? choices[choice!] : answer
-    const r = await call('study:submit', item!.card.id, sent, thinkMs.current)
+    const r = await whileAnswering(() => call('study:submit', item!.card.id, sent, thinkMs.current))
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated((r.kind === 'marked' && !!r.log) || r.kind === 'choice')
     if ((r.kind === 'marked' || r.kind === 'choice') && r.log) {
       cur.current.grade = r.log.rating
       cur.current.leechSuspended = !!r.leechSuspended
+      noteLeech({ ...r, state_after: r.log.state_after })
       recordRating(r.log.id)
     }
   })
@@ -208,17 +230,18 @@ export function StudyScreen({
     else undoStack.current.push({ logId, cardId: item!.card.id, index: i, entries: entries.current.length, requeued: false, disputed: false })
     bumpUndo()
   }
-  const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade; leechSuspended?: boolean }>) => {
+  const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade; state_after?: unknown } & LeechOutcome>) => {
     if (locked.current) return
-    const log = await fn()
+    const log = await whileAnswering(fn)
     cur.current.grade = log.rating
     cur.current.leechSuspended = !!log.leechSuspended
+    noteLeech(log)
     recordRating(log.id)
     setRated(true)
   })
   const dispute = useAction(async (markId: string) => {
     if (locked.current) return
-    const a = await call('appeals:open', markId)
+    const a = await whileAnswering(() => call('appeals:open', markId))
     cur.current.disputed = true
     // An appeal decides this mark's rating, so undo stops at this card.
     const own = currentUndoable()
@@ -263,12 +286,14 @@ export function StudyScreen({
    * the total shrinks. A rated presentation keeps its summary entry; the card's ratings leave the undo stack.
    */
   const setAside = useAction(async (how: SetAside) => {
-    if (!queue || !item || locked.current) return
+    if (!queue || !item || locked.current || answering.current) return
     const id = item.card.id
     locked.current = true
     try {
       if (how === 'bury') await call('cards:bury', [id], tz())
-      else await call('cards:suspend', [id], true)
+      // A card the rating suspended as a leech is already suspended: suspending it again would replace the leech reason
+      // (which an undo or appeal can lift) with the learner's, so it only leaves the session.
+      else if (!cur.current.leechSuspended) await call('cards:suspend', [id], true)
     } finally {
       locked.current = false
     }
@@ -292,7 +317,7 @@ export function StudyScreen({
     if (canUndo && !undoBusy && !locked.current) undo.run()
   }
   const runSetAside = (how: SetAside) => {
-    if (!undoBusy && !locked.current) setAside.run(how)
+    if (!undoBusy && !locked.current && !answering.current) setAside.run(how)
   }
   // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing. With nothing to undo the key is
   // left alone.
@@ -311,8 +336,39 @@ export function StudyScreen({
       onUndo={runUndo}
     />
   )
-  const setAsideButtons = (small: boolean) => <SetAsideButtons small={small} busy={undoBusy} onSetAside={runSetAside} />
+  // A card suspended as a leech by its rating offers no Suspend: it is suspended already (the notice says so).
+  const setAsideButtons = (small: boolean) => (
+    <SetAsideButtons small={small} busy={undoBusy} onSetAside={runSetAside} noSuspend={!!leech?.suspended} />
+  )
+  /**
+   * The leech notice's action: end the session at this card (counted in the summary; the cards left stay due) and open
+   * its page, with the repair chat open (multiple choice: its Options tab). Back from the page shows the summary.
+   */
+  const fixLeech = () => {
+    if (!item || locked.current || answering.current) return
+    entries.current.push(currentEntry(item))
+    finish()
+    const back = { name: 'study' } as const
+    nav(item.card.kind === 'mcq' ? { name: 'card', id: item.card.id, tab: 'options', back } : { name: 'card', id: item.card.id, back, repair: true })
+  }
+  const leechNotice = leech && <LeechNotice lapses={leech.lapses} suspended={leech.suspended} />
+  const leechButton = leech && (
+    <button className="btn" onClick={fixLeech} title="Ends this session and opens the card">
+      {item?.card.kind === 'mcq' ? 'Edit card' : 'Fix with assistant'}
+    </button>
+  )
   const nextButton = <NextButton onClick={next} busy={sessionLocked} />
+  /**
+   * After a confirmed appeal: the card isn't retried while suspended as a leech, and the notice follows the outcome
+   * (shown when the correction made the card a leech, gone when it took the lapses back below the earlier crossing).
+   */
+  const afterLeechAppeal = async (cardId: string, outcome: LeechOutcome) => {
+    const card = await call('cards:get', cardId)
+    if (!card) return
+    cur.current.leechSuspended = card.suspended === 'leech'
+    if (outcome.becameLeech) setLeech({ lapses: card.lapses, suspended: card.suspended === 'leech' })
+    else setLeech((l) => (l && card.lapses < l.lapses ? null : l && { ...l, suspended: card.suspended === 'leech' }))
+  }
   /** After an appeal closes, the card's live log entry for the mark holds the final rating. */
   const afterAppeal = async (cardId: string, markId: string) => {
     const o = appealOutcome(cur.current.grade, await call('history:log', cardId), markId)
@@ -389,10 +445,12 @@ export function StudyScreen({
     return (
       <AppealScreen
         appealId={appealId}
-        onClose={async () => {
+        onClose={async (outcome?: LeechOutcome) => {
           // Settle the final rating before the result (and its Next button) comes back,
           // so a quick Enter can't record the pre-appeal grade.
           if (item && result?.kind === 'marked') await afterAppeal(item.card.id, result.mark.id).catch(() => {})
+          // A confirmed appeal may have made the card a leech, suspended it as one, or lifted that: read the card.
+          if (item && outcome) await afterLeechAppeal(item.card.id, outcome).catch(() => {})
           setAppealId(null)
           // An appeal on an unsure mark applies the rating itself.
           setRated(true)
@@ -575,12 +633,14 @@ export function StudyScreen({
         <Panel title={<VerdictBadge verdict={result.verdict} />}>
           {result.verdict === 'correct' ? <p>Correct.</p> : <p>The correct option is “{result.correct}”.</p>}
           <ErrorNotice error={rate.error} />
+          {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {result.verdict === 'correct' && (
               <button className="btn" disabled={rate.busy} onClick={() => rate.run(() => call('study:easy', result.log.id)).then(next)}>
                 That was easy
               </button>
             )}
+            {leechButton}
             {nextButton}
             {setAsideButtons(false)}
           </div>
@@ -590,6 +650,7 @@ export function StudyScreen({
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">
           <p className="answer-text">{result.answerKey}</p>
+          {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
@@ -597,7 +658,10 @@ export function StudyScreen({
                 <KeyHelp />
               </>
             ) : (
-              nextButton
+              <>
+                {leechButton}
+                {nextButton}
+              </>
             )}
             {setAsideButtons(false)}
           </div>
@@ -609,6 +673,7 @@ export function StudyScreen({
           <div className="notice bad">{result.message}</div>
           <p className="small muted">No verdict was recorded. Retry, or rate yourself against your card:</p>
           <p className="answer-text">{item.card.answer}</p>
+          {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
@@ -619,7 +684,10 @@ export function StudyScreen({
                 <KeyHelp />
               </>
             ) : (
-              nextButton
+              <>
+                {leechButton}
+                {nextButton}
+              </>
             )}
             {setAsideButtons(false)}
           </div>
@@ -667,6 +735,7 @@ export function StudyScreen({
             <p className="answer-text">{result.answerKey}</p>
           </details>
           <ErrorNotice error={rate.error || dispute.error} />
+          {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {result.decision.verdict === 'unsure' && !rated && (
               <>
@@ -689,6 +758,7 @@ export function StudyScreen({
                 Dispute
               </button>
             )}
+            {rated && leechButton}
             {rated && nextButton}
             {setAsideButtons(false)}
           </div>
@@ -761,17 +831,43 @@ function UndoControl({
  * Bury (until tomorrow) and Suspend for the current card. While another request runs they are marked
  * unavailable but stay focusable, and a press does nothing.
  */
-function SetAsideButtons({ small, busy, onSetAside }: { small: boolean; busy: boolean; onSetAside: (how: SetAside) => void }) {
+function SetAsideButtons({
+  small,
+  busy,
+  onSetAside,
+  noSuspend
+}: {
+  small: boolean
+  busy: boolean
+  onSetAside: (how: SetAside) => void
+  /** Leave Suspend out (the card is suspended already). */
+  noSuspend?: boolean
+}) {
   const cls = `btn${small ? ' small' : ''}`
   return (
     <span className="row study-set-aside">
       <button className={cls} aria-disabled={busy || undefined} title="Hide this card until tomorrow" onClick={() => onSetAside('bury')}>
         Bury
       </button>
-      <button className={cls} aria-disabled={busy || undefined} title="Hide this card until you unsuspend it" onClick={() => onSetAside('suspend')}>
-        Suspend
-      </button>
+      {!noSuspend && (
+        <button className={cls} aria-disabled={busy || undefined} title="Hide this card until you unsuspend it" onClick={() => onSetAside('suspend')}>
+          Suspend
+        </button>
+      )}
     </span>
+  )
+}
+
+/** The rating made this card a leech: say so, and whether it was suspended automatically. */
+function LeechNotice({ lapses, suspended }: { lapses: number; suspended: boolean }) {
+  return (
+    <div className="notice warn leech-notice" role="status">
+      This card has now lapsed {lapses} times — it may be badly worded.
+      {suspended && ' Suspended automatically as a leech: it stays out of study until you unsuspend it.'}
+      <span className="small muted" style={{ display: 'block', marginTop: 4 }}>
+        Fixing it now ends this session; the cards left stay due.
+      </span>
+    </div>
   )
 }
 

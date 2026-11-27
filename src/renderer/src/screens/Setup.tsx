@@ -6,6 +6,7 @@ import { ThemeControl } from '../components/ThemeControl'
 import { Segmented } from '../components/Segmented'
 import { LimitSettings, LIMIT_RANGE_ERROR } from '../components/LimitSettings'
 import { SchedulingSettings } from '../components/SchedulingSettings'
+import { LeechSettings, LEECH_RANGE_ERROR } from '../components/LeechSettings'
 import { focusableIn, landOn } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
 
@@ -368,6 +369,13 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           onChange={(fsrs, p) => {
             setProblem('scheduling', p)
             if (fsrs) setCfg((c) => ({ ...c, fsrs }))
+          }}
+        />
+        <LeechSettings
+          value={cfg.leech}
+          onChange={(leech) => {
+            setProblem('leech', leech ? null : `Leech threshold: ${LEECH_RANGE_ERROR}`)
+            if (leech) setCfg((c) => ({ ...c, leech }))
           }}
         />
         {markerStep}

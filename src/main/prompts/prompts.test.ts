@@ -19,6 +19,20 @@ describe('agent formatting instructions', () => {
   })
 })
 
+describe('repair context lapses', () => {
+  it('says how many times a ready card lapsed and that it is not flagged', () => {
+    const card = { question: 'Q?', answer: 'A.', status: 'ready', status_reason: null, lapses: 9 } as unknown as Card
+    const prompt = repairContext({ card, checkSet: undefined, ownBank: [] })
+    expect(prompt).toContain('Lapses: the learner has forgotten this card 9 times after learning it.')
+    expect(prompt).toContain('The card is not flagged')
+  })
+
+  it('leaves the line out for a card that never lapsed', () => {
+    const card = { question: 'Q?', answer: 'A.', status: 'needs_attention', status_reason: 'x', lapses: 0 } as unknown as Card
+    expect(repairContext({ card, checkSet: undefined, ownBank: [] })).not.toContain('Lapses:')
+  })
+})
+
 describe('appeal agent context', () => {
   const card = { id: 'c', question: 'Why do rate hikes slow inflation?', answer: 'Borrowing costs more.' } as unknown as Card
   const checkSet = { version: 2, json: { key_points: [] } } as unknown as CheckSetRow

@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type RegressionResult } from '@shared/types'
+import { DEFAULT_LEECH } from '@shared/leech'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
 import type { ExamAnswerRow, Repo } from '../db/repo'
+import { lapsesOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { appealContext, gateFeedback } from '../prompts/appeal'
@@ -66,7 +68,9 @@ export class AppealService {
     private llm: () => LlmClient,
     private marking: MarkingService,
     private cards: CardService,
-    private scheduler: Scheduler
+    private scheduler: Scheduler,
+    /** The leech settings, for reporting whether a study mark's correction made the card a leech. */
+    private leech: LeechSource = () => DEFAULT_LEECH
   ) {}
 
   open(markId: string): AppealRow {
@@ -173,8 +177,11 @@ export class AppealService {
     return this.marking.regression(p.new_question ?? question, draft, bank, this.repo.activeCheckSet(cardId)?.json)
   }
 
-  /** Apply the confirmed proposal. */
-  async confirm(appealId: string, opts: { saveAnyway?: boolean } = {}): Promise<{ appeal: AppealRow; blocked?: RegressionResult }> {
+  /**
+   * Apply the confirmed proposal. For a study mark, the result also says whether the correction made the card a
+   * leech (see `LeechOutcome`), like a rating's result.
+   */
+  async confirm(appealId: string, opts: { saveAnyway?: boolean } = {}): Promise<{ appeal: AppealRow; blocked?: RegressionResult } & LeechOutcome> {
     const a = this.repo.getAppeal(appealId)
     if (!a || a.closed_at) throw new Error('appeal is not open')
     const p = a.proposal
@@ -207,15 +214,22 @@ export class AppealService {
       this.cards.editText(card.id, card.question, p.new_answer, true)
     }
 
+    let leech: LeechOutcome = {}
     if (a.exam_id !== null && a.exam_position !== null) {
       // Only this exam answer and the exam's score change: exams never touch FSRS or the review log.
       this.repo.overrideExamVerdict(a.exam_id, a.exam_position, p.final_verdict, p.explanation, newCheckSetId, newResults)
     } else {
-      this.applyVerdict(a.mark_id!, card.id, disputed.verdict, p.final_verdict)
+      // The settings are read once, so the suspension the correction makes and the outcome reported agree.
+      leech = withPinned(this.leech, () => {
+        const before = this.repo.getCard(card.id)?.lapses ?? 0
+        this.applyVerdict(a.mark_id!, card.id, disputed.verdict, p.final_verdict)
+        const after = this.repo.getCard(card.id)?.lapses ?? 0
+        return lapsesOutcome(this.repo, card.id, before, after, this.leech().threshold)
+      })
     }
     this.repo.addBankEntry(card.id, disputed.learner_answer, p.final_verdict, 'appeal')
     this.repo.closeAppeal(appealId, p.fix_type, p.final_verdict, newCheckSetId)
-    return { appeal: this.repo.getAppeal(appealId)! }
+    return { appeal: this.repo.getAppeal(appealId)!, ...leech }
   }
 
   /**

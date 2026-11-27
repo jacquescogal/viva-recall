@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
+import { DEFAULT_LEECH, isLeech } from '@shared/leech'
 import type { Card, DailyLimits, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
 import type { Nav, Route } from '../App'
@@ -43,7 +44,8 @@ export function CardTable({
   deckNames,
   deckLabels,
   selection,
-  archivedDecks
+  archivedDecks,
+  leechThreshold = DEFAULT_LEECH.threshold
 }: {
   cards: Card[]
   nav: Nav
@@ -54,6 +56,8 @@ export function CardTable({
   selection?: RowSelection
   /** Ids of effectively archived decks, tagged "archived" in the deck column. */
   archivedDecks?: ReadonlySet<string>
+  /** Lapses that make a ready card a leech: its row shows a "Leech" badge. */
+  leechThreshold?: number
 }) {
   if (!cards.length) return <p className="muted">No cards.</p>
   const ids = cards.map((c) => c.id)
@@ -113,6 +117,7 @@ export function CardTable({
             <td>
               <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
               <SuspensionBadge card={c} variant="row" />
+              {isLeech(c, leechThreshold) && <span className="badge leech">Leech</span>}
             </td>
           </tr>
         ))}
@@ -194,7 +199,8 @@ export function LibraryScreen({
   setExpanded,
   flash,
   focusCard,
-  defaultLimits
+  defaultLimits,
+  leechThreshold = DEFAULT_LEECH.threshold
 }: {
   nav: Nav
   cardsVersion: number
@@ -208,6 +214,8 @@ export function LibraryScreen({
   focusCard?: string
   /** The Settings daily limits, for the deck header's Study options. */
   defaultLimits: DailyLimits
+  /** The saved leech threshold: leech rows get a badge, and "Leeches only" lists them. */
+  leechThreshold?: number
 }) {
   // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
   const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
@@ -225,10 +233,10 @@ export function LibraryScreen({
   // The current deck as used: All decks when it is gone (or, until decks load, unknown); never a hidden archived deck.
   const current = currentDeck(decks ?? [], filters.deckId, filters.showArchived)
   const applied: LibraryFilters = { ...filters, deckId: current }
-  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false, suspendedOnly: false }, decks ?? [])
+  const inDeck = filterCards(all, { ...applied, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false }, decks ?? [])
   const attention = inDeck.filter(flagged).length
-  const shown = filterCards(all, applied, decks ?? [])
-  // A search, the attention or the suspended filter is narrowing the card sections (their counts read "N of M").
+  const shown = filterCards(all, applied, decks ?? [], leechThreshold)
+  // A search, the attention, suspended or leech filter is narrowing the card sections (their counts read "N of M").
   const narrowing = searching(filters)
   const sections = paneSections(shown, inDeck, current)
   const labels = useMemo(() => relativeDeckNames(decks ?? [], current), [decks, current])
@@ -337,7 +345,7 @@ export function LibraryScreen({
     // Cards imported into an archived deck would otherwise be hidden: show archived decks and say why.
     const archived = archivedPaths(res.deckIds, fresh)
     const target = commonAncestor(fresh, res.deckIds)
-    setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, showArchived: filters.showArchived || archived.length > 0 })
+    setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false, showArchived: filters.showArchived || archived.length > 0 })
     // Expand down to the target and the target itself, so the decks that received cards are listed.
     if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
@@ -425,6 +433,10 @@ export function LibraryScreen({
             Suspended only
           </label>
           <label className="inline">
+            <input type="checkbox" checked={filters.leechOnly} onChange={(e) => set({ leechOnly: e.target.checked })} />
+            Leeches only
+          </label>
+          <label className="inline">
             <input type="checkbox" checked={filters.showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
             Show archived
           </label>
@@ -503,7 +515,8 @@ export function LibraryScreen({
                 onClear={() => setFilters(clearSearch(filters))}
                 empty={!fetched.length ? <EmptyLibrary nav={nav} onImport={() => setPanel('import')} /> : undefined}
               >
-                <CardTable cards={sections.own} nav={nav} selection={{ selected: selection, onChange: setSelection }} />
+                <CardTable cards={sections.own} nav={nav} selection={{ selected: selection, onChange: setSelection }}
+                  leechThreshold={leechThreshold} />
               </CardSection>
               <CardSection title="In subdecks" kind="sub" cards={sections.sub} total={sections.subTotal} narrowing={narrowing} onClear={() => setFilters(clearSearch(filters))}>
                 <CardTable
@@ -513,6 +526,7 @@ export function LibraryScreen({
                   deckLabels={labels}
                   archivedDecks={archivedDecks}
                   selection={{ selected: selection, onChange: setSelection }}
+                  leechThreshold={leechThreshold}
                 />
               </CardSection>
             </>
@@ -534,6 +548,7 @@ export function LibraryScreen({
                   deckNames={deckNames}
                   archivedDecks={archivedDecks}
                   selection={{ selected: selection, onChange: setSelection }}
+                  leechThreshold={leechThreshold}
                 />
               ) : (
                 <NoMatch onClear={() => setFilters(clearSearch(filters))} />

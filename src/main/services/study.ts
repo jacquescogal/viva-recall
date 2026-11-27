@@ -1,7 +1,7 @@
-import { DEFAULT_LEECH, type LeechSettings } from '@shared/leech'
+import { DEFAULT_LEECH } from '@shared/leech'
 import type { DailyLimits, Decision, Grade, HeldBack, LeechOutcome, MarkRow, McqOptions, ReviewLogRow, StudyItem } from '@shared/types'
 import type { Repo } from '../db/repo'
-import { leechOutcome } from '../domain/leech'
+import { leechOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { markChoice, shuffleOptions } from '../domain/mcq'
 import { localDate, localDayEndIso, localDayStart } from '../domain/stats'
@@ -58,11 +58,15 @@ export class StudyService {
     private now: () => Date = () => new Date(),
     private random: () => number = Math.random,
     private limits: () => DailyLimits = () => DEFAULT_LIMITS,
-    private leech: () => LeechSettings = () => DEFAULT_LEECH
+    private leech: LeechSource = () => DEFAULT_LEECH
   ) {}
 
-  private outcome(log: ReviewLogRow): LeechOutcome {
-    return leechOutcome(this.repo, log, this.leech().threshold)
+  /** Applies a rating and says what it did to the card's leech status, with the leech settings read once for both. */
+  private rated(apply: () => ReviewLogRow): { log: ReviewLogRow; outcome: LeechOutcome } {
+    return withPinned(this.leech, () => {
+      const log = apply()
+      return { log, outcome: leechOutcome(this.repo, log, this.leech().threshold) }
+    })
   }
 
   /**
@@ -94,8 +98,8 @@ export class StudyService {
     try {
       const { mark, decision } = await this.marking.markStudyAnswer(cardId, answer, thinkMs)
       const grade = ratingForVerdict(decision.verdict)
-      const log = grade ? this.scheduler.apply(cardId, grade, 'auto', mark.id, new Date(), mark.answer_ms) : null
-      return { kind: 'marked', mark, decision, log, answerKey: card.answer, ...(log ? this.outcome(log) : {}) }
+      const r = grade ? this.rated(() => this.scheduler.apply(cardId, grade, 'auto', mark.id, new Date(), mark.answer_ms)) : null
+      return { kind: 'marked', mark, decision, log: r?.log ?? null, answerKey: card.answer, ...(r?.outcome ?? {}) }
     } catch (e) {
       if (e instanceof MarkerError) return { kind: 'marker_error', message: e.message }
       throw e
@@ -120,7 +124,7 @@ export class StudyService {
       reason: m.reason,
       answer_ms: answerMs
     })
-    const log = this.scheduler.apply(cardId, m.rating, 'auto', mark.id, new Date(), answerMs)
+    const { log, outcome } = this.rated(() => this.scheduler.apply(cardId, m.rating, 'auto', mark.id, new Date(), answerMs))
     return {
       kind: 'choice',
       mark,
@@ -128,7 +132,7 @@ export class StudyService {
       log,
       chosen: mcq.options[m.chosen],
       correct: mcq.options[m.correct],
-      ...this.outcome(log)
+      ...outcome
     }
   }
 
@@ -170,8 +174,8 @@ export class StudyService {
 
   manualRate(cardId: string, grade: Grade, thinkMs: number | null = null): RateResult {
     this.assertCardStudyable(cardId)
-    const log = this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs)
-    return { ...log, ...this.outcome(log) }
+    const { log, outcome } = this.rated(() => this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs))
+    return { ...log, ...outcome }
   }
 
   /**
@@ -191,7 +195,7 @@ export class StudyService {
       if (existing) throw new Error('this mark already has a rating')
       answerMs = mark.answer_ms ?? null
     }
-    const log = this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId, new Date(), answerMs)
-    return { ...log, ...this.outcome(log) }
+    const { log, outcome } = this.rated(() => this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId, new Date(), answerMs))
+    return { ...log, ...outcome }
   }
 }

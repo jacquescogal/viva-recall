@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { DEFAULT_LEECH, isLeech } from '@shared/leech'
 import type { Cipher } from '../config'
 import { AppContext } from '../context'
 import { JevMarker } from '../marker/jev'
@@ -200,6 +201,9 @@ describe('e2e fixture seeding', () => {
     expect(dueDates.at(-1)! > new Date(now.getTime() + 80 * 86_400_000).toISOString()).toBe(true)
     expect(cards.every((c) => ctx.repo.listReviewLog(c.id).every((r) => r.reviewed_at < now.toISOString()))).toBe(true)
     expect(ctx.repo.getSetting(E2E_SEEDED_KEY)).toBeTruthy()
+    // Exactly one leech at the default threshold (8 lapses), not due today and not suspended (auto-suspend is off).
+    const leeches = cards.filter((c) => isLeech(c, DEFAULT_LEECH.threshold))
+    expect(leeches.map((c) => [c.question, c.lapses, c.suspended])).toEqual([['What is the difference between a genotype and a phenotype?', 8, null]])
 
     expect(seedE2eFixture(ctx, loadFixture(FIXTURE), now)).toBe(false)
     expect(ctx.repo.listCards(undefined, { includeArchived: true })).toHaveLength(cards.length)

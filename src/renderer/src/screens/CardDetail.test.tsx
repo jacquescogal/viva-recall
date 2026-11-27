@@ -498,3 +498,80 @@ describe('CardDetail suspend and bury', () => {
     expect(screen.queryByText(/^Buried until /)).toBeNull()
   })
 })
+
+describe('CardDetail leech notice', () => {
+  const freeCard = (over: Partial<Card> = {}) => mcqCard({ kind: 'free', mcq: null, ...over })
+  const session = { id: 's', card_id: 'card-1', check_set_id: null, transcript: [{ role: 'assistant', content: 'The wording is vague.' }], options: null, applied_action: null, created_at: '', closed_at: null }
+  const mount = (card: Card, props: { openRepair?: boolean; leechThreshold?: number } = {}) => {
+    const api = stubApi({
+      'cards:get': () => card,
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:appeals': () => [],
+      'history:marks': () => [],
+      'history:log': () => [],
+      'checks:bank': () => [],
+      'repair:open': () => session
+    })
+    render(
+      <StrictMode>
+        <CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} {...props} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const box = () => screen.findByPlaceholderText('Ask a question or describe what you want…')
+
+  it('a leech says how many times it lapsed; Fix with assistant opens the repair pane like the flagged-card button', async () => {
+    const { api, user } = mount(freeCard({ lapses: 9 }), { leechThreshold: 8 })
+    expect(await screen.findByText(/This card has lapsed 9 times — it may be badly worded\./)).toBeTruthy()
+    expect(screen.queryByText(/Suspended as a leech/)).toBeNull()
+    const fix = screen.getByRole('button', { name: 'Fix with assistant' })
+    fix.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(async () => expect(document.activeElement).toBe(await box()))
+    expect(api.callsTo('repair:open')[0]).toEqual(['card-1'])
+    expect(screen.getByRole('heading', { name: 'Fix with assistant' })).toBeTruthy()
+    expect(fix.getAttribute('aria-expanded')).toBe('true')
+    // Pressing it again goes back into the chat; Esc closes the chat with focus back on it.
+    fix.focus()
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(await box())
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('heading', { name: 'Fix with assistant' })).toBeNull()
+    expect(document.activeElement).toBe(fix)
+  })
+
+  it('says when the card is suspended as a leech', async () => {
+    mount(freeCard({ lapses: 8, suspended: 'leech' }), { leechThreshold: 8 })
+    expect(await screen.findByText(/Suspended as a leech/)).toBeTruthy()
+  })
+
+  it('shows no notice below the threshold', async () => {
+    mount(freeCard({ lapses: 7 }), { leechThreshold: 8 })
+    await screen.findByRole('button', { name: 'Suspend' })
+    expect(screen.queryByText(/This card has lapsed/)).toBeNull()
+  })
+
+  it('shows no notice while a fix is processed', async () => {
+    mount(freeCard({ lapses: 9, fixing: 'fixing' }), { leechThreshold: 8 })
+    await screen.findByRole('button', { name: 'Suspend' })
+    expect(screen.queryByText(/This card has lapsed/)).toBeNull()
+  })
+
+  it('a multiple-choice leech offers Edit options, which selects the Options tab', async () => {
+    const { user } = mount(mcqCard({ lapses: 9 }), { leechThreshold: 8 })
+    await user.click(await screen.findByRole('button', { name: 'Edit options' }))
+    expect(screen.getByRole('tab', { name: 'Options' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Fix with assistant' })).toBeNull()
+  })
+
+  it('opened from Study (openRepair): the repair pane is open with focus in its reply box; Esc goes to the notice button', async () => {
+    const { user } = mount(freeCard({ lapses: 9 }), { leechThreshold: 8, openRepair: true })
+    const reply = await box()
+    await waitFor(() => expect(document.activeElement).toBe(reply))
+    await user.keyboard('{Escape}')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
+  })
+})

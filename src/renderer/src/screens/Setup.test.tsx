@@ -147,6 +147,8 @@ describe('SetupScreen settings keyboard', () => {
       label('Desired retention'),
       label('Maximum interval'),
       screen.getByRole('checkbox', { name: 'Fuzz due dates' }),
+      label('Leech threshold'),
+      screen.getByRole('checkbox', { name: 'Suspend leeches automatically' }),
       screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }),
       label('TypeSafe API key'),
       label('Pinned model version'),
@@ -262,6 +264,72 @@ describe('SetupScreen daily limits', () => {
     stubApi()
     mount('wizard')
     expect(screen.queryByRole('heading', { name: 'Daily limits' })).toBeNull()
+  })
+})
+
+describe('SetupScreen leeches', () => {
+  it('shows the defaults after Scheduling and explains that a new threshold never suspends cards in bulk', () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    mount('settings')
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings.indexOf('Leeches')).toBe(headings.indexOf('Scheduling') + 1)
+    expect((screen.getByRole('spinbutton', { name: 'Leech threshold' }) as HTMLInputElement).value).toBe('8')
+    expect((screen.getByRole('checkbox', { name: 'Suspend leeches automatically' }) as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByText(/A new threshold applies from now on/).textContent).toContain('never suspends cards in bulk')
+  })
+
+  it('saves threshold 5 and automatic suspension (toggled with Space) with Save settings', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Leech threshold' })
+    await user.clear(field)
+    await user.type(field, '5')
+    screen.getByRole('checkbox', { name: 'Suspend leeches automatically' }).focus()
+    await user.keyboard(' ')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const saved = api.callsTo('config:save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0][0].leech).toEqual({ threshold: 5, autoSuspend: true })
+  })
+
+  it('refuses to save a threshold outside 2–99', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Leech threshold' })
+    await user.clear(field)
+    await user.type(field, '1')
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Enter a whole number from 2 to 99.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Leech threshold: Enter a whole number from 2 to 99.')
+  })
+
+  it("the threshold field is described by its hint, and by its error too while the value can't be saved", async () => {
+    stubApi({ 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Leech threshold' })
+    const hint = screen.getByText('Times a card is forgotten after being learned.')
+    expect(hint.id).toBeTruthy()
+    expect(field.getAttribute('aria-describedby')).toBe(hint.id)
+    expect(field.getAttribute('aria-invalid')).toBeNull()
+    await user.clear(field)
+    await user.type(field, '100')
+    const error = screen.getByText('Enter a whole number from 2 to 99.')
+    expect(error.id).toBeTruthy()
+    expect(field.getAttribute('aria-describedby')!.split(' ').sort()).toEqual([error.id, hint.id].sort())
+    await user.clear(field)
+    await user.type(field, '12')
+    expect(field.getAttribute('aria-describedby')).toBe(hint.id)
+  })
+
+  it('is not part of the first-run wizard', () => {
+    stubApi()
+    mount('wizard')
+    expect(screen.queryByRole('heading', { name: 'Leeches' })).toBeNull()
   })
 })
 
@@ -383,7 +451,8 @@ describe('SetupScreen saves every section together', () => {
 
   it.each([
     ['Reviews per day', '10000', 'Daily limits: Enter a whole number from 0 to 9999.'],
-    ['Maximum interval (days)', '0', 'Maximum interval: Enter a whole number of days from 1 to 36500.']
+    ['Maximum interval (days)', '0', 'Maximum interval: Enter a whole number of days from 1 to 36500.'],
+    ['Leech threshold', '1', 'Leech threshold: Enter a whole number from 2 to 99.']
   ])('Test connections with %s at %s saves and tests nothing', async (name, bad, problem) => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => results() })
     const user = userEvent.setup()

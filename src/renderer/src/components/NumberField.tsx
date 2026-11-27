@@ -20,6 +20,7 @@ export function NumberField({
   min,
   max,
   error,
+  describedBy,
   className
 }: {
   label: string
@@ -29,6 +30,8 @@ export function NumberField({
   min: number
   max: number
   error: string | null
+  /** Ids of other text that describes the field (a hint), tied to it along with the error. */
+  describedBy?: string
   /** On the input. */
   className?: string
 }) {
@@ -44,7 +47,7 @@ export function NumberField({
       value={text}
       aria-label={hideLabel ? label : undefined}
       aria-invalid={error ? true : undefined}
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={[error ? errorId : null, describedBy].filter(Boolean).join(' ') || undefined}
       onChange={(e) => onText(e.target.value)}
     />
   )

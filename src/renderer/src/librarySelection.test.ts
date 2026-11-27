@@ -56,6 +56,7 @@ describe('library selection', () => {
     expect(filtersKey({ ...EMPTY_FILTERS, attentionOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, showArchived: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, suspendedOnly: true })).not.toBe(base)
+    expect(filtersKey({ ...EMPTY_FILTERS, leechOnly: true })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(base)
     expect(filtersKey({ ...EMPTY_FILTERS, deckId: 'bio' })).not.toBe(filtersKey({ ...EMPTY_FILTERS, deckId: 'chem' }))
     expect(filtersKey({ ...EMPTY_FILTERS })).toBe(base)

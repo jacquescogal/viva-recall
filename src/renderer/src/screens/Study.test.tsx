@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '@shared/types'
@@ -1005,6 +1005,46 @@ describe('Study bury and suspend the current card', () => {
     expect(progress()).toBe('Question 1 of 3')
     expect(document.activeElement).toBe(button('Bury'))
   })
+
+  it('a Bury pressed while the answer is still being submitted does nothing, even before the screen re-renders', async () => {
+    const user = userEvent.setup()
+    let resolve: (v: unknown) => void = () => {}
+    const api = setupRetry(2, () => false, { ...asideStubs, 'study:submit': () => new Promise((r) => (resolve = r)) })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.click(screen.getByRole('radio', { name: /1945/ }))
+    const submit = screen.getByRole('button', { name: /Submit/ })
+    const bury = button('Bury')
+    // Both presses in one batch: Bury runs with the pre-submit render, so only the in-flight guard can stop it.
+    act(() => {
+      submit.click()
+      bury.click()
+    })
+    await user.click(button('Bury'))
+    expect(api.callsTo('cards:bury')).toEqual([])
+    resolve({ kind: 'choice', verdict: 'correct', mark: { id: 'mark-card-1' }, log: { id: 'log-card-1', rating: 3 }, chosen: '1945', correct: '1945' })
+    await screen.findByRole('button', { name: /^Next/ })
+    expect(screen.getByText('Question 1?')).toBeTruthy()
+    expect(api.callsTo('cards:bury')).toEqual([])
+  })
+
+  it("a refused bury's error is gone once the next card shows", async () => {
+    const user = userEvent.setup()
+    setupRetry(3, () => false, {
+      ...asideStubs,
+      'cards:bury': () => {
+        throw new Error('the card could not be buried')
+      }
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.click(button('Bury'))
+    expect((await screen.findByRole('alert')).textContent).toBe('the card could not be buried')
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    expect(screen.queryByText('the card could not be buried')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })
 
 describe('Study undo control state and locking', () => {
@@ -1097,3 +1137,205 @@ describe('Study undo control state and locking', () => {
   })
 })
 
+
+describe('Study leech notice', () => {
+  const base: ApiStubs = {
+    'decks:list': () => [deck()],
+    'decks:stats': () => ({}),
+    'study:stats': () => undefined,
+    'study:forecast': () => undefined,
+    'study:dueNext': () => null
+  }
+  /** Manually marked free-text cards; rating card 1 Again makes it a leech (3 lapses), suspended when `suspend`. */
+  function setupManual(opts: { suspend?: boolean } = {}) {
+    const manual = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null, manual_marking: true }))
+    const nav = vi.fn<(r: Route) => void>()
+    const sessions: (SessionRecord | null)[] = []
+    const api = stubApi({
+      ...base,
+      'study:due': () => manual.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': () => ({ kind: 'manual', answerKey: '1945' }),
+      'study:manualRate': (cardId, grade) => ({
+        id: `log-${cardId}`,
+        rating: grade,
+        state_after: { lapses: grade === 1 ? 3 : 2 },
+        ...(cardId === 'card-1' && grade === 1 ? { becameLeech: true, ...(opts.suspend ? { leechSuspended: true } : {}) } : {})
+      })
+    })
+    function Host() {
+      const [session, setSession] = useState<SessionRecord | null>(null)
+      return (
+        <StudyScreen
+          nav={nav}
+          calibrated
+          session={session}
+          setSession={(s) => {
+            sessions.push(s)
+            setSession(s)
+          }}
+        />
+      )
+    }
+    render(<Host />)
+    return { api, nav, sessions }
+  }
+  const rateAgain = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByRole('textbox'), 'in 1918')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Again/ }))
+    await screen.findByRole('button', { name: /Next/ })
+  }
+  const next = () => screen.getByRole('button', { name: /^Next/ })
+  const fix = () => screen.getByRole('button', { name: 'Fix with assistant' })
+
+  it('a rating that makes the card a leech shows the notice; ← from Next and Shift+Tab reach Fix with assistant', async () => {
+    const user = userEvent.setup()
+    setupManual()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await rateAgain(user)
+    expect(screen.getByText(/This card has now lapsed 3 times — it may be badly worded\./)).toBeTruthy()
+    expect(screen.queryByText(/Suspended automatically/)).toBeNull()
+    const row = document.querySelector('.action-row')!
+    expect(row.contains(fix())).toBe(true)
+    await waitFor(() => expect(document.activeElement).toBe(next()))
+    await new Promise((r) => setTimeout(r, RESULT_GUARD_MS + 30))
+    await user.keyboard('{ArrowLeft}')
+    expect(document.activeElement).toBe(fix())
+    next().focus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(document.activeElement).toBe(fix())
+  })
+
+  it('no notice for a rating that does not cross, and the next card starts without one', async () => {
+    const user = userEvent.setup()
+    setupManual()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await rateAgain(user)
+    await user.click(next())
+    await screen.findByText('Question 2?')
+    expect(screen.queryByText(/This card has now lapsed/)).toBeNull()
+    await rateAgain(user)
+    expect(screen.queryByText(/This card has now lapsed/)).toBeNull()
+  })
+
+  it('Fix with assistant ends the session with the card in its summary and opens its repair, Back to the summary', async () => {
+    const user = userEvent.setup()
+    const { nav, sessions } = setupManual()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await rateAgain(user)
+    await user.click(fix())
+    expect(nav).toHaveBeenCalledWith({ name: 'card', id: 'card-1', back: { name: 'study' }, repair: true })
+    const last = sessions.at(-1)!
+    expect(last.entries.map((e) => [e.cardId, e.grade])).toEqual([['card-1', 1]])
+  })
+
+  it('suspended automatically: the notice says so and offers no Suspend; the card is not retried', async () => {
+    const user = userEvent.setup()
+    const { api } = setupManual({ suspend: true })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await rateAgain(user)
+    expect(screen.getByText(/Suspended automatically as a leech/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Suspend/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Bury/ })).toBeTruthy()
+    await user.click(next())
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('2')
+    expect(api.callsTo('cards:suspend')).toEqual([])
+  })
+
+  it('a leech-suspended rating, then Bury and Undo in one session: no retry, no suspend call, undo restores card 1', async () => {
+    const user = userEvent.setup()
+    const manual = [1, 2, 3].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null, manual_marking: true }))
+    const api = stubApi({
+      ...base,
+      'study:due': () => manual.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': () => ({ kind: 'manual', answerKey: '1945' }),
+      'study:manualRate': (cardId, grade) => ({
+        id: `log-${cardId}-${grade}`,
+        rating: grade,
+        state_after: { lapses: 3 },
+        ...(cardId === 'card-1' && grade === 1 ? { becameLeech: true, leechSuspended: true } : {})
+      }),
+      'cards:bury': () => undefined,
+      'cards:suspend': () => undefined,
+      'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' })
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await rateAgain(user)
+    await user.click(next())
+    // Card 1 left the session as a leech: no retry, so the total stays 3.
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('3')
+    await user.click(screen.getByRole('button', { name: /^Bury/ }))
+    await screen.findByText('Question 3?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('2')
+    // Undo: card 2 was buried (its undo entry went with it), so card 1's leech rating is undone.
+    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:undo')).toEqual([['log-card-1-1']])
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 2')
+    expect(screen.queryByText(/This card has now lapsed/)).toBeNull()
+    // Rated Good this time: no notice, and the session goes on to card 3 and ends.
+    await user.type(screen.getByRole('textbox'), '1945')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Good/ }))
+    expect(screen.queryByText(/This card has now lapsed/)).toBeNull()
+    await user.click(next())
+    await screen.findByText('Question 3?')
+    await user.type(screen.getByRole('textbox'), '1945')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Good/ }))
+    await user.click(next())
+    await screen.findByText(/Session complete/)
+    expect(api.callsTo('cards:suspend')).toEqual([])
+    expect(api.callsTo('cards:bury')).toEqual([[['card-2'], new Date().getTimezoneOffset()]])
+  })
+
+  it('an appeal that makes the card a leech and suspends it shows the notice, and the card is not retried', async () => {
+    const user = userEvent.setup()
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    let closed: string | null = null
+    const api = stubApi({
+      ...base,
+      'study:due': () => free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'correct', subtype: null, reason: '' },
+        log: { id: `log-${cardId}`, rating: 3, state_after: { lapses: 2 } },
+        answerKey: '1945'
+      }),
+      'appeals:open': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: { fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'Not quite.' }, closed_at: closed }),
+      'appeals:context': () => ({ card: null, mark: null }),
+      'appeals:confirm': () => {
+        closed = '2026-01-01T00:00:00.000Z'
+        return {
+          appeal: { id: 'appeal-1', transcript: [], proposal: { fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'Not quite.' }, closed_at: closed },
+          becameLeech: true,
+          leechSuspended: true
+        }
+      },
+      'history:log': (cardId) => [{ mark_id: `mark-${cardId}`, superseded_by: null, rating: 1 }],
+      'cards:get': (id) => ({ ...free[0], id, lapses: 3, suspended: 'leech' })
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await user.type(screen.getByRole('textbox'), '1945')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await user.click(await screen.findByRole('button', { name: /Dispute/ }))
+    await user.click(await screen.findByRole('button', { name: /^Confirm/ }))
+    await user.click(await screen.findByRole('button', { name: /Done/ }))
+    expect(await screen.findByText(/This card has now lapsed 3 times/)).toBeTruthy()
+    expect(screen.getByText(/Suspended automatically as a leech/)).toBeTruthy()
+    await user.click(next())
+    await screen.findByText('Question 2?')
+    // Rated Again by the appeal, but suspended as a leech: no retry.
+    expect(bar().getAttribute('aria-valuemax')).toBe('2')
+    expect(api.callsTo('cards:get')).toEqual([['card-1']])
+  })
+})

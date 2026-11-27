@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
+import { DEFAULT_LEECH, isLeech } from '@shared/leech'
 import type { CardStatus, CheckSetRow, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
@@ -74,8 +75,10 @@ export function CardDetail({
   initialTab,
   back,
   focusRow,
+  openRepair,
   nav,
-  cardsVersion
+  cardsVersion,
+  leechThreshold = DEFAULT_LEECH.threshold
 }: {
   id: string
   initialTab?: string
@@ -83,8 +86,12 @@ export function CardDetail({
   back?: Route
   /** Coming back from an appeal: the row on the `initialTab` whose button gets focus (see the card route). */
   focusRow?: string
+  /** Open the repair chat once the card has loaded (coming from Study's leech notice). */
+  openRepair?: boolean
   nav: Nav
   cardsVersion: number
+  /** The saved leech threshold: a leech card shows the leech notice. */
+  leechThreshold?: number
 }) {
   const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
   const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
@@ -110,6 +117,9 @@ export function CardDetail({
   const returnFor = useRef(id)
   // The button that opened a repair chat, for focus to return to.
   const chatOpener = useRef<HTMLElement | null>(null)
+  // The leech notice's Fix with assistant, the opener of a chat the route opened (see `openRepair`).
+  const leechFix = useRef<HTMLButtonElement>(null)
+  const pendingRepair = useRef(!!openRepair)
   const paneRef = useRef<HTMLElement>(null)
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>())
   const { decks } = useDecks()
@@ -128,6 +138,15 @@ export function CardDetail({
       returnRow.current = focusRow
     }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened from Study's leech notice: once the card is shown, open its repair chat (free text only), as if the leech
+  // notice's button had been pressed, so Esc in the chat returns focus there.
+  useEffect(() => {
+    if (!pendingRepair.current || !card.data) return
+    pendingRepair.current = false
+    if (card.data.kind === 'mcq') return
+    chatOpener.current = leechFix.current
+    setRepairing(true)
+  }, [card.data])
   // A reload remounts the options editor (keyed on updated_at), so a chat still open would hand its
   // question to a draft that no longer exists: close it.
   useEffect(() => pane({ type: 'cardReload' }), [card.data?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -178,6 +197,16 @@ export function CardDetail({
     panelTrigger.current = e.currentTarget
     if (panel === p) setPanel('none')
     else openPanel(p)
+  }
+
+  /**
+   * The flagged and leech notices' "Fix with assistant": it stays enabled while the chat is open (so focus never drops
+   * to the page), and pressing it again goes to the chat.
+   */
+  const fixWithAssistant = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (repairing) return paneRef.current?.querySelector<HTMLElement>('input')?.focus()
+    chatOpener.current = e.currentTarget
+    setRepairing(true)
   }
 
   if (card.error) return <ErrorNotice error={card.error} />
@@ -283,18 +312,30 @@ export function CardDetail({
               This card stays out of study until it&apos;s fixed.
             </span>
           </span>
-          {/* Stays enabled while the chat is open (so focus never drops to the page): pressing it again goes to the chat. */}
-          <button
-            className="btn primary"
-            aria-expanded={repairing}
-            onClick={(e) => {
-              if (repairing) return paneRef.current?.querySelector<HTMLElement>('input')?.focus()
-              chatOpener.current = e.currentTarget
-              setRepairing(true)
-            }}
-          >
+          <button className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
             {repairing ? 'Assistant open' : 'Fix with assistant'}
           </button>
+        </div>
+      )}
+      {!c.fixing && isLeech(c, leechThreshold) && (
+        <div className="notice warn spread leech-notice">
+          <span>
+            This card has lapsed {c.lapses} times — it may be badly worded.
+            {c.suspended === 'leech' && (
+              <span className="small" style={{ display: 'block', marginTop: 4 }}>
+                Suspended as a leech: it stays out of study until you unsuspend it.
+              </span>
+            )}
+          </span>
+          {isMcq ? (
+            <button className="btn" onClick={() => setTab('options')}>
+              Edit options
+            </button>
+          ) : (
+            <button ref={leechFix} className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
+              {repairing ? 'Assistant open' : 'Fix with assistant'}
+            </button>
+          )}
         </div>
       )}
       <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error} />

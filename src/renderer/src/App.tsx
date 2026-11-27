@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
+import { DEFAULT_LEECH } from '@shared/leech'
 import { call, on } from './api'
 import { isTypingTarget, Kbd, landOn, MAC, useBlockHeldEnter, useKey } from './components/keyboard'
 import { ShortcutsHelp } from './components/ShortcutsHelp'
@@ -24,8 +25,11 @@ export type Route =
   | { name: 'exam' }
   | { name: 'calibration' }
   | { name: 'settings' }
-  /** `focusRow`: coming back from an appeal the page opened, the mark or appeal id whose row button gets focus. */
-  | { name: 'card'; id: string; tab?: string; back?: Route; focusRow?: string }
+  /**
+   * `focusRow`: coming back from an appeal the page opened, the mark or appeal id whose row button gets focus.
+   * `repair`: open the repair chat once the card has loaded (Study's leech notice).
+   */
+  | { name: 'card'; id: string; tab?: string; back?: Route; focusRow?: string; repair?: boolean }
   | { name: 'appeal'; appealId: string; back: Route }
 
 export type Nav = (r: Route) => void
@@ -122,6 +126,8 @@ export function App() {
 
   if (config.error) return <ErrorNotice error={config.error} />
   if (!config.data) return null
+  // The saved leech threshold, for the Library's leech badge and filter and the card page's leech notice.
+  const leechThreshold = config.data.leech?.threshold ?? DEFAULT_LEECH.threshold
   if (!config.data.setupComplete) {
     return (
       <div className="main" style={{ margin: '0 auto' }}>
@@ -191,6 +197,7 @@ export function App() {
             flash={route.flash}
             focusCard={route.focusCard}
             defaultLimits={config.data.limits}
+            leechThreshold={leechThreshold}
           />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}
@@ -201,7 +208,16 @@ export function App() {
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
         {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
         {route.name === 'card' && (
-          <CardDetail id={route.id} initialTab={route.tab} back={route.back} focusRow={route.focusRow} nav={setRoute} cardsVersion={cardsVersion} />
+          <CardDetail
+            id={route.id}
+            initialTab={route.tab}
+            back={route.back}
+            focusRow={route.focusRow}
+            openRepair={route.repair}
+            nav={setRoute}
+            cardsVersion={cardsVersion}
+            leechThreshold={leechThreshold}
+          />
         )}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>

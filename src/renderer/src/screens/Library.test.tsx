@@ -575,3 +575,61 @@ describe('Library suspend and bury', () => {
     expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
   })
 })
+
+describe('LibraryScreen leeches', () => {
+  const cards = [
+    mcqCard({ id: 'l1', deck_id: 'chem', question: 'What is an ion?', lapses: 6 }),
+    mcqCard({ id: 'l2', deck_id: 'chem', question: 'What is a mole?', lapses: 4 }),
+    mcqCard({ id: 'l3', deck_id: 'chem', question: 'What is a bond?', lapses: 9, status: 'queued' })
+  ]
+  function leechSetup(threshold: number) {
+    stubApi({ 'cards:list': () => cards, 'decks:list': () => decks, 'decks:stats': () => ({}), 'cards:search': () => ({ hits: [], more: 0 }) })
+    const state: { filters: LibraryFilters } = { filters: EMPTY_FILTERS }
+    function Host() {
+      const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+      state.filters = filters
+      return (
+        <LibraryScreen
+          nav={() => {}}
+          cardsVersion={0}
+          filters={filters}
+          setFilters={setFilters}
+          expanded={[]}
+          setExpanded={() => {}}
+          defaultLimits={LIMITS}
+          leechThreshold={threshold}
+        />
+      )
+    }
+    render(<Host />)
+    return { state, user: userEvent.setup() }
+  }
+  const row = (q: string) => screen.getByRole('button', { name: q }).closest('tr')!
+
+  it('a ready card at or past the saved threshold shows the Leech badge; one below it or not ready does not', async () => {
+    leechSetup(5)
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    expect(within(row('What is an ion?')).getByText('Leech')).toBeTruthy()
+    expect(within(row('What is a mole?')).queryByText('Leech')).toBeNull()
+    expect(within(row('What is a bond?')).queryByText('Leech')).toBeNull()
+  })
+
+  it('follows the threshold: with 4, the card with 4 lapses is a leech too', async () => {
+    leechSetup(4)
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    expect(within(row('What is a mole?')).getByText('Leech')).toBeTruthy()
+  })
+
+  it('"Leeches only" lists only leech cards, counted like a search, and Clear search turns it off', async () => {
+    const { state, user } = leechSetup(5)
+    await screen.findByRole('button', { name: 'What is an ion?' })
+    await user.click(screen.getByRole('checkbox', { name: 'Leeches only' }))
+    expect(state.filters.leechOnly).toBe(true)
+    expect(screen.getByRole('heading', { name: 'Cards · 1 of 3' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'What is a mole?' })).toBeNull()
+    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.click(await screen.findByRole('button', { name: 'Clear search' }))
+    expect(state.filters).toMatchObject({ q: '', leechOnly: false })
+    expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
+  })
+})
