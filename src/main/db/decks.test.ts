@@ -533,3 +533,32 @@ describe('moving and duplicating cards', () => {
     expect(ids.map((c) => snapshot(s.repo, c))).toEqual(before)
   })
 })
+
+describe('deck daily limits', () => {
+  it('migration 16 adds empty overrides to existing decks, and a lower id arriving after it still runs', () => {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    migrate(db, MIGRATIONS.filter((m) => m.id <= 13))
+    db.prepare("INSERT INTO decks (id, name, created_at) VALUES ('bio', 'Biology', '2026-01-01')").run()
+    // 16 lands before 14 (ids are fixed per change, not by arrival).
+    migrate(db, MIGRATIONS.filter((m) => m.id !== 14))
+    expect(new Repo(db).getDeck('bio')).toMatchObject({ new_per_day: null, reviews_per_day: null })
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'review_log_reviewed_at'").get()).toBeTruthy()
+    migrate(db)
+    const cols = (db.prepare('PRAGMA table_info(review_log)').all() as { name: string }[]).map((c) => c.name)
+    expect(cols).toContain('undone_at')
+  })
+
+  it('sets and clears overrides, refusing values outside 0–9999', () => {
+    const repo = memoryRepo()
+    const bio = repo.createDeck('Bio')
+    expect(repo.getDeck(bio.id)).toMatchObject({ new_per_day: null, reviews_per_day: null })
+    expect(repo.setDeckLimits(bio.id, { newPerDay: 5, reviewsPerDay: 0 })).toMatchObject({ new_per_day: 5, reviews_per_day: 0 })
+    expect(() => repo.setDeckLimits(bio.id, { newPerDay: -1, reviewsPerDay: null })).toThrow(/0 to 9999/)
+    expect(() => repo.setDeckLimits(bio.id, { newPerDay: 10000, reviewsPerDay: null })).toThrow(/0 to 9999/)
+    expect(() => repo.setDeckLimits(bio.id, { newPerDay: 1.5, reviewsPerDay: null })).toThrow(/whole numbers/)
+    expect(repo.getDeck(bio.id)).toMatchObject({ new_per_day: 5, reviews_per_day: 0 })
+    expect(repo.setDeckLimits(bio.id, { newPerDay: null, reviewsPerDay: null })).toMatchObject({ new_per_day: null, reviews_per_day: null })
+    expect(() => repo.setDeckLimits('nope', { newPerDay: 1, reviewsPerDay: 1 })).toThrow(/No such deck/)
+  })
+})

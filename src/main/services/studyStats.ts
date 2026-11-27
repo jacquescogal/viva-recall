@@ -1,4 +1,4 @@
-import type { Forecast, StudyHistory, StudyStats } from '@shared/types'
+import type { DailyLimits, Forecast, StudyHistory, StudyStats } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { addDays, monthDays, monthOf } from '@shared/dates'
 import {
@@ -14,6 +14,8 @@ import {
   streaks,
   TIMED_WINDOW
 } from '../domain/stats'
+import { DEFAULT_LIMITS } from '../domain/limits'
+import { todayQueue } from './study'
 
 /** The earliest date strictly after `after` (YYYY-MM-DD) among `dates`, or null. */
 export function nextDueDate(dates: Iterable<string>, after: string): string | null {
@@ -29,7 +31,8 @@ export function nextDueDate(dates: Iterable<string>, after: string): string | nu
 export class StudyStatsService {
   constructor(
     private repo: Repo,
-    private now: () => Date = () => new Date()
+    private now: () => Date = () => new Date(),
+    private limits: () => DailyLimits = () => DEFAULT_LIMITS
   ) {}
 
   stats(selected: string[], tz: number): StudyStats {
@@ -40,8 +43,11 @@ export class StudyStatsService {
     const windowStart = new Date(localDayStart(lastDays(now, tz)[0], tz)).toISOString()
     const recent = this.repo.countedReviews(deckIds, windowStart)
     const live = this.repo.countedReviews(deckIds).filter((e) => e.superseded_by === null)
+    const today = todayQueue(this.repo, selected, now, tz, this.limits())
     return {
       due: schedules.filter((s) => s.due_at <= nowIso).length,
+      toStudy: today.items.length,
+      heldBack: today.heldBack,
       perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW)),
       retention: retention(recent, now, tz),
       maturity: maturity(schedules, live, now, tz)
@@ -76,7 +82,8 @@ export class StudyStatsService {
       days,
       aheadCounts,
       nextDue: nextDueDate(buckets.keys(), from),
-      perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW))
+      perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW)),
+      todayHeldBack: todayQueue(this.repo, selected, now, tz, this.limits()).heldBack
     }
   }
 

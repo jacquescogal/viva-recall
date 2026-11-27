@@ -9445,7 +9445,7 @@
       "branch": "foreman/T-070",
       "head": "a9a47df7a0e7cd8dd21377c13a854df12395fc20",
       "base_synced_at": "d0a76ff9affff0b4ffa11c5fe08c7f507c87dda3",
-      "merge_commit": "pending",
+      "merge_commit": "fd2869c0b4ef6c675b44dfd2ff1fbf50bb5e8155",
       "approved": true,
       "approved_head": "716cac36cc0631fcc6c7e4aecc929c1342884489",
       "verify_iterations": 1,
@@ -9517,7 +9517,7 @@
       "id": "T-071",
       "requirement": "R-027",
       "title": "Undo control and Ctrl/\u2318+Z in Study, with a session undo stack",
-      "description": "In src/renderer/src/screens/Study.tsx keep a session undo stack of {logId, cardId, queueIndex, entry snapshot, requeuedAt?}. Push when a rating is recorded (submit with log, rate, Easy upgrade replaces the top's logId); clear it when the session starts. Undo (button 'Undo rating' with <Kbd> hint, shown during a session and on the summary, src/renderer/src/screens/StudySummary.tsx) calls 'study:undo' on the top entry, then: if that card is the current, still-rated one, reset() to the unanswered question; otherwise pop entries.current back to it, remove the retry copy that an Again rating inserted (new unrequeue() in src/renderer/src/studyQueue.ts; reverse order means it hasn't been shown yet), set i back to that card's index and reset the answer timer. The progress total shrinks accordingly. Entries whose mark was disputed are not undoable: the button is disabled with a reason. New key action 'undo' in src/renderer/src/keys.ts (mod+Z, no Shift/Alt). It is ignored while a text field has focus so native text undo still works (keyboard-navigation 'Global shortcuts are ignored while typing'). Add it to src/renderer/src/shortcuts.ts. Verify the default Electron menu's Edit > Undo accelerator doesn't swallow the keydown; if it does, intercept in main via webContents before-input-event or set a menu without the undo role. Add an e2e keyboard walkthrough step: rate a card, press Ctrl/\u2318+Z, the same question shows with focus in the answer box. HUMAN DECISION: Undo stops at a rating whose mark was disputed in the session (control disabled with an explanation). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-over from T-070: src/renderer/src/studyStats.ts appealOutcome finds the 'live' review-log entry with superseded_by === null only \u2014 also require !e.undone_at so an undone entry isn't treated as live. study:undo returns { due_at }; StudyService.undo refuses disputed or archived; after an undo, study:selfRate on the same mark is allowed again. Also from T-070 verify: amend review-scheduling 'Schedule replay after overturned mark' to say replay uses every live (neither superseded nor undone) entry.",
+      "description": "In src/renderer/src/screens/Study.tsx keep a session undo stack of {logId, cardId, queueIndex, entry snapshot, requeuedAt?}. Push when a rating is recorded (submit with log, rate, Easy upgrade replaces the top's logId); clear it when the session starts. Undo (button 'Undo rating' with <Kbd> hint, shown during a session and on the summary, src/renderer/src/screens/StudySummary.tsx) calls 'study:undo' on the top entry, then: if that card is the current, still-rated one, reset() to the unanswered question; otherwise pop entries.current back to it, remove the retry copy that an Again rating inserted (new unrequeue() in src/renderer/src/studyQueue.ts; reverse order means it hasn't been shown yet), set i back to that card's index and reset the answer timer. The progress total shrinks accordingly. Entries whose mark was disputed are not undoable: the button is disabled with a reason. New key action 'undo' in src/renderer/src/keys.ts (mod+Z, no Shift/Alt). It is ignored while a text field has focus so native text undo still works (keyboard-navigation 'Global shortcuts are ignored while typing'). Add it to src/renderer/src/shortcuts.ts. Verify the default Electron menu's Edit > Undo accelerator doesn't swallow the keydown; if it does, intercept in main via webContents before-input-event or set a menu without the undo role. Add an e2e keyboard walkthrough step: rate a card, press Ctrl/\u2318+Z, the same question shows with focus in the answer box. HUMAN DECISION: Undo stops at a rating whose mark was disputed in the session (control disabled with an explanation). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-over from T-070: src/renderer/src/studyStats.ts appealOutcome finds the 'live' review-log entry with superseded_by === null only \u2014 also require !e.undone_at so an undone entry isn't treated as live. study:undo returns { due_at }; StudyService.undo refuses disputed or archived; after an undo, study:selfRate on the same mark is allowed again. Also from T-070 verify: amend review-scheduling 'Schedule replay after overturned mark' to say replay uses every live (neither superseded nor undone) entry. From T-070 review: the session undo stack must hold the REPLACEMENT log id after an Easy upgrade (the study:easy return), else undo is refused as 'replaced by another rating'; CardDetail review log: add a gap before the Undone badge and show a dash in the Due column for undone rows; StudyService.selfRate should refuse unless the mark's verdict is 'unsure' (undo can leave a correct/wrong mark with no live entry).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -9541,7 +9541,11 @@
         "e2e/run.mjs",
         "openspec/specs/review-scheduling/**",
         "openspec/specs/keyboard-navigation/**",
-        "src/renderer/src/studyStats.ts"
+        "src/renderer/src/studyStats.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts"
       ],
       "acceptance": [
         "Given a session where card A was rated Good and the user is on card B unanswered, when Ctrl/\u2318+Z is pressed with focus outside a text field, then card A is shown unanswered with focus in its answer box, 'study:undo' was called with A's log id, and the summary later lists A once",
@@ -9550,14 +9554,14 @@
         "Given ratings on A, B and C, when Undo is pressed three times, then they are undone in the order C, B, A; given the summary screen, Undo returns to the last card",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t071-undo-control",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-071",
+      "branch": "foreman/T-071",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "fd2869c0b4ef6c675b44dfd2ff1fbf50bb5e8155",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -9576,6 +9580,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:04Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -9583,7 +9592,7 @@
       "id": "T-072",
       "requirement": "R-028",
       "title": "Card suspend and bury in the data model, queue and forecast (migration 15)",
-      "description": "Migration 15 'card_suspend_bury': ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech')); ADD COLUMN buried_until TEXT (an ISO instant: start of the next local day). Card type (src/shared/types.ts) gains suspended and buried_until; repo.card() maps them. Repo: dueCards and deckStats due counts exclude suspended cards and cards with buried_until > the cutoff; readySchedules excludes suspended cards and reports due_at as max(due_at, buried_until), so the forecast and maturity agree with the queue (keep the 'same filter' comment true); examCandidates excludes suspended (pending question 2). New repo.setSuspended(ids, value|null) and setBuried(ids, untilIso|null). CardService (src/main/services/cards.ts) suspend(ids, on) and bury(ids, tz), with until = localDayStart(addDays(localDate(now,tz),1),tz) from src/main/domain/stats.ts. StudyService.submit/manualRate/selfRate refuse suspended cards, like archived decks. IPC 'cards:suspend' [ids(1..50000), boolean], 'cards:bury' [ids, tz], 'cards:unbury' [ids]. New capability card-suspension; amend review-scheduling 'Due queue'. HUMAN DECISION: suspended cards are excluded from exams too (repo.examCandidates); buried cards stay in exams. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "Migration 15 'card_suspend_bury': ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech')); ADD COLUMN buried_until TEXT (an ISO instant: start of the next local day). Card type (src/shared/types.ts) gains suspended and buried_until; repo.card() maps them. Repo: dueCards and deckStats due counts exclude suspended cards and cards with buried_until > the cutoff; readySchedules excludes suspended cards and reports due_at as max(due_at, buried_until), so the forecast and maturity agree with the queue (keep the 'same filter' comment true); examCandidates excludes suspended (pending question 2). New repo.setSuspended(ids, value|null) and setBuried(ids, untilIso|null). CardService (src/main/services/cards.ts) suspend(ids, on) and bury(ids, tz), with until = localDayStart(addDays(localDate(now,tz),1),tz) from src/main/domain/stats.ts. StudyService.submit/manualRate/selfRate refuse suspended cards, like archived decks. IPC 'cards:suspend' [ids(1..50000), boolean], 'cards:bury' [ids, tz], 'cards:unbury' [ids]. New capability card-suspension; amend review-scheduling 'Due queue'. HUMAN DECISION: suspended cards are excluded from exams too (repo.examCandidates); buried cards stay in exams. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-over from T-077: Repo.dueCardStates(deckIds, at) (used by the daily-limit queue) duplicates dueCards' filter \u2014 when you exclude suspended/buried cards in dueCards, apply the SAME exclusion in dueCardStates (and any forecast/limit query), and add a test that they agree.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [],
@@ -9934,21 +9943,28 @@
         "Given limits are reached, when study:due runs with an aheadTo date or {ignoreLimits: true}, then every due card is queued; learning and relearning cards are always queued",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t077-daily-limit-engine",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-077",
       "branch": "foreman/T-077",
-      "head": "f7c97df08ff2a355f606394617362dd65f387b88",
+      "head": "49e809237f22f87d9d86a9e23cbd81b1324307ab",
       "base_synced_at": "d0a76ff9affff0b4ffa11c5fe08c7f507c87dda3",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "49e809237f22f87d9d86a9e23cbd81b1324307ab",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-077-r1.md",
+          "verdict": "APPROVED",
+          "head": "49e809237f22f87d9d86a9e23cbd81b1324307ab",
+          "at": "2026-11-27T08:14Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9975,6 +9991,41 @@
           "at": "2026-11-27T08:00Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:04Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:09Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:11Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T08:11Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T08:11Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:14Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:14Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

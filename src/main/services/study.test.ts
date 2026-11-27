@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Scheduler } from '../domain/scheduler'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo, sampleCheckSet } from '../testing/helpers'
 import { MarkingService } from './marking'
 import { StudyService } from './study'
+import { StudyStatsService } from './studyStats'
 
 const rules = { kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }
 
@@ -393,5 +394,164 @@ describe('StudyService deck states', () => {
     expect(repo.getReviewLog(good.id)!.superseded_by).toBeNull()
     expect(repo.listReviewLog(card.id)).toHaveLength(1)
     expect(repo.getFsrsState(card.id)).toEqual(state)
+  })
+})
+
+describe('StudyService daily limits', () => {
+  const UTC8 = -480
+  const now = new Date('2026-11-23T04:00:00Z') // Mon 23 Nov, 12:00 at UTC+8
+  const at = (iso: string) => new Date(iso)
+
+  function seed() {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now)
+    /** `n` ready new cards in the deck, due an hour ago (as after an import). */
+    const addNew = (deckId: string, n: number) =>
+      Array.from({ length: n }, () => {
+        const c = repo.createCard(deckId, 'q', 'a')
+        repo.setCardStatus(c.id, 'ready')
+        scheduler.ensureScheduled(c.id, at('2026-11-23T03:00:00Z'))
+        return c
+      })
+    const kinds = (items: { card: { id: string } }[]) => {
+      const out = { new: 0, learning: 0, review: 0 }
+      for (const i of items) {
+        const s = (repo.getFsrsState(i.card.id)!.state as { state: number }).state
+        out[s === 0 ? 'new' : s === 2 ? 'review' : 'learning']++
+      }
+      return out
+    }
+    return { repo, scheduler, study, addNew, kinds }
+  }
+
+  it('an import flood queues 30 new cards and reports 470 held back', () => {
+    const { repo, study, addNew } = seed()
+    const deck = repo.createDeck('Bio')
+    addNew(deck.id, 500)
+    expect(study.due([], undefined, UTC8)).toHaveLength(30)
+    const stats = new StudyStatsService(repo, () => now)
+    const s = stats.stats([], UTC8)
+    expect(s.due).toBe(500)
+    expect(s.toStudy).toBe(30)
+    expect(s.heldBack).toEqual({ new: 470, review: 0 })
+    expect(stats.forecast([], '2026-11', UTC8).todayHeldBack).toEqual({ new: 470, review: 0 })
+  })
+
+  it('counts new cards reviewed today; a reset review no longer counts; a corrected one counts once', () => {
+    const { repo, scheduler, study, addNew, kinds } = seed()
+    const deck = repo.createDeck('Bio')
+    const cards = addNew(deck.id, 60)
+    // Easy sends a new card straight to review, so it is not due again today.
+    const logs = cards.slice(0, 20).map((c) => scheduler.apply(c.id, 4, 'manual', null, at('2026-11-23T03:30:00Z')))
+    expect(kinds(study.due([deck.id], undefined, UTC8))).toEqual({ new: 10, learning: 0, review: 0 })
+    scheduler.override(logs[0].id, 3, 'appeal_override')
+    // The corrected card may now be learning and due, but still only 10 new cards are admitted.
+    expect(kinds(study.due([deck.id], undefined, UTC8)).new).toBe(10)
+    scheduler.resetSchedule(cards[1].id, at('2026-11-23T03:45:00Z'))
+    expect(kinds(study.due([deck.id], undefined, UTC8)).new).toBe(11)
+  })
+
+  it('an undone review no longer counts', () => {
+    const { repo, scheduler, study, addNew, kinds } = seed()
+    const deck = repo.createDeck('Bio')
+    const cards = addNew(deck.id, 60)
+    const logs = cards.slice(0, 20).map((c) => scheduler.apply(c.id, 4, 'manual', null, at('2026-11-23T03:30:00Z')))
+    expect(kinds(study.due([deck.id], undefined, UTC8)).new).toBe(10)
+    // Undo puts the card back to its state before the review (new, due) and the review stops counting.
+    study.undo(logs[0].id)
+    expect(repo.getReviewLog(logs[0].id)!.undone_at).not.toBeNull()
+    expect(kinds(study.due([deck.id], undefined, UTC8)).new).toBe(11)
+  })
+
+  it('reviews before the start of the local day do not count', () => {
+    const { repo, scheduler, study, addNew } = seed()
+    const deck = repo.createDeck('Bio')
+    const cards = addNew(deck.id, 60)
+    // 15:59 UTC on the 22nd is 23:59 on the 22nd at UTC+8: yesterday.
+    for (const c of cards.slice(0, 30)) scheduler.apply(c.id, 4, 'manual', null, at('2026-11-22T15:59:00Z'))
+    expect(study.due([deck.id], undefined, UTC8)).toHaveLength(30)
+  })
+
+  it('a parent deck limit caps it and its subdecks together; other decks keep the default', () => {
+    const { repo, study, addNew } = seed()
+    const bio = repo.createDeck('Bio')
+    const cell = repo.createDeck('Cell', bio.id)
+    const chem = repo.createDeck('Chem')
+    expect(repo.setDeckLimits(bio.id, { newPerDay: 5, reviewsPerDay: null })).toMatchObject({ new_per_day: 5, reviews_per_day: null })
+    addNew(bio.id, 10)
+    addNew(cell.id, 10)
+    addNew(chem.id, 40)
+    const q = study.due([], undefined, UTC8)
+    expect(q.filter((i) => i.card.deck_id !== chem.id)).toHaveLength(5)
+    expect(q.filter((i) => i.card.deck_id === chem.id)).toHaveLength(30)
+    // Studying the subdeck alone uses its own limit.
+    expect(study.due([cell.id], undefined, UTC8)).toHaveLength(10)
+    // Two selected decks: each gets its own allowance.
+    expect(study.due([bio.id, chem.id], undefined, UTC8)).toHaveLength(35)
+  })
+
+  it('uses the configured defaults', () => {
+    const repo = memoryRepo()
+    const scheduler = new Scheduler(repo)
+    const marking = new MarkingService(repo, () => new KeywordMarker(rules), async () => undefined)
+    const study = new StudyService(repo, marking, scheduler, () => now, Math.random, () => ({ newPerDay: 3, reviewsPerDay: 300 }))
+    const deck = repo.createDeck('Bio')
+    for (let k = 0; k < 5; k++) {
+      const c = repo.createCard(deck.id, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      scheduler.ensureScheduled(c.id, at('2026-11-23T03:00:00Z'))
+    }
+    expect(study.due([], undefined, UTC8)).toHaveLength(3)
+    const s = new StudyStatsService(repo, () => now, () => ({ newPerDay: 3, reviewsPerDay: 300 })).stats([], UTC8)
+    expect(s).toMatchObject({ toStudy: 3, heldBack: { new: 2, review: 0 } })
+  })
+
+  it('study ahead, ignoreLimits and exams are not limited; learning cards are always queued', () => {
+    const { repo, scheduler, study, addNew, kinds } = seed()
+    const deck = repo.createDeck('Bio')
+    repo.setDeckLimits(deck.id, { newPerDay: 0, reviewsPerDay: 0 })
+    const cards = addNew(deck.id, 40)
+    // A card in review, due now, then forgotten: relearning, due within minutes.
+    const lapsed = cards[0]
+    scheduler.apply(lapsed.id, 4, 'manual', null, at('2026-11-01T00:00:00Z'))
+    scheduler.apply(lapsed.id, 1, 'manual', null, at('2026-11-23T03:00:00Z'))
+    expect(kinds(study.due([], undefined, UTC8))).toEqual({ new: 0, learning: 1, review: 0 })
+    expect(study.due([], '2026-11-23', UTC8)).toHaveLength(40)
+    expect(study.due([], undefined, UTC8, { ignoreLimits: true })).toHaveLength(40)
+    const s = new StudyStatsService(repo, () => now).stats([], UTC8)
+    expect(s).toMatchObject({ toStudy: 1, heldBack: { new: 39, review: 0 } })
+    // Exams draw from every ready markable card, limits or not.
+    for (let k = 0; k < 3; k++) {
+      const m = repo.createMcqCard(deck.id, `mcq ${k}`, { options: ['yes', 'no'], correct: 0 })
+      repo.setCardStatus(m.id, 'ready')
+      scheduler.ensureScheduled(m.id, at('2026-11-23T03:00:00Z'))
+    }
+    expect(kinds(study.due([], undefined, UTC8))).toEqual({ new: 0, learning: 1, review: 0 })
+    expect(repo.examCandidates(repo.studyDecks([]))).toHaveLength(3)
+  })
+
+  it('builds a queue over thousands of due cards with a fixed number of queries', () => {
+    const { repo, scheduler, study } = seed()
+    const bio = repo.createDeck('Bio')
+    const cell = repo.createDeck('Cell', bio.id)
+    repo.tx(() => {
+      for (let k = 0; k < 3000; k++) {
+        const c = repo.createCard(k % 2 ? bio.id : cell.id, `q${k}`, 'a')
+        repo.setCardStatus(c.id, 'ready')
+        scheduler.ensureScheduled(c.id, at('2026-11-23T03:00:00Z'))
+        if (k < 40) scheduler.apply(c.id, 4, 'manual', null, at('2026-11-23T03:30:00Z'))
+      }
+    })
+    const prepare = vi.spyOn(repo.db, 'prepare')
+    const q = study.due([], undefined, UTC8)
+    expect(q).toHaveLength(0) // 40 new cards already studied today in Bio's subtree exceed the default 30
+    repo.setDeckLimits(bio.id, { newPerDay: 50, reviewsPerDay: null })
+    prepare.mockClear()
+    expect(study.due([], undefined, UTC8)).toHaveLength(10)
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(8)
+    const plan = repo.db.prepare('EXPLAIN QUERY PLAN SELECT id FROM review_log WHERE reviewed_at >= ?').all('x') as { detail: string }[]
+    expect(plan.map((p) => p.detail).join(' ')).toMatch(/review_log_reviewed_at/)
   })
 })

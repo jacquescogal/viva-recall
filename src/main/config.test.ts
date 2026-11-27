@@ -43,6 +43,25 @@ describe('ConfigStore', () => {
     expect(store.get().mcqDefaultOptions).toBe(4)
   })
 
+  it('defaults the daily limits to 30 new and 300 reviews and keeps stored values within 0–9999', () => {
+    const repo = memoryRepo()
+    const store = new ConfigStore(repo, fakeCipher)
+    expect(store.get().limits).toEqual({ newPerDay: 30, reviewsPerDay: 300 })
+    store.save({ ...DEFAULT_CONFIG, limits: { newPerDay: 0, reviewsPerDay: 9999 } })
+    expect(store.get().limits).toEqual({ newPerDay: 0, reviewsPerDay: 9999 })
+    const { limits: _, ...older } = DEFAULT_CONFIG
+    repo.setSetting('config', older)
+    expect(store.get().limits).toEqual({ newPerDay: 30, reviewsPerDay: 300 })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, limits: { newPerDay: -4, reviewsPerDay: 12345 } })
+    expect(store.get().limits).toEqual({ newPerDay: 0, reviewsPerDay: 9999 })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, limits: { newPerDay: 'x' } })
+    expect(store.get().limits).toEqual({ newPerDay: 30, reviewsPerDay: 300 })
+    // A save that omits the limits keeps the stored ones.
+    store.save({ ...DEFAULT_CONFIG, limits: { newPerDay: 12, reviewsPerDay: 120 } })
+    store.save(older as typeof DEFAULT_CONFIG)
+    expect(store.get().limits).toEqual({ newPerDay: 12, reviewsPerDay: 120 })
+  })
+
   it('defaults backups.keepDays to 7 and keeps stored values within 1–60', () => {
     const repo = memoryRepo()
     const store = new ConfigStore(repo, fakeCipher)

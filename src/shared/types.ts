@@ -77,6 +77,31 @@ export interface Deck {
   state: DeckState
   /** The strictest of the deck's own state and every ancestor's (archived > inactive > active). */
   effective_state: DeckState
+  /** Daily new-card limit override; null = the Settings default applies. */
+  new_per_day: number | null
+  /** Daily review limit override; null = the Settings default applies. */
+  reviews_per_day: number | null
+}
+
+/** Highest daily limit a setting or deck override may hold. */
+export const DAILY_LIMIT_MAX = 9999
+
+/** Daily limits for one deck: new cards and reviews per local day. */
+export interface DailyLimits {
+  newPerDay: number
+  reviewsPerDay: number
+}
+
+/** A deck's daily limit overrides; null clears one (the Settings default applies). */
+export interface DeckLimitOverrides {
+  newPerDay: number | null
+  reviewsPerDay: number | null
+}
+
+/** Due new and review cards the daily limits keep out of today's queue. */
+export interface HeldBack {
+  new: number
+  review: number
 }
 
 export type CardKind = 'free' | 'mcq'
@@ -355,6 +380,8 @@ export interface AppConfig {
   /** Rows (the answer included) a new multiple-choice draft starts with, 2–4. */
   mcqDefaultOptions: number
   setupComplete: boolean
+  /** Default daily limits for every deck without its own override, 0–9999 each. */
+  limits: DailyLimits
   /** Automatic database backups. Always filled in by the main process; optional so older payloads stay valid. */
   backups?: BackupSettings
 }
@@ -454,6 +481,10 @@ export interface MaturityStats {
 
 export interface StudyStats {
   due: number
+  /** Cards in today's limited queue: due cards the daily limits admit (learning cards included). */
+  toStudy: number
+  /** Due cards the daily limits hold back today. */
+  heldBack: HeldBack
   perCard: PerCardTime
   retention: RetentionStats
   maturity: MaturityStats
@@ -490,6 +521,8 @@ export interface Forecast {
    */
   nextDue: string | null
   perCard: PerCardTime
+  /** Cards due now that today's daily limits hold back, for the same decks. */
+  todayHeldBack: HeldBack
 }
 
 // ---------- import / export ----------

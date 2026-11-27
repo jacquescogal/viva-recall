@@ -1,8 +1,9 @@
-import type { Decision, Grade, MarkRow, McqOptions, ReviewLogRow, StudyItem } from '@shared/types'
+import type { DailyLimits, Decision, Grade, HeldBack, MarkRow, McqOptions, ReviewLogRow, StudyItem } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { markChoice, shuffleOptions } from '../domain/mcq'
-import { localDate, localDayEndIso } from '../domain/stats'
+import { localDate, localDayEndIso, localDayStart } from '../domain/stats'
+import { admit, DEFAULT_LIMITS, kindOfState } from '../domain/limits'
 import { MarkerError } from '../marker/marker'
 import type { MarkingService } from './marking'
 
@@ -13,13 +14,44 @@ export type SubmitResult =
   /** A multiple-choice answer, marked by the chosen option. `chosen` and `correct` are option texts. */
   | { kind: 'choice'; mark: MarkRow; verdict: 'correct' | 'wrong'; log: ReviewLogRow; chosen: string; correct: string }
 
+/**
+ * Today's limited queue for a selection: the ready cards due now that the daily limits admit, in due order, and the
+ * due new/review cards they hold back. Shared by the study queue and the statistics so their counts agree.
+ */
+export function todayQueue(
+  repo: Repo,
+  selected: string[],
+  now: Date,
+  tz: number,
+  global: DailyLimits
+): { items: { card: StudyItem['card']; due_at: string }[]; heldBack: HeldBack } {
+  const deckIds = repo.studyDecks(selected)
+  const nowIso = now.toISOString()
+  const due = repo.dueCards(deckIds, nowIso)
+  if (!due.length) return { items: [], heldBack: { new: 0, review: 0 } }
+  const decks = repo.listDecks({ includeArchived: true })
+  const states = repo.dueCardStates(deckIds, nowIso)
+  const known = new Set(decks.map((d) => d.id))
+  const roots = selected.filter((d) => known.has(d))
+  const { admitted, heldBack } = admit({
+    candidates: due.map((item) => ({ cardId: item.card.id, deckId: item.card.deck_id, kind: kindOfState(states.get(item.card.id)), item })),
+    parents: new Map(decks.map((d) => [d.id, d.parent_id])),
+    overrides: new Map(decks.map((d) => [d.id, { newPerDay: d.new_per_day ?? null, reviewsPerDay: d.reviews_per_day ?? null }])),
+    global,
+    doneToday: repo.reviewsDoneSince(new Date(localDayStart(localDate(now, tz), tz)).toISOString()),
+    roots: selected.length ? new Set(roots) : null
+  })
+  return { items: admitted.map((c) => c.item), heldBack }
+}
+
 export class StudyService {
   constructor(
     private repo: Repo,
     private marking: MarkingService,
     private scheduler: Scheduler,
     private now: () => Date = () => new Date(),
-    private random: () => number = Math.random
+    private random: () => number = Math.random,
+    private limits: () => DailyLimits = () => DEFAULT_LIMITS
   ) {}
 
   /**
@@ -27,13 +59,16 @@ export class StudyService {
    * study-ahead queue: everything due by the end of that day, overdue cards first. An empty selection means
    * every effectively active deck; each selected deck includes its subdecks that share its effective state, and
    * archived decks are never included. Multiple-choice items carry their options in a fresh random order each
-   * time a queue is built.
+   * time a queue is built. A normal queue is limited by each deck's daily limits (see `todayQueue`); study-ahead
+   * queues and `ignoreLimits` are not.
    */
-  due(selected: string[], aheadTo?: string, tz = 0): StudyItem[] {
+  due(selected: string[], aheadTo?: string, tz = 0, opts: { ignoreLimits?: boolean } = {}): StudyItem[] {
     const now = this.now()
-    const deckIds = this.repo.studyDecks(selected)
     if (aheadTo && aheadTo < localDate(now, tz)) throw new Error('Study ahead needs today or a later date')
-    const items: StudyItem[] = this.repo.dueCards(deckIds, aheadTo ? localDayEndIso(aheadTo, tz) : now.toISOString())
+    const items: StudyItem[] =
+      aheadTo || opts.ignoreLimits
+        ? this.repo.dueCards(this.repo.studyDecks(selected), aheadTo ? localDayEndIso(aheadTo, tz) : now.toISOString())
+        : todayQueue(this.repo, selected, now, tz, this.limits()).items
     return items.map((it) => (it.card.mcq ? { ...it, choices: shuffleOptions(it.card.mcq.options, this.random) } : it))
   }
 

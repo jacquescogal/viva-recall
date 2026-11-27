@@ -153,6 +153,20 @@ describe('StudyStatsService.stats and dueNext', () => {
     expect(svc.stats([bio.id], UTC8).due).toBe(2)
   })
 
+  it('with fewer due cards than the daily limits, every due card is to study and nothing is held back', () => {
+    const { svc, bio, chem } = seed()
+    expect(svc.stats([bio.id, chem.id], UTC8)).toMatchObject({ due: 3, toStudy: 3, heldBack: { new: 0, review: 0 } })
+    expect(svc.forecast([bio.id, chem.id], '2026-11', UTC8).todayHeldBack).toEqual({ new: 0, review: 0 })
+  })
+
+  it('held-back counts follow the configured limits and the deck selection', () => {
+    const { repo, bio, chem } = seed()
+    const svc = new StudyStatsService(repo, () => now, () => ({ newPerDay: 1, reviewsPerDay: 300 }))
+    expect(svc.stats([bio.id, chem.id], UTC8)).toMatchObject({ due: 3, toStudy: 2, heldBack: { new: 1, review: 0 } })
+    expect(svc.stats([chem.id], UTC8)).toMatchObject({ due: 1, toStudy: 1, heldBack: { new: 0, review: 0 } })
+    expect(svc.forecast([bio.id], '2026-11', UTC8).todayHeldBack).toEqual({ new: 1, review: 0 })
+  })
+
   it('a fresh DB has the fallback estimate and no progress data', () => {
     const { svc, bio } = seed()
     const st = svc.stats([bio.id], UTC8)

@@ -1,5 +1,5 @@
 import { MCQ_AUTHORING_MAX_OPTIONS, MCQ_MIN_OPTIONS } from '@shared/mcq'
-import type { AgentConfig, AgentName, AppConfig, MarkerConfig } from '@shared/types'
+import { DAILY_LIMIT_MAX, type AgentConfig, type AgentName, type AppConfig, type DailyLimits, type MarkerConfig } from '@shared/types'
 import type { Repo } from './db/repo'
 
 /** Encrypts/decrypts secrets. In the app this is Electron safeStorage; tests use a fake. */
@@ -26,7 +26,19 @@ export const DEFAULT_CONFIG: AppConfig = {
   generationConcurrency: 2,
   mcqDefaultOptions: 2,
   setupComplete: false,
+  limits: { newPerDay: 30, reviewsPerDay: 300 },
   backups: { keepDays: 7 }
+}
+
+/** Default daily limits kept within 0–DAILY_LIMIT_MAX (rounded); missing or unreadable values fall back to the defaults. */
+export function clampLimits(v: unknown): DailyLimits {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof DailyLimits, unknown>>
+  const one = (x: unknown, d: number) =>
+    typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(DAILY_LIMIT_MAX, Math.round(x))) : d
+  return {
+    newPerDay: one(o.newPerDay, DEFAULT_CONFIG.limits.newPerDay),
+    reviewsPerDay: one(o.reviewsPerDay, DEFAULT_CONFIG.limits.reviewsPerDay)
+  }
 }
 
 export const BACKUP_KEEP_DAYS_MIN = 1
@@ -65,6 +77,7 @@ export class ConfigStore {
       marker: { ...DEFAULT_CONFIG.marker, ...stored?.marker },
       agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents },
       mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions),
+      limits: clampLimits(stored?.limits),
       backups: { keepDays: clampKeepDays(stored?.backups?.keepDays) }
     }
   }
@@ -92,7 +105,9 @@ export class ConfigStore {
       ? { generator: strip(next.agents.generator), appeal: strip(next.agents.generator) }
       : { generator: strip(next.agents.generator), appeal: strip(next.agents.appeal) }
     const backups = next.backups ?? this.get().backups
-    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups })
+    // Older payloads may omit the daily limits; keep the stored ones then.
+    const limits = (next.limits as DailyLimits | undefined) ?? this.get().limits
+    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups, limits })
   }
 
   /** When agents share config, the appeal agent uses the generator's key. */

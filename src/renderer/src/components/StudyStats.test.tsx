@@ -30,7 +30,7 @@ function forecastFor(due: Record<string, number>, month: string, step: string | 
   const later = Object.keys(due)
     .filter((d) => d > after)
     .sort()
-  return { today: TODAY, month, days, aheadCounts, nextDue: later[0] ?? null, perCard: { ms: 45_000, estimated: true } }
+  return { today: TODAY, month, days, aheadCounts, nextDue: later[0] ?? null, perCard: { ms: 45_000, estimated: true }, todayHeldBack: { new: 0, review: 0 } }
 }
 
 function mount(due: Record<string, number>, onStudyAhead = vi.fn()) {

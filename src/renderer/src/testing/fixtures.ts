@@ -10,6 +10,8 @@ export const deck = (over: Partial<Deck> = {}): Deck => ({
   parent_id: null,
   state: 'active',
   effective_state: 'active',
+  new_per_day: null,
+  reviews_per_day: null,
   ...over
 })
 
@@ -51,6 +53,7 @@ export const appConfig = (over: Partial<AppConfig> = {}): AppConfig => {
     generationConcurrency: 2,
     mcqDefaultOptions: 4,
     setupComplete: true,
+    limits: { newPerDay: 30, reviewsPerDay: 300 },
     ...over
   }
 }

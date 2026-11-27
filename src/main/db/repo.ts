@@ -34,7 +34,7 @@ import type {
   Verdict,
   VerdictSubtype
 } from '@shared/types'
-import { DECK_STATES, FIX_UNFINISHED_REASON } from '@shared/types'
+import { DAILY_LIMIT_MAX, DECK_STATES, FIX_UNFINISHED_REASON, type DeckLimitOverrides } from '@shared/types'
 import type { DB } from './connection'
 
 const now = () => new Date().toISOString()
@@ -184,6 +184,15 @@ export class Repo {
     if (!DECK_STATES.includes(state)) throw new Error(`Unknown deck state: ${state}`)
     if (!this.getDeck(deckId)) throw new Error('No such deck')
     this.db.prepare('UPDATE decks SET state = ? WHERE id = ?').run(state, deckId)
+    return this.getDeck(deckId)!
+  }
+  /** Sets or clears (null) a deck's daily limit overrides; each must be a whole number from 0 to DAILY_LIMIT_MAX. */
+  setDeckLimits(deckId: string, limits: DeckLimitOverrides): Deck {
+    for (const v of [limits.newPerDay, limits.reviewsPerDay])
+      if (v !== null && (!Number.isInteger(v) || v < 0 || v > DAILY_LIMIT_MAX))
+        throw new Error(`Daily limits must be whole numbers from 0 to ${DAILY_LIMIT_MAX}`)
+    if (!this.getDeck(deckId)) throw new Error('No such deck')
+    this.db.prepare('UPDATE decks SET new_per_day = ?, reviews_per_day = ? WHERE id = ?').run(limits.newPerDay, limits.reviewsPerDay, deckId)
     return this.getDeck(deckId)!
   }
   /**
@@ -908,6 +917,46 @@ export class Repo {
            AND c.deck_id IN (${placeholders})`
       )
       .all(...deckIds) as { reviewed_at: string; rating: Grade; deck_id: string }[]
+  }
+
+  /**
+   * FSRS state numbers (0 New, 1 Learning, 2 Review, 3 Relearning) of the ready cards in these decks due by `at`, in
+   * one query (same filter as `dueCards`), for daily limits.
+   */
+  dueCardStates(deckIds: string[], at: string): Map<string, unknown> {
+    if (!deckIds.length) return new Map()
+    const placeholders = deckIds.map(() => '?').join(',')
+    const rows = this.db
+      .prepare(
+        `SELECT f.card_id, json_extract(f.state_json, '$.state') AS state FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE c.status = 'ready' AND f.due_at <= ? AND c.deck_id IN (${placeholders})`
+      )
+      .all(at, ...deckIds) as { card_id: string; state: unknown }[]
+    return new Map(rows.map((r) => [r.card_id, r.state]))
+  }
+
+  /**
+   * Live reviews (not replaced, not retired by a reset, not undone) since `sinceIso` across all decks, counted per
+   * card's current deck by the card's state before the review: New → `new`, Review → `review` (others are not counted).
+   */
+  reviewsDoneSince(sinceIso: string): Map<string, { new: number; review: number }> {
+    const rows = this.db
+      .prepare(
+        `SELECT c.deck_id, json_extract(l.state_before_json, '$.state') AS state, count(*) AS n
+         FROM review_log l JOIN cards c ON c.id = l.card_id
+         WHERE l.reviewed_at >= ? AND l.superseded_by IS NULL AND l.undone_at IS NULL
+         GROUP BY c.deck_id, state`
+      )
+      .all(sinceIso) as { deck_id: string; state: unknown; n: number }[]
+    const out = new Map<string, { new: number; review: number }>()
+    for (const r of rows) {
+      const kind = r.state === 0 ? 'new' : r.state === 2 ? 'review' : null
+      if (!kind) continue
+      const t = out.get(r.deck_id) ?? { new: 0, review: 0 }
+      t[kind] += r.n
+      out.set(r.deck_id, t)
+    }
+    return out
   }
 
   /** Durations of the latest timed counted reviews across all decks, newest first. */

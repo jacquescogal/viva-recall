@@ -79,6 +79,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'decks:move': (deckId, parentId) => decksChanged(ctx.repo.moveDeck(deckId, parentId)),
     'decks:rename': (deckId, name) => decksChanged(ctx.repo.renameDeck(deckId, name)),
     'decks:delete': (deckId, opts) => decksChanged(ctx.repo.deleteDeck(deckId, opts)),
+    'decks:setLimits': (deckId, limits) => decksChanged(ctx.repo.setDeckLimits(deckId, limits)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
     'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),
@@ -122,7 +123,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     },
     'checks:validate': (draft) => validateCheckSet(draft),
 
-    'study:due': (deckIds, aheadTo, tz) => ctx.study.due(deckIds, aheadTo, tz),
+    'study:due': (deckIds, aheadTo, tz, opts?: { ignoreLimits?: boolean }) => ctx.study.due(deckIds, aheadTo, tz, opts),
     'study:submit': (cardId, answer, thinkMs) => ctx.study.submit(cardId, answer, thinkMs),
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
     'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),

@@ -70,8 +70,9 @@ export class AppContext {
       onChange: opts.onCardChanged
     })
     this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler, opts.onCardChanged)
-    this.study = new StudyService(this.repo, this.marking, this.scheduler)
-    this.studyStats = new StudyStatsService(this.repo)
+    const limits = () => this.config.get().limits
+    this.study = new StudyService(this.repo, this.marking, this.scheduler, undefined, undefined, limits)
+    this.studyStats = new StudyStatsService(this.repo, undefined, limits)
     this.exams = new ExamService(this.repo, () => this.marker(), () => this.activeProfile())
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)

@@ -402,5 +402,18 @@ ALTER TABLE exam_answers ADD COLUMN adjusted_from TEXT CHECK (adjusted_from IN (
     sql: `
 ALTER TABLE review_log ADD COLUMN undone_at TEXT;
 `
+  },
+  {
+    // Ids are fixed per change, not by arrival: 15 may be added after this one. The runner applies every id not yet
+    // recorded, in id order, so gaps are fine.
+    id: 16,
+    name: 'deck_daily_limits',
+    // Per-deck daily limits for new cards and reviews; NULL = no override (the Settings default applies). The index
+    // lets today's reviews be counted without scanning the whole log.
+    sql: `
+ALTER TABLE decks ADD COLUMN new_per_day INTEGER;
+ALTER TABLE decks ADD COLUMN reviews_per_day INTEGER;
+CREATE INDEX IF NOT EXISTS review_log_reviewed_at ON review_log(reviewed_at);
+`
   }
 ]

@@ -14,7 +14,7 @@ The system SHALL schedule every `ready` card with FSRS, using the `ts-fsrs` libr
 - **THEN** it gets a new FSRS card state with its due date set to now
 
 ### Requirement: Due queue
-A study session SHALL include only cards that are `ready` and due (due date ≤ now) in the selected deck(s), ordered by due date. The Study screen SHALL choose decks with the multi-select deck picker, showing each deck's due count, without creation. An empty selection SHALL mean all effectively active decks. A study-ahead session SHALL instead use the end of a chosen local date as its cutoff, as defined in **Study ahead**.
+A study session SHALL include only cards that are `ready` and due (due date ≤ now) in the selected deck(s), ordered by due date, within the daily limits. The Study screen SHALL choose decks with the multi-select deck picker, showing each deck's due count, without creation. An empty selection SHALL mean all effectively active decks. A study-ahead session SHALL instead use the end of a chosen local date as its cutoff, as defined in **Study ahead**.
 
 #### Scenario: Mixed statuses
 - **WHEN** a deck has due cards that are `ready`, `needs_attention`, and `generating`
@@ -39,6 +39,10 @@ A study session SHALL include only cards that are `ready` and due (due date ≤ 
 #### Scenario: Archived deck selected
 - **WHEN** "Physics" is effectively archived and its id is in the selection
 - **THEN** none of its cards are queued, and submitting an answer for one of them is refused
+
+#### Scenario: Daily limit applied
+- **WHEN** a deck has 500 due new cards, nothing was reviewed today and the limits are the defaults
+- **THEN** the session queues 30 of them, the earliest due first
 
 ### Requirement: Verdict to rating mapping
 For auto-marked cards, the system SHALL map verdicts to FSRS ratings as follows:
@@ -101,7 +105,7 @@ When an appeal overturns a past mark's rating, the system SHALL mark the origina
 - **THEN** all later non-superseded reviews are replayed in order on top of the corrected one, and the card's current state reflects the full corrected history
 
 ### Requirement: Study ahead
-The system SHALL start a study-ahead session for a chosen future local date, queuing every `ready` card in the selected deck(s) whose due date is on or before the end of that date, ordered by due date. Cards already due SHALL come first. Each study-ahead review SHALL be a normal FSRS review at the actual review time, with the usual rating rules and sources.
+The system SHALL start a study-ahead session for a chosen future local date, queuing every `ready` card in the selected deck(s) whose due date is on or before the end of that date, ordered by due date, without applying the daily limits. Cards already due SHALL come first. Each study-ahead review SHALL be a normal FSRS review at the actual review time, with the usual rating rules and sources.
 
 #### Scenario: Ahead to a day
 - **WHEN** today has 12 due cards, tomorrow has 4 and the day after has 7, and the user studies ahead to the day after
@@ -114,6 +118,10 @@ The system SHALL start a study-ahead session for a chosen future local date, que
 #### Scenario: Ahead respects deck selection
 - **WHEN** only "Biology" is selected and the user studies ahead to Friday
 - **THEN** only Biology cards due on or before the end of Friday are queued
+
+#### Scenario: Ahead ignores daily limits
+- **WHEN** today's new-card limit is used up and 40 new cards are due now
+- **THEN** a study-ahead session to today queues all 40
 
 ### Requirement: Answer timing
 The system SHALL time each study answer from when the question is shown until the result is shown, including marking time. The time SHALL be stored with the answer's mark, if any, and copied to every review-log entry for that answer, including ratings applied later by self-rating or an appeal. Time spent choosing a self-rating SHALL NOT be counted.

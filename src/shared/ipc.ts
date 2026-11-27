@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
+import { DAILY_LIMIT_MAX } from './types'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -58,6 +59,11 @@ const agentConfig = z.object({
   apiKeyMasked: z.string().optional()
 })
 
+/** A local date (YYYY-MM-DD) to study ahead to. */
+const aheadDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+/** A daily new-card or review limit. */
+const dailyLimit = z.number().int().min(0).max(DAILY_LIMIT_MAX)
+
 export const AppConfigSchema = z.object({
   marker: z.object({
     kind: z.enum(['jev', 'laya']),
@@ -72,6 +78,9 @@ export const AppConfigSchema = z.object({
   // Rows (answer included) a new multiple-choice draft starts with.
   mcqDefaultOptions: z.number().int().min(2).max(4).default(2),
   setupComplete: z.boolean(),
+  // Default daily limits for decks without their own override. Optional so older payloads stay valid; the main
+  // process keeps the stored value when it's missing.
+  limits: z.object({ newPerDay: dailyLimit, reviewsPerDay: dailyLimit }).optional(),
   // Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
   backups: z.object({ keepDays: z.number().int().min(1).max(60) }).optional()
 })
@@ -108,6 +117,8 @@ export const CHANNELS = {
     z.discriminatedUnion('mode', [z.object({ mode: z.literal('move'), to: id.optional() }), z.object({ mode: z.literal('delete_cards') })]).optional()
   ]),
   'decks:stats': z.tuple([]),
+  // Deck id, then its daily limit overrides; null clears one (the Settings default applies). Returns the deck.
+  'decks:setLimits': z.tuple([id, z.object({ newPerDay: dailyLimit.nullable(), reviewsPerDay: dailyLimit.nullable() })]),
 
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
@@ -143,7 +154,11 @@ export const CHANNELS = {
 
   // Deck ids: empty means every effectively active deck (also for the study:stats/forecast/dueNext/history channels).
   // With a local date: study ahead to the end of that day.
-  'study:due': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), tz.optional()]),
+  // Then tz, then options: ignoreLimits queues every due card regardless of the daily limits.
+  'study:due': z.union([
+    z.tuple([z.array(id), aheadDate.optional(), tz.optional()]),
+    z.tuple([z.array(id), aheadDate.optional(), tz.optional(), z.object({ ignoreLimits: z.boolean().optional() })])
+  ]),
   // thinkMs: question shown → submit, measured in the renderer.
   'study:submit': z.tuple([id, z.string(), ms]),
   'study:easy': z.tuple([id]),
