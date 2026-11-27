@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { helpGroups, MOD, SHORTCUTS, shortcutKeys } from './shortcuts'
+import { GAP_NEXT_KEYS, helpGroups, MOD, SHORTCUTS, shortcutKeys } from './shortcuts'
 
 describe('shortcut registry', () => {
   it('lists Everywhere first, numbering the given sidebar sections in order', () => {
@@ -68,5 +68,16 @@ describe('Write cards cloze keys', () => {
     expect(write(false)).toContainEqual({ keys: 'Ctrl+Alt+Shift+C', label: expect.stringMatching(/highest gap number/) })
     expect(write(true).map((i) => i.keys)).toEqual(expect.arrayContaining(['⌘+Shift+C', '⌘+Alt+Shift+C']))
     expect(write(false).map((i) => i.label)).toEqual(expect.arrayContaining([expect.stringMatching(/^Cloze: Passage goes to Extra/), 'Tags: submit the card']))
+  })
+})
+
+describe('Card page cloze keys', () => {
+  const page = (mac: boolean) => helpGroups([], mac).find((g) => g.where === 'Card page')!.items
+  it('lists the gap keys as Write cards writes them, and the Passage and Extra Enter keys', () => {
+    expect(page(false)).toContainEqual({ keys: 'Ctrl+Shift+C', label: expect.stringMatching(/Cloze card.*next gap/) })
+    expect(page(false)).toContainEqual({ keys: 'Ctrl+Alt+Shift+C', label: expect.stringMatching(/Cloze card.*highest gap number/) })
+    expect(page(true).map((i) => i.keys)).toEqual(expect.arrayContaining(['⌘+Shift+C', '⌘+Alt+Shift+C']))
+    expect(page(false).map((i) => i.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Passage goes to Extra · Extra saves/)]))
+    expect(shortcutKeys(GAP_NEXT_KEYS, true)).toBe('⌘+Shift+C')
   })
 })

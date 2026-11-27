@@ -95,3 +95,16 @@ export function mergeTags(existing: readonly string[], added: readonly string[])
   if (out.length > TAGS_PER_CARD_MAX) throw new TagError(tooMany(out.length, TAGS_PER_CARD_MAX))
   return out
 }
+
+/**
+ * Typed tag text read once, for a form that checks it inline and saves it: the tags `parseTags` gives, or the problem
+ * `tagProblem` names (then `tags` is null), so the check and the save can't disagree.
+ */
+export function readTagText(text: string, opts: { max?: number } = {}): { tags: string[]; problem: null } | { tags: null; problem: string } {
+  try {
+    return { tags: parseTags(text, opts), problem: null }
+  } catch (e) {
+    if (e instanceof TagError) return { tags: null, problem: e.message }
+    throw e
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeTags, normaliseTags, parseTags, sameTag, sortTags, TAG_MAX_CHARS, tagKey, TagError, tagProblem, TAGS_PER_CARD_MAX } from './tags'
+import { mergeTags, normaliseTags, parseTags, readTagText, sameTag, sortTags, TAG_MAX_CHARS, tagKey, TagError, tagProblem, TAGS_PER_CARD_MAX } from './tags'
 
 const many = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`)
 
@@ -68,6 +68,15 @@ describe('tagProblem', () => {
   it('returns the readable error or null', () => {
     expect(tagProblem(['ok'])).toBeNull()
     expect(tagProblem(['a b'])).toBe('Tags can’t contain spaces: “a b”')
+  })
+})
+
+describe('readTagText', () => {
+  it('gives the cleaned tags, or the problem and no tags', () => {
+    expect(readTagText('  bio  Bio ch-4 ')).toEqual({ tags: ['bio', 'ch-4'], problem: null })
+    expect(readTagText('')).toEqual({ tags: [], problem: null })
+    expect(readTagText(`ok ${'x'.repeat(41)}`)).toEqual({ tags: null, problem: expect.stringMatching(/at most 40 characters/) })
+    expect(readTagText(many(21).join(' '))).toEqual({ tags: null, problem: expect.stringMatching(/at most 20 tags/) })
   })
 })
 

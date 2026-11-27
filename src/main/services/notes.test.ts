@@ -146,7 +146,7 @@ describe('CardService.editNote', () => {
     const [a, b] = cards.createReverse(deck.id, 'Mitochondria', 'Powerhouse of the cell')
     repo.deleteCard(a.id)
     const note = cards.editNote(b.note!.id, { front: 'Mitochondria', back: 'Makes ATP' }, true)
-    expect(note.cards).toEqual([{ id: b.id, ord: 1 }])
+    expect(note.cards).toEqual([{ id: b.id, ord: 1, tags: [] }])
     expect(repo.getCard(b.id)).toMatchObject({ question: 'Makes ATP', answer: 'Mitochondria' })
   })
 

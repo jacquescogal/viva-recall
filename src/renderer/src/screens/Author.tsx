@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Card, QuestionReworkContext } from '@shared/types'
-import { parseTags, tagProblem } from '@shared/tags'
+import { readTagText } from '@shared/tags'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
@@ -10,7 +10,9 @@ import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
-import { clozeKey, clozeSummary, insertGap } from '../clozeDraft'
+import { clozeSummary } from '../clozeDraft'
+import { GAP_NEXT_KEYS, shortcutKeys } from '../shortcuts'
+import { useGapShortcut } from '../useGapShortcut'
 import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
@@ -26,8 +28,8 @@ const CARD_MODES = [
   { value: 'cloze', label: 'Cloze' }
 ] as const
 type CardMode = (typeof CARD_MODES)[number]['value']
-/** The gap shortcut, as the Passage placeholder writes it. */
-const GAP_KEY = MAC ? '⌘⇧C' : 'Ctrl+Shift+C'
+/** The gap shortcut, as the Passage placeholder writes it (the same form as the shortcuts help). */
+const GAP_KEY = shortcutKeys(GAP_NEXT_KEYS, MAC)
 
 /** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
 const inProgress = (c: Card) => !!c.fixing || c.status === 'queued' || c.status === 'generating'
@@ -65,8 +67,6 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const aRef = useRef<HTMLTextAreaElement>(null)
   const pRef = useRef<HTMLTextAreaElement>(null)
   const xRef = useRef<HTMLTextAreaElement>(null)
-  // The Passage selection to restore once a gap edit has rendered.
-  const passageSelection = useRef<{ start: number; end: number } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const optionsRef = useRef<McqOptionsEditorHandle>(null)
   // "Fix with assistant" disables itself while the chat is open, so the chat can't find it as the focused element:
@@ -80,14 +80,16 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
 
   const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
   const cloze = mode === 'cloze' ? clozeSummary(passage) : null
-  const tagIssue = tagProblem(tagsText.split(/\s+/))
+  // One read of the Tags text gives both the inline problem and the tags Submit saves.
+  const tagRead = readTagText(tagsText)
+  const tagIssue = tagRead.problem
   const cardReady = mode === 'mcq' ? mcqErrors.length === 0 : mode === 'cloze' ? !!cloze?.ok : !!question.trim() && !!answer.trim()
   const canSubmit = !generating && !!deckId && !tagIssue && cardReady
   /** The card's first field: where writing starts and where focus returns after Submit. */
   const firstField = () => (mode === 'cloze' ? pRef.current : qRef.current)
 
   const submit = useAction(async () => {
-    const tags = parseTags(tagsText)
+    const tags = tagRead.tags ?? []
     if (mode === 'cloze') {
       await call('cards:createCloze', deckId!, passage, extra, tags)
       setPassage('')
@@ -124,13 +126,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ended])
 
-  // Put the caret back after a gap edit (the controlled value resets it).
-  useLayoutEffect(() => {
-    const sel = passageSelection.current
-    if (!sel || !pRef.current) return
-    passageSelection.current = null
-    pRef.current.setSelectionRange(sel.start, sel.end)
-  }, [passage])
+  const gapKey = useGapShortcut(pRef, passage, setPassage)
 
   // Esc ends the session once a card exists; on the review, Esc (or Enter with nothing focused) goes back.
   useKey(!ended && cards.length > 0, (e) => {
@@ -162,15 +158,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   }
 
   const onPassageKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const gap = clozeKey(e, { mac: MAC })
-    if (gap) {
-      e.preventDefault()
-      const el = e.currentTarget
-      const edit = insertGap(el.value, el.selectionStart, el.selectionEnd, gap)
-      passageSelection.current = { start: edit.start, end: edit.end }
-      setPassage(edit.text)
-      return
-    }
+    if (gapKey(e)) return
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     e.preventDefault()

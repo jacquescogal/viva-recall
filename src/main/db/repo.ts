@@ -757,13 +757,15 @@ export class Repo {
       .run(noteId, kind, JSON.stringify(fields), t, t)
     return { id: noteId, kind, fields, created_at: t, updated_at: t }
   }
-  /** A note with its fields and the cards it still has, in ord order. */
+  /** A note with its fields and the cards it still has, in ord order, each with its tags (sorted by `sortTags`). */
   getNote(noteId: string): NoteDetail | undefined {
     const r = this.db.prepare('SELECT * FROM notes WHERE id = ?').get(noteId) as
       | { id: string; kind: NoteKind; fields_json: string; created_at: string; updated_at: string }
       | undefined
     if (!r) return undefined
-    const cards = this.db.prepare('SELECT id, note_ord AS ord FROM cards WHERE note_id = ? ORDER BY note_ord').all(noteId) as { id: string; ord: number }[]
+    const rows = this.db.prepare('SELECT id, note_ord AS ord FROM cards WHERE note_id = ? ORDER BY note_ord').all(noteId) as { id: string; ord: number }[]
+    const tags = this.tagsOfCards(rows.map((c) => c.id))
+    const cards = rows.map((c) => ({ ...c, tags: sortTags(tags.get(c.id) ?? []) }))
     return { id: r.id, kind: r.kind, fields: JSON.parse(r.fields_json), created_at: r.created_at, updated_at: r.updated_at, cards }
   }
   /** Replaces a note's fields; its cards' text is re-derived by the caller. */

@@ -7,6 +7,7 @@ import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
+import { clozeCards, clozePassage } from '@shared/cloze'
 import { CardDetail } from './CardDetail'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
@@ -643,7 +644,7 @@ describe('CardDetail notes and tags', () => {
       fields: opts.cloze ? { text: '{{c1::A}} {{c2::B}} {{c3::C}}', extra: '' } : { ...fields },
       created_at: '',
       updated_at: '',
-      cards: opts.cloze
+      cards: (opts.cloze
         ? [
             { id: 'card-1', ord: 1 },
             { id: 'card-2', ord: 2 },
@@ -653,6 +654,7 @@ describe('CardDetail notes and tags', () => {
             { id: 'card-1', ord: 0 },
             { id: 'card-2', ord: 1 }
           ]
+      ).map((c) => ({ ...c, tags: tags.get(c.id) ?? [] }))
     })
     const card = (id: string): Card => {
       if (opts.kind === 'mcq') return mcqCard()
@@ -854,11 +856,180 @@ describe('CardDetail notes and tags', () => {
       'checks:versions': () => versions,
       'decks:list': () => [deck()],
       'decks:stats': () => ({}),
-      'cards:getNote': () => ({ id: 'note-1', kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse of the cell' }, created_at: '', updated_at: '', cards: [{ id: 'card-1', ord: 0 }, { id: 'card-2', ord: 1 }] })
+      'cards:getNote': () => ({ id: 'note-1', kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse of the cell' }, created_at: '', updated_at: '', cards: [{ id: 'card-1', ord: 0, tags: [] }, { id: 'card-2', ord: 1, tags: [] }] })
     })
     render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
     expect(await screen.findByText(/also updates the reverse card and regenerates its checks/)).toBeTruthy()
     expect(await screen.findByText('Reset both schedules')).toBeTruthy()
     expect(screen.getByText('Keep both schedules')).toBeTruthy()
+  })
+})
+
+describe('CardDetail cloze cards', () => {
+  const TWO = 'The {{c1::mitochondria}} makes {{c2::ATP}}'
+  const THREE = 'The {{c1::mitochondria}} makes {{c2::ATP}} from {{c3::glucose}}'
+
+  /** A fake main process holding one cloze note; its cards are made and deleted as editCloze would. */
+  function fakeCloze(text: string, extra = 'Chapter 4') {
+    const state = { text, extra, updated: 0, ids: new Map<number, string>() }
+    for (const n of clozeCards(text).map((c) => c.ord)) state.ids.set(n, `card-${n}`)
+    const numbers = (t: string) => clozeCards(t).map((c) => c.ord)
+    const note = (): NoteDetail => ({
+      id: 'note-1',
+      kind: 'cloze',
+      fields: { text: state.text, extra: state.extra },
+      created_at: '',
+      updated_at: String(state.updated),
+      cards: [...state.ids].sort(([a], [b]) => a - b).map(([ord, id]) => ({ id, ord, tags: [] }))
+    })
+    const changes = (t: string) => {
+      const now = numbers(t)
+      const had = [...state.ids.keys()]
+      const old = clozeCards(state.text)
+      const next = clozeCards(t)
+      const same = (n: number) => old.find((c) => c.ord === n)?.answer === next.find((c) => c.ord === n)?.answer
+      return {
+        added: now.filter((n) => !had.includes(n)),
+        changed: now.filter((n) => had.includes(n) && !same(n)),
+        unchanged: now.filter((n) => had.includes(n) && same(n)),
+        removed: had.filter((n) => !now.includes(n)).sort((a, b) => a - b)
+      }
+    }
+    const api = stubApi({
+      'cards:get': (id) => {
+        const ord = [...state.ids].find(([, c]) => c === id)?.[0]
+        if (ord === undefined) return null
+        const card = clozeCards(state.text).find((c) => c.ord === ord)!
+        return mcqCard({ kind: 'free', mcq: null, id, question: card.question, answer: card.answer, note: { id: 'note-1', kind: 'cloze', ord } })
+      },
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:getNote': () => note(),
+      'cards:previewCloze': (t) => ({ cards: clozeCards(t), passage: clozePassage(t), ...changes(t) }),
+      'cards:editCloze': (_id, t, x) => {
+        const c = changes(t)
+        for (const n of c.removed) state.ids.delete(n)
+        for (const n of c.added) state.ids.set(n, `card-${n}`)
+        state.text = t.trim()
+        state.extra = x.trim()
+        state.updated++
+        return { note: note(), ...c }
+      }
+    })
+    return { api, state }
+  }
+
+  function Router({ initial }: { initial: Route }) {
+    const [route, setRoute] = useState<Route>(initial)
+    if (route.name !== 'card') return <p>At {route.name}</p>
+    return <CardDetail id={route.id} back={route.back} nav={setRoute} cardsVersion={0} initialTab={route.tab} />
+  }
+  const passage = () => screen.getByLabelText('Passage') as HTMLTextAreaElement
+  const relatedNames = () => [...document.querySelectorAll('.related-cards li')].map((li) => li.textContent)
+
+  it('shows the filled passage with this card’s gap highlighted and the extra, and lists every gap', async () => {
+    fakeCloze(TWO)
+    render(<Router initial={{ name: 'card', id: 'card-2' }} />)
+    const marks = await waitFor(() => {
+      const m = [...document.querySelectorAll('.card-cloze mark')]
+      expect(m).toHaveLength(1)
+      return m
+    })
+    expect(marks[0].textContent).toBe('ATP')
+    expect(document.querySelector('.card-cloze .cloze-passage-filled')?.textContent).toBe('The mitochondria makes ATP')
+    expect(screen.getByText('Chapter 4')).toBeTruthy()
+    expect(relatedNames()).toEqual(['gap 1', 'gap 2 (this card)'])
+    expect(screen.getByRole('button', { name: 'gap 1' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /gap 2/ })).toBeNull()
+  })
+
+  it('edits the passage with the gap key and the writing keys: a third gap makes a card and the list names three', async () => {
+    const { api } = fakeCloze(TWO)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(TWO))
+    // No call to the card text edit main refuses for a note's card.
+    expect(screen.queryByLabelText('Question')).toBeNull()
+    await user.click(passage())
+    await user.keyboard('{End} from glucose')
+    passage().setSelectionRange(passage().value.length - 'glucose'.length, passage().value.length)
+    await user.keyboard('{Control>}{Shift>}C{/Shift}{/Control}')
+    expect(passage().value).toBe(THREE)
+    await waitFor(() => expect(screen.getByText('Makes 3 cards')).toBeTruthy())
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(screen.getByLabelText('Extra (optional)'))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', THREE, 'Chapter 4', true]]))
+    expect(await screen.findByText('Saved: 1 card added.')).toBeTruthy()
+    await waitFor(() => expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 2', 'gap 3']))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('Extra (optional)'))
+  })
+
+  it('asks before deleting a removed gap’s card; Esc cancels with nothing saved, confirming deletes it', async () => {
+    const { api } = fakeCloze(THREE)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(THREE))
+    const edited = 'The {{c1::mitochondria}} makes ATP from {{c3::glucose}}'
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste(edited)
+    expect(await screen.findByText(/saving deletes 1 card \(gap 2\)/)).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Save passage' })
+    await user.click(save)
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
+    expect(within(dialog).getByText(/no longer has gap 2/)).toBeTruthy()
+    expect(within(dialog).queryByText(/This card is one of them/)).toBeNull()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.callsTo('cards:editCloze')).toEqual([])
+    expect(passage().value).toBe(edited)
+    expect(document.activeElement).toBe(save)
+    expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 2', 'gap 3'])
+
+    await user.click(save)
+    const again = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
+    await user.click(within(again).getByRole('button', { name: 'Delete 1 card and save' }))
+    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', edited, 'Chapter 4', true]]))
+    await waitFor(() => expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 3']))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('Saved: 1 card deleted.')).toBeTruthy()
+  })
+
+  it('removing this card’s own gap says so and then shows a card that remains', async () => {
+    fakeCloze(TWO)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-2', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(TWO))
+    await user.clear(passage())
+    await user.click(passage())
+    await user.paste('The {{c1::mitochondria}} makes ATP')
+    await user.click(screen.getByRole('button', { name: 'Save passage' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
+    expect(within(dialog).getByText(/This card is one of them/)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 1 card and save' }))
+    await waitFor(() => expect(document.querySelector('.card-cloze mark')?.textContent).toBe('mitochondria'))
+    expect(await screen.findByRole('heading', { name: 'The […] makes ATP' })).toBeTruthy()
+  })
+
+  it('names an invalid passage’s problem and saves nothing, Enter in Extra going back to Passage', async () => {
+    const { api } = fakeCloze(TWO)
+    const user = userEvent.setup()
+    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+    await waitFor(() => expect(passage().value).toBe(TWO))
+    await user.click(passage())
+    await user.keyboard('{End} and {{{{c3::sugar')
+    expect(await screen.findByText(/A gap is not closed/)).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Save passage' })
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    await user.click(save)
+    await user.click(screen.getByLabelText('Extra (optional)'))
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(passage())
+    expect(api.callsTo('cards:previewCloze').every(([t]) => !t.includes('sugar'))).toBe(true)
+    expect(api.callsTo('cards:editCloze')).toEqual([])
   })
 })

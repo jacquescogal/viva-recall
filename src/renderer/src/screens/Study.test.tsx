@@ -1339,3 +1339,63 @@ describe('Study leech notice', () => {
     expect(api.callsTo('cards:get')).toEqual([['card-1']])
   })
 })
+
+describe('Study cloze result', () => {
+  const PASSAGE = 'The {{c1::mitochondria}} makes {{c2::ATP}}'
+  const clozeCard = mcqCard({ id: 'card-c1', kind: 'free', mcq: null, question: 'The […] makes ATP', answer: 'mitochondria', note: { id: 'note-1', kind: 'cloze', ord: 1 } })
+  const reverseCard = mcqCard({ id: 'card-r', kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse', note: { id: 'note-2', kind: 'reverse', ord: 0 } })
+  const start = (card: Card) => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z' }],
+      'cards:getNote': (id) =>
+        id === 'note-1'
+          ? { id, kind: 'cloze', fields: { text: PASSAGE, extra: 'Chapter 4' }, created_at: '', updated_at: '', cards: [] }
+          : { id, kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse' }, created_at: '', updated_at: '', cards: [] },
+      'study:submit': (cardId) => ({
+        kind: 'marked',
+        mark: { id: `mark-${cardId}`, results: {} },
+        decision: { verdict: 'correct', subtype: null, reason: 'Right.' },
+        log: { id: `log-${cardId}`, rating: 3 },
+        answerKey: card.answer
+      })
+    })
+    render(<Harness />)
+    return api
+  }
+
+  it('shows the whole passage with the hidden span highlighted and the note’s extra once marked', async () => {
+    const user = userEvent.setup()
+    start(clozeCard)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('The […] makes ATP')
+    expect(document.querySelector('.study-cloze')).toBeNull()
+    await user.type(screen.getByPlaceholderText(/Answer from memory/), 'mitochondria')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    const passage = await waitFor(() => {
+      const p = document.querySelector('.study-cloze .cloze-passage-filled')
+      expect(p).toBeTruthy()
+      return p!
+    })
+    expect(passage.textContent).toBe('The mitochondria makes ATP')
+    expect([...passage.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['mitochondria'])
+    expect(screen.getByText('Chapter 4')).toBeTruthy()
+  })
+
+  it('shows no passage for a reverse card', async () => {
+    const user = userEvent.setup()
+    const api = start(reverseCard)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await user.type(await screen.findByPlaceholderText(/Answer from memory/), 'Powerhouse')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    expect(document.querySelector('.study-cloze')).toBeNull()
+    expect(api.callsTo('cards:getNote')).toEqual([])
+  })
+})

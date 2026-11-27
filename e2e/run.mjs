@@ -86,7 +86,10 @@ const EXPECTED_SHOTS = [
   'card-leech',
   'library-import-tags',
   'card-reverse-related',
-  'card-tags'
+  'card-tags',
+  'card-cloze',
+  'card-cloze-remove',
+  'study-cloze'
 ]
 const THEMES = ['light', 'dark']
 
@@ -1280,6 +1283,7 @@ async function run(theme) {
     check(probe?.markerCalls === 3 + examMarked, `${theme}: stub marker marked the ${3 + examMarked} free-text answers (${probe?.markerCalls})`)
     // Last: it adds a card (and its generation), which the counts above must not see.
     await cardNoteChecks(page, theme)
+    await clozeChecks(page, theme)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
@@ -1381,6 +1385,135 @@ async function cardNoteChecks(page, theme) {
   await shot(page, theme, 'card-tags')
   await page.getByRole('button', { name: '← Library' }).click()
   await page.waitForSelector('.deck-nav')
+}
+
+/** The main run's cloze note: three gaps, so removing gap 2 leaves cards to study. */
+const CLOZE_NOTE = ['The {{c1::mitochondria}} makes {{c2::ATP}} from {{c3::glucose}}.', 'Cell biology, chapter 4.']
+
+/**
+ * Makes a cloze note (setup, through the API) in a new top-level deck (or beside a given card) and makes its cards studyable: the e2e
+ * generator always fails, so once it has, each card gets a one-point check set naming its hidden text (saved as a
+ * user edit) and manual marking is toggled: off makes a card with passing checks ready, on schedules a ready card,
+ * and off again leaves it ready and scheduled with its checks. Returns the deck id
+ * and the note's cards ({ id, ord, question, answer }).
+ */
+async function makeClozeNote(page, deckName, [text, extra], { besideQuestion } = {}) {
+  return page.evaluate(
+    async ([name, passage, x, beside]) => {
+      // In a new deck, or (`besideQuestion`) in the deck of the card with that question.
+      const deck = beside
+        ? { id: (await window.api.invoke('cards:list', [undefined])).find((c) => c.question === beside)?.deck_id }
+        : await window.api.invoke('decks:create', [name, null])
+      if (!deck?.id) throw new Error(`decks:create: ${JSON.stringify(deck)}`)
+      const made = await window.api.invoke('cards:createCloze', [deck.id, passage, x])
+      if (!Array.isArray(made)) throw new Error(`cards:createCloze: ${JSON.stringify(made)}`)
+      const settled = async (done) => {
+        for (let k = 0; k < 200; k++) {
+          const all = await window.api.invoke('cards:list', [deck.id])
+          const cards = Array.isArray(all) ? all.filter((c) => made.some((m) => m.id === c.id)) : []
+          if (cards.length === made.length && cards.every(done)) return cards
+          await new Promise((r) => setTimeout(r, 50))
+        }
+        throw new Error(`cloze cards did not settle: ${JSON.stringify(await window.api.invoke('cards:list', [deck.id]))}`)
+      }
+      await settled((c) => c.status !== 'queued' && c.status !== 'generating')
+      const crit = { true: 'The answer states this point, in any wording.', false: 'The answer does not state this point.' }
+      for (const c of made) {
+        const checks = {
+          key_points: [{ id: 'kp1', instructions: `Does \`learner_answer\` name ${c.answer}?`, criteria: crit }],
+          misconceptions: [],
+          rule: { groups: [{ any_of: ['kp1'] }] },
+          test_answers: [
+            { answer: `It is ${c.answer}.`, expected: 'correct', category: 'paraphrase' },
+            { answer: `${c.answer}.`, expected: 'correct', category: 'paraphrase' },
+            { answer: 'I do not know.', expected: 'wrong', category: 'incomplete' }
+          ]
+        }
+        const saved = await window.api.invoke('checks:save', [c.id, checks, true])
+        if (saved?.status !== 'saved') throw new Error(`checks:save: ${JSON.stringify(saved)}`)
+        await window.api.invoke('cards:setManual', [c.id, false])
+        // Switching manual marking on for a ready card schedules it; off again keeps it ready with its checks.
+        await window.api.invoke('cards:setManual', [c.id, true])
+        await window.api.invoke('cards:setManual', [c.id, false])
+      }
+      await settled((c) => c.status === 'ready')
+      return { deckId: deck.id, cards: made.map((c) => ({ id: c.id, ord: c.note.ord, question: c.question, answer: c.answer })) }
+    },
+    [deckName, text, extra, besideQuestion ?? null]
+  )
+}
+
+/**
+ * A cloze card's page (its gap highlighted in the passage, every gap in Related cards), the Edit card tab's removal
+ * confirmation (shot, then Esc: nothing saved), and a Study result for one of its cards (the passage with its gap
+ * highlighted and the extra). Runs last: it adds a deck and cards nothing before it may count.
+ */
+async function clozeChecks(page, theme) {
+  const { deckId, cards } = await makeClozeNote(page, 'Cloze practice', CLOZE_NOTE)
+  const ready = await page.evaluate((id) => window.api.invoke('cards:list', [id]), deckId)
+  check(ready.length === 3 && ready.every((c) => c.status === 'ready'), `${theme}/card-cloze: the cloze note's 3 cards are generated (${ready.map((c) => c.status).join(', ')})`)
+  const first = cards.find((c) => c.ord === 1)
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await page.locator('.deck-nav-name', { hasText: 'Cloze practice' }).click()
+  await page.locator('button.card-link', { hasText: first.question }).click()
+  await page.getByRole('heading', { name: first.question, level: 1 }).waitFor()
+  const shown = await page.evaluate(() => ({
+    passage: document.querySelector('.card-cloze .cloze-passage-filled')?.textContent,
+    marks: [...document.querySelectorAll('.card-cloze mark')].map((m) => m.textContent),
+    extra: document.querySelector('.card-cloze .cloze-extra-text')?.textContent,
+    related: [...document.querySelectorAll('.related-cards li')].map((li) => li.textContent)
+  }))
+  check(
+    shown.passage === 'The mitochondria makes ATP from glucose.' && shown.marks.join() === 'mitochondria' && shown.extra === CLOZE_NOTE[1],
+    `${theme}/card-cloze: the page shows the filled passage with gap 1 highlighted and the extra (${JSON.stringify(shown)})`
+  )
+  check(shown.related.join(' | ') === 'gap 1 (this card) | gap 2 | gap 3', `${theme}/card-cloze: Related cards names all three gaps (${shown.related.join(' | ')})`)
+  await shot(page, theme, 'card-cloze')
+
+  await page.getByRole('tab', { name: 'Edit card' }).click()
+  const passage = page.getByLabel('Passage')
+  check((await passage.inputValue()) === CLOZE_NOTE[0], `${theme}/card-cloze-remove: the Edit card tab edits the note's passage`)
+  await passage.fill(CLOZE_NOTE[0].replace('{{c2::ATP}}', 'ATP'))
+  await page.locator('#card-cloze-hint', { hasText: 'Makes 2 cards · saving deletes 1 card (gap 2)' }).waitFor()
+  await page.getByRole('button', { name: 'Save passage' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete 1 card?' })
+  await dialog.waitFor()
+  const inDialog = await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))
+  check(inDialog, `${theme}/card-cloze-remove: the confirmation takes focus`)
+  await shot(page, theme, 'card-cloze-remove')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  const after = await page.evaluate((id) => window.api.invoke('cards:list', [id]), deckId)
+  check(after.length === 3, `${theme}/card-cloze-remove: Esc cancels, the note keeps its 3 cards (${after.length})`)
+
+  // Study the cloze deck alone: one card (rating it buries its siblings), answered right.
+  await nav(page, 'Study')
+  // The earlier session's summary is kept: Back to the lobby first.
+  await page.waitForFunction(() => !!document.querySelector('.cal') || document.body.textContent.includes('Session complete'))
+  if (await page.getByText('Session complete').count()) await page.getByRole('button', { name: /^Back/ }).click()
+  await page.waitForSelector('.cal:not([aria-busy])')
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name: 'Cloze practice' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Start session/ }).click()
+  await page.waitForSelector('.session-progress')
+  const question = (await page.locator('.question').first().textContent()).trim()
+  const card = cards.find((c) => c.question === question)
+  check(!!card, `${theme}/study-cloze: the session shows a card of the cloze note ("${question}")`)
+  const hidden = card?.answer ?? 'mitochondria'
+  await answerFree(page, `It is ${hidden}.`)
+  await page.waitForSelector('.study-cloze mark')
+  const result = await page.evaluate(() => ({
+    passage: document.querySelector('.study-cloze .cloze-passage-filled')?.textContent,
+    marks: [...document.querySelectorAll('.study-cloze mark')].map((m) => m.textContent),
+    extra: document.querySelector('.study-cloze .cloze-extra-text')?.textContent
+  }))
+  check(
+    result.passage === 'The mitochondria makes ATP from glucose.' && result.marks.join() === hidden && result.extra === CLOZE_NOTE[1],
+    `${theme}/study-cloze: the result shows the passage with the hidden span highlighted and the extra (${JSON.stringify(result)})`
+  )
+  await shot(page, theme, 'study-cloze')
 }
 
 /** Write cards' reverse card toggle and cloze mode, filled in but not submitted. */
@@ -2016,6 +2149,65 @@ async function keyboardWalkthrough(page, theme, app) {
   await press('Enter')
   await page.getByRole('button', { name: `Reverse: ${reversed}` }).waitFor()
   await step('Enter on the related card link opens the reverse card')
+  await tabToButton(/^← Library/, { back: true })
+  await press('Enter')
+  await wait('.deck-nav')
+  await step('Back returns to the Library')
+
+  // Cloze edit: a two-gap note made through the API (setup), its gap 1 card opened from the Library, the Edit card tab
+  // chosen with the arrow keys, a third gap made with the gap key (undone once with Ctrl/⌘+Z, then made again), and
+  // Enter, Enter saves it.
+  await k.begin('cloze edit')
+  const TWO_GAPS = ['The {{c1::mitochondria}} makes {{c2::ATP}}', 'Chapter 4.']
+  // In the deck the Library is showing (the card notes flow's), so its list has the new cards.
+  const { cards: clozeMade } = await makeClozeNote(page, null, TWO_GAPS, { besideQuestion: reversed })
+  const gap1 = clozeMade.find((c) => c.ord === 1).question
+  await section(2)
+  await heading('Write cards')
+  await tabTo('Shift+Tab out of the Question', () => document.activeElement instanceof HTMLButtonElement, undefined, { back: true })
+  await section(1)
+  await wait('.deck-nav')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  // Search for it: the card list is longer than a Tab budget from the heading.
+  await tabTo('Tab to the card search', () => document.activeElement?.getAttribute('placeholder') === 'Search questions and answers…')
+  await page.keyboard.type('makes ATP')
+  await page.locator('button.card-link', { hasText: gap1 }).waitFor()
+  await tabTo('Tab to the cloze card', (q) => !!document.activeElement?.matches('button.card-link') && document.activeElement.textContent.trim() === q, gap1)
+  await press('Enter')
+  await page.getByRole('heading', { name: gap1, level: 1 }).waitFor()
+  await step('Enter opens the cloze card page')
+  await tabTo('Tab to the card tabs', () => document.activeElement?.getAttribute('role') === 'tab')
+  for (let n = 0; n < 6 && !(await page.evaluate(() => document.activeElement?.textContent === 'Edit card')); n++) await press('ArrowRight')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Edit card' && document.activeElement.getAttribute('aria-selected') === 'true')
+  await step('→ chooses the Edit card tab')
+  await tabTo('Tab to the Passage', () => !!document.activeElement?.matches('textarea.cloze-passage'))
+  await press(`${k.mod}+End`)
+  await page.keyboard.type(' from glucose')
+  const selectWord = async () => {
+    await press(`${k.mod}+End`)
+    for (let n = 0; n < 'glucose'.length; n++) await press('Shift+ArrowLeft')
+  }
+  await selectWord()
+  await press(`${k.mod}+Shift+KeyC`)
+  const threeGaps = `${TWO_GAPS[0]} from {{c3::glucose}}`
+  await page.waitForFunction((v) => document.activeElement?.value === v, threeGaps)
+  await page.locator('#card-cloze-hint', { hasText: 'Makes 3 cards' }).waitFor()
+  await step('Ctrl/⌘+Shift+C makes the selection gap c3: "Makes 3 cards"')
+  await press(`${k.mod}+z`)
+  await page.waitForFunction((v) => document.activeElement?.value === v, `${TWO_GAPS[0]} from glucose`)
+  await step('Ctrl/⌘+Z undoes the gap')
+  await selectWord()
+  await press(`${k.mod}+Shift+KeyC`)
+  await page.waitForFunction((v) => document.activeElement?.value === v, threeGaps)
+  await press('Enter')
+  await page.waitForFunction(() => !!document.activeElement?.matches('textarea.cloze-extra'))
+  await step('Enter in the Passage moves to Extra')
+  await press('Enter')
+  await page.locator('[role="status"]', { hasText: 'Saved: 1 card added.' }).waitFor()
+  await page.waitForFunction(() => document.querySelectorAll('.related-cards li').length === 3)
+  const related = await page.evaluate(() => [...document.querySelectorAll('.related-cards li')].map((li) => li.textContent).join(' | '))
+  check(related === 'gap 1 (this card) | gap 2 | gap 3', `${theme}/keyboard/cloze edit: the new gap made a card and Related cards lists three (${related})`)
+  await step('Enter in Extra saves: a card for gap 3')
   await tabToButton(/^← Library/, { back: true })
   await press('Enter')
   await wait('.deck-nav')

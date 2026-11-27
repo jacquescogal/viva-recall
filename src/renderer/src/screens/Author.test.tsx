@@ -331,6 +331,12 @@ describe('AuthorScreen cloze, reverse card and tags', () => {
     await user.keyboard('{Enter}')
   }
 
+  it('the Passage placeholder writes the gap key as the shortcuts help does', async () => {
+    const { user } = mount()
+    await user.click(screen.getByRole('radio', { name: 'Cloze' }))
+    expect(passage().placeholder).toContain('press Ctrl+Shift+C:')
+  })
+
   it('Ctrl+Shift+C makes the selection gap c1, the hint says Makes 1 card, and Enter, Enter saves it with focus back in Passage', async () => {
     const { api, user } = mount()
     await user.click(screen.getByRole('radio', { name: 'Cloze' }))

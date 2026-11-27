@@ -12070,7 +12070,7 @@
       "branch": "foreman/T-091",
       "head": null,
       "base_synced_at": "b498cebd4a4d685998349e93c49ff70645d4f884",
-      "merge_commit": "93111db9cbe9edc110d772125011a05420e72901",
+      "merge_commit": "d012b7f4f4bc926576d2559e060f6e8ca6e54059",
       "approved": true,
       "approved_head": "d4b3caffcfc21d8fa9a8ac4946fa1aa7f7aa66aa",
       "verify_iterations": 1,
@@ -12175,21 +12175,28 @@
         "Given a cloze card in a study session, when the answer is marked, then the result shows the whole passage with the hidden span highlighted and the note's extra text",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-020",
       "change": "t092-cloze-card-page-study",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-092",
       "branch": "foreman/T-092",
       "head": null,
-      "base_synced_at": "93111db9cbe9edc110d772125011a05420e72901",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "d012b7f4f4bc926576d2559e060f6e8ca6e54059",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "9dbfd6e52e37a1593cb98f0ea984cd9b3843c9d1",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-092-r1.md",
+          "verdict": "APPROVED",
+          "head": "9dbfd6e52e37a1593cb98f0ea984cd9b3843c9d1",
+          "at": "2026-11-27T13:00Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12206,6 +12213,41 @@
           "at": "2026-11-27T12:23Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T12:53Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T12:53Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T12:57Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T12:57Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T12:57Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T13:00Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T13:00Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

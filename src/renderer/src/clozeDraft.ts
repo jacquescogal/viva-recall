@@ -1,5 +1,6 @@
 /**
- * The Write cards cloze editor's gap shortcut, as pure functions so it can be tested without a DOM.
+ * Cloze passage editing helpers for every passage editor (Write cards, a cloze card's Edit card tab), as pure
+ * functions so they can be tested without a DOM. `useGapShortcut` wires the gap shortcut to a field.
  *
  * MOD+Shift+C (MOD = ⌘ on macOS, Ctrl elsewhere) makes a gap numbered one above the passage's highest gap number;
  * MOD+Alt+Shift+C makes one with the highest number itself. Passage syntax and its errors: `@shared/cloze`.
@@ -39,6 +40,10 @@ export interface GapEdit {
   /** The selection to put in the field afterwards (equal for a caret). */
   start: number
   end: number
+  /** The edit as one replacement: `text` is the old text with `[from, to)` replaced by `insert`. */
+  from: number
+  to: number
+  insert: string
 }
 
 /**
@@ -58,9 +63,10 @@ export function insertGap(text: string, start: number, end: number, which: 'next
   const n = which === 'next' ? high + 1 : Math.max(1, high)
   const open = `{{c${n}::`
   const inner = text.slice(a, to)
-  const out = text.slice(0, a) + open + inner + '}}' + text.slice(to)
-  const caret = inner ? a + open.length + inner.length + 2 : a + open.length
-  return { text: out, start: caret, end: caret }
+  const insert = open + inner + '}}'
+  const out = text.slice(0, a) + insert + text.slice(to)
+  const caret = inner ? a + insert.length : a + open.length
+  return { text: out, start: caret, end: caret, from: a, to, insert }
 }
 
 /** The live hint for a passage: how many cards it makes, or its problems. */

@@ -235,9 +235,9 @@ export interface Note {
   updated_at: string
 }
 
-/** A note with the cards it still has (cards:getNote, cards:editNote), in ord order. */
+/** A note with the cards it still has (cards:getNote, cards:editNote), in ord order, each with its tags (sorted by `sortTags`). */
 export interface NoteDetail extends Note {
-  cards: { id: string; ord: number }[]
+  cards: { id: string; ord: number; tags: string[] }[]
 }
 
 /**

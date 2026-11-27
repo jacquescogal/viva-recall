@@ -80,7 +80,7 @@ describe('Repo notes', () => {
     const { repo, note, a, b } = pair()
     repo.deleteCard(a.id)
     expect(repo.getCard(b.id)!.note).toEqual({ id: note.id, kind: 'reverse', ord: 1 })
-    expect(repo.getNote(note.id)!.cards).toEqual([{ id: b.id, ord: 1 }])
+    expect(repo.getNote(note.id)!.cards).toEqual([{ id: b.id, ord: 1, tags: [] }])
     repo.deleteCard(b.id)
     expect(repo.getNote(note.id)).toBeUndefined()
   })

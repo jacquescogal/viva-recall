@@ -68,6 +68,9 @@ describe('insertGap', () => {
     const r = insertGap(text, 3, 9, 'next')
     expect(r.text).toBe('the {{c1::cell}} is here')
     expect(r.start).toBe('the {{c1::cell}}'.length)
+    // As one replacement: only the trimmed selection is replaced.
+    expect([r.from, r.to, r.insert]).toEqual([4, 8, '{{c1::cell}}'])
+    expect(text.slice(0, r.from) + r.insert + text.slice(r.to)).toBe(r.text)
   })
 
   it('a backwards selection works the same', () => {
@@ -82,7 +85,9 @@ describe('insertGap', () => {
   })
 
   it('a selection of only spaces inserts an empty gap where it starts, keeping the spaces', () => {
-    expect(insertGap('a   b', 1, 4, 'next').text).toBe('a{{c1::}}   b')
+    const r = insertGap('a   b', 1, 4, 'next')
+    expect(r.text).toBe('a{{c1::}}   b')
+    expect([r.from, r.to, r.insert]).toEqual([1, 1, '{{c1::}}'])
   })
 })
 

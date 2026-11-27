@@ -3,12 +3,14 @@ import { deriveNoteCards } from '@shared/cardNotes'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
-import { parseTags, tagKey, tagProblem } from '@shared/tags'
-import type { CardStatus, CheckSetRow, NoteDetail, QuestionReworkContext, RegressionResult } from '@shared/types'
+import { readTagText, tagKey } from '@shared/tags'
+import type { CardStatus, CheckSetRow, NoteDetail, NoteEditResult, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { isHeldEnter, keyAction, landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
+import { ClozeText } from '../components/ClozeText'
+import { Dialog } from '../components/Dialog'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { Segmented } from '../components/Segmented'
 import { SuspensionBadge } from '../components/SuspensionBadge'
@@ -16,6 +18,8 @@ import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction
 import { draftChanged, draftErrors, draftFromMcq, newDraft, toInputs } from '../mcqDraft'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
+import { clozeSummary } from '../clozeDraft'
+import { useGapShortcut } from '../useGapShortcut'
 import { QuestionReworkChat, RepairChat } from './Repair'
 
 const SCHEDULE_CHOICES = [
@@ -101,17 +105,14 @@ export function CardDetail({
   leechThreshold?: number
 }) {
   const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
-  // The card's note (siblings and fields), when it has one: Related cards, the tags' cards and the reverse edit form.
+  // The card's note (siblings, their tags and the fields), when it has one: Related cards, the tags' cards, the cloze
+  // passage and the note edit forms.
   const noteId = card.data?.note?.id ?? null
   const noteQuery = useAsync(() => (noteId ? call('cards:getNote', noteId) : Promise.resolve(null)), [noteId, cardsVersion])
   const note = noteId && noteQuery.data?.id === noteId ? noteQuery.data : null
-  // The related cards' tags, to say when saving this card's tags would change theirs.
-  const siblingIds = note ? note.cards.filter((s) => s.id !== id).map((s) => s.id) : []
-  const siblingKey = siblingIds.join(' ')
-  const siblingTags = useAsync(
-    async () => ({ key: siblingKey, tags: await Promise.all(siblingIds.map((s) => call('cards:get', s).then((c) => c?.tags ?? []))) }),
-    [siblingKey, cardsVersion, card.data?.tags.join(' ')]
-  )
+  // The related cards and their tags (from the note), to say when saving this card's tags would change theirs.
+  const siblings = note ? note.cards.filter((s) => s.id !== id) : []
+  const siblingIds = siblings.map((s) => s.id)
   // After Add reverse card: the new card, whose related card link takes focus once it is shown.
   const focusRelated = useRef<string | null>(null)
   // Opened from a related card link (which this page's links replace): focus lands on the new card's heading.
@@ -262,6 +263,7 @@ export function CardDetail({
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
   const reverse = c.note?.kind === 'reverse'
+  const cloze = c.note?.kind === 'cloze'
   // A repair fix to a reverse card's text goes through its note (see the card-notes spec), so say what else changes.
   const reverseRepairNote = reverse && (
     <span className="small" style={{ display: 'block', marginTop: 4 }}>
@@ -362,15 +364,17 @@ export function CardDetail({
           />
         </div>
       )}
+      {cloze && note && <ClozeText className="card-cloze" text={note.fields.text ?? ''} extra={note.fields.extra} n={c.note!.ord} />}
       <div className="card-meta">
         {(!c.note || note) && (
           <CardTags
             cardId={c.id}
             tags={c.tags}
             siblings={siblingIds}
-            siblingsDiffer={siblingTags.data?.key === siblingKey && siblingTags.data.tags.some((t) => !sameTagSet(t, c.tags))}
+            siblingsDiffer={siblings.some((s) => !sameTagSet(s.tags, c.tags))}
             onSaved={() => {
               card.reload()
+              noteQuery.reload()
               setAnnounce('Tags saved')
             }}
           />
@@ -500,7 +504,29 @@ export function CardDetail({
         {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
         {shown === 'bank' && <Bank cardId={id} />}
         {shown === 'edit' &&
-          (reverse ? (
+          (cloze ? (
+            note && (
+              <ClozeEditCard
+                key={note.id}
+                card={c}
+                note={note}
+                hasSchedule={!!active}
+                onSaved={(r) => {
+                  // This card's gap was removed: show a card of the note that remains.
+                  if (!r.note.cards.some((s) => s.id === c.id)) {
+                    const first = r.note.cards[0]
+                    if (first) {
+                      landOnOpen.current = first.id
+                      nav({ name: 'card', id: first.id, back, tab: 'edit' })
+                    } else nav(back ?? { name: 'library' })
+                    return
+                  }
+                  card.reload()
+                  noteQuery.reload()
+                }}
+              />
+            )
+          ) : reverse ? (
             note && (
               <EditCard
                 key={c.id}
@@ -1043,6 +1069,175 @@ function EditCard({
   )
 }
 
+const cardsWord = (n: number) => `${n} card${n === 1 ? '' : 's'}`
+const gapList = (ords: number[]) => ords.map((n) => `gap ${n}`).join(', ')
+
+/** What a cloze note save did, for the form's status line. */
+export function clozeSavedMessage(r: Pick<NoteEditResult, 'added' | 'changed' | 'removed'>): string {
+  const parts = [
+    r.added.length && `${cardsWord(r.added.length)} added`,
+    r.changed.length && `${cardsWord(r.changed.length)} updated`,
+    r.removed.length && `${cardsWord(r.removed.length)} deleted`
+  ].filter(Boolean)
+  return parts.length ? `Saved: ${parts.join(', ')}.` : 'Saved.'
+}
+
+/**
+ * The Edit card tab of a cloze card: its note's passage and extra. The gap shortcuts and the writing keys work as on
+ * Write cards (Enter in Passage goes to Extra, Enter in Extra saves). While valid, the line beside Save says how many
+ * cards the passage makes (from cards:previewCloze); a save that drops gap numbers asks first, in a dialog naming how
+ * many cards would be deleted.
+ */
+function ClozeEditCard({
+  card,
+  note,
+  hasSchedule,
+  onSaved
+}: {
+  card: NonNullable<Returns<'cards:get'>>
+  note: NoteDetail
+  hasSchedule: boolean
+  onSaved: (result: NoteEditResult) => void
+}) {
+  const savedText = note.fields.text ?? ''
+  const savedExtra = note.fields.extra ?? ''
+  const [passage, setPassage] = useState(savedText)
+  const [extra, setExtra] = useState(savedExtra)
+  const [keep, setKeep] = useState(true)
+  // The gap numbers a save would remove, while the confirmation is open.
+  const [removing, setRemoving] = useState<number[] | null>(null)
+  const [status, setStatus] = useState('')
+  const pRef = useRef<HTMLTextAreaElement>(null)
+  const xRef = useRef<HTMLTextAreaElement>(null)
+  const gapKey = useGapShortcut(pRef, passage, setPassage)
+  const summary = clozeSummary(passage)
+  const preview = useAsync(
+    async () => (summary.ok ? { passage, preview: await call('cards:previewCloze', passage, note.id) } : null),
+    [passage, summary.ok, note.id, note.updated_at]
+  )
+  const fresh = preview.data?.passage === passage ? preview.data.preview : null
+  const changed = passage.trim() !== savedText || extra.trim() !== savedExtra
+  const canSave = summary.ok && changed
+
+  const commit = useAction(async () => {
+    const r = await call('cards:editCloze', note.id, passage, extra, keep)
+    setRemoving(null)
+    setPassage(r.note.fields.text ?? '')
+    setExtra(r.note.fields.extra ?? '')
+    setStatus(clozeSavedMessage(r))
+    onSaved(r)
+  })
+  // A fresh preview at save time, so the confirmation counts exactly what this save removes.
+  const save = useAction(async () => {
+    const p = await call('cards:previewCloze', passage, note.id)
+    if (p.removed.length) setRemoving(p.removed)
+    else await commit.run()
+  })
+  const trySave = () => {
+    if (canSave && !save.busy && !commit.busy && !removing) void save.run()
+  }
+
+  const onPassageKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (gapKey(e)) return
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (passage.trim()) xRef.current?.focus()
+  }
+  const onExtraKey = (e: React.KeyboardEvent) => {
+    if (isHeldEnter(e)) return e.preventDefault()
+    if (keyAction(e) !== 'enter') return
+    e.preventDefault()
+    if (!summary.ok) pRef.current?.focus()
+    else trySave()
+  }
+  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    set(e.target.value)
+    setStatus('')
+  }
+  const thisCardGoes = !!removing && !!card.note && removing.includes(card.note.ord)
+  return (
+    <Panel>
+      <div className="col">
+        <label>
+          Passage
+          <textarea
+            ref={pRef}
+            className="cloze-passage"
+            value={passage}
+            onChange={edit(setPassage)}
+            onKeyDown={onPassageKey}
+            aria-describedby="card-cloze-hint"
+            aria-invalid={!summary.ok || undefined}
+          />
+        </label>
+        <label>
+          Extra (optional)
+          <textarea ref={xRef} className="cloze-extra" value={extra} onChange={edit(setExtra)} onKeyDown={onExtraKey} />
+        </label>
+        {hasSchedule && (
+          <div>
+            <Segmented
+              name="edit-schedule"
+              label="Schedule of cards whose gaps change"
+              value={keep ? 'keep' : 'reset'}
+              options={SCHEDULE_CHOICES}
+              onChange={(v) => setKeep(v === 'keep')}
+            />
+          </div>
+        )}
+        <p className="small muted">
+          Every card of this passage follows the edit. Cards whose own gaps change regenerate their checks; the others keep
+          theirs. A gap number you remove deletes its card.
+        </p>
+        <ErrorNotice error={save.error || (removing ? undefined : commit.error) || preview.error} />
+        <div className="row">
+          <button className="btn primary" aria-disabled={!canSave || undefined} onClick={trySave}>
+            Save passage
+          </button>
+          <span id="card-cloze-hint" aria-live="polite">
+            {!summary.ok ? (
+              <McqHint errors={summary.errors} />
+            ) : (
+              <span className="muted small">
+                {fresh ? `Makes ${cardsWord(fresh.cards.length)}` : summary.message}
+                {fresh?.removed.length ? ` · saving deletes ${cardsWord(fresh.removed.length)} (${gapList(fresh.removed)})` : ''}
+              </span>
+            )}
+          </span>
+          <span className="small" role="status">
+            {status}
+          </span>
+        </div>
+      </div>
+      {removing && (
+        <Dialog
+          title={`Delete ${cardsWord(removing.length)}?`}
+          onClose={() => {
+            if (!commit.busy) setRemoving(null)
+          }}
+          className="cloze-delete-dialog"
+        >
+          <p>
+            The passage no longer has {gapList(removing)}, so saving deletes {removing.length === 1 ? 'its card' : 'their cards'} with
+            {removing.length === 1 ? ' its' : ' their'} checks, marks and review history. This can&apos;t be undone.
+            {thisCardGoes && ' This card is one of them.'}
+          </p>
+          <ErrorNotice error={commit.error} />
+          <div className="dialog-actions">
+            <button className="btn" aria-disabled={commit.busy || undefined} onClick={() => !commit.busy && setRemoving(null)}>
+              Cancel
+            </button>
+            <button className="btn danger" aria-disabled={commit.busy || undefined} onClick={() => !commit.busy && void commit.run()}>
+              {commit.busy ? 'Saving…' : `Delete ${cardsWord(removing.length)} and save`}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </Panel>
+  )
+}
+
 // ---------------- tags and related cards ----------------
 
 /**
@@ -1108,10 +1303,10 @@ function CardTags({
     }
   }
   const commit = () => {
-    const p = tagProblem(text.split(/\s+/))
-    setProblem(p)
-    if (p) return
-    const list = parseTags(text)
+    const read = readTagText(text)
+    setProblem(read.problem)
+    if (!read.tags) return
+    const list = read.tags
     const next = list.join(' ')
     setText(next)
     textNow.current = next
@@ -1169,22 +1364,30 @@ export function relatedLabel(note: Pick<NoteDetail, 'kind' | 'fields'>, ord: num
 
 /**
  * The other cards of `cardId`'s note, as links that open their pages (`onOpen`). Shared by every note kind; nothing
- * is shown when the note has no other card.
+ * is shown when the note has no other card. A cloze note lists every gap in order, this card's unlinked as "(this
+ * card)", so the list names all the note's cards.
  */
 export function RelatedCards({ note, cardId, onOpen }: { note: NoteDetail; cardId: string; onOpen: (id: string) => void }) {
   const others = note.cards.filter((c) => c.id !== cardId)
   if (!others.length) return null
+  const listed = note.kind === 'cloze' ? note.cards : others
   return (
     <div className="related-cards">
       <span className="small muted" id="related-cards-label">
         Related cards
       </span>
       <ul aria-labelledby="related-cards-label">
-        {others.map((c) => (
+        {listed.map((c) => (
           <li key={c.id}>
-            <button type="button" className="link" data-related-card={c.id} onClick={() => onOpen(c.id)}>
-              {relatedLabel(note, c.ord)}
-            </button>
+            {c.id === cardId ? (
+              <span className="related-self" aria-current="page">
+                {relatedLabel(note, c.ord)} (this card)
+              </span>
+            ) : (
+              <button type="button" className="link" data-related-card={c.id} onClick={() => onOpen(c.id)}>
+                {relatedLabel(note, c.ord)}
+              </button>
+            )}
           </li>
         ))}
       </ul>

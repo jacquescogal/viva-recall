@@ -683,3 +683,25 @@ td .badge.leech { margin-left: 4px; }
 .write-tags input[type='text'] { max-width: 32em; }
 .write-tags-error { color: var(--bad); }
 /* ---- end Write cards cloze, reverse and tags ---- */
+
+/* ---- Cloze card page and Study (T-092) ----
+   A cloze note's filled passage with this card's gaps marked (components/ClozeText.tsx), the card page's passage
+   editor and its preview line, and the related card that is this card. */
+.cloze-text { margin: 0 0 12px; }
+.cloze-passage-filled { white-space: pre-wrap; margin: 0; line-height: 1.6; }
+.cloze-extra-text { white-space: pre-wrap; margin: 6px 0 0; }
+.cloze-gap {
+  background: var(--info-bg);
+  color: var(--ink);
+  border-bottom: 2px solid var(--accent);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+.card-cloze { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.related-cards .related-self { color: var(--muted); }
+.cloze-delete-dialog p { margin: 0 0 12px; }
+@media (forced-colors: active) {
+  .cloze-gap { background: Mark; color: MarkText; border-bottom-color: CanvasText; }
+}
+/* ---- end Cloze card page and Study ---- */

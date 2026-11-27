@@ -3,6 +3,7 @@ import type { Deck, Grade, LeechOutcome } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ClozeText } from '../components/ClozeText'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ForecastCalendar, ProgressPanel, StudyHistoryPanel } from '../components/StudyStats'
 import { SessionProgress } from '../components/SessionProgress'
@@ -160,6 +161,9 @@ export function StudyScreen({
   }
   const item = queue?.[i]
   const choices = item?.choices
+  // A cloze card's note, for its result: the whole passage with this card's gaps highlighted, and the extra.
+  const clozeNoteId = item?.card.note?.kind === 'cloze' ? item.card.note.id : null
+  const clozeNote = useAsync(() => (clozeNoteId ? call('cards:getNote', clozeNoteId) : Promise.resolve(null)), [clozeNoteId])
   /** The current card's summary entry, from its result and what happened to it. */
   const currentEntry = (shown: QueueItem): SessionEntry => ({
     cardId: shown.card.id,
@@ -541,6 +545,11 @@ export function StudyScreen({
     )
   }
 
+  const clozeShown = clozeNoteId && clozeNote.data?.id === clozeNoteId ? clozeNote.data : null
+  const clozeReveal = clozeShown && item.card.note && (
+    <ClozeText className="study-cloze" text={clozeShown.fields.text ?? ''} extra={clozeShown.fields.extra} n={item.card.note.ord} />
+  )
+
   return (
     <div>
       <h1 style={{ margin: 0 }}>
@@ -650,6 +659,7 @@ export function StudyScreen({
       {result?.kind === 'manual' && (
         <Panel title="Compare with your card">
           <p className="answer-text">{result.answerKey}</p>
+          {clozeReveal}
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
@@ -673,6 +683,7 @@ export function StudyScreen({
           <div className="notice bad">{result.message}</div>
           <p className="small muted">No verdict was recorded. Retry, or rate yourself against your card:</p>
           <p className="answer-text">{item.card.answer}</p>
+          {clozeReveal}
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
@@ -730,6 +741,7 @@ export function StudyScreen({
               </table>
             </>
           )}
+          {clozeReveal}
           <details style={{ margin: '8px 0' }}>
             <summary className="small muted">Your card&apos;s answer</summary>
             <p className="answer-text">{result.answerKey}</p>

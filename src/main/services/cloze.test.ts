@@ -51,6 +51,13 @@ describe('CardService.createCloze', () => {
     expect(a.tags).toEqual(['bio', 'Cells'])
     expect(b.tags).toEqual(['bio', 'Cells'])
     expect(cards.getNote(a.note!.id)!.fields).toEqual({ text: PASSAGE, extra: 'Seen in biology 101' })
+    // The note's card list carries each card's tags, sorted as a card's are.
+    expect(cards.getNote(a.note!.id)!.cards).toEqual([
+      { id: a.id, ord: 1, tags: ['bio', 'Cells'] },
+      { id: b.id, ord: 2, tags: ['bio', 'Cells'] }
+    ])
+    repo.replaceCardTags(b.id, ['zeta', 'Alpha'])
+    expect(cards.getNote(a.note!.id)!.cards[1].tags).toEqual(['Alpha', 'zeta'])
     expect(repo.listCards(deck.id)).toHaveLength(2)
   })
 
