@@ -153,3 +153,142 @@ describe('AuthorScreen card groups', () => {
     expect(within(within(generating).getByText('Being regenerated?').closest('tr')!).getByText('Regenerating…')).toBeTruthy()
   })
 })
+
+describe('AuthorScreen keyboard', () => {
+  const focused = () => document.activeElement as HTMLElement
+  const name = (el: HTMLElement) =>
+    el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : (el.textContent ?? '').trim())
+  const mount = (cards: Card[] = [], stubs: Parameters<typeof stubApi>[0] = {}) => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => cards,
+      'cards:create': () => undefined,
+      'cards:createMcq': () => undefined,
+      'mcq:generateOptions': () => ({ answer: '1945', wrong: ['1918', '1939', '1950'] }),
+      'repair:reworkQuestion': () => reworkTurn(),
+      ...stubs
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={4} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const fillRows = async (user: ReturnType<typeof userEvent.setup>, texts: string[]) => {
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    await user.type(screen.getByLabelText('Question'), 'When did it end?')
+    const labels = ['Answer', 'Wrong option 1', 'Wrong option 2', 'Wrong option 3']
+    for (const [i, t] of texts.entries()) await user.type(screen.getByLabelText(labels[i]), t)
+  }
+  const rows = () => screen.getAllByRole('textbox').filter((el) => el.closest('.mcq-option')).map((el) => (el as HTMLInputElement).value)
+
+  it('removing row 2 of 4 with Enter moves focus to the new row 2 and changes nothing else', async () => {
+    const { api, user } = mount()
+    await fillRows(user, ['1945', '1918', '1939', '1950'])
+    screen.getByRole('button', { name: 'Remove wrong option 1' }).focus()
+    await user.keyboard('{Enter}')
+    expect(rows()).toEqual(['1945', '1939', '1950'])
+    expect(focused()).toBe(screen.getByLabelText('Wrong option 1'))
+    expect((focused() as HTMLInputElement).value).toBe('1939')
+    expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('When did it end?')
+    expect(api.callsTo('cards:createMcq')).toEqual([])
+  })
+
+  it('removing the last row moves focus to the row before it', async () => {
+    const { user } = mount()
+    await fillRows(user, ['1945', '1918', '1939', '1950'])
+    screen.getByRole('button', { name: 'Remove wrong option 3' }).focus()
+    await user.keyboard('{Enter}')
+    expect(rows()).toEqual(['1945', '1918', '1939'])
+    expect(focused()).toBe(screen.getByLabelText('Wrong option 2'))
+  })
+
+  it('Generate from the keyboard puts focus in the first row it filled', async () => {
+    const { user } = mount()
+    await fillRows(user, ['1945', '1918'])
+    screen.getByRole('button', { name: 'Generate' }).focus()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(rows()).toEqual(['1945', '1918', '1918', '1939']))
+    expect(focused()).toBe(screen.getByLabelText('Wrong option 2'))
+  })
+
+  it('Esc closes the rework chat only, with focus back on Fix with assistant; Close does the same', async () => {
+    const { user } = mount([mcqCard({ id: 'written', question: 'Written earlier?' })], { 'mcq:generateOptions': () => unclearDecline() })
+    await fillRows(user, [])
+    screen.getByRole('button', { name: 'Generate' }).focus()
+    await user.keyboard('{Enter}')
+    const fix = await screen.findByRole('button', { name: 'Fix with assistant' })
+    // A failed Generate puts focus on the way forward.
+    expect(focused()).toBe(fix)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Which war do you mean?')).toBeTruthy()
+    await vi.waitFor(() => expect(focused().closest('.repair-pane')).toBeTruthy())
+
+    await user.keyboard('{Escape}')
+    expect(reworkHeading()).toBeNull()
+    expect(screen.queryByText(/Session review/)).toBeNull()
+    expect(screen.getByLabelText('Question')).toBeTruthy()
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
+
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(focused().closest('.repair-pane')).toBeTruthy())
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(reworkHeading()).toBeNull()
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
+
+    // With the chat closed, Esc ends the session as before.
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session review/)).toBeTruthy()
+  })
+
+  // Tabs from `from` until `until` (at most 30 stops) and returns the elements focused on the way.
+  const tabOrder = async (user: ReturnType<typeof userEvent.setup>, from: HTMLElement, until: HTMLElement) => {
+    from.focus()
+    const order = [from]
+    for (let k = 0; k < 30 && order[order.length - 1] !== until; k++) {
+      await user.tab()
+      order.push(focused())
+    }
+    return order
+  }
+
+  it('Tab reaches every Write control once, in visual order (free text)', async () => {
+    const { user } = mount([mcqCard({ id: 'written', question: 'Written earlier?' })])
+    const end = await screen.findByRole('button', { name: /End session/ })
+    await user.type(screen.getByLabelText('Question'), 'Why?')
+    await user.type(screen.getByLabelText(/^Answer/), 'Because.')
+    const write = screen.getByRole('radio', { name: 'Write' })
+    expect(await tabOrder(user, write, end)).toEqual([
+      write,
+      screen.getByRole('button', { name: /History/ }),
+      screen.getByRole('radio', { name: 'Free text' }),
+      screen.getByLabelText('Question'),
+      screen.getByLabelText(/^Answer/),
+      screen.getByRole('button', { name: /Submit and write the next/ }),
+      end
+    ])
+  })
+
+  it('Tab reaches every Write control once, in visual order (multiple choice)', async () => {
+    const { user } = mount()
+    await fillRows(user, ['1945', '1918', '1939'])
+    const submit = screen.getByRole('button', { name: /Submit and write the next/ })
+    expect((screen.getByRole('button', { name: 'Add option' }) as HTMLButtonElement).disabled).toBe(true)
+    const order = await tabOrder(user, screen.getByLabelText('Question'), submit)
+    expect(order.map(name)).toEqual([
+      'When did it end?',
+      'Answer',
+      'Wrong option 1',
+      'Remove wrong option 1',
+      'Wrong option 2',
+      'Remove wrong option 2',
+      'Wrong option 3',
+      'Remove wrong option 3',
+      // Add option is disabled at four rows, the most a card can have; Generate fills the empty fourth row.
+      'Generate',
+      'Submit and write the next↵'
+    ])
+  })
+})

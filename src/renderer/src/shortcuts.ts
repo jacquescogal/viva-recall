@@ -52,7 +52,8 @@ const WRITE_CARDS = block('Write cards', [
   ['↵', 'Question: go to the answer · Answer: submit the card'],
   ['Shift+↵', 'New line'],
   ['Esc', 'End the writing session and review it'],
-  ['↵ or Esc', 'Session review: back to writing']
+  ['↵ or Esc', 'Session review: back to writing'],
+  ['Esc', 'Assistant open: close it (the session goes on)']
 ])
 
 const STUDY = block('Study', [

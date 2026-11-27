@@ -238,4 +238,99 @@ describe('NotesDrafts', () => {
     await user.click(screen.getByRole('radio', { name: 'Mix' }))
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
+
+  describe('keyboard focus', () => {
+    const focused = () => document.activeElement
+    const generate3 = async (stubs: ApiStubs = {}) => {
+      const m = mount({ 'notes:generateCards': () => result([freeDraft(1), freeDraft(2), freeDraft(3)]), ...stubs })
+      await paste(m.user)
+      await m.user.click(screen.getByRole('button', { name: 'Generate' }))
+      await screen.findByText('3 drafts')
+      return m
+    }
+    const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+      screen.getByRole('button', { name }).focus()
+      await user.keyboard('{Enter}')
+    }
+
+    it('keeping the first of three drafts with Enter moves focus to the second draft’s first control', async () => {
+      const { api, user } = await generate3()
+      const second = screen.getByLabelText('Draft 2 question')
+      await press(user, 'Keep draft 1')
+      expect(await screen.findByText('2 drafts')).toBeTruthy()
+      expect(api.callsTo('cards:create')).toEqual([['d1', 'Q1?', 'A1']])
+      // The old second draft, now listed first.
+      expect(focused()).toBe(second)
+      expect((focused() as HTMLTextAreaElement).value).toBe('Q2?')
+    })
+
+    it('discarding a middle draft moves to the next one, the last to the previous one, the only one to Generate', async () => {
+      const { user } = await generate3()
+      await press(user, 'Discard draft 2')
+      expect((focused() as HTMLTextAreaElement).value).toBe('Q3?')
+      await press(user, 'Discard draft 2')
+      expect((focused() as HTMLTextAreaElement).value).toBe('Q1?')
+      await press(user, 'Discard draft 1')
+      expect(focused()).toBe(screen.getByRole('button', { name: 'Generate' }))
+    })
+
+    it('a draft that fails to save keeps focus on its Keep', async () => {
+      const { user } = await generate3({ 'cards:create': () => ipcError('Disk full') })
+      await press(user, 'Keep draft 1')
+      expect(await screen.findByText('Disk full')).toBeTruthy()
+      expect(focused()).toBe(screen.getByRole('button', { name: 'Keep draft 1' }))
+    })
+
+    it('Keep all moves to Generate; Discard all to Undo; Undo to the first restored draft', async () => {
+      const { user } = await generate3()
+      await press(user, 'Discard all')
+      expect(focused()).toBe(screen.getByRole('button', { name: 'Undo' }))
+      await user.keyboard('{Enter}')
+      expect(await screen.findByText('3 drafts')).toBeTruthy()
+      expect(focused()).toBe(screen.getByLabelText('Draft 1 question'))
+      await press(user, 'Keep all')
+      await vi.waitFor(() => expect(screen.queryByRole('list', { name: 'Drafts' })).toBeNull())
+      expect(focused()).toBe(screen.getByRole('button', { name: 'Generate' }))
+    })
+
+    it('leaves focus alone when the user has moved on before the save ends', async () => {
+      let resolve!: () => void
+      const { user } = await generate3({ 'cards:create': () => new Promise<void>((r) => (resolve = r)) })
+      await press(user, 'Keep draft 1')
+      const notes = screen.getByLabelText('Notes')
+      notes.focus()
+      resolve()
+      expect(await screen.findByText('2 drafts')).toBeTruthy()
+      expect(focused()).toBe(notes)
+    })
+
+    it('Tab reaches the notes, the type bar once, Generate, the list buttons and each draft’s controls in order', async () => {
+      const { user } = mount({ 'notes:generateCards': () => result([freeDraft(1), mcqDraft]) })
+      await paste(user)
+      await user.click(screen.getByRole('button', { name: 'Generate' }))
+      await screen.findByText('2 drafts')
+      screen.getByLabelText('Notes').focus()
+      const order: string[] = []
+      for (let k = 0; k < 13; k++) {
+        await user.tab()
+        const el = focused() as HTMLElement
+        order.push(el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : el.textContent ?? ''))
+      }
+      expect(order).toEqual([
+        'free',
+        'Generate',
+        'Keep all',
+        'Discard all',
+        'Draft 1 question',
+        'Draft 1 answer',
+        'Keep draft 1',
+        'Discard draft 1',
+        'Draft 2 question',
+        'Draft 2 answer',
+        'Draft 2 wrong option 1',
+        'Draft 2 wrong option 2',
+        'Keep draft 2'
+      ])
+    })
+  })
 })

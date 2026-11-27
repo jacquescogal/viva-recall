@@ -2,7 +2,7 @@
   "version": 1,
   "counters": {
     "R": 25,
-    "T": 66,
+    "T": 67,
     "S": 17
   },
   "sprint": {
@@ -743,7 +743,8 @@
         "T-063",
         "T-064",
         "T-065",
-        "T-066"
+        "T-066",
+        "T-067"
       ],
       "created": "2026-11-26T17:32Z"
     }
@@ -8232,7 +8233,7 @@
       "branch": "foreman/T-060",
       "head": "3964117b7838de4ce1b0b3642a8b03cb457222ef",
       "base_synced_at": "dafe59275d61e31e3b39165e055ddc398ff13cb0",
-      "merge_commit": "pending",
+      "merge_commit": "3082a6d9085222f881465c1ad98c89979da7181b",
       "approved": true,
       "approved_head": "3964117b7838de4ce1b0b3642a8b03cb457222ef",
       "verify_iterations": 1,
@@ -8434,18 +8435,18 @@
         "Given the deck picker is open, when the user presses Tab, then it closes and focus moves to the next control (no trap)",
         "Given the session summary lists a missed card, when the user opens it with Enter and goes back, then focus returns to that card's link; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-017",
       "change": "t062-keyboard-study",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-062",
       "branch": "foreman/T-062",
-      "head": null,
-      "base_synced_at": "890319e56c0bedfb4cd2309ec5874a74bdb3b9ea",
+      "head": "394e39bdea96e9228035cffe8e6f9692a25c78d6",
+      "base_synced_at": "3082a6d9085222f881465c1ad98c89979da7181b",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -8465,6 +8466,16 @@
           "at": "2026-11-27T02:24Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T02:39Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T02:39Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -8606,21 +8617,28 @@
         "Given the question rework chat was opened from Write cards and is closed with Escape, then focus returns to the control that opened it",
         "Given the Write cards screen, when the user Tabs through it, then every control is reached once in visual order; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-017",
       "change": "t064-keyboard-write-cards",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-064",
       "branch": "foreman/T-064",
-      "head": null,
+      "head": "f4046bdee2905cc6639d249b77ebc27db505d23d",
       "base_synced_at": "4c7f4cd033d43108214c78e77a0163f66eb1af96",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "f4046bdee2905cc6639d249b77ebc27db505d23d",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-064-r1.md",
+          "verdict": "APPROVED",
+          "head": "f4046bdee2905cc6639d249b77ebc27db505d23d",
+          "at": "2026-11-27T02:43Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -8637,6 +8655,41 @@
           "at": "2026-11-27T02:27Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T02:36Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T02:36Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T02:40Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T02:40Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T02:41Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T02:43Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T02:43Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -8668,18 +8721,18 @@
         "Given Test connections is activated from the keyboard, then the result is announced and focus stays on the button",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-017",
-      "change": null,
+      "change": "t065-keyboard-settings",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-065",
+      "branch": "foreman/T-065",
+      "head": "bbdf70a9a01a4418e99f256f15c4dd5601ff14a8",
+      "base_synced_at": "3082a6d9085222f881465c1ad98c89979da7181b",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -8694,6 +8747,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-017"
+        },
+        {
+          "at": "2026-11-27T02:31Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T02:41Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T02:41Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -8761,6 +8829,65 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-017"
+        }
+      ]
+    },
+    {
+      "id": "T-067",
+      "requirement": "R-025",
+      "title": "Keyboard polish follow-ups from Library and card page reviews",
+      "description": "Review follow-ups from T-060/T-061 (human asked for the whole app to be keyboard-navigable). (1) src/renderer/src/components/DeckNav.tsx ~l.274: treeitem aria-label={r.path} replaces the entry's text so the card count and Inactive/Archived badge are not announced \u2014 keep the path as the label and add aria-describedby to id'd count/badge spans. (2) src/renderer/src/screens/CardDetail.tsx ~l.937 and ~l.1051 (pre-existing): the appeal's back route {name:'card', id, tab} drops the card's own `back`, so Library \u2192 card \u2192 appeal \u2192 back \u2192 '\u2190 Library' loses focusCard (and a card opened from Study loses 'Session summary') \u2014 carry `back` through. (3) While there, replace T-061's module-level appeal focus memory (CardDetail.tsx ~l.41-53 returnFocus) with a route field (e.g. focusRow?: string on the card route, carried by the appeal's back route; Appeal.tsx passes it through unchanged), and delete the module variable. (4) src/renderer/src/screens/Library.tsx ~l.283: after the first Esc in the bulk 'Move to\u2026' picker's list focus drops to body \u2014 move focus to the picker button when the list closes (reuse CardDetail's deckListKeys pattern, or whatever DeckPicker offers after T-062). (5) Library.test.tsx: add a test (App-level if needed) that Dismiss on the flash moves focus to the pane heading, as the library spec says. (6) T-062 added another module-level focus memory in src/renderer/src/screens/StudySummary.tsx ({session, index} of the opened missed-card link) \u2014 move it into the route too, same pattern as (3). (7) Now that DeckPicker returns focus to its button itself (T-062), drop the redundant refocus part of CardDetail's deckListKeys and, if confirmed redundant, the page-level panelTrigger copy. (8) From T-065: after the setup wizard's Finish, the Library opens with nothing focused \u2014 in App.tsx, land focus on the first screen's heading after setup completes (via focusScreen/landOn).",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [
+        "T-062"
+      ],
+      "capabilities": [
+        "library",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/screens/Appeal.tsx",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/App.test.tsx",
+        "openspec/specs/library/**",
+        "openspec/specs/keyboard-navigation/**",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/screens/Study.test.tsx"
+      ],
+      "acceptance": [
+        "Given the deck tree, then each treeitem's accessible description includes its card count and any Inactive/Archived state",
+        "Given Library \u2192 card \u2192 Appeals \u2192 open an appeal \u2192 close it \u2192 '\u2190 Library', then the Library shows with focus on that card's row, and a card opened from Study still offers 'Session summary' after an appeal",
+        "Given an appeal opened from a card's Appeals tab is closed, then focus is on that appeal's Open button, with no module-level focus state left in CardDetail.tsx",
+        "Given the bulk Move to\u2026 picker's list is open, when Esc is pressed, then focus is on the picker button (never body)",
+        "Given the Library flash, when Dismiss is pressed, then focus is on the pane heading",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T02:31Z",
+          "to": "backlog"
         }
       ]
     }

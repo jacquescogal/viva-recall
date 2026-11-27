@@ -14,7 +14,7 @@ import {
   setOptionText,
   type McqDraft
 } from '../mcqDraft'
-import { isHeldEnter, keyAction } from './keyboard'
+import { isHeldEnter, keyAction, nothingFocused } from './keyboard'
 import { ErrorNotice, useAction } from './ui'
 
 export type McqOptionsEditorHandle = { focus: (index: number) => void }
@@ -44,6 +44,10 @@ export const McqOptionsEditor = forwardRef<
   }
 >(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing }, ref) {
   const inputs = useRef(new Map<number, HTMLInputElement>())
+  const generateRef = useRef<HTMLButtonElement>(null)
+  const fixRef = useRef<HTMLButtonElement>(null)
+  // Set when Generate is pressed: the ids of the rows it may fill, so focus can follow the result.
+  const generating = useRef<number[] | null>(null)
   const [focusId, setFocusId] = useState<number | null>(null)
   const latest = useRef(draft)
   latest.current = draft
@@ -72,6 +76,7 @@ export const McqOptionsEditor = forwardRef<
   const generate = useAction(async () => {
     const sent = request
     if (!sent) return
+    generating.current = draft.options.filter((o) => !o.text.trim()).map((o) => o.id)
     const result = await call('mcq:generateOptions', sent)
     const next = applyGeneratedIfCurrent(sent, latestQuestion.current, latest.current, result)
     if (next && mounted.current) onChange(next)
@@ -80,6 +85,17 @@ export const McqOptionsEditor = forwardRef<
 
   useEffect(() => {
     busyChanged.current?.(busy)
+  }, [busy])
+  // Generate disabled the rows and itself: once it ends, if focus was lost (or is still on Generate), put it on
+  // the first row it filled, else on "Fix with assistant" or Generate (a failure).
+  useEffect(() => {
+    const empty = generating.current
+    if (busy || !empty) return
+    generating.current = null
+    if (!nothingFocused() && document.activeElement !== generateRef.current) return
+    const filled = latest.current.options.find((o) => empty.includes(o.id) && o.text.trim())
+    const el = (filled && inputs.current.get(filled.id)) || fixRef.current || generateRef.current
+    if (el && !el.disabled) el.focus()
   }, [busy])
   useEffect(() => {
     mounted.current = true
@@ -103,6 +119,14 @@ export const McqOptionsEditor = forwardRef<
     if (!canAdd(draft) || busy) return
     setFocusId(draft.nextId)
     edit(addOption(draft))
+  }
+
+  // The removed row's Remove goes with it: focus the row that takes its place, or the previous one if it was last.
+  const remove = (i: number) => {
+    if (!canRemove(draft, i) || busy) return
+    const next = draft.options[i + 1] ?? draft.options[i - 1]
+    if (next) setFocusId(next.id)
+    edit(removeOption(draft, i))
   }
 
   const onKey = (i: number) => (e: React.KeyboardEvent) => {
@@ -139,7 +163,7 @@ export const McqOptionsEditor = forwardRef<
                 onKeyDown={onKey(i)}
               />
               {i > 0 && (
-                <button type="button" className="btn small" aria-label={`Remove wrong option ${i}`} disabled={busy || !canRemove(draft, i)} onClick={() => edit(removeOption(draft, i))}>
+                <button type="button" className="btn small" aria-label={`Remove wrong option ${i}`} disabled={busy || !canRemove(draft, i)} onClick={() => remove(i)}>
                   Remove
                 </button>
               )}
@@ -152,6 +176,7 @@ export const McqOptionsEditor = forwardRef<
           Add option
         </button>
         <button
+          ref={generateRef}
           type="button"
           className="btn small"
           disabled={busy || !request}
@@ -164,7 +189,7 @@ export const McqOptionsEditor = forwardRef<
       {unclear !== null && onFixQuestion ? (
         <div className="notice bad spread">
           <span>{(generate.error as Error).message}</span>
-          <button type="button" className="btn primary small" disabled={fixing} onClick={() => onFixQuestion(reworkContext(question, draft, unclear))}>
+          <button ref={fixRef} type="button" className="btn primary small" disabled={fixing} onClick={() => onFixQuestion(reworkContext(question, draft, unclear))}>
             {fixing ? 'Assistant open' : 'Fix with assistant'}
           </button>
         </div>

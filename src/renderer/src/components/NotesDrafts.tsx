@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { validateMcq } from '@shared/mcq'
 import { NOTES_CAPPED_MESSAGE, NOTES_MAX_CHARS, notesTooLongMessage } from '@shared/notes'
 import type { McqOptionInput, NoteDraft, NotesCardKind } from '@shared/types'
 import { call } from '../api'
+import { nothingFocused } from './keyboard'
 import { Segmented } from './Segmented'
 import { ErrorNotice } from './ui'
 
@@ -13,6 +14,13 @@ const KINDS: { value: NotesCardKind; label: string }[] = [
 ]
 
 type Item = { id: number; draft: NoteDraft; error?: unknown }
+
+/**
+ * Where focus goes once a draft action has re-rendered the list: back to `trigger` while it is still shown and
+ * enabled, else the first draft of `order` (ids at action time) from `from` on that is still listed, else the
+ * nearest before it, else the first draft, else Generate. `undo` targets the Undo button instead.
+ */
+type Refocus = { trigger: Element | null; order: number[]; from: number } | { trigger: Element | null; undo: true }
 
 /** A multiple-choice draft as create options: the answer first and marked correct. */
 export const draftOptions = (d: Extract<NoteDraft, { kind: 'mcq' }>): McqOptionInput[] => [
@@ -46,6 +54,28 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
   // Each Generate gets a number; Cancel moves it on, so a late reply for an older run is ignored.
   const run = useRef(0)
   const nextId = useRef(0)
+  // Focus after Keep, Discard, Keep all, Discard all and Undo, which remove or disable the pressed button.
+  const [refocus, setRefocus] = useState<Refocus | null>(null)
+  const notesRef = useRef<HTMLTextAreaElement>(null)
+  const generateRef = useRef<HTMLButtonElement>(null)
+  const undoRef = useRef<HTMLButtonElement>(null)
+  const firsts = useRef(new Map<number, HTMLTextAreaElement>())
+  const focusAfter = (trigger: Element | null, from: number) => setRefocus({ trigger, order: items.map((it) => it.id), from })
+
+  useEffect(() => {
+    if (!refocus || saving) return
+    setRefocus(null)
+    const t = refocus.trigger
+    // The user has moved on: leave focus where they put it.
+    if (!nothingFocused() && document.activeElement !== t) return
+    if (t instanceof HTMLElement && t.isConnected && !(t as HTMLButtonElement).disabled) return t.focus()
+    if ('undo' in refocus) return undoRef.current?.focus()
+    const listed = new Set(items.map((it) => it.id))
+    const { order, from } = refocus
+    const id = order.slice(from).find((x) => listed.has(x)) ?? order.slice(0, from).reverse().find((x) => listed.has(x)) ?? items[0]?.id
+    const el = id === undefined ? (generateRef.current?.disabled ? notesRef.current : generateRef.current) : firsts.current.get(id)
+    el?.focus()
+  }, [refocus, items, saving])
 
   const tooLong = notes.trim().length > NOTES_MAX_CHARS
   const canGenerate = !busy && !!notes.trim() && !tooLong
@@ -76,14 +106,17 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
 
   const edit = (id: number, draft: NoteDraft) => setItems((list) => list.map((it) => (it.id === id ? { ...it, draft, error: undefined } : it)))
   const remove = (ids: number[]) => setItems((list) => list.filter((it) => !ids.includes(it.id)))
-  const discardAll = () => {
+  const discardAll = (trigger: Element | null) => {
     setUndone(items)
     setItems([])
+    setRefocus({ trigger, undo: true })
   }
-  const undo = () => {
+  const undo = (trigger: Element | null) => {
     const back = undone ?? []
     setItems((list) => [...back, ...list])
     setUndone(null)
+    // The restored drafts go first: land on the first of them.
+    setRefocus({ trigger, order: back.map((it) => it.id), from: 0 })
   }
 
   /** Saves one draft as edited; returns whether it was saved. */
@@ -99,7 +132,8 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
       return false
     }
   }
-  const keep = async (list: Item[]) => {
+  const keep = async (list: Item[], trigger: Element | null) => {
+    focusAfter(trigger, Math.max(0, items.findIndex((it) => it.id === list[0]?.id)))
     setSaving(true)
     const kept: number[] = []
     try {
@@ -115,7 +149,7 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
     <div className="col">
       <label>
         Notes
-        <textarea value={notes} rows={12} disabled={busy} onChange={(e) => {
+        <textarea ref={notesRef} value={notes} rows={12} disabled={busy} onChange={(e) => {
             setNotes(e.target.value)
             setUndone(null)
           }} placeholder="Paste your notes" />
@@ -127,7 +161,7 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
           }} />
       </div>
       <div className="row">
-        <button type="button" className="btn primary" disabled={!canGenerate} onClick={generate}>
+        <button ref={generateRef} type="button" className="btn primary" disabled={!canGenerate} onClick={generate}>
           {busy ? 'Generating…' : 'Generate'}
         </button>
         {busy && (
@@ -149,7 +183,7 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
       {undone && (
         <div className="row">
           <span className="small muted">Discarded {undone.length}</span>
-          <button type="button" className="btn small" onClick={undo}>
+          <button ref={undoRef} type="button" className="btn small" onClick={(e) => undo(e.currentTarget)}>
             Undo
           </button>
         </div>
@@ -162,10 +196,10 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
             </strong>
             <div className="row">
               {!deckId && <span className="small muted">Choose a deck</span>}
-              <button type="button" className="btn small" disabled={saving || !deckId} onClick={() => keep(items)}>
+              <button type="button" className="btn small" disabled={saving || !deckId} onClick={(e) => keep(items, e.currentTarget)}>
                 Keep all
               </button>
-              <button type="button" className="btn small" disabled={saving} onClick={discardAll}>
+              <button type="button" className="btn small" disabled={saving} onClick={(e) => discardAll(e.currentTarget)}>
                 Discard all
               </button>
             </div>
@@ -179,8 +213,15 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
               deckId={deckId}
               saving={saving}
               onChange={(d) => edit(it.id, d)}
-              onKeep={() => keep([it])}
-              onDiscard={() => remove([it.id])}
+              questionRef={(el) => {
+                if (el) firsts.current.set(it.id, el)
+                else firsts.current.delete(it.id)
+              }}
+              onKeep={(trigger) => keep([it], trigger)}
+              onDiscard={(trigger) => {
+                focusAfter(trigger, i)
+                remove([it.id])
+              }}
             />
           ))}
         </div>
@@ -195,6 +236,7 @@ function DraftItem({
   deckId,
   saving,
   onChange,
+  questionRef,
   onKeep,
   onDiscard
 }: {
@@ -203,8 +245,10 @@ function DraftItem({
   deckId: string | null
   saving: boolean
   onChange: (d: NoteDraft) => void
-  onKeep: () => void
-  onDiscard: () => void
+  /** Receives the Question field, the draft's first control, where focus lands after a neighbour leaves. */
+  questionRef: (el: HTMLTextAreaElement | null) => void
+  onKeep: (trigger: Element) => void
+  onDiscard: (trigger: Element) => void
 }) {
   const d = item.draft
   const errors = noteDraftErrors(d)
@@ -213,7 +257,7 @@ function DraftItem({
       <span className="small muted">{d.kind === 'mcq' ? 'Multiple choice' : 'Free text'}</span>
       <div className="field">
         <span className="field-label">Question</span>
-        <textarea aria-label={`Draft ${n} question`} value={d.question} onChange={(e) => onChange({ ...d, question: e.target.value })} />
+        <textarea ref={questionRef} aria-label={`Draft ${n} question`} value={d.question} onChange={(e) => onChange({ ...d, question: e.target.value })} />
       </div>
       {d.kind === 'free' ? (
         <div className="field">
@@ -244,10 +288,10 @@ function DraftItem({
       )}
       <ErrorNotice error={item.error} />
       <div className="row">
-        <button type="button" className="btn small primary" aria-label={`Keep draft ${n}`} disabled={saving || !deckId || errors.length > 0} onClick={onKeep}>
+        <button type="button" className="btn small primary" aria-label={`Keep draft ${n}`} disabled={saving || !deckId || errors.length > 0} onClick={(e) => onKeep(e.currentTarget)}>
           Keep
         </button>
-        <button type="button" className="btn small" aria-label={`Discard draft ${n}`} disabled={saving} onClick={onDiscard}>
+        <button type="button" className="btn small" aria-label={`Discard draft ${n}`} disabled={saving} onClick={(e) => onDiscard(e.currentTarget)}>
           Discard
         </button>
         {errors.length > 0 && <span className="small muted">{errors.join(' · ')}</span>}
