@@ -9,7 +9,8 @@
  * order, joined by "; " when the number repeats.
  *
  * API: `parseCloze` (gaps or readable errors), `clozeCard` (one number's question and answer), `clozeCards` (every
- * number's), `clozePassage` (every gap filled in, for display). All but `parseCloze` throw on an invalid passage.
+ * number's), `clozePassage` (every gap filled in, for display), `replaceHiddenTexts` (every hidden text
+ * replaced in order). All but `parseCloze` and `replaceHiddenTexts` throw on an invalid passage.
  */
 
 /** Most distinct gap numbers one passage may use. */
@@ -131,6 +132,22 @@ export function clozeCards(text: string): (ClozeCardText & { ord: number })[] {
 /** The passage with every gap filled in, for display. Throws on an invalid passage. */
 export function clozePassage(text: string): string {
   return render(text, parsed(text).gaps, (g) => g.text)
+}
+
+/**
+ * The passage with its hidden spans' texts replaced, in passage order, by `texts` (each trimmed); every gap keeps its
+ * number and hint, and the text around the gaps is kept. Null when the passage is invalid, `texts` doesn't have exactly
+ * one text per hidden span, or a text is blank or would open or close a gap (contains "{{c…::", "::" or "}}").
+ */
+export function replaceHiddenTexts(passage: string, texts: readonly string[]): string | null {
+  const p = parseCloze(passage)
+  if (!p.ok || texts.length !== p.gaps.length) return null
+  const values = texts.map((t) => t.trim())
+  if (values.some((v) => !v || v.includes('}}') || v.includes('::') || /\{\{c\d+::/.test(v))) return null
+  let i = 0
+  const out = render(passage, p.gaps, (g) => `{{c${g.n}::${values[i++]}${g.hint ? `::${g.hint}` : ''}}}`)
+  const check = parseCloze(out)
+  return check.ok && check.gaps.map((g) => g.text).join('\u0000') === values.join('\u0000') ? out : null
 }
 
 /** A short piece of the passage from `at`, for error messages. */

@@ -316,6 +316,8 @@ export interface RepairOption {
   action: RepairAction
   new_answer?: string
   new_question?: string
+  /** A cloze card's correct_answer or rewrite_question: the note's whole new passage (its extra is kept). */
+  new_passage?: string
   check_set?: CheckSet
 }
 

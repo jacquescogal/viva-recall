@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Card, CheckSetRow } from '@shared/types'
 import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
-import { CLOZE_CARD_NOTE, GENERATOR_PROMPT_VERSION, generatorUserMessage } from './generator'
-import { escapeTagged, questionReworkContext, repairContext } from './repair'
+import { CLOZE_CARD_NOTE, CLOZE_QUALITY_RULE, GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage } from './generator'
+import { CLOZE_REPAIR_RULES, escapeTagged, questionReworkContext, REPAIR_PROMPT_VERSION, repairContext } from './repair'
 
 // The chats render only inline emphasis, so both agents are told to write plain prose.
 describe('agent formatting instructions', () => {
@@ -136,7 +136,7 @@ describe('question rework prompt', () => {
 
 describe('generator user message', () => {
   it('has a bumped version for the cloze message', () => {
-    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.1')
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.3')
   })
 
   it('introduces a cloze card as a gap passage whose answer key fills the gap', () => {
@@ -148,9 +148,35 @@ describe('generator user message', () => {
     expect(m).toContain('<question>\nThe […] makes ATP\n</question>\n<answer_key>\nmitochondria\n</answer_key>')
   })
 
+  it('limits a cloze card’s quality warnings to a gap without one clear fill-in', () => {
+    const m = generatorUserMessage('The price of one apple at FairPrice is […]', '$5', { noteKind: 'cloze' })
+    expect(m).toContain(CLOZE_QUALITY_RULE)
+    expect(CLOZE_QUALITY_RULE).toContain('The visible passage is not expected to reveal the hidden text')
+    expect(CLOZE_QUALITY_RULE).toContain('A specific fact the learner recorded (a price, date, name or number) counts as one clear fill-in')
+    expect(CLOZE_QUALITY_RULE).toContain('Missing context, dates, sources or qualifiers are never a reason to warn.')
+    expect(CLOZE_QUALITY_RULE).toContain('"Europe" is also correct')
+    expect(CLOZE_QUALITY_RULE).toContain('the passage gives no clue what kind of thing goes in the gap')
+    expect(CLOZE_QUALITY_RULE).toContain('a hint contradicts the hidden text')
+    expect(m).not.toContain('could be filled by several different answers')
+    expect(m).toContain('accuracy_warnings work as for any card')
+    // Standalone cards keep the standalone criteria, which live in the shared system prompt.
+    expect(generatorUserMessage('Q?', 'A.')).not.toContain('quality_warnings')
+    expect(GENERATOR_SYSTEM).toContain('it makes sense on its own weeks later')
+  })
+
   it('keeps other cards’ message unchanged', () => {
     const plain = '<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>'
     expect(generatorUserMessage('Q?', 'A.')).toBe(plain)
     expect(generatorUserMessage('Q?', 'A.', { noteKind: 'reverse' })).toBe(plain)
+  })
+})
+
+describe('repair cloze rules', () => {
+  it('use the generator’s cloze quality rule, so a recorded fact is one clear fill-in, and have a bumped version', () => {
+    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.3')
+    expect(CLOZE_REPAIR_RULES).toContain(CLOZE_QUALITY_RULE)
+    expect(CLOZE_REPAIR_RULES).toContain('counts as one clear fill-in, even when other values are imaginable')
+    expect(CLOZE_REPAIR_RULES).toContain('or agree with an earlier warning')
+    expect(CLOZE_REPAIR_RULES).not.toContain('could be filled by several different answers')
   })
 })

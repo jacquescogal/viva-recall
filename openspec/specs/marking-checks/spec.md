@@ -119,3 +119,24 @@ When checks are generated for a card of a cloze note, the generator's message SH
 - **GIVEN** a queued standalone free-text card
 - **WHEN** its checks are generated
 - **THEN** the generator's message does not mention a gap passage
+
+### Requirement: Quality warnings on cloze cards
+For a cloze card, the generator's message SHALL say the passage is not expected to reveal the hidden text, and to give a quality warning only when several fill-ins would each be correct, the passage gives no clue what kind of thing fills a gap, or a hint contradicts the hidden text. A recorded fact (price, date, name, number) SHALL count as one clear fill-in; missing context is never a reason. Accuracy warnings are as for other cards. A cloze card passing with no warnings SHALL become ready.
+
+#### Scenario: Cloze message limits quality warnings to the gap
+- **WHEN** the generator's message for a cloze card is built
+- **THEN** it says the passage is not expected to reveal the hidden text, to warn only for several correct fill-ins, no clue to the kind of fill-in, or a contradicting hint, and never about missing context, dates, sources or qualifiers
+
+#### Scenario: A recorded fact is one clear fill-in
+- **GIVEN** a cloze card "The price of one apple at FairPrice is {{c1::$5}}"
+- **WHEN** its quality is judged by the cloze rule
+- **THEN** the price counts as one clear fill-in even though other prices are imaginable, so the rule gives no quality warning
+
+#### Scenario: Cloze card without warnings becomes ready
+- **GIVEN** a queued cloze card whose generated checks have no quality or accuracy warnings and pass their markability test
+- **WHEN** its checks are generated
+- **THEN** the card is ready and scheduled
+
+#### Scenario: Other cards keep the standalone criteria
+- **WHEN** the generator's message for a standalone card is built
+- **THEN** it carries no cloze quality rule, and the system prompt still asks that a question make sense on its own

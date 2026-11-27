@@ -169,3 +169,19 @@ describe('repair chats from the keyboard', () => {
     }
   })
 })
+
+describe('cloze passage fixes', () => {
+  it('shows the proposed passage and names the passage in the hint', async () => {
+    const passage = 'The price I recorded for one apple at FairPrice was {{c1::$5}}'
+    stubApi({
+      'repair:open': () =>
+        session({ options: [{ label: 'Clarify the passage', explanation: 'Says whose price it is.', action: 'rewrite_question', new_passage: passage }] })
+    })
+    render(<RepairChat cardId="card-1" onApplied={vi.fn()} onClose={vi.fn()} />)
+    expect(await screen.findByText(passage)).toBeTruthy()
+    expect(screen.getByText('New passage:')).toBeTruthy()
+    expect(screen.queryByText('New question:')).toBeNull()
+    expect(screen.getByText('Changes the passage, then regenerates the checks for its gaps')).toBeTruthy()
+    expect(screen.queryByText('Changes the question, then regenerates the checks')).toBeNull()
+  })
+})

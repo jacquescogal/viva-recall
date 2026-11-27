@@ -88,6 +88,16 @@ describe('cloze cards', () => {
     expect(repo.activeCheckSet(card.id)!.prompt_version).toBe(GENERATOR_PROMPT_VERSION)
   })
 
+  it('a cloze card whose checks have no warnings and pass becomes ready and scheduled', async () => {
+    const { repo, deck, q } = recording()
+    const note = repo.createNote('cloze', { text: 'The price of one apple at FairPrice is {{c1::$5}}', extra: '' })
+    const card = repo.createCard(deck.id, 'The price of one apple at FairPrice is […]', '$5', { note: { id: note.id, ord: 1 } })
+    q.enqueue(card.id)
+    expect(await drain(repo, card.id)).toBe('ready')
+    expect(repo.activeCheckSet(card.id)!.json.quality_warnings).toEqual([])
+    expect(repo.getFsrsState(card.id)).toBeDefined()
+  })
+
   it('leaves a standalone card’s message as the plain question and answer key', async () => {
     const { repo, deck, q, messages } = recording()
     const card = repo.createCard(deck.id, 'Why do rate hikes slow inflation?', 'Borrowing costs more.')

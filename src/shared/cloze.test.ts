@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveNoteCards, fieldsFromCardText, validateNoteFields } from './cardNotes'
-import { CLOZE_MAX_NUMBERS, clozeCard, clozeCards, clozePassage, parseCloze } from './cloze'
+import { CLOZE_MAX_NUMBERS, clozeCard, clozeCards, clozePassage, parseCloze, replaceHiddenTexts } from './cloze'
 
 const errorsOf = (text: string) => {
   const p = parseCloze(text)
@@ -108,5 +108,20 @@ describe('cloze notes', () => {
 
   it('has no card-text edit', () => {
     expect(fieldsFromCardText('cloze', 1, 'q', 'a')).toBeNull()
+  })
+})
+
+describe('replaceHiddenTexts', () => {
+  it('replaces every hidden text in passage order, keeping numbers, hints and the text around the gaps', () => {
+    expect(replaceHiddenTexts('{{c1::Paris::city}} is in {{c2::France}}', [' Lyon ', 'Gaul'])).toBe('{{c1::Lyon::city}} is in {{c2::Gaul}}')
+    expect(replaceHiddenTexts('{{c1::a}} and {{c1::b::hint}}', ['x', 'y'])).toBe('{{c1::x}} and {{c1::y::hint}}')
+    expect(replaceHiddenTexts('The price of one apple is {{c1::$5}}.', ['$4'])).toBe('The price of one apple is {{c1::$4}}.')
+  })
+
+  it('refuses a wrong number of texts, an invalid passage and text that would break a gap', () => {
+    expect(replaceHiddenTexts('{{c1::a}} and {{c2::b}}', ['x'])).toBeNull()
+    expect(replaceHiddenTexts('{{c1::a}}', ['x', 'y'])).toBeNull()
+    expect(replaceHiddenTexts('{{c1::a', ['x'])).toBeNull()
+    for (const bad of ['', '  ', 'a}}b', 'a::b', '{{c2::b']) expect(replaceHiddenTexts('{{c1::a}}', [bad])).toBeNull()
   })
 })

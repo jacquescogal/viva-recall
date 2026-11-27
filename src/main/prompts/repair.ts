@@ -1,6 +1,7 @@
-import type { BankEntry, Card, CheckSetRow } from '@shared/types'
+import { CLOZE_QUALITY_RULE } from './generator'
+import type { BankEntry, Card, CheckSetRow, NoteFields, NoteKind } from '@shared/types'
 
-export const REPAIR_PROMPT_VERSION = 'repair-2026-11-27.1'
+export const REPAIR_PROMPT_VERSION = 'repair-2026-11-27.3'
 
 /** Hidden first user turn: chat APIs need a user message before the assistant speaks. */
 export const REPAIR_KICKOFF = '[system] Diagnose this card and offer fixes.'
@@ -54,12 +55,27 @@ function lapsesText(card: Card): string {
     : line
 }
 
+/** The note a card comes from, as the repair context describes it. */
+export interface RepairNote {
+  kind: NoteKind
+  /** The card's ordinal in the note. */
+  ord: number
+  fields: NoteFields
+}
+
+/** How a cloze card is judged and fixed in repair (its quality rule matches the generator's cloze note). */
+export const CLOZE_REPAIR_RULES = `This is a cloze card. The learner wrote the passage from their own notes and sees all of it while answering, apart from its hidden gaps. Judge it by its gaps, not as a standalone question, using the generator's rule for cloze quality warnings: ${CLOZE_QUALITY_RULE} Never call the card unclear, or agree with an earlier warning, because the passage lacks context or because the gap could hold other values the learner did not record. If the only warning is of that kind, say so plainly and offer regenerate first (the checks are judged again), and manual_marking.
+
+The question and answer come from the passage, so they can't be edited on their own. For correct_answer and rewrite_question, give the whole new passage in new_passage instead of new_question or new_answer, in the same {{cN::hidden text}} or {{cN::hidden text::hint}} syntax. Keep every gap the passage has, with its number; change only the text the fix is about. A new passage changes the note, which all of its cards share: say so when you offer one.`
+
 export function repairContext(input: {
   card: Card
   checkSet: CheckSetRow | undefined
   ownBank: BankEntry[]
+  /** The card's note, when it has one; a cloze card's whole passage is shown from it. */
+  note?: RepairNote | null
 }): string {
-  const { card, checkSet, ownBank } = input
+  const { card, checkSet, ownBank, note } = input
   const run = checkSet?.markability
   const runText = run
     ? run.entries
@@ -77,7 +93,7 @@ export function repairContext(input: {
 Status: ${card.status}${card.status_reason ? `\nWhy it is flagged: ${card.status_reason}` : ''}${lapsesText(card)}
 <question>${card.question}</question>
 <answer>${card.answer}</answer>
-
+${noteText(note)}
 ## Current check set${checkSet ? ` (version ${checkSet.version})` : ''}
 ${checkSet ? '```json\n' + JSON.stringify(checkSet.json, null, 2) + '\n```' : '(none: generation has not succeeded)'}
 
@@ -86,6 +102,22 @@ ${runText}
 
 ## Learner's own settled answers (must keep their verdicts)
 ${ownBank.map((b) => `- [${b.expected_verdict}] ${b.answer}`).join('\n') || '(none)'}`
+}
+
+/** The note kind line, and for a cloze card its whole passage, extra and rules. */
+function noteText(note: RepairNote | null | undefined): string {
+  if (!note) return 'Note: none (a standalone card).\n'
+  if (note.kind === 'reverse') {
+    return 'Note: a reverse card. Its question and answer come from a note with a reverse card; a fix to either also updates and regenerates the reverse card.\n'
+  }
+  const extra = note.fields.extra?.trim()
+  return `Note: a cloze card. Its question and answer come from the cloze passage below; a fix to either changes the passage, which all of the note's cards share.
+<passage>${note.fields.text}</passage>
+<extra>${extra || '(none)'}</extra>
+
+## Cloze cards
+${CLOZE_REPAIR_RULES}
+`
 }
 
 export function optionsFeedback(errors: string[]): string {

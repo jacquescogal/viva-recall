@@ -537,3 +537,122 @@ describe('question rework chat', () => {
   })
 })
 
+describe('cloze cards', () => {
+  const passage = 'The price of one apple at FairPrice is {{c1::$5}}'
+  const clarified = 'The price I recorded for one apple at FairPrice was {{c1::$5}}'
+  const oldWarning = 'Question may be hard to mark: the question doesn’t say which type of apple or when the price applied'
+
+  /** The setup card as card c1 of a cloze note, flagged by a quality warning from the old generator prompt. */
+  function clozeSetup(llmOutputs: string[], text = passage) {
+    // The checks are the sample set whatever the card's text, so the sample rules mark its test answers.
+    const r = setup(llmOutputs)
+    const note = r.repo.createNote('cloze', { text, extra: 'From my shopping notes' })
+    r.repo.setCardNote(r.card.id, note.id, 1)
+    r.repo.updateCardText(r.card.id, 'The price of one apple at FairPrice is […]', '$5')
+    const flagged = r.repo.insertCheckSet({
+      card_id: r.card.id,
+      parent_id: null,
+      author: 'generator',
+      json: { ...sampleCheckSet(), quality_warnings: ['the question doesn’t say which type of apple or when the price applied'] }
+    })
+    r.repo.setActiveCheckSet(r.card.id, flagged.id)
+    r.repo.setCardStatus(r.card.id, 'needs_attention', oldWarning)
+    return { ...r, note }
+  }
+  const rewrite = (new_passage: string, extra: object = {}) => ({ label: 'Clarify the passage', explanation: 'x', action: 'rewrite_question', new_passage, ...extra })
+
+  it('the context names the cloze card and shows its whole passage, extra and the cloze quality rule', async () => {
+    const { card, repair, calls } = clozeSetup([block([{ label: 'Regenerate', explanation: 'x', action: 'regenerate' }])])
+    await repair.open(card.id)
+    expect(calls[0].system).toContain('Note: a cloze card.')
+    expect(calls[0].system).toContain(`<passage>${passage}</passage>`)
+    expect(calls[0].system).toContain('<extra>From my shopping notes</extra>')
+    expect(calls[0].system).toContain("a fix to either changes the passage, which all of the note's cards share")
+    expect(calls[0].system).toContain('A specific fact the learner recorded (a price, date, name or number) counts as one clear fill-in')
+    expect(calls[0].system).toContain('new_passage')
+  })
+
+  it('the reported case: a passage rewrite applies through the note and the card regenerates to ready', async () => {
+    const { repo, card, repair, cards, note } = clozeSetup([block([rewrite(clarified)]), JSON.stringify(sampleCheckSet())])
+    const s = await repair.open(card.id)
+    expect(s.options![0]).toMatchObject({ action: 'rewrite_question', new_passage: clarified })
+    const r = await repair.apply(s.id, 0)
+    expect(r.status).toBe('applied')
+    expect(r.status === 'applied' && r.card).toMatchObject({ fixing: 'fixing', status: expect.stringMatching(/queued|generating/) })
+    expect(cards.getNote(note.id)!.fields).toEqual({ text: clarified, extra: 'From my shopping notes' })
+    expect(repo.getCard(card.id)).toMatchObject({ question: 'The price I recorded for one apple at FairPrice was […]', answer: '$5' })
+    expect(await drain(repo, card.id)).toBe('ready')
+    expect(repo.activeCheckSet(card.id)!.json.quality_warnings).toEqual([])
+    expect(repo.getCard(card.id)).toMatchObject({ fixing: null, status_reason: null })
+    expect(repo.getRepairSession(s.id)!.applied_action).toBe('rewrite_question')
+    repair.stopFixWatch()
+  })
+
+  it('correct_answer with a passage that changes the hidden text regenerates the card with the new answer', async () => {
+    const { repo, card, repair } = clozeSetup([block([{ label: 'Fix the price', explanation: 'x', action: 'correct_answer', new_passage: 'The price of one apple at FairPrice is {{c1::$4}}' }])])
+    const s = await repair.open(card.id)
+    await repair.apply(s.id, 0)
+    expect(repo.getCard(card.id)!.answer).toBe('$4')
+    expect(['queued', 'generating']).toContain(repo.getCard(card.id)!.status)
+    repair.stopFixWatch()
+  })
+
+  it('asks the assistant to correct a cloze option without a valid passage, or one that would delete a card', async () => {
+    const { repo, card, repair, calls, note } = clozeSetup(
+      [
+        block([
+          { label: 'Old style', explanation: 'x', action: 'rewrite_question', new_question: 'Clearer?' },
+          rewrite('No gaps any more'),
+          rewrite('Only {{c1::$5}} now')
+        ]),
+        block([rewrite('The price I recorded for {{c2::one apple}} was {{c1::$5}}')])
+      ],
+      'The price of {{c2::one apple}} is {{c1::$5}}'
+    )
+    repo.createCard(card.deck_id, 'The price of […] is $5', 'one apple', { note: { id: note.id, ord: 2 } })
+    const s = await repair.open(card.id)
+    expect(calls).toHaveLength(2)
+    const feedback = calls[1].messages.at(-1)!.content
+    expect(feedback).toContain('on a cloze card rewrite_question needs new_passage')
+    expect(feedback).toContain('new_passage is not a valid cloze passage')
+    expect(feedback).toContain('removing one would delete cards')
+    expect(s.options).toHaveLength(1)
+    expect(s.options![0].new_passage).toBe('The price I recorded for {{c2::one apple}} was {{c1::$5}}')
+  })
+
+  it('regenerate and manual marking still work on a cloze card', async () => {
+    const regen = clozeSetup([block([{ label: 'Regenerate', explanation: 'x', action: 'regenerate' }]), JSON.stringify(sampleCheckSet())])
+    const s = await regen.repair.open(regen.card.id)
+    await regen.repair.apply(s.id, 0)
+    expect(await drain(regen.repo, regen.card.id)).toBe('ready')
+    regen.repair.stopFixWatch()
+
+    const manual = clozeSetup([block([{ label: 'Mark it myself', explanation: 'x', action: 'manual_marking' }])])
+    const m = await manual.repair.open(manual.card.id)
+    await manual.repair.apply(m.id, 0)
+    expect(manual.repo.getCard(manual.card.id)).toMatchObject({ status: 'ready', manual_marking: true })
+  })
+
+  it('other cards drop a new_passage and name their note kind', async () => {
+    const { card, repair, calls } = setup([block([{ label: 'Reword', explanation: 'x', action: 'rewrite_question', new_question: 'Why do rate rises slow inflation?', new_passage: '{{c1::x}}' }])])
+    const s = await repair.open(card.id)
+    expect(s.options![0].new_passage).toBeUndefined()
+    expect(calls[0].system).toContain('Note: none (a standalone card).')
+    expect(calls[0].system).not.toContain('<passage>')
+  })
+
+  it('rewrite_question on a reverse card updates its note and sibling and regenerates', async () => {
+    const { repo, card, repair, cards } = setup([block([{ label: 'Reword', explanation: 'x', action: 'rewrite_question', new_question: 'How do rate hikes slow inflation?' }])])
+    const note = repo.createNote('reverse', { front: card.question, back: card.answer })
+    repo.setCardNote(card.id, note.id, 0)
+    const sibling = repo.createCard(card.deck_id, card.answer, card.question, { note: { id: note.id, ord: 1 } })
+    const s = await repair.open(card.id)
+    const r = await repair.apply(s.id, 0)
+    expect(r.status).toBe('applied')
+    expect(cards.getNote(note.id)!.fields).toEqual({ front: 'How do rate hikes slow inflation?', back: card.answer })
+    expect(repo.getCard(card.id)!.question).toBe('How do rate hikes slow inflation?')
+    expect(repo.getCard(sibling.id)!.answer).toBe('How do rate hikes slow inflation?')
+    expect(['queued', 'generating']).toContain(repo.getCard(card.id)!.status)
+    repair.stopFixWatch()
+  })
+})
