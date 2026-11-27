@@ -112,7 +112,7 @@ export function CardDetail({
   const dupRef = useInlinePanel<HTMLFormElement>(panel === 'duplicate', closePanel, { trigger: panelTrigger.current })
   const delRef = useInlinePanel(panel === 'delete', closePanel, { trigger: panelTrigger.current })
   // Coming back from an appeal: the row to focus on the tab the route named, once. Another card opened on this
-  // screen (a new copy) brings its own route's.
+  // screen (a new copy) brings its own route's, and its own route's `openRepair`.
   const returnRow = useRef(focusRow)
   const returnFor = useRef(id)
   // The button that opened a repair chat, for focus to return to.
@@ -136,6 +136,7 @@ export function CardDetail({
     if (returnFor.current !== id) {
       returnFor.current = id
       returnRow.current = focusRow
+      pendingRepair.current = !!openRepair
     }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   // Opened from Study's leech notice: once the card is shown, open its repair chat (free text only), as if the leech

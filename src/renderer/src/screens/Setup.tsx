@@ -189,9 +189,15 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     }
   })
   const finish = useAction(async () => {
+    if (problem) {
+      // As Test connections does: emptied first (flushed) so a repeated refusal is announced again, and not thrown,
+      // so the status is its only notice.
+      flushSync(() => setSaveStatus(''))
+      setSaveStatus(`Settings not saved: ${problem}`)
+      return
+    }
     setSaveStatus('')
     try {
-      if (problem) throw new Error(problem)
       const saved = await persist(true)
       if (mode === 'settings') setSaveStatus('Settings saved.')
       onDone(saved)

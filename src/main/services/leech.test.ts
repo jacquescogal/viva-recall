@@ -1,6 +1,6 @@
 import { DEFAULT_LEECH, isLeech, type LeechSettings } from '@shared/leech'
 import { describe, expect, it } from 'vitest'
-import { leechHook, pinnedLeech } from '../domain/leech'
+import { leechHook, pinnedLeech, withPinned } from '../domain/leech'
 import { emptyState, Scheduler, step, type StoredFsrs } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
 import { KeywordMarker } from '../testing/fakeMarker'
@@ -275,6 +275,27 @@ describe('leech settings read once and card changes announced', () => {
     })
     expect(seen).toEqual([3, 3])
     expect(leech().threshold).toBe(9)
+  })
+
+  it('pin only takes synchronous callbacks: an async one fails to type-check', async () => {
+    let threshold = 3
+    const leech = pinnedLeech(() => ({ threshold, autoSuspend: false }))
+    // A synchronous callback compiles, pins and keeps its return type.
+    const n: number = leech.pin(() => leech().threshold)
+    expect(n).toBe(3)
+    // The pin is released when the callback returns, so the read after the `await` would be unpinned (threshold 9).
+    // Checked by `npm run typecheck` (tsconfig.node.json includes src/main/**): the directives fail if these compile.
+    const late = leech.pin(
+      // @ts-expect-error -- an async callback is refused: the pin would not cover the work after its await
+      async () => {
+        await Promise.resolve()
+        return leech().threshold
+      }
+    )
+    threshold = 9
+    expect(await late).toBe(9)
+    // @ts-expect-error -- any promise-returning callback is refused, not just an async function
+    void withPinned(leech, () => Promise.resolve(leech().threshold))
   })
 
   it('an automatic suspension and its lifting by undo each announce the card', () => {

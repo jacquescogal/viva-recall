@@ -4,16 +4,32 @@ import type { Repo } from '../db/repo'
 import type { LapsesChanged } from './scheduler'
 
 /**
+ * `T`, unless it is a promise (or other thenable), when it is `never`. A pin is released when its callback returns,
+ * so the work after an `await` would run unpinned: callbacks returning a promise are refused at compile time.
+ */
+export type SyncOnly<T> = T extends PromiseLike<unknown> ? never : T
+
+/**
+ * Holds one settings read while `fn` runs. The pin lasts only for synchronous work: it is released as soon as `fn`
+ * returns, so an async `fn` would read fresh settings after its first `await`. Its type therefore rejects callbacks
+ * that return a promise; do the async part first and pin only the synchronous rating that follows.
+ */
+export type Pin = <T>(fn: () => SyncOnly<T>) => T
+
+/**
  * Where the leech settings come from. A plain reader is read at every use; a pinned reader (`pinnedLeech`) can hold
  * one read for a whole rating, so the hook that suspends and the outcome that reports it use the same settings.
  */
-export type LeechSource = (() => LeechSettings) & { pin?: <T>(fn: () => T) => T }
+export type LeechSource = (() => LeechSettings) & { pin?: Pin }
 
-/** Wraps `read` so that during `pin(fn)` every read returns the one snapshot taken when `fn` started. */
-export function pinnedLeech(read: () => LeechSettings): LeechSource & { pin: <T>(fn: () => T) => T } {
+/**
+ * Wraps `read` so that during `pin(fn)` every read returns the one snapshot taken when `fn` started. `fn` must be
+ * synchronous (see `Pin`): the snapshot is dropped when it returns.
+ */
+export function pinnedLeech(read: () => LeechSettings): LeechSource & { pin: Pin } {
   let pinned: LeechSettings | null = null
   const get = () => pinned ?? read()
-  const pin = <T>(fn: () => T): T => {
+  const pin = <T>(fn: () => SyncOnly<T>): T => {
     if (pinned) return fn()
     pinned = read()
     try {
@@ -25,8 +41,8 @@ export function pinnedLeech(read: () => LeechSettings): LeechSource & { pin: <T>
   return Object.assign(get, { pin })
 }
 
-/** Runs `fn` with `source`'s settings held for its duration, when the source can pin them. */
-export const withPinned = <T>(source: LeechSource, fn: () => T): T => (source.pin ? source.pin(fn) : fn())
+/** Runs `fn` with `source`'s settings held for its duration, when the source can pin them. `fn` must be synchronous. */
+export const withPinned = <T>(source: LeechSource, fn: () => SyncOnly<T>): T => (source.pin ? source.pin<T>(fn) : fn())
 
 /**
  * The leech policy, as the scheduler's `onLapsesChanged` hook (so it runs in the rating's transaction). A change that

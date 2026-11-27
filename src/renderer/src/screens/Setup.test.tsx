@@ -557,6 +557,57 @@ describe('SetupScreen saves every section together', () => {
     expect(changes.length).toBeGreaterThan(0)
     expect(status.textContent).toBe(refused)
   })
+
+  it('a repeated refused Save settings is announced again, shown once and saves nothing', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [], lastFailure: null }) })
+    const user = userEvent.setup()
+    const { container } = mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Reviews per day' })
+    await user.clear(field)
+    await user.type(field, '10000')
+    const button = screen.getByRole('button', { name: 'Save settings' })
+    const status = button.nextElementSibling as HTMLElement
+    expect(status.getAttribute('role')).toBe('status')
+    button.focus()
+    await user.keyboard('{Enter}')
+    const refused = 'Settings not saved: Daily limits: Enter a whole number from 0 to 9999.'
+    expect(status.textContent).toBe(refused)
+    const changes: string[] = []
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.removedNodes) changes.push(`-${n.textContent}`)
+        for (const n of r.addedNodes) changes.push(`+${n.textContent}`)
+        if (r.type === 'characterData') changes.push(`~${r.target.textContent}`)
+      }
+    })
+    watch.observe(status, { childList: true, characterData: true, subtree: true })
+    await user.keyboard('{Enter}')
+    await act(async () => undefined)
+    watch.disconnect()
+    // Emptied first, the region's text is removed and re-added, so a screen reader announces it again.
+    expect(changes.length).toBeGreaterThan(0)
+    expect(status.textContent).toBe(refused)
+    expect(api.callsTo('config:save')).toEqual([])
+    expect(document.activeElement).toBe(button)
+    // The status is the refusal's one notice: no error notice repeats it.
+    expect(container.querySelectorAll('.notice.bad')).toHaveLength(0)
+    expect(screen.getAllByText(refused)).toEqual([status])
+  })
+
+  it('a failed save still shows exactly one error notice beside its status', async () => {
+    stubApi({
+      'config:save': () => {
+        throw new Error('disk full')
+      },
+      'appearance:setTheme': () => undefined,
+      'backup:list': () => ({ backups: [], lastFailure: null })
+    })
+    const user = userEvent.setup()
+    const { container } = mount('settings')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(await screen.findByText('Settings not saved: disk full')).toBeTruthy()
+    expect([...container.querySelectorAll('.notice.bad')].map((n) => n.textContent)).toEqual(['disk full'])
+  })
 })
 
 describe('testSummary', () => {

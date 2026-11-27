@@ -11072,18 +11072,18 @@
         "Given a tagged card, when it is duplicated, then the copy has the same tags; when it is deleted, then its tags are gone and listTags no longer counts it",
         "Given cards tagged 'formula' in two decks, when listTags runs, then 'formula' appears once with count 2 (matched case-insensitively)"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-020",
-      "change": null,
+      "change": "t083-card-tags",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-083",
+      "branch": "foreman/T-083",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11098,6 +11098,36 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T10:49Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T10:49Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T10:52Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T10:52Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T10:52Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -11256,18 +11286,18 @@
         "Given a reverse note, when one card is deleted, then the other remains and still works as a card; when the last card is deleted, then the note row is gone",
         "Given a deck whose only exam-eligible cards are a reverse pair, when a 2-question exam starts, then it has 1 question"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-020",
-      "change": null,
+      "change": "t086-reverse-cards",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-086",
+      "branch": "foreman/T-086",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11282,6 +11312,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T10:52Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T10:52Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -11678,21 +11723,28 @@
         "Given pinnedLeech, when pin is called with an async callback, then it fails to type-check, and a synchronous callback still compiles and pins",
         "Given the card page opened with openRepair for card A, when it navigates to card B, then pendingRepair is reset and B doesn't auto-open repair unless it was asked for"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-020",
-      "change": null,
+      "change": "t093-s019-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-093",
+      "branch": "foreman/T-093",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "5940c50eb09622de70676b30af3ea95dc483a731",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-093-r1.md",
+          "verdict": "APPROVED",
+          "head": "5940c50eb09622de70676b30af3ea95dc483a731",
+          "at": "2026-11-27T10:53Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11704,6 +11756,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T10:39Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T10:48Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T10:48Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T10:51Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T10:51Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T10:51Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T10:53Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T10:53Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

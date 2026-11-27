@@ -574,4 +574,54 @@ describe('CardDetail leech notice', () => {
     await user.keyboard('{Escape}')
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
   })
+
+  describe('another card opened on the same screen brings its own openRepair', () => {
+    // Card A loads only when `loadA` is called; card B loads at once. Both are free-text leeches.
+    const twoCards = () => {
+      let loadA = () => {}
+      const a = new Promise<void>((resolve) => (loadA = resolve))
+      const api = stubApi({
+        'cards:get': async (id: unknown) => {
+          if (id === 'card-a') await a
+          return freeCard({ id: id as string, lapses: 9 })
+        },
+        'checks:versions': () => [],
+        'decks:list': () => [deck()],
+        'decks:stats': () => ({}),
+        'history:appeals': () => [],
+        'history:marks': () => [],
+        'history:log': () => [],
+        'checks:bank': () => [],
+        'repair:open': () => session
+      })
+      const view = (id: string, openRepair?: boolean) => (
+        <StrictMode>
+          <CardDetail id={id} nav={vi.fn()} cardsVersion={0} leechThreshold={8} openRepair={openRepair} />
+        </StrictMode>
+      )
+      return { api, loadA: () => loadA(), view }
+    }
+
+    it('A opened with openRepair, left before it loaded for B without: B does not open repair', async () => {
+      const { api, loadA, view } = twoCards()
+      const { rerender } = render(view('card-a', true))
+      rerender(view('card-b'))
+      await screen.findByRole('button', { name: 'Fix with assistant' })
+      loadA()
+      await settle()
+      expect(reworkHeading()).toBeNull()
+      expect(api.callsTo('repair:open')).toEqual([])
+    })
+
+    it('A opened with openRepair (consumed), then B opened with openRepair: B opens repair', async () => {
+      const { api, loadA, view } = twoCards()
+      loadA()
+      const { rerender } = render(view('card-a', true))
+      await box()
+      await waitFor(() => expect(api.callsTo('repair:open').at(-1)).toEqual(['card-a']))
+      rerender(view('card-b', true))
+      await waitFor(() => expect(api.callsTo('repair:open').at(-1)).toEqual(['card-b']))
+      expect(await box()).toBeTruthy()
+    })
+  })
 })
