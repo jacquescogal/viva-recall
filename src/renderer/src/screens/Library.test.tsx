@@ -285,10 +285,10 @@ describe('Library from the keyboard', () => {
     mcqCard({ id: 'c1', deck_id: 'chem', question: 'What is an ion?' }),
     mcqCard({ id: 'c2', deck_id: 'bio', question: 'What is an allele?' })
   ]
-  function keyboardSetup(props: { focusCard?: string; flash?: string } = {}) {
+  function keyboardSetup(props: { focusCard?: string; flash?: string } = {}, deckList: Deck[] = decks) {
     stubApi({
       'cards:list': () => cards,
-      'decks:list': () => decks,
+      'decks:list': () => deckList,
       'decks:stats': () => ({}),
       'cards:search': () => ({ hits: [], more: 0 }),
       'cards:move': () => undefined
@@ -381,6 +381,21 @@ describe('Library from the keyboard', () => {
     expect(tree.contains(document.activeElement)).toBe(false)
   })
 
+  it('describes each tree entry by its card count and state, keeping the path as its name', async () => {
+    const inactive = deck({ id: 'chem', name: 'Chemistry', state: 'inactive', effective_state: 'inactive' })
+    keyboardSetup({}, [science, bio, inactive])
+    await loaded()
+    const described = (el: HTMLElement) =>
+      el
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent)
+        .join(' ')
+    await waitFor(() => expect(described(item('All decks'))).toBe('2 cards'))
+    expect(described(item('Science'))).toBe('1 card')
+    expect(described(item('Chemistry'))).toBe('1 card Inactive')
+  })
+
   it('a click on an entry\'s name selects it and makes it the tree\'s Tab stop', async () => {
     const { state, user } = keyboardSetup()
     await loaded()
@@ -412,6 +427,8 @@ describe('Library from the keyboard', () => {
     await waitFor(() => expect(document.activeElement?.closest('.picker-pop')).toBeTruthy())
     await user.keyboard('{Escape}')
     expect(document.querySelector('.picker-pop')).toBeNull()
+    // The list closed onto the picker's own deck button, not the page.
+    expect(document.activeElement?.classList.contains('picker-button')).toBe(true)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move to…' }))

@@ -319,6 +319,55 @@ describe('App', () => {
       expect(document.activeElement).toBe(button)
     })
 
+    it('Dismiss on the Library flash puts focus on the pane heading', async () => {
+      stubApi(screens({ 'cards:list': () => [mcqCard({ id: 'm1', question: 'When did the war end?' })], 'cards:export': () => ({ saved: true, count: 1 }) }))
+      const user = userEvent.setup()
+      mount()
+      const exportButton = await screen.findByRole('button', { name: 'Export 1 card…' })
+      exportButton.focus()
+      await user.keyboard('{Enter}')
+      const status = await screen.findByRole('status')
+      expect(status.textContent).toContain('Exported 1 card')
+      await user.tab()
+      expect(document.activeElement).toBe(within(status).getByRole('button', { name: 'Dismiss' }))
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(screen.queryByText('Exported 1 card')).toBeNull())
+      const heading = screen.getByRole('heading', { level: 1, name: 'All decks' })
+      await waitFor(() => expect(document.activeElement).toBe(heading))
+    })
+
+    it('after the setup wizard\'s Finish, focus is on the first screen\'s heading', async () => {
+      let complete = false
+      const ok = (['marker', 'generator', 'appeal'] as const).map((target) => ({ target, ok: true, message: 'ok' }))
+      stubApi(
+        screens({
+          'config:get': () => appConfig({ setupComplete: complete }),
+          'config:save': (c) => {
+            complete = c.setupComplete
+            return c
+          },
+          'config:test': () => ok
+        })
+      )
+      const user = userEvent.setup()
+      mount()
+      const next = async () => {
+        screen.getByRole('button', { name: 'Next' }).focus()
+        await user.keyboard('{Enter}')
+      }
+      await screen.findByRole('heading', { name: 'Set up Viva Recall' })
+      await next()
+      await next()
+      screen.getByRole('button', { name: 'Test connections' }).focus()
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(false))
+      await next()
+      screen.getByRole('button', { name: 'Finish' }).focus()
+      await user.keyboard('{Enter}')
+      const heading = await screen.findByRole('heading', { level: 1, name: 'All decks' })
+      await waitFor(() => expect(document.activeElement).toBe(heading))
+    })
+
     it('leaves focus alone when the app opens', async () => {
       stubApi(screens())
       mount()

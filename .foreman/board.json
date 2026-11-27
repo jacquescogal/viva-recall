@@ -9037,21 +9037,28 @@
         "Given the Library flash, when Dismiss is pressed, then focus is on the pane heading",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-018",
-      "change": null,
+      "change": "t067-keyboard-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "worktree": ".foreman/worktrees/T-067",
+      "branch": "foreman/T-067",
+      "head": "3c34fa8217e271d5b622d51bf45efbf9b1465f0b",
+      "base_synced_at": "6488beacc9ade040b7bd0d77b1e803bc47acb5cf",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "3c34fa8217e271d5b622d51bf45efbf9b1465f0b",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-067-r1.md",
+          "verdict": "APPROVED",
+          "head": "3c34fa8217e271d5b622d51bf45efbf9b1465f0b",
+          "at": "2026-11-27T04:26Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9063,6 +9070,56 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-018"
+        },
+        {
+          "at": "2026-11-27T04:02Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T04:17Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T04:17Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T04:20Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T04:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T04:24Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T04:24Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T04:24Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T04:26Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T04:26Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

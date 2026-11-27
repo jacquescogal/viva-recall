@@ -34,20 +34,19 @@ const TAB_LABEL: Record<Tab, string> = {
 }
 
 /**
- * Where focus goes when this card's page comes back from an appeal it opened: the button of the row the appeal was
- * opened from, on the tab it was opened from. Used once; any other card page clears it.
+ * Coming back from an appeal a tab opened: the row (mark or appeal id) whose button gets focus, taken once. The card
+ * page holds it from its route's `focusRow` and hands it only to the tab the route named.
  */
-type ReturnFocus = { cardId: string; tab: Tab; row: string }
-let returnFocus: ReturnFocus | null = null
+type ReturnRow = React.MutableRefObject<string | undefined>
 
-/** Once `ready` (the tab's rows are shown), focus the remembered row button of this card and tab, if nothing in particular has focus. */
-function useReturnFocus(cardId: string, tab: Tab, ready: boolean) {
+/** Once `ready` (the tab's rows are shown), focus the returned-to row's button, if nothing in particular has focus. */
+function useReturnFocus(row: ReturnRow | undefined, ready: boolean) {
   useEffect(() => {
-    const r = returnFocus
-    if (!ready || !r || r.cardId !== cardId || r.tab !== tab) return
-    returnFocus = null
+    const id = row?.current
+    if (!ready || !row || id === undefined) return
+    row.current = undefined
     if (!nothingFocused()) return
-    ;[...document.querySelectorAll<HTMLElement>('[data-return-focus]')].find((el) => el.dataset.returnFocus === r.row)?.focus()
+    ;[...document.querySelectorAll<HTMLElement>('[data-return-focus]')].find((el) => el.dataset.returnFocus === id)?.focus()
   }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -61,25 +60,19 @@ export function tabKeyIndex(key: string, i: number, n: number): number {
 }
 
 /**
- * A deck list (DeckPicker) inside an action panel takes Enter and Esc for itself and unmounts its focused search box
- * on closing, which drops focus to the page. Returns a capture-phase key handler for the panel: Esc in the list calls
- * `onListEscape` when given (closing the panel); otherwise, after Enter or Esc in the list, focus that fell to the
- * page goes to the panel's deck button.
+ * The Move panel's deck list (DeckPicker) takes Esc for itself, closing only the list (focus on its deck button).
+ * A capture-phase key handler for the panel: Esc in the list closes the whole panel instead.
  */
-const deckListKeys = (onListEscape?: () => void) => (e: React.KeyboardEvent<HTMLElement>) => {
-  if ((e.key !== 'Enter' && e.key !== 'Escape') || e.nativeEvent.isComposing || e.keyCode === 229) return
-  if (!(e.target as Element).closest('.picker-pop')) return
-  if (e.key === 'Escape' && onListEscape) return onListEscape()
-  const panel = e.currentTarget
-  requestAnimationFrame(() => {
-    if (document.activeElement === document.body || !document.activeElement) panel.querySelector<HTMLElement>('.picker-button')?.focus()
-  })
+const listEscapeCloses = (close: () => void) => (e: React.KeyboardEvent<HTMLElement>) => {
+  if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.keyCode === 229) return
+  if ((e.target as Element).closest('.picker-pop')) close()
 }
 
 export function CardDetail({
   id,
   initialTab,
   back,
+  focusRow,
   nav,
   cardsVersion
 }: {
@@ -87,6 +80,8 @@ export function CardDetail({
   initialTab?: string
   /** Where the back button goes; the Library when not given. */
   back?: Route
+  /** Coming back from an appeal: the row on the `initialTab` whose button gets focus (see the card route). */
+  focusRow?: string
   nav: Nav
   cardsVersion: number
 }) {
@@ -102,21 +97,16 @@ export function CardDetail({
   // At most one of the move, duplicate and delete panels is open.
   const [panel, setPanel] = useState<'none' | 'move' | 'duplicate' | 'delete'>('none')
   const [dupTarget, setDupTarget] = useState<string | null>(null)
-  // The button that opened the panel. useInlinePanel returns focus to it too, but the move panel's deck list takes
-  // focus (a child effect) before the hook sees the trigger, so the page keeps its own copy.
+  // The button that opened the panel, noted on its click and handed to the panel's focus handling as its trigger.
   const panelTrigger = useRef<HTMLElement | null>(null)
   const closePanel = () => setPanel('none')
-  const moveRef = useInlinePanel(panel === 'move', closePanel)
-  const dupRef = useInlinePanel<HTMLFormElement>(panel === 'duplicate', closePanel)
-  const delRef = useInlinePanel(panel === 'delete', closePanel)
-  const shownPanel = useRef(panel)
-  useEffect(() => {
-    const was = shownPanel.current
-    shownPanel.current = panel
-    if (was === 'none' || panel !== 'none') return
-    const at = document.activeElement
-    if ((!at || at === document.body) && panelTrigger.current?.isConnected) panelTrigger.current.focus()
-  }, [panel])
+  const moveRef = useInlinePanel(panel === 'move', closePanel, { trigger: panelTrigger.current })
+  const dupRef = useInlinePanel<HTMLFormElement>(panel === 'duplicate', closePanel, { trigger: panelTrigger.current })
+  const delRef = useInlinePanel(panel === 'delete', closePanel, { trigger: panelTrigger.current })
+  // Coming back from an appeal: the row to focus on the tab the route named, once. Another card opened on this
+  // screen (a new copy) brings its own route's.
+  const returnRow = useRef(focusRow)
+  const returnFor = useRef(id)
   // The button that opened a repair chat, for focus to return to.
   const chatOpener = useRef<HTMLElement | null>(null)
   const paneRef = useRef<HTMLElement>(null)
@@ -131,8 +121,10 @@ export function CardDetail({
     setPanel('none')
     setRepairing(false)
     setRework(null)
-    // Focus to restore after an appeal belongs to this card and tab only.
-    if (returnFocus && (returnFocus.cardId !== id || returnFocus.tab !== initialTab)) returnFocus = null
+    if (returnFor.current !== id) {
+      returnFor.current = id
+      returnRow.current = focusRow
+    }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   // A reload remounts the options editor (keyed on updated_at), so a chat still open would hand its
   // question to a draft that no longer exists: close it.
@@ -217,7 +209,7 @@ export function CardDetail({
         </button>
       </div>
       {panel === 'move' && (
-        <div className="row card-action-panel" ref={moveRef} onKeyDownCapture={deckListKeys(closePanel)}>
+        <div className="row card-action-panel" ref={moveRef} onKeyDownCapture={listEscapeCloses(closePanel)}>
           <span className="small">Move this card to</span>
           <DeckPicker mode="single" value={null} onChange={(d) => d && !move.busy && move.run(d)} exclude={[c.deck_id]} autoOpen />
           <button className="btn small" onClick={() => setPanel('none')}>
@@ -229,7 +221,6 @@ export function CardDetail({
         <form
           className="row card-action-panel"
           ref={dupRef}
-          onKeyDownCapture={deckListKeys()}
           onSubmit={(e) => {
             e.preventDefault()
             if (dupTarget && !duplicate.busy) duplicate.run(dupTarget)
@@ -328,9 +319,9 @@ export function CardDetail({
               pane({ type: 'cardReload' })
               card.reload()
             }}
-            onFixQuestion={(context, apply) => {
+            onFixQuestion={(context, apply, opener) => {
               // The multiple-choice "Fix with assistant" disables itself while the chat is open: remember it now.
-              chatOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+              chatOpener.current = opener
               pane({ type: 'open', rework: { context, apply } })
             }}
             onQuestionEdit={() => pane({ type: 'questionEdit' })}
@@ -357,8 +348,10 @@ export function CardDetail({
         {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
         {shown === 'bank' && <Bank cardId={id} />}
         {shown === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
-        {shown === 'history' && <History cardId={id} versions={versions.data ?? []} nav={nav} />}
-        {shown === 'appeals' && <Appeals cardId={id} nav={nav} />}
+        {shown === 'history' && (
+          <History cardId={id} versions={versions.data ?? []} nav={nav} back={back} returnRow={initialTab === 'history' ? returnRow : undefined} />
+        )}
+        {shown === 'appeals' && <Appeals cardId={id} nav={nav} back={back} returnRow={initialTab === 'appeals' ? returnRow : undefined} />}
       </div>
     </div>
       {repairing && !isMcq && (
@@ -856,8 +849,8 @@ function McqEditCard({
   onSaved: () => void
   /** The user typed in the question: the rework chat, opened for the old wording, closes. */
   onQuestionEdit: () => void
-  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft. */
-  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void) => void
+  /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft, `opener` is the button. */
+  onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void, opener: HTMLElement) => void
   fixing: boolean
 }) {
   const [q, setQ] = useState(card.question)
@@ -904,11 +897,15 @@ function McqEditCard({
           onChange={setDraft}
           valid={errors.length === 0}
           onBusyChange={setGenerating}
-          onFixQuestion={(context) =>
-            onFixQuestion(context, (question) => {
-              setQ(question)
-              qRef.current?.focus()
-            })
+          onFixQuestion={(context, opener) =>
+            onFixQuestion(
+              context,
+              (question) => {
+                setQ(question)
+                qRef.current?.focus()
+              },
+              opener
+            )
           }
           fixing={fixing}
         />
@@ -926,17 +923,21 @@ function McqEditCard({
 
 // ---------------- history ----------------
 
-function History({ cardId, versions, nav }: { cardId: string; versions: CheckSetRow[]; nav: Nav }) {
+/** The route back to this card page from an appeal opened on `tab`: its own Back kept, `row`'s button to be focused. */
+const appealBack = (cardId: string, tab: Tab, back: Route | undefined, row: string): Route => ({ name: 'card', id: cardId, tab, back, focusRow: row })
+
+type TabProps = { cardId: string; nav: Nav; back?: Route; returnRow?: ReturnRow }
+
+function History({ cardId, versions, nav, back, returnRow }: TabProps & { versions: CheckSetRow[] }) {
   const marks = useAsync(() => call('history:marks', cardId), [cardId])
   const log = useAsync(() => call('history:log', cardId), [cardId])
   const vnum = (id: string) => versions.find((v) => v.id === id)?.version
   const ids = [...new Set(marks.data?.flatMap((m) => Object.keys(m.results)) ?? [])]
   const dispute = useAction(async (markId: string) => {
     const a = await call('appeals:open', markId)
-    returnFocus = { cardId, tab: 'history', row: markId }
-    nav({ name: 'appeal', appealId: a.id, back: { name: 'card', id: cardId, tab: 'history' } })
+    nav({ name: 'appeal', appealId: a.id, back: appealBack(cardId, 'history', back, markId) })
   })
-  useReturnFocus(cardId, 'history', !!marks.data)
+  useReturnFocus(returnRow, !!marks.data)
 
   return (
     <div>
@@ -1015,9 +1016,9 @@ function History({ cardId, versions, nav }: { cardId: string; versions: CheckSet
   )
 }
 
-function Appeals({ cardId, nav }: { cardId: string; nav: Nav }) {
+function Appeals({ cardId, nav, back, returnRow }: TabProps) {
   const appeals = useAsync(() => call('history:appeals', cardId), [cardId])
-  useReturnFocus(cardId, 'appeals', !!appeals.data)
+  useReturnFocus(returnRow, !!appeals.data)
   if (!appeals.data?.length) return <p className="muted">No appeals.</p>
   return (
     <Panel>
@@ -1046,10 +1047,7 @@ function Appeals({ cardId, nav }: { cardId: string; nav: Nav }) {
                 <button
                   className="btn small"
                   data-return-focus={a.id}
-                  onClick={() => {
-                    returnFocus = { cardId, tab: 'appeals', row: a.id }
-                    nav({ name: 'appeal', appealId: a.id, back: { name: 'card', id: cardId, tab: 'appeals' } })
-                  }}
+                  onClick={() => nav({ name: 'appeal', appealId: a.id, back: appealBack(cardId, 'appeals', back, a.id) })}
                 >
                   {a.closed_at ? 'Transcript' : 'Continue'}
                 </button>

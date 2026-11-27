@@ -22,14 +22,15 @@ const report: CalibrationReport = {
 
 const profile = { id: 'p1', marker: 'laya', model_version: 'english', t_yes: 0.6, t_no: 0.4, report, calibrated_at: '2026-11-27T00:00:00Z' }
 
-/** A Laya marker, uncalibrated until `accepted` is set. */
-function setup(run: () => unknown = () => ({ report, modelVersion: 'english' })) {
+/** A Laya marker, uncalibrated until `accepted` is set (once `accept`, when given, resolves). */
+function setup(run: () => unknown = () => ({ report, modelVersion: 'english' }), accept: () => unknown = () => undefined) {
   const state = { accepted: false }
   const api = stubApi({
     'marker:status': () => ({ kind: 'laya', modelVersion: 'english', profile: state.accepted ? profile : null }),
     'calibration:profiles': () => (state.accepted ? [profile] : []),
     'calibration:run': run,
-    'calibration:accept': () => {
+    'calibration:accept': async () => {
+      await accept()
       state.accepted = true
     }
   })
@@ -62,7 +63,7 @@ describe('CalibrationScreen keyboard', () => {
 
   it('keeps focus on Run while running, then moves it to the Result heading and Tab reaches Accept and Discard', async () => {
     let finish!: (v: unknown) => void
-    setup(() => new Promise((r) => (finish = r)))
+    const { api } = setup(() => new Promise((r) => (finish = r)))
     const user = userEvent.setup()
     const run = await screen.findByRole('button', { name: 'Run calibration' })
     run.focus()
@@ -71,6 +72,9 @@ describe('CalibrationScreen keyboard', () => {
     expect(run.getAttribute('aria-disabled')).toBe('true')
     expect(document.activeElement).toBe(run)
     expect(status()).toBe('Calibrating…')
+    // A second press while running is ignored.
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('calibration:run')).toHaveLength(1)
     await act(async () => finish({ report, modelVersion: 'english' }))
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Result' }))
     expect(status()).toBe('Calibration finished.')
@@ -114,6 +118,24 @@ describe('CalibrationScreen keyboard', () => {
     expect(onAccepted).toHaveBeenCalled()
     expect(status()).toBe('Thresholds accepted.')
     expect(document.activeElement).toBe(recalibrate)
+  })
+
+  it('ignores Discard while Accept is saving, then accepts', async () => {
+    let saved!: () => void
+    setup(undefined, () => new Promise<void>((r) => (saved = r)))
+    const user = userEvent.setup()
+    await runFromKeyboard(user)
+    screen.getByRole('button', { name: 'Accept thresholds' }).focus()
+    await user.keyboard('{Enter}')
+    const discard = screen.getByRole('button', { name: 'Discard' })
+    expect(discard.getAttribute('aria-disabled')).toBe('true')
+    discard.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'Result' })).toBeTruthy()
+    expect(status()).not.toBe('Result discarded.')
+    await act(async () => saved())
+    expect(status()).toBe('Thresholds accepted.')
+    expect(screen.queryByRole('heading', { name: 'Result' })).toBeNull()
   })
 
   it('announces a failed run and keeps focus on Run', async () => {

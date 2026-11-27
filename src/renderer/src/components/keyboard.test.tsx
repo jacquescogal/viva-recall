@@ -93,6 +93,60 @@ describe('useInlinePanel', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }))
   })
 
+  /** A panel whose field autofocuses (a child) before the hook sees what opened it; `explicit` hands it the trigger. */
+  function AutoFocusPanel({ explicit, onClose }: { explicit: boolean; onClose: () => void }) {
+    const [open, setOpen] = useState(false)
+    const [trigger, setTrigger] = useState<HTMLElement | null>(null)
+    const close = () => {
+      onClose()
+      setOpen(false)
+    }
+    const ref = useInlinePanel(open, close, explicit ? { trigger } : {})
+    return (
+      <div>
+        <button
+          onClick={(e) => {
+            setTrigger(e.currentTarget)
+            setOpen(true)
+          }}
+        >
+          Delete
+        </button>
+        <button>Other</button>
+        {open && (
+          <div ref={ref}>
+            <input aria-label="Type the name" autoFocus />
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  it.each([
+    ['given explicitly', true],
+    ['not taken from inside the panel', false]
+  ])('closes on Esc on its trigger when a field inside took focus first (trigger %s)', async (_name, explicit) => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<AutoFocusPanel explicit={explicit} onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Type the name'))
+    screen.getByRole('button', { name: 'Delete' }).focus()
+    await user.keyboard('{Escape}')
+    if (explicit) {
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }))
+    } else {
+      // Without the trigger the hook knows no trigger at all: Esc on Delete is Esc elsewhere.
+      expect(onClose).not.toHaveBeenCalled()
+      screen.getByLabelText('Type the name').focus()
+      await user.keyboard('{Escape}')
+      expect(onClose).toHaveBeenCalledTimes(1)
+      // Nothing to return to: focus is not moved to the field that had posed as the trigger.
+      expect(screen.queryByLabelText('Type the name')).toBeNull()
+    }
+  })
+
   it('ignores Esc while focus is elsewhere on the page', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()

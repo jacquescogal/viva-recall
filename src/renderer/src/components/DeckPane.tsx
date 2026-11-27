@@ -147,23 +147,24 @@ export function DeckHeader({
 }
 
 /**
- * A deck header form's container (see `useInlinePanel`): focus moves to its first field when it opens, Esc cancels,
- * and focus goes back to the button that opened it when it closes. The trigger is also noted while rendering, before
- * any autoFocus inside the form (the delete confirmation's typed name) can take focus from it; and when it is gone
- * (a new or deleted deck changed the current deck), the pane heading takes focus instead of the page.
+ * A deck header form's container (see `useInlinePanel`): focus moves to its first field when it opens, Esc cancels
+ * (also on the button that opened it), and focus goes back to that button when it closes. The trigger is noted while
+ * rendering, before any autoFocus inside the form (the delete confirmation's typed name) can take focus from it, and
+ * handed to the hook; when it is gone (a new or deleted deck changed the current deck), the pane heading takes focus
+ * instead of the page.
  */
 function InlineForm({ header, onClose, children }: { header: RefObject<HTMLDivElement | null>; onClose: () => void; children: ReactNode }) {
-  const panel = useInlinePanel(true, onClose)
   const [trigger] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null))
+  const panel = useInlinePanel(true, onClose, { trigger })
+  // Runs after the hook's own clean-up, which has already given focus back to a trigger still on the page.
   useEffect(
     () => () => {
       const at = document.activeElement
       if (at && at !== document.body) return
-      if (trigger?.isConnected && !(trigger as HTMLButtonElement).disabled) return trigger.focus()
       const h1 = header.current?.querySelector<HTMLElement>('h1')
       if (h1) landOn(h1)
     },
-    [trigger, header]
+    [header]
   )
   return <div ref={panel}>{children}</div>
 }

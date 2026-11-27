@@ -43,14 +43,20 @@ export function StudyScreen({
   nav,
   calibrated,
   session,
-  setSession
+  setSession,
+  focusMissed
 }: {
   nav: Nav
   calibrated: boolean
   /** The last finished session, kept above this screen so it survives opening a missed card. */
   session: SessionRecord | null
   setSession: (s: SessionRecord | null) => void
+  /** Coming back from a missed card the summary opened: the index of its link, to focus (see the study route). */
+  focusMissed?: number
 }) {
+  // The route's focusMissed belongs to the summary shown when this screen opened (coming back from a missed card):
+  // only that session's summary gets it, and not after Back to the lobby, so a later session's summary keeps Back.
+  const missedReturn = useRef(focusMissed !== undefined && session ? { session, index: focusMissed } : null)
   const { decks, stats } = useDecks()
   const [selected, setSelected] = useState<string[]>([])
   // Empty means all decks; main resolves that to the effectively active ones.
@@ -127,6 +133,7 @@ export function StudyScreen({
     setI(i + 1)
   }
   const backToLobby = () => {
+    missedReturn.current = null
     setSession(null)
     setQueue(null)
     setLobbyVersion((v) => v + 1)
@@ -240,7 +247,14 @@ export function StudyScreen({
     )
   }
 
-  if (showSummary) return <SessionSummaryView session={session!} nav={nav} onBack={backToLobby} />
+  if (showSummary) return (
+      <SessionSummaryView
+        session={session!}
+        nav={nav}
+        onBack={backToLobby}
+        focusMissed={missedReturn.current?.session === session ? missedReturn.current.index : undefined}
+      />
+    )
 
   if (!queue) {
     const st = lobbyStats.data

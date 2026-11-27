@@ -190,7 +190,8 @@ export function useActionRow({
 /**
  * Focus handling for an inline panel or form that a trigger button opens in place (rename, move, confirm…).
  * Returns a ref for the panel's container. While `open`:
- * - when it opens, the element that had focus (the trigger) is remembered and focus moves to the panel's
+ * - when it opens, its trigger is remembered — `opts.trigger` when given, else the element that had focus then, unless
+ *   that element is already inside the panel (a child's autofocus ran first: no trigger) — and focus moves to the panel's
  *   first field (input, textarea, select), else its first control. If the panel (or its fields) renders a
  *   little after `open` turns true, focusing is retried on the next animation frames (for up to ~1 s);
  * - Esc with focus inside the panel, on its trigger, or on nothing calls `onClose`, unless another handler (a deck
@@ -199,18 +200,28 @@ export function useActionRow({
  * trigger if it is still on the page and enabled. Keep the trigger enabled while the panel is open, or move
  * focus yourself before disabling it.
  *
+ * Pass `opts.trigger` when a field inside the panel may take focus before this hook's effect runs (an autoFocus, a
+ * child effect): note the button while handling its click or while rendering, and hand it over.
+ *
  * Usage: `const panel = useInlinePanel(renaming, () => setRenaming(false))` then `<div ref={panel}>…</div>`.
  */
-export function useInlinePanel<T extends HTMLElement = HTMLDivElement>(open: boolean, onClose: () => void) {
+export function useInlinePanel<T extends HTMLElement = HTMLDivElement>(
+  open: boolean,
+  onClose: () => void,
+  opts: { trigger?: HTMLElement | null } = {}
+) {
   const ref = useRef<T>(null)
   const close = useRef(onClose)
   close.current = onClose
   /** The element that had focus when the panel opened (its trigger), while it is open. */
   const triggerRef = useRef<HTMLElement | null>(null)
+  const given = useRef(opts.trigger)
+  given.current = opts.trigger
 
   useEffect(() => {
     if (!open) return
-    const trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const at = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const trigger = given.current !== undefined ? given.current : at && ref.current?.contains(at) ? null : at
     triggerRef.current = trigger
     let panel: T | null = null
     let frame = 0

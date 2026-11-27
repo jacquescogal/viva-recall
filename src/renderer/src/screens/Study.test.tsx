@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '@shared/types'
+import type { Route } from '../App'
 import type { SessionRecord } from '../studyStats'
 import { stubApi, type ApiStubs } from '../testing/api'
 import { deck, mcqCard } from '../testing/fixtures'
@@ -495,14 +496,15 @@ describe('Study keyboard: lobby deck picker and summary', () => {
 
   it('going back from a missed card puts focus on its link in the summary', async () => {
     const user = userEvent.setup()
+    // The app's routing in small: the card page's back button goes to the route it was given.
     function Routed() {
       const [session, setSession] = useState<SessionRecord | null>(null)
-      const [route, setRoute] = useState<{ name: string; id?: string }>({ name: 'study' })
+      const [route, setRoute] = useState<Route>({ name: 'study' })
       return route.name === 'study' ? (
-        <StudyScreen nav={(r) => setRoute(r as { name: string; id?: string })} calibrated session={session} setSession={setSession} />
-      ) : (
-        <button onClick={() => setRoute({ name: 'study' })}>Back from {route.id}</button>
-      )
+        <StudyScreen nav={setRoute} calibrated session={session} setSession={setSession} focusMissed={route.focusMissed} />
+      ) : route.name === 'card' ? (
+        <button onClick={() => setRoute(route.back!)}>Back from {route.id}</button>
+      ) : null
     }
     stubApi({
       'decks:list': () => [deck()],
@@ -546,5 +548,16 @@ describe('Study keyboard: lobby deck picker and summary', () => {
     await user.click(await screen.findByRole('button', { name: 'Back from card-2' }))
     await screen.findByText(/Session complete · 2 cards/)
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Question 2?' }))
+
+    // Back to the lobby and a new session: its summary opens on Back, not on the old session's link.
+    seen.clear()
+    await user.click(screen.getByRole('button', { name: /^Back/ }))
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
   })
 })

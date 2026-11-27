@@ -5,17 +5,21 @@ import { describe, expect, it, vi } from 'vitest'
 import { NOTES_MAX_CHARS } from '@shared/notes'
 import type { NoteDraft, NotesGenerated } from '@shared/types'
 import { ipcError, stubApi, type ApiStubs } from '../testing/api'
+import { deck } from '../testing/fixtures'
+import { DeckPicker } from './DeckPicker'
 import { NotesDrafts } from './NotesDrafts'
 
 const freeDraft = (n: number): NoteDraft => ({ kind: 'free', question: `Q${n}?`, answer: `A${n}` })
 const mcqDraft: NoteDraft = { kind: 'mcq', question: 'Largest planet?', answer: 'Jupiter', wrong: ['Mars', 'Venus'] }
 const result = (drafts: NoteDraft[], capped = false): NotesGenerated => ({ drafts, capped })
 
-const mount = (stubs: ApiStubs, deckId: string | null = 'd1') => {
-  const api = stubApi({ 'cards:create': () => ({}), 'cards:createMcq': () => ({}), ...stubs })
+/** NotesDrafts alone, or (`withPicker`) after a deck picker as Write cards' From notes shows it. */
+const mount = (stubs: ApiStubs, deckId: string | null = 'd1', withPicker = false) => {
+  const api = stubApi({ 'cards:create': () => ({}), 'cards:createMcq': () => ({}), 'decks:list': () => [deck({ id: 'd1' })], 'decks:stats': () => ({}), ...stubs })
   const onSaved = vi.fn()
   render(
     <StrictMode>
+      {withPicker && <DeckPicker mode="single" value={deckId} onChange={() => undefined} />}
       <NotesDrafts deckId={deckId} onSaved={onSaved} />
     </StrictMode>
   )
@@ -305,18 +309,20 @@ describe('NotesDrafts', () => {
     })
 
     it('Tab reaches the notes, the type bar once, Generate, the list buttons and each draft’s controls in order', async () => {
-      const { user } = mount({ 'notes:generateCards': () => result([freeDraft(1), mcqDraft]) })
+      const { user } = mount({ 'notes:generateCards': () => result([freeDraft(1), mcqDraft]) }, 'd1', true)
       await paste(user)
       await user.click(screen.getByRole('button', { name: 'Generate' }))
       await screen.findByText('2 drafts')
-      screen.getByLabelText('Notes').focus()
+      ;(document.querySelector('.picker-button') as HTMLElement).focus()
       const order: string[] = []
-      for (let k = 0; k < 13; k++) {
+      const notes = screen.getByLabelText('Notes')
+      for (let k = 0; k < 15; k++) {
         await user.tab()
         const el = focused() as HTMLElement
-        order.push(el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : el.textContent ?? ''))
+        order.push(el === notes ? 'Notes' : el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : el.textContent ?? ''))
       }
       expect(order).toEqual([
+        'Notes',
         'free',
         'Generate',
         'Keep all',
@@ -329,8 +335,12 @@ describe('NotesDrafts', () => {
         'Draft 2 answer',
         'Draft 2 wrong option 1',
         'Draft 2 wrong option 2',
-        'Keep draft 2'
+        'Keep draft 2',
+        'Discard draft 2'
       ])
+      // Past the last draft's Discard, focus leaves the drafts.
+      await user.tab()
+      expect(screen.getByRole('list', { name: 'Drafts' }).contains(focused())).toBe(false)
     })
   })
 })

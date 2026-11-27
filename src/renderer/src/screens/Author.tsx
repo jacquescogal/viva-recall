@@ -54,7 +54,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const formRef = useRef<HTMLFormElement>(null)
   const optionsRef = useRef<McqOptionsEditorHandle>(null)
   // "Fix with assistant" disables itself while the chat is open, so the chat can't find it as the focused element:
-  // it is remembered when pressed and handed to the chat, which returns focus to it on close.
+  // the editor hands it over when pressed, and the chat returns focus to it on close.
   const chatOpener = useRef<HTMLElement | null>(null)
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
@@ -195,8 +195,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   valid={canSubmit}
                   onSubmit={() => formRef.current?.requestSubmit()}
                   onBusyChange={setGenerating}
-                  onFixQuestion={(context) => {
-                    chatOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                  onFixQuestion={(context, opener) => {
+                    chatOpener.current = opener
                     pane({ type: 'open', rework: context })
                   }}
                   fixing={reworking}

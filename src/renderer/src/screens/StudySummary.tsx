@@ -6,20 +6,30 @@ import { ErrorNotice, Panel, useAsync } from '../components/ui'
 import { fmtDay, fmtDuration, summarize, type SessionRecord } from '../studyStats'
 
 /**
- * The missed card whose page the summary opened: when the same session's summary is shown again (coming back
- * from that page), its link takes focus instead of Back. Used once.
+ * What a finished session achieved, and what's due next. A missed card's link opens its page with Back set to
+ * `{ name: 'study', focusMissed: k }`, so coming back shows this summary with that link focused instead of Back.
  */
-let openedMissed: { session: SessionRecord; index: number } | null = null
-
-/** What a finished session achieved, and what's due next. */
-export function SessionSummaryView({ session, nav, onBack }: { session: SessionRecord; nav: Nav; onBack: () => void }) {
+export function SessionSummaryView({
+  session,
+  nav,
+  onBack,
+  focusMissed
+}: {
+  session: SessionRecord
+  nav: Nav
+  onBack: () => void
+  /** The index of the missed card link to focus when shown (coming back from that card's page). */
+  focusMissed?: number
+}) {
   const s = summarize(session)
   const missedRef = useRef<HTMLUListElement>(null)
+  // Used once, on the summary's first showing.
+  const refocus = useRef(focusMissed)
   useEffect(() => {
-    const r = openedMissed
-    openedMissed = null
-    if (r?.session !== session) return
-    missedRef.current?.querySelectorAll<HTMLButtonElement>('button.link')[r.index]?.focus()
+    const k = refocus.current
+    refocus.current = undefined
+    if (k === undefined) return
+    missedRef.current?.querySelectorAll<HTMLButtonElement>('button.link')[k]?.focus()
   }, [session])
   const next = useAsync(() => call('study:dueNext', session.deckIds, new Date().getTimezoneOffset()), [session])
   const unrated = s.reviewed - s.recalled - s.missed
@@ -75,10 +85,7 @@ export function SessionSummaryView({ session, nav, onBack }: { session: SessionR
                 <li key={`${m.cardId}-${k}`}>
                   <button
                     className="link"
-                    onClick={() => {
-                      openedMissed = { session, index: k }
-                      nav({ name: 'card', id: m.cardId, back: { name: 'study' } })
-                    }}
+                    onClick={() => nav({ name: 'card', id: m.cardId, back: { name: 'study', focusMissed: k } })}
                   >
                     {m.question}
                   </button>

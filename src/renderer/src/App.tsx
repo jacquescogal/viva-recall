@@ -19,11 +19,13 @@ import type { SessionRecord } from './studyStats'
 export type Route =
   | { name: 'library'; flash?: string; focusCard?: string }
   | { name: 'author' }
-  | { name: 'study' }
+  /** `focusMissed`: coming back from a missed card the session summary opened, the index of its link. */
+  | { name: 'study'; focusMissed?: number }
   | { name: 'exam' }
   | { name: 'calibration' }
   | { name: 'settings' }
-  | { name: 'card'; id: string; tab?: string; back?: Route }
+  /** `focusRow`: coming back from an appeal the page opened, the mark or appeal id whose row button gets focus. */
+  | { name: 'card'; id: string; tab?: string; back?: Route; focusRow?: string }
   | { name: 'appeal'; appealId: string; back: Route }
 
 export type Nav = (r: Route) => void
@@ -107,12 +109,15 @@ export function App() {
   const shownRoute = useRef(route)
   // Stops waiting for a late heading; kept outside the effect's cleanup, which StrictMode runs between its two passes.
   const stopFocusWatch = useRef<() => void>(() => undefined)
+  // While the setup wizard shows there is no main area: its Finish changes the route first, and the screen it opens
+  // gets focus once the app shell renders (setupComplete turns true).
+  const setupComplete = !!config.data?.setupComplete
   useEffect(() => {
-    if (shownRoute.current === route) return
+    if (shownRoute.current === route || !mainRef.current) return
     shownRoute.current = route
     stopFocusWatch.current()
-    if (mainRef.current) stopFocusWatch.current = focusScreen(mainRef.current)
-  }, [route])
+    stopFocusWatch.current = focusScreen(mainRef.current)
+  }, [route, setupComplete])
   useEffect(() => () => stopFocusWatch.current(), [])
 
   if (config.error) return <ErrorNotice error={config.error} />
@@ -188,11 +193,15 @@ export function App() {
           />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}
-        {route.name === 'study' && <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} />}
+        {route.name === 'study' && (
+          <StudyScreen nav={setRoute} calibrated={calibrated} session={studySession} setSession={setStudySession} focusMissed={route.focusMissed} />
+        )}
         {route.name === 'exam' && <ExamScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
         {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
-        {route.name === 'card' && <CardDetail id={route.id} initialTab={route.tab} back={route.back} nav={setRoute} cardsVersion={cardsVersion} />}
+        {route.name === 'card' && (
+          <CardDetail id={route.id} initialTab={route.tab} back={route.back} focusRow={route.focusRow} nav={setRoute} cardsVersion={cardsVersion} />
+        )}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>
       {helpOpen && <ShortcutsHelp sections={items.map(([, label]) => label)} onClose={() => setHelpOpen(false)} />}

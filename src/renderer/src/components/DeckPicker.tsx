@@ -55,7 +55,7 @@ export function useDecks(opts: { includeArchived?: boolean } = {}) {
 const TOP_LEVEL = 'Top level'
 
 /** Whether `el` is rendered and visible: not display:none or visibility:hidden itself or through an ancestor. */
-function shown(el: HTMLElement): boolean {
+function isShown(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') return el.checkVisibility({ visibilityProperty: true })
   // jsdom has no checkVisibility (and no layout, so no client rects either): walk the computed styles.
   for (let n: HTMLElement | null = el; n; n = n.parentElement) {
@@ -72,7 +72,7 @@ function shown(el: HTMLElement): boolean {
  */
 function controlAfter(el: HTMLElement): HTMLElement | undefined {
   const dialog = el.closest<HTMLElement>('[role="dialog"]')
-  const all = focusableIn(dialog ?? document.body).filter((c) => !el.contains(c) && shown(c))
+  const all = focusableIn(dialog ?? document.body).filter((c) => !el.contains(c) && isShown(c))
   const after = all.find((c) => !!(el.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING))
   return after ?? (dialog ? all[0] : undefined)
 }

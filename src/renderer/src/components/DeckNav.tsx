@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { shortPath } from '@shared/deckTree'
 import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
 import { call } from '../api'
@@ -211,6 +211,23 @@ export function DeckNav({
     setActive(id)
     if (e.target !== e.currentTarget) e.currentTarget.focus()
   }
+  // The entries are named by path; their count (with a hidden "card(s)") and state badge are their description.
+  const uid = useId()
+  const descIds = (id: string | null, badge: boolean) => {
+    const base = `${uid}-${id ?? 'all'}`
+    return { count: `${base}-count`, unit: `${base}-unit`, badge: `${base}-badge`, all: `${base}-count ${base}-unit${badge ? ` ${base}-badge` : ''}` }
+  }
+  const countSpans = (ids: ReturnType<typeof descIds>, n: number) => (
+    <>
+      <span className="deck-nav-count" id={ids.count}>
+        {n}
+      </span>
+      <span id={ids.unit} hidden>
+        {n === 1 ? 'card' : 'cards'}
+      </span>
+    </>
+  )
+  const allIds = descIds(null, false)
   const treeItem = (id: string | null) => ({
     ref: itemRef(id),
     role: 'treeitem',
@@ -257,21 +274,29 @@ export function DeckNav({
         </p>
       )}
       <ul role="tree" aria-label="Deck tree">
-        <li {...treeItem(null)} aria-level={1} aria-label="All decks">
+        <li {...treeItem(null)} aria-level={1} aria-label="All decks" aria-describedby={allIds.all}>
           <div className={`deck-nav-row root ${current === null ? 'current' : ''}`}>
             <span className="deck-nav-toggle" aria-hidden />
             <button className="deck-nav-name" tabIndex={-1} onClick={() => onSelect(null)} aria-current={current === null ? 'true' : undefined}>
               All decks
             </button>
-            <span className="deck-nav-count">{total}</span>
+            {countSpans(allIds, total)}
           </div>
         </li>
         {rows.map((r) => {
           const badge = stateBadge(r.deck, decks)
           const selected = current === r.deck.id
           const [before, hit, after] = r.match ? nameHighlight(r.deck.name, query) : ['', '', '']
+          const ids = descIds(r.deck.id, !!badge)
           return (
-            <li key={r.deck.id} {...treeItem(r.deck.id)} aria-level={r.depth + 1} aria-expanded={r.hasChildren ? r.expanded : undefined} aria-label={r.path}>
+            <li
+              key={r.deck.id}
+              {...treeItem(r.deck.id)}
+              aria-level={r.depth + 1}
+              aria-expanded={r.hasChildren ? r.expanded : undefined}
+              aria-label={r.path}
+              aria-describedby={ids.all}
+            >
               <div
                 className={`deck-nav-row ${selected ? 'current' : ''} ${r.match ? 'match' : ''} ${hi === r.deck.id ? 'hi' : ''} ${badge ? `deck-${badge.state}` : ''}`}
                 style={{ '--depth': r.depth } as React.CSSProperties}
@@ -313,11 +338,11 @@ export function DeckNav({
                   )}
                 </button>
                 {badge && (
-                  <span className={`badge state ${badge.state}`} title={badgeText(badge, true)}>
+                  <span id={ids.badge} className={`badge state ${badge.state}`} title={badgeText(badge, true)}>
                     {badgeText(badge)}
                   </span>
                 )}
-                <span className="deck-nav-count">{counts.get(r.deck.id) ?? 0}</span>
+                {countSpans(ids, counts.get(r.deck.id) ?? 0)}
               </div>
             </li>
           )

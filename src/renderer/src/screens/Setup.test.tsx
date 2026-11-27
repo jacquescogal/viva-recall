@@ -165,7 +165,7 @@ describe('SetupScreen settings keyboard', () => {
 
   it('announces the connection test outcome and keeps focus on Test connections', async () => {
     const pending = deferred<ConnectionTestResult[]>()
-    stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => pending.promise })
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => pending.promise })
     const user = userEvent.setup()
     mount('settings')
     const button = screen.getByRole('button', { name: 'Test connections' })
@@ -179,6 +179,7 @@ describe('SetupScreen settings keyboard', () => {
     expect(within(panel).getByRole('status').textContent).toBe('Testing connections…')
     // A second press while testing is ignored.
     await user.keyboard('{Enter}')
+    expect(api.callsTo('config:test')).toHaveLength(1)
     await act(async () => pending.resolve(results(['appeal'])))
     expect(within(panel).getByRole('status').textContent).toBe('1 of 3 connections failed: appeal.')
     expect(document.activeElement).toBe(button)

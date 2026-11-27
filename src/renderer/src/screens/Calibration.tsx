@@ -73,6 +73,8 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
     onAccepted()
   })
   const discard = () => {
+    // The result is being accepted: Discard waits (it stays focusable, marked unavailable).
+    if (accept.busy) return
     setResult(null)
     setFocusRun(true)
     setSaid('Result discarded.')
@@ -234,7 +236,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
               <button className="btn primary" aria-disabled={accept.busy || undefined} onClick={() => void (accept.busy || accept.run())}>
                 Accept thresholds
               </button>
-              <button className="btn" onClick={discard}>
+              <button className="btn" aria-disabled={accept.busy || undefined} onClick={discard}>
                 Discard
               </button>
             </div>

@@ -278,8 +278,8 @@ export function LibraryScreen({
   useEffect(() => {
     if (!selectedIds.length) setPicking(false)
   }, [selectedIds.length])
-  // The bulk picker: focus into it, Esc cancels. Its list opens at once and focuses its own search box first, so the
-  // hook can't see "Move to…" as the trigger: focus goes back to that button here when the picker closes.
+  // The bulk picker: focus into it, Esc cancels. "Move to…" is replaced by the picker while it is open, so the hook's
+  // trigger is gone by the time it closes: focus goes to the "Move to…" shown again here.
   const picker = useInlinePanel<HTMLSpanElement>(picking, () => setPicking(false))
   const moveButton = useRef<HTMLButtonElement>(null)
   const wasPicking = useRef(false)

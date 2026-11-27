@@ -37,8 +37,8 @@ export const McqOptionsEditor = forwardRef<
     onSubmit?: () => void
     /** Called when Generate starts or stops (and with false on unmount). */
     onBusyChange?: (busy: boolean) => void
-    /** Opens the question rework chat for an unclear-question decline. */
-    onFixQuestion?: (context: QuestionReworkContext) => void
+    /** Opens the question rework chat for an unclear-question decline; `opener` is the "Fix with assistant" button. */
+    onFixQuestion?: (context: QuestionReworkContext, opener: HTMLElement) => void
     /** True while that chat is open. */
     fixing?: boolean
   }
@@ -189,7 +189,7 @@ export const McqOptionsEditor = forwardRef<
       {unclear !== null && onFixQuestion ? (
         <div className="notice bad spread">
           <span>{(generate.error as Error).message}</span>
-          <button ref={fixRef} type="button" className="btn primary small" disabled={fixing} onClick={() => onFixQuestion(reworkContext(question, draft, unclear))}>
+          <button ref={fixRef} type="button" className="btn primary small" disabled={fixing} onClick={(e) => onFixQuestion(reworkContext(question, draft, unclear), e.currentTarget)}>
             {fixing ? 'Assistant open' : 'Fix with assistant'}
           </button>
         </div>

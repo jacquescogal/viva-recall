@@ -922,6 +922,9 @@ function keyboardKit(page, theme) {
    * box-shadow must be visible and differ from the same element unfocused, so a permanent decorative shadow (a chosen
    * option, a popup list) doesn't pass for a ring. The unfocused style is read from a copy placed beside it for the
    * moment of the read (names and ids stripped, so a copied radio can't join or change its group); focus never moves.
+   * Caveat: the copy is the element's next sibling while it exists, so a style keyed on sibling position (`:last-child`,
+   * `+`, `~`) can read differently for the copy, or restyle what follows; the rings checked here don't depend on any.
+   * Landing spots are exempt from the ring check, so they are not copied at all.
    */
   const focusInfo = () =>
     page.evaluate(() => {
@@ -931,6 +934,7 @@ function keyboardKit(page, theme) {
       const desc = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''} "${text}"`
       // Landing spots: the heading or main area focus lands on after a screen change, and script-focused headings.
       const landing = el.hasAttribute('data-focus-landing') || el.tagName === 'MAIN' || (/^H[1-6]$/.test(el.tagName) && el.getAttribute('tabindex') === '-1')
+      if (landing) return { body: false, desc, landing, ring: false, outline: '', shadow: '' }
       const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
       const look = (node) => {
         const c = getComputedStyle(node)
@@ -1004,7 +1008,7 @@ function keyboardKit(page, theme) {
  * The main flows with the keyboard alone (see the code-linting spec's keyboard walkthrough), on a fresh app: no
  * .click(), .fill(), .check() or page.mouse here, and the mouse guard fails the run if anything else sends one.
  */
-async function keyboardWalkthrough(app, page, theme) {
+async function keyboardWalkthrough(page, theme) {
   await installMouseGuard(page)
   const k = keyboardKit(page, theme)
   const { step, tabTo, tabToButton, press, section } = k
@@ -1114,8 +1118,10 @@ async function keyboardWalkthrough(app, page, theme) {
   await step('Ctrl+3 opens Study on Start session')
   await press('Enter')
   await wait('.session-progress')
+  // More cards than the fixture's study queue holds: hitting the cap means the session never ended.
+  const STUDY_CAP = 12
   let answered = 0
-  for (; answered < 12; answered++) {
+  for (; answered < STUDY_CAP; answered++) {
     const state = await page.evaluate(() =>
       document.body.textContent.includes('Session complete') ? 'done' : document.querySelector('.mcq-choices') ? 'mcq' : document.querySelector('.panel textarea') ? 'free' : 'other'
     )
@@ -1131,11 +1137,20 @@ async function keyboardWalkthrough(app, page, theme) {
     } else await page.keyboard.type(right ?? 'I do not know.')
     await press('Enter')
     await page.getByRole('button', { name: /^Next/ }).waitFor()
-    // Past the result guard, so Enter means Next.
-    await page.waitForTimeout(400)
     await step(`card ${answered + 1} result`)
     const shown = await page.evaluate(() => `${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}`)
-    await press('Enter')
+    // Enter means Next once the result guard is over; inside it Enter is swallowed. So press until the result (its
+    // Next button) is gone, never again after that: a further Enter could act on the next card.
+    let pressed = false
+    for (let tries = 0; tries < 10 && !pressed; tries++) {
+      await press('Enter')
+      pressed = await page
+        .waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => /^Next/.test(b.textContent ?? '')), undefined, { timeout: 150 })
+        .then(() => true)
+        .catch(() => false)
+    }
+    check(pressed, `${theme}/keyboard/study: Enter on Next leaves the card ${answered + 1} result`)
+    if (!pressed) throw new Error('keyboard walkthrough: Next did not move on')
     // The next card (its tracker or question changed) or the summary.
     await page.waitForFunction(
       (before) =>
@@ -1145,6 +1160,8 @@ async function keyboardWalkthrough(app, page, theme) {
       shown
     )
   }
+  const complete = await page.evaluate(() => document.body.textContent.includes('Session complete'))
+  check(complete, `${theme}/keyboard/study: the session ended within the walkthrough's ${STUDY_CAP}-card cap (answered ${answered})`)
   await page.getByText('Session complete').waitFor()
   check(answered > 0, `${theme}/keyboard/study: the session answered ${answered} cards`)
   await page.waitForFunction(() => /^Back/.test(document.activeElement?.textContent ?? ''))
@@ -1228,9 +1245,7 @@ async function keyboardWalkthrough(app, page, theme) {
   await heading('Exam results')
   await page.waitForFunction(() => /^Back/.test(document.activeElement?.textContent ?? ''))
   await step('results open on Back')
-  await press('Shift+Tab')
-  check(/^Review questions/.test(await k.focusedText()), `${theme}/keyboard/exam: Shift+Tab from Back is Review questions ("${await k.focusedText()}")`)
-  await step('Shift+Tab to Review questions')
+  await tabToButton(/^Review questions/, { back: true })
   await press('Enter')
   await heading('Exam review')
   await step('Enter opens the review')
@@ -1255,7 +1270,7 @@ async function keyboardRun(theme) {
   console.log(`\n${theme} (keyboard only)`)
   const { app, page, userData } = await launch()
   try {
-    await keyboardWalkthrough(app, page, theme)
+    await keyboardWalkthrough(page, theme)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })

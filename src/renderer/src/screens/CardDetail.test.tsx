@@ -1,8 +1,9 @@
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppealRow, Card } from '@shared/types'
+import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
@@ -268,42 +269,97 @@ describe('CardDetail from the keyboard', () => {
     expect(document.activeElement).toBe(fix)
   })
 
-  it('returns from an appeal to the Appeals tab with focus on its button', async () => {
-    const appeals = () => [
-      { id: 'a1', mark_id: 'm', exam_id: null, exam_position: null, transcript: [], proposal: null, fix_type: null, final_verdict: null, old_check_set_id: 'cs', new_check_set_id: null, created_at: '2026-11-26T10:00:00.000Z', closed_at: null },
-      { id: 'a2', mark_id: 'm2', exam_id: null, exam_position: null, transcript: [], proposal: null, fix_type: null, final_verdict: null, old_check_set_id: 'cs', new_check_set_id: null, created_at: '2026-11-26T11:00:00.000Z', closed_at: '2026-11-26T11:05:00.000Z' }
-    ]
-    const { nav, view, user } = mount({ 'history:appeals': appeals }, { initialTab: 'appeals' })
-    const open = await screen.findByRole('button', { name: 'Transcript' })
-    open.focus()
-    await user.keyboard('{Enter}')
-    expect(nav).toHaveBeenCalledWith({ name: 'appeal', appealId: 'a2', back: { name: 'card', id: 'card-1', tab: 'appeals' } })
+  const appealRow = (id: string, closed: boolean) => ({
+    id,
+    mark_id: `mark-${id}`,
+    exam_id: null,
+    exam_position: null,
+    transcript: [],
+    proposal: null,
+    fix_type: null,
+    final_verdict: null,
+    old_check_set_id: 'cs',
+    new_check_set_id: null,
+    created_at: '2026-11-26T10:00:00.000Z',
+    closed_at: closed ? '2026-11-26T11:05:00.000Z' : null
+  })
+  /**
+   * The app's routing in small, starting on `start`: card routes show the card page, an appeal route a Close button
+   * that goes to its back route (as the appeal screen does), and any other route its JSON.
+   */
+  const routed = (start: Route, over: Parameters<typeof stubApi>[0] = {}) => {
+    stubApi({
+      'cards:get': () => freeCard(),
+      'checks:versions': () => [{ id: 'cs', version: 1 }],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:appeals': () => [appealRow('a1', false), appealRow('a2', true)],
+      'history:marks': () => [],
+      'history:log': () => [],
+      'checks:bank': () => [],
+      ...over
+    })
+    function Routed() {
+      const [route, setRoute] = useState<Route>(start)
+      if (route.name === 'card') {
+        return <CardDetail id={route.id} initialTab={route.tab} back={route.back} focusRow={route.focusRow} nav={setRoute} cardsVersion={0} />
+      }
+      if (route.name === 'appeal') return <button onClick={() => setRoute(route.back)}>Close appeal</button>
+      return <output>{JSON.stringify(route)}</output>
+    }
+    render(
+      <StrictMode>
+        <Routed />
+      </StrictMode>
+    )
+    return userEvent.setup()
+  }
 
-    // The appeal screen replaces the card page, then closes back to it.
-    view.unmount()
-    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="appeals" />)
-    const back = await screen.findByRole('button', { name: 'Transcript' })
-    await waitFor(() => expect(document.activeElement).toBe(back))
+  it('returns from an appeal to the Appeals tab with focus on its button, then ← Library goes back to the row', async () => {
+    const user = routed({ name: 'card', id: 'card-1', back: { name: 'library', focusCard: 'card-1' } })
+    await user.click(await screen.findByRole('tab', { name: 'Appeals' }))
+    ;(await screen.findByRole('button', { name: 'Transcript' })).focus()
+    await user.keyboard('{Enter}')
+    screen.getByRole('button', { name: 'Close appeal' }).focus()
+    await user.keyboard('{Enter}')
+
+    const transcript = await screen.findByRole('button', { name: 'Transcript' })
+    await waitFor(() => expect(document.activeElement).toBe(transcript))
     expect(screen.getByRole('tab', { name: 'Appeals' }).getAttribute('aria-selected')).toBe('true')
+    // The card page's own Back survived the appeal.
+    await user.click(screen.getByRole('button', { name: '← Library' }))
+    expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual({ name: 'library', focusCard: 'card-1' })
   })
 
-  it('does not restore appeal focus on another card or tab', async () => {
-    const appeals = () => [
-      { id: 'a1', mark_id: 'm', exam_id: null, exam_position: null, transcript: [], proposal: null, fix_type: null, final_verdict: null, old_check_set_id: 'cs', new_check_set_id: null, created_at: '2026-11-26T10:00:00.000Z', closed_at: null }
+  it('returns from a Dispute to Mark history with focus on that mark, and still offers Session summary', async () => {
+    const marks = () => [
+      { id: 'm1', created_at: '2026-11-26T10:00:00.000Z', learner_answer: 'A', verdict: 'wrong', subtype: null, results: {}, check_set_id: 'cs' },
+      { id: 'm2', created_at: '2026-11-26T11:00:00.000Z', learner_answer: 'B', verdict: 'wrong', subtype: null, results: {}, check_set_id: 'cs' }
     ]
-    const { view, user } = mount({ 'history:appeals': appeals }, { initialTab: 'appeals' })
-    const open = await screen.findByRole('button', { name: 'Continue' })
-    open.focus()
+    const user = routed({ name: 'card', id: 'card-1', back: { name: 'study', focusMissed: 0 } }, { 'history:marks': marks, 'appeals:open': () => ({ id: 'a9' }) })
+    await user.click(await screen.findByRole('tab', { name: 'Mark history' }))
+    const disputes = await screen.findAllByRole('button', { name: 'Dispute' })
+    disputes[1].focus()
     await user.keyboard('{Enter}')
-    view.unmount()
-    // Back on the same card without the tab (e.g. from the Library): the memo is dropped.
-    const again = render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
-    await screen.findByRole('tab', { name: 'Checks' })
-    again.unmount()
-    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="appeals" />)
+    ;(await screen.findByRole('button', { name: 'Close appeal' })).focus()
+    await user.keyboard('{Enter}')
+
+    await screen.findAllByRole('button', { name: 'Dispute' })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'Dispute' })[1]))
+    await user.click(screen.getByRole('button', { name: '← Session summary' }))
+    expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual({ name: 'study', focusMissed: 0 })
+  })
+
+  it('focuses an appeal row only once, and only on the tab the route named', async () => {
+    const user = routed({ name: 'card', id: 'card-1', tab: 'history', focusRow: 'a1' })
+    await screen.findByRole('tab', { name: 'Mark history' })
+    await settle()
+    // The row is not on Mark history: nothing is focused there, and opening Appeals later doesn't jump to it.
+    expect(document.activeElement).toBe(document.body)
+    await user.click(screen.getByRole('tab', { name: 'Appeals' }))
     await screen.findByRole('button', { name: 'Continue' })
     await settle()
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Appeals' }))
   })
 
   it('uses the Write cards Enter keys on Edit card', async () => {

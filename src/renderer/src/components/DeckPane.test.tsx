@@ -170,6 +170,19 @@ describe('DeckHeader forms from the keyboard', () => {
     expect(focused()).toBe(button('Delete'))
   })
 
+  it('Esc on Delete closes a confirmation that opened on its type-to-confirm field, focus staying on Delete', async () => {
+    const only = [deck({ id: 'solo', name: 'Solo' })]
+    const { user } = keyboardMount('solo', only, { solo: { cards: 3, due: 0 } })
+    button('Delete').focus()
+    await user.keyboard('{Enter}')
+    await screen.findByLabelText('Type “Solo” to confirm')
+    await waitFor(() => expect(focused()!.closest('.confirm')).toBeTruthy())
+    button('Delete').focus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByLabelText('Type “Solo” to confirm')).toBeNull()
+    expect(focused()).toBe(button('Delete'))
+  })
+
   it('creating a deck from New deck leaves focus on the new deck\'s heading', async () => {
     const { user } = keyboardMount(null)
     button('New deck').focus()
