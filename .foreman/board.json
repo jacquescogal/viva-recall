@@ -1,11 +1,31 @@
 {
   "version": 1,
   "counters": {
-    "R": 31,
-    "T": 82,
-    "S": 19
+    "R": 34,
+    "T": 93,
+    "S": 20
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-020",
+    "status": "running",
+    "goal": "Card model: tags, reverse (both-ways) cards with linked schedules, and cloze cards; plus S-019 polish",
+    "tasks": [
+      "T-083",
+      "T-084",
+      "T-085",
+      "T-086",
+      "T-087",
+      "T-088",
+      "T-089",
+      "T-090",
+      "T-091",
+      "T-092",
+      "T-093"
+    ],
+    "created": "2026-11-27T10:38Z",
+    "approved": "2026-11-27T10:38Z",
+    "started": "2026-11-27T10:38Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -903,8 +923,50 @@
       "detail": "Small leftovers from S-019 reviews: (1) Save settings: a repeated refusal isn't re-announced and shows a duplicate ErrorNotice (apply T-082's flushSync clear + no-throw pattern from Test connections); (2) leech.ts pinnedLeech.pin is sync-only - document or type it to reject async callbacks; (3) CardDetail pendingRepair isn't reset when the card id changes; (4) workload estimate counts all waiting new cards as a daily rate when fewer than the limit are waiting, and ignores learning steps.",
       "source": "S-019 reviews",
       "priority": 5,
-      "tasks": [],
+      "tasks": [
+        "T-093"
+      ],
       "created": "2026-11-27T10:03Z"
+    },
+    {
+      "id": "R-032",
+      "title": "Tags on cards",
+      "detail": "A solo learner can tag cards with short labels that cut across decks (e.g. ch-4, formula, exam-2), see them on the card page and in the Library, filter the Library by tag, and tag many cards at once. Imports keep tags from the file's tags column, and CSV export writes them. Tags are flat, case-insensitive and stored per card; a note's cards get the same tags when created and are edited together from the card page. Non-goals: tag hierarchy, study or exams filtered by tag, tags in the panel search.",
+      "source": "human, 2026-11-27",
+      "priority": 1,
+      "tasks": [
+        "T-083",
+        "T-084",
+        "T-085"
+      ],
+      "created": "2026-11-27T10:38Z"
+    },
+    {
+      "id": "R-033",
+      "title": "Reverse (both-ways) cards with linked schedules",
+      "detail": "A learner writing a free-text card can also make its reverse (answer -> question) in one step, or add a reverse to an existing card. The two cards come from one note: editing it updates both, and their schedules stay linked so the learner never sees both on the same day. Each card keeps its own generated checks, schedule and history. Applies to free-text cards only; multiple-choice reverses are a non-goal.",
+      "source": "human, 2026-11-27",
+      "priority": 1,
+      "tasks": [
+        "T-086",
+        "T-087",
+        "T-088"
+      ],
+      "created": "2026-11-27T10:38Z"
+    },
+    {
+      "id": "R-034",
+      "title": "Cloze cards",
+      "detail": "A learner can write a passage with hidden spans ({{c1::text}}, optional ::hint); each gap number becomes a free-text card whose answer is the hidden span, marked by generated checks like any free-text card. Imported cloze notes are now imported instead of skipped. Editing the passage updates its cards; removing a gap number deletes that card after confirmation. Non-goals: images, formatting, nested gaps, exporting the cloze passage.",
+      "source": "human, 2026-11-27",
+      "priority": 1,
+      "tasks": [
+        "T-089",
+        "T-090",
+        "T-091",
+        "T-092"
+      ],
+      "created": "2026-11-27T10:38Z"
     }
   ],
   "tasks": [
@@ -10974,6 +11036,674 @@
           "at": "2026-11-27T10:03Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-083",
+      "requirement": "R-032",
+      "title": "Tags engine: store, edit and list card tags",
+      "description": "Migration 18 'card_tags': card_tags(card_id REFERENCES cards ON DELETE CASCADE, tag TEXT NOT NULL) with a unique index on (card_id, lower(tag)) and an index on lower(tag). New src/shared/tags.ts: normaliseTags / parseTags (split on whitespace, trim, drop duplicates case-insensitively keeping the first spelling, reject tags longer than 40 characters, at most 20 tags per card). Card.tags: string[] (sorted), filled by Repo.card() / list queries without an N+1 (one grouped query or json_group_array). New TagService (src/main/services/tags.ts): setTags(cardIds, tags), addTags(cardIds, tags), removeTags(cardIds, tags), listTags() -> {tag, count}[]. Each runs in one transaction and throws, changing nothing, if an id names no card (as updateEach does). IPC channels cards:setTags, cards:addTags, cards:removeTags, tags:list with zod validation; wire them in src/main/ipc.ts and preload, and update the renderer fake API. Repo.deleteCard deletes tags; duplicateCard copies them. Calls onChange(null). The spec is a new capability 'card-tags'.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-tags"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/tags.test.ts",
+        "src/main/services/tags.ts",
+        "src/main/services/tags.test.ts",
+        "src/shared/tags.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/main/context.ts",
+        "src/preload/**",
+        "src/renderer/src/testing/api.ts",
+        "openspec/changes/card-tags/**"
+      ],
+      "acceptance": [
+        "Given a card, when setTags([id], ['Ch-4', 'formula', 'ch-4']) is called, then the card's tags are ['Ch-4', 'formula'] and listTags reports each with count 1",
+        "Given two cards where one id no longer exists, when addTags is called for both, then it throws and neither card's tags change",
+        "Given a tag longer than 40 characters, containing whitespace, or making more than 20 tags on a card, when it is sent through IPC or the service, then it is refused with a readable error",
+        "Given a tagged card, when it is duplicated, then the copy has the same tags; when it is deleted, then its tags are gone and listTags no longer counts it",
+        "Given cards tagged 'formula' in two decks, when listTags runs, then 'formula' appears once with count 2 (matched case-insensitively)"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-084",
+      "requirement": "R-032",
+      "title": "Import and export card tags",
+      "description": "ImportMapping gains tags?: number | null. It is guessed from the file's tags-column header line (delimited.ts already parses tagsCol) or a header row named 'tags'; that column is no longer just metadata once it is mapped. PlannedCard and ImportCard gain tags: string[], parsed with parseTags from r1-t1; invalid tags (too long) are dropped, and the preview shows how many. The preview reports how many distinct tags will be imported, and the sample shows them. CardService.import calls TagService inside the same transaction. exportCsv adds a 'tags' column (space-separated) when any exported card has tags, and csv.ts writes it. ImportPanel's column mapping offers 'Tags' as a keyboard-reachable choice. Spec deltas: card-import-export (column mapping, preview, export) and card-tags. No mention of other apps in new spec or UI text.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-083"
+      ],
+      "capabilities": [
+        "card-import-export",
+        "card-tags"
+      ],
+      "paths": [
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/import/delimited.ts",
+        "src/main/import/csv.ts",
+        "src/main/import/csv.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "openspec/changes/import-card-tags/**"
+      ],
+      "acceptance": [
+        "Given a plain-text note export whose header names a tags column containing 'bio ch-4', when it is previewed, then the mapping uses that column for tags, the preview counts 2 distinct tags, and the sample shows them",
+        "Given a CSV with a 'Tags' header column, when it is imported in either mode, then each card has its row's tags, in the same transaction as the cards",
+        "Given cards with tags, when they are exported as CSV and re-imported into an empty database, then the cards come back with the same tags",
+        "Given the import panel, when the user changes the tags column mapping using only the keyboard, then the preview updates and the Tab order is unchanged"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-085",
+      "requirement": "R-032",
+      "title": "Library: tag chips, tag filter and bulk tagging",
+      "description": "LibraryFilters gains tag: string | null, matched case-insensitively, kept when navigating away and back (like the other filters), and EMPTY_FILTERS clears it. The filter control is a native select (or the existing Segmented/picker pattern) listing tags:list with counts. Card rows show tag chips as text (not separate Tab stops). Selected cards get 'Add tag' and 'Remove tag' inline panels following the existing bulk-panel focus rules: focus moves into the panel, Esc returns focus to the trigger, and a flash announces the result. Tags are typed in a text field with Enter to apply. Spec deltas: library, card-tags. The shortcuts help needs no new global keys.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-083"
+      ],
+      "capabilities": [
+        "library",
+        "card-tags"
+      ],
+      "paths": [
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/librarySelection.ts",
+        "src/renderer/src/styles.css",
+        "openspec/changes/library-tags/**"
+      ],
+      "acceptance": [
+        "Given cards tagged 'formula' in two decks, when the tag filter is set to 'formula' with All decks, then exactly those cards are listed, and combining it with a deck filter narrows to that deck's subtree",
+        "Given a tag filter is set, when the user opens a card and comes back, then the filter is still set; when filters are cleared, then it is off",
+        "Given three selected cards, when the user opens Add tag with the keyboard, types 'exam-2' and presses Enter, then all three get the tag, a flash announces it and focus returns to the trigger",
+        "Given selected cards with tag 'old', when Remove tag 'old' is applied, then the tag is removed from them and the tag filter's list updates its counts",
+        "Given the e2e keyboard walkthrough, when it runs, then it stays green"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-086",
+      "requirement": "R-033",
+      "title": "Notes engine: note model and reverse siblings",
+      "description": "Migration 19 'card_notes': notes(id, kind CHECK IN ('reverse','cloze'), fields_json, created_at, updated_at); cards gets note_id TEXT REFERENCES notes(id) and note_ord INTEGER, plus a unique index on (note_id, note_ord) WHERE note_id IS NOT NULL. cards.kind stays 'free', so the kind CHECK needs no table rebuild. Card gains note: {id, kind, ord} | null. Repo: createNote, getNote (fields plus sibling card ids), updateNoteFields, and deleteCard removes a note once its last card is gone. CardService: createReverse(deckId, front, back, tags?) makes one note {front, back} and two cards (ord 0: Q=front A=back; ord 1: Q=back A=front), both queued for generation, in one transaction. addReverse(cardId) turns a standalone free card into a note with a new ord-1 sibling. editNote(noteId, fields, keepSchedule) re-derives both cards' text and regenerates their checks (editText semantics). Existing editText on a reverse card is redirected to or refused for its note. duplicateCard makes a standalone copy (never copies note_id). Exams: ExamService.start samples at most one card per note. IPC cards:createReverse, cards:addReverse, cards:getNote, cards:editNote. Spec: new capability 'card-notes', plus an exam-mode delta to 'Which cards an exam can use'.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-notes",
+        "exam-mode"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/notes.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/notes.test.ts",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/preload/**",
+        "src/renderer/src/testing/api.ts",
+        "openspec/changes/reverse-cards/**"
+      ],
+      "acceptance": [
+        "Given a deck, when createReverse('Mitochondria', 'Powerhouse of the cell') runs, then two queued free-text cards exist with swapped question and answer, the same note id, ords 0 and 1, and two generation jobs",
+        "Given a standalone free-text card, when addReverse runs, then it joins a new note as ord 0 with its schedule, checks and history unchanged, and a new ord-1 sibling is queued; for a multiple-choice card or a card already in a note it is refused",
+        "Given a reverse note, when editNote changes the back with keepSchedule true, then both cards' text updates, both regenerate checks, and both keep their schedules",
+        "Given a reverse note, when one card is deleted, then the other remains and still works as a card; when the last card is deleted, then the note row is gone",
+        "Given a deck whose only exam-eligible cards are a reverse pair, when a 2-question exam starts, then it has 1 question"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-087",
+      "requirement": "R-033",
+      "title": "Sibling burying: one card per note per day",
+      "description": "Applies to cards that share a note_id (reverse and cloze alike). (a) Queue: todayQueue and StudyService.due (study-ahead and ignoreLimits paths) keep only the earliest-due card per note (ties by ord), and drop the others before admit, so they use no daily-limit slot and aren't counted as held back. (b) Rating: every new study rating (submit auto or choice, manualRate, selfRate; not the upgradeEasy override) buries the card's unsuspended, ready siblings whose effective due date is before the next local day start, until that start. It reuses setBuried and sets a new cards.buried_by_log = the log id (migration 20 'buried_by_log'). (c) StudyService.undo unburies the siblings whose buried_by_log is the undone log. Manual bury and unbury (CardService.bury/unbury) clear buried_by_log. (d) study:submit, study:manualRate and study:selfRate accept an optional trailing tz (as cards:bury does); Study.tsx passes getTimezoneOffset(). Rating results report buriedSiblings: string[]. Spec deltas: card-notes (sibling burying) and daily-limits (limited queue and held-back counts ignore deferred siblings).",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-086"
+      ],
+      "capabilities": [
+        "card-notes",
+        "daily-limits"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/suspension.test.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/preload/**",
+        "src/renderer/src/screens/Study.tsx",
+        "openspec/changes/sibling-burying/**"
+      ],
+      "acceptance": [
+        "Given a reverse pair both due now and a new-card limit of 1, when today's queue is built, then it holds one of them, held-back new is 0 and the lobby's limited count matches the queue",
+        "Given a reverse pair both due today, when one is rated Good, then the other is buried until the next local day start and stops counting as due; a sibling due next week is not buried, and a suspended sibling is left alone",
+        "Given that rating is undone, when undo completes, then the sibling it buried is unburied; a sibling the learner buried by hand stays buried",
+        "Given a study-ahead queue to a date where both cards of a pair are due, when it is built, then it holds only one of them",
+        "Given ratings sent without tz (older callers), when they are applied, then they still succeed and bury siblings using tz 0"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-088",
+      "requirement": "R-033",
+      "title": "Card page: tags, related cards and reverse notes",
+      "description": "Card page (CardDetail.tsx): a Tags field (space-separated text with Enter or blur to save, parsed with parseTags) that sets the same tags on the card and its related cards through cards:setTags. A 'Related cards' line for note cards, linking to each sibling (reverse direction, or cloze gap n) as keyboard-reachable links that keep the Back destination. 'Add reverse card' in the actions for standalone free-text cards (cards:addReverse), with focus moving to the result. The edit form for a reverse card edits the note's front and back and says it updates both cards, keeping the existing keep-schedule choice and writing keys. Spec deltas: card-notes, card-tags (card page parts); keyboard-navigation rules are followed, not changed.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-083",
+        "T-086",
+        "T-093"
+      ],
+      "capabilities": [
+        "card-notes",
+        "card-tags"
+      ],
+      "paths": [
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/styles.css",
+        "openspec/changes/card-page-notes-tags/**"
+      ],
+      "acceptance": [
+        "Given a card in a reverse note, when the user types 'bio ch-4' in Tags and presses Enter, then both cards in the note have those tags and the field shows them",
+        "Given a reverse card's page, when the user Tabs to the related card link and presses Enter, then the sibling's page opens, and Back returns to where the first card was opened from",
+        "Given a standalone free-text card, when the user chooses Add reverse card with the keyboard, then a reverse sibling is created, a status message announces it and the related card link appears; the action is absent for multiple-choice and note cards",
+        "Given a reverse card's edit form, when the user changes the front and saves with the writing keys, then both cards show the new text and the form states that both were updated",
+        "Given the e2e keyboard walkthrough, when it runs, then it stays green"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-089",
+      "requirement": "R-034",
+      "title": "Cloze engine: parse passages and create cloze cards",
+      "description": "New src/shared/cloze.ts: parseCloze(text) -> gaps by number, with errors for none, nested, empty or unclosed gaps and more than 20 numbers. clozeCard(text, n) -> {question, answer}: the question has that number's gaps shown as '[\u2026]' or '[hint]' and the other gaps filled in; the answer is the hidden span, with several same-number spans joined by '; '. It also gives a filled passage for display. CardService.createCloze(deckId, text, extra, tags?) makes a 'cloze' note {text, extra} and one queued card per number (ord = number) in one transaction. editCloze(noteId, text, extra, keepSchedule) re-derives: unchanged cards untouched, changed cards regenerate (editText semantics), new numbers create queued cards, and removed numbers' cards are deleted (the service returns, and the IPC preview reports, which ords would be removed before confirmation). Generator: a cloze-aware generatorUserMessage telling the model the question is a passage with a gap and the answer key fills it (key points from the hidden span, misconceptions as plausible wrong fill-ins), and a GENERATOR_PROMPT_VERSION bump. GenerationQueue passes the card's note kind. IPC cards:createCloze, cards:previewCloze, cards:editCloze. Spec: new capability 'cloze-cards', plus a marking-checks delta for the generator. No mention of other apps.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-086"
+      ],
+      "capabilities": [
+        "cloze-cards",
+        "marking-checks"
+      ],
+      "paths": [
+        "src/shared/cloze.ts",
+        "src/shared/cloze.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cloze.test.ts",
+        "src/main/services/generation.ts",
+        "src/main/services/generation.test.ts",
+        "src/main/prompts/generator.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/db/repo.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/preload/**",
+        "src/renderer/src/testing/api.ts",
+        "openspec/changes/cloze-cards/**"
+      ],
+      "acceptance": [
+        "Given 'The {{c1::mitochondria}} makes {{c2::ATP::energy molecule}}', when createCloze runs, then two queued cards exist: ord 1 asks 'The [\u2026] makes ATP' with answer 'mitochondria', and ord 2 asks 'The mitochondria makes [energy molecule]' with answer 'ATP'",
+        "Given a passage with no gaps, a nested gap or an unclosed gap, when createCloze or previewCloze runs, then nothing is saved and a readable error names the problem",
+        "Given a cloze card being generated, when the generator is called, then its user message marks the question as a gap passage, and the check set it stores carries the new prompt version",
+        "Given a 3-gap note, when editCloze changes gap 2's text, removes gap 3 and adds gap 4, then card 1 keeps its checks and schedule, card 2 regenerates, card 3 is deleted and card 4 is queued; previewCloze reported ord 3 as removed beforehand"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-090",
+      "requirement": "R-034",
+      "title": "Import cloze notes instead of skipping them",
+      "description": "buildPlan: a row that isCloze (by notetype column or {{cN::}} in the question field) becomes a planned cloze note. The passage is the question field, cleaned so the gap markup survives; the answer field becomes the note's extra; tags come from r1-t2. A passage parseCloze rejects counts as invalid (with its line). Duplicates are detected on the passage within the target deck, as for questions. ImportPlan replaces skipped.cloze with clozeNotes and clozeCards counts. The preview line in ImportPanel says e.g. '12 cloze notes making 30 cards', and the short-answer warning ignores cloze cards. CardService.import creates the notes through the r3-t1 service inside the same transaction: generate mode queues each card, manual mode saves them ready, manually marked and scheduled. Spec delta: card-import-export ('Skipped rows' no longer skips cloze; new 'Cloze rows on import'). No mention of other apps in new text.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-089",
+        "T-084"
+      ],
+      "capabilities": [
+        "card-import-export",
+        "cloze-cards"
+      ],
+      "paths": [
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/import/clean.ts",
+        "src/main/import/clean.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/cardImport.test.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "openspec/changes/import-cloze-notes/**"
+      ],
+      "acceptance": [
+        "Given a plain-text note export with 2 cloze rows (3 gap numbers in total) and 1 basic row, when it is previewed, then it reports 2 cloze notes making 3 cards plus 1 card, and none skipped as cloze",
+        "Given that file imported in generate mode, then 4 cards exist, the 3 cloze cards share their notes' ids, and each is queued; in manual mode they are ready, manually marked and scheduled",
+        "Given a cloze row whose answer field is 'See chapter 2' and whose tags are 'bio', when it is imported, then each of its cards has tag 'bio' and the note's extra is 'See chapter 2'",
+        "Given a cloze row with an unclosed gap, or one whose passage already exists in the target deck, when previewed, then it is counted as invalid (with its line) or as a duplicate respectively"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-091",
+      "requirement": "R-034",
+      "title": "Write cards: cloze type, both-ways toggle and sticky tags",
+      "description": "Author.tsx: the Card type Segmented gains 'Cloze' (Free text | Multiple choice | Cloze). The cloze mode has a passage textarea and an Extra field; Ctrl/Cmd+Shift+C wraps the selection (or inserts an empty gap at the caret) as the next gap number, and Ctrl/Cmd+Alt+Shift+C reuses the last number. A live hint like McqHint says 'Makes N cards' or the parse error. Free text gains an 'Also make the reverse card' checkbox (cards:createReverse when checked). A Tags field (space-separated) applies to every card written and stays filled across the rapid writing loop until changed. The writing keys (Enter advances, the existing newline key in textareas, Esc ends the session) apply to the new fields. The new keys are listed in ShortcutsHelp and shortcuts.ts. The e2e keyboard walkthrough is extended to write one cloze card and one both-ways card by keyboard alone. Spec deltas: card-authoring, keyboard-navigation.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-083",
+        "T-086",
+        "T-089"
+      ],
+      "capabilities": [
+        "card-authoring",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/Author.test.tsx",
+        "src/renderer/src/shortcuts.ts",
+        "src/renderer/src/shortcuts.test.ts",
+        "src/renderer/src/components/ShortcutsHelp.tsx",
+        "src/renderer/src/styles.css",
+        "src/main/e2e/**",
+        "openspec/changes/write-cloze-reverse-tags/**"
+      ],
+      "acceptance": [
+        "Given Write cards in Cloze mode, when the user selects 'mitochondria' and presses Ctrl/Cmd+Shift+C, then it becomes {{c1::mitochondria}}, the hint says 'Makes 1 card', and submitting with the writing keys creates the cloze card and returns focus to the passage",
+        "Given a passage with no gaps, when the user tries to submit, then nothing is saved and the hint names the problem",
+        "Given Free text with 'Also make the reverse card' checked, when the card is submitted, then two linked cards are created and the checkbox stays checked for the next card",
+        "Given Tags 'bio ch-4', when three cards are written in a row, then all three have both tags and the field still shows them",
+        "Given the e2e keyboard walkthrough including a cloze and a both-ways card, when it runs, then it is green and the shortcuts help lists the cloze keys"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-092",
+      "requirement": "R-034",
+      "title": "Cloze cards on the card page and in Study",
+      "description": "Card page: for a cloze card, the edit form edits the note's passage and extra (writing keys and the gap shortcuts from r3-t3), shows 'Makes N cards' from cards:previewCloze, and asks for confirmation in the existing Dialog (focus kept, Esc cancels) before saving an edit that removes gap numbers, naming how many cards would be deleted. The card page shows the filled passage with this card's gap highlighted. Study result: for a cloze card, the answer area shows the filled passage with the gap highlighted and the note's extra below it; reverse cards need no change. Spec deltas: cloze-cards (card page and study display).",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-089",
+        "T-088"
+      ],
+      "capabilities": [
+        "cloze-cards"
+      ],
+      "paths": [
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/styles.css",
+        "openspec/changes/cloze-card-page-study/**"
+      ],
+      "acceptance": [
+        "Given a 2-gap cloze card's page, when the user edits the passage to add a third gap and saves with the writing keys, then a new card is created and the related card links list three cards",
+        "Given an edit that removes gap 2, when the user saves, then a confirmation dialog names 1 card to delete and takes focus; Esc cancels with nothing changed, and confirming deletes that card",
+        "Given a cloze card in a study session, when the answer is marked, then the result shows the whole passage with the hidden span highlighted and the note's extra text",
+        "Given the e2e keyboard walkthrough, when it runs, then it stays green"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
+        }
+      ]
+    },
+    {
+      "id": "T-093",
+      "requirement": "R-031",
+      "title": "S-019 polish: Save settings refusal, sync-only leech pin, card page repair reset",
+      "description": "(1) Setup.tsx Save settings: apply T-082's Test connections pattern (flushSync clearing the status before re-setting it, around Setup.tsx:175) so a repeated refusal is announced again. Don't throw from the action, so only one ErrorNotice shows (the finish.error notices around lines 398-423). (2) src/main/domain/leech.ts pinnedLeech.pin: type it to reject async callbacks (e.g. fn: () => T where T extends not-a-Promise via a conditional type) and document that the pin only lasts for synchronous work. Add a type test (expect-error) for an async fn. (3) CardDetail.tsx: reset the pendingRepair ref (line 122) when the card id changes, so opening a different card doesn't consume or keep a stale openRepair. Spec deltas only where behaviour is user-visible (setup-wizard: repeated refusal announced); fixes 2 and 3 need tests only.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "setup-wizard",
+        "card-repair"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/main/domain/leech.ts",
+        "src/main/services/leech.test.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx"
+      ],
+      "acceptance": [
+        "Given Save settings is refused for an invalid field, when the user presses Save settings again without fixing it, then the refusal is announced again and exactly one ErrorNotice is shown",
+        "Given pinnedLeech, when pin is called with an async callback, then it fails to type-check, and a synchronous callback still compiles and pins",
+        "Given the card page opened with openRepair for card A, when it navigates to card B, then pendingRepair is reset and B doesn't auto-open repair unless it was asked for"
+      ],
+      "state": "ready",
+      "sprint": "S-020",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T10:38Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T10:38Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-020"
         }
       ]
     }
