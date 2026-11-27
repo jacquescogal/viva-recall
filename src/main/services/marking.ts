@@ -13,6 +13,7 @@ import type { Repo } from '../db/repo'
 import { decide } from '../domain/decide'
 import { DEFAULT_THRESHOLDS, STANDARD_CHECKS } from '../domain/wording'
 import type { Marker, MarkerChecks } from '../marker/marker'
+import { modelText } from '../prompts/modelText'
 
 export interface Marked {
   decision: Decision
@@ -29,7 +30,7 @@ export function checksFor(cs: CheckSet): MarkerChecks {
 
 const BLANK: Decision = { verdict: 'wrong', subtype: 'blank', reason: 'blank', bands: {}, missing: [] }
 
-/** One marker request; state holds only question and learner_answer. */
+/** One marker request; state holds only question and learner_answer, as the model-text view (images described). */
 export async function markWith(
   marker: Marker,
   question: string,
@@ -38,7 +39,7 @@ export async function markWith(
   t: Thresholds
 ): Promise<Marked> {
   if (!answer.trim()) return { decision: BLANK, results: {} }
-  const probs = await marker.noul({ question, learner_answer: answer }, checksFor(cs))
+  const probs = await marker.noul({ question: modelText(question), learner_answer: modelText(answer) }, checksFor(cs))
   const decision = decide(cs, probs, t)
   const results = Object.fromEntries(Object.entries(probs).map(([id, p]) => [id, { p, band: decision.bands[id] }]))
   return { decision, results }

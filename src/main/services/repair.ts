@@ -15,6 +15,7 @@ import {
 import type { Repo } from '../db/repo'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { optionsFeedback, QUESTION_REWORK_KICKOFF, questionReworkContext, REPAIR_KICKOFF, repairContext, type RepairNote } from '../prompts/repair'
+import { withImages } from '../prompts/modelText'
 import type { CardService } from './cards'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
@@ -123,7 +124,8 @@ export async function reworkQuestionTurn(llm: LlmClient, context: QuestionRework
     if (!parsed.errors.length || attempt === MAX_OPTION_RETRIES) break
     messages.push({ role: 'user', content: optionsFeedback(parsed.errors) })
   }
-  return { transcript: messages, options }
+  // The chat saw images as descriptions: a reworded question gets the draft's image references back.
+  return { transcript: messages, options: options?.map((o) => withImages(o, { question: [context.question] })) ?? null }
 }
 
 export type ApplyResult =
@@ -202,6 +204,8 @@ export class RepairService {
       const reply = await this.llm().chat(transcript, { system })
       transcript.push({ role: 'assistant', content: reply })
       const parsed = parseOptions(reply, !!checkSet, note?.kind === 'cloze')
+      // The assistant saw images as descriptions: each new question, answer or passage gets its own image references back.
+      parsed.options = parsed.options?.map((o) => withImages(o, { question: [card.question], answer: [card.answer], passage: [note?.kind === 'cloze' ? note.fields.text : null] })) ?? null
       if (note?.kind === 'cloze') this.dropDestructivePassages(card.note!.id, parsed)
       options = parsed.options
       if (!parsed.errors.length || attempt === MAX_OPTION_RETRIES) break

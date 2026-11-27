@@ -5,6 +5,7 @@ import type { Repo } from '../db/repo'
 import { decide } from '../domain/decide'
 import { DEFAULT_THRESHOLDS } from '../domain/wording'
 import type { Marker } from '../marker/marker'
+import { modelText } from '../prompts/modelText'
 import { checksFor } from './marking'
 
 export interface FixtureCard {
@@ -221,7 +222,7 @@ export class CalibrationService {
       async (c) => {
         if (!c.answer.trim()) return { ...c, probs: null }
         const q = questions.get(c.label.split('/')[0])!
-        const probs = await marker.noul({ question: q, learner_answer: c.answer }, checksFor(c.cs))
+        const probs = await marker.noul({ question: modelText(q), learner_answer: modelText(c.answer) }, checksFor(c.cs))
         return { ...c, probs }
       },
       (n) => opts.onProgress?.(n, cases.length)

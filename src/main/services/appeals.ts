@@ -8,6 +8,7 @@ import { lapsesOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { appealContext, gateFeedback } from '../prompts/appeal'
+import { withImages } from '../prompts/modelText'
 import type { CardService } from './cards'
 import type { MarkingService } from './marking'
 
@@ -152,7 +153,8 @@ export class AppealService {
       transcript.push({ role: 'assistant', content: reply })
       const parsed = parseProposal(reply)
       errors = parsed.errors
-      proposal = parsed.proposal
+      // The agent saw images as descriptions: a new question or answer gets its own field's image references back.
+      proposal = parsed.proposal && withImages(parsed.proposal, { question: [card.question, disputed.exam_question], answer: [card.answer] })
       const refused = proposal && refusedOutcome(card, proposal, this.passageOf(card))
       if (refused) {
         errors = [refused]

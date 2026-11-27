@@ -77,6 +77,12 @@ describe('CardDetail while a fix is processed', () => {
     expect(screen.getByText('needs attention')).toBeTruthy()
     expect(screen.getByText(/Fix didn't finish/)).toBeTruthy()
   })
+
+  it('shows why a ready card is self-marked, with no fix offered', async () => {
+    mountCard({ status: 'ready', manual_marking: true, status_reason: 'This answer is an image, so you mark it yourself' })
+    expect(await screen.findByText('This answer is an image, so you mark it yourself')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Fix with assistant' })).toBeNull()
+  })
 })
 
 describe('CardDetail appeals tab', () => {

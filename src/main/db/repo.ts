@@ -621,7 +621,8 @@ export class Repo {
   setManualMarking(cardId: string, manual: boolean): void {
     this.db.prepare('UPDATE cards SET manual_marking = ?, updated_at = ? WHERE id = ?').run(manual ? 1 : 0, now(), cardId)
   }
-  setActiveCheckSet(cardId: string, checkSetId: string): void {
+  /** Null: the card has no active check set (its checks no longer fit its text). */
+  setActiveCheckSet(cardId: string, checkSetId: string | null): void {
     this.db.prepare('UPDATE cards SET active_check_set_id = ?, updated_at = ? WHERE id = ?').run(checkSetId, now(), cardId)
   }
   /**

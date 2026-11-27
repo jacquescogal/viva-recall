@@ -389,6 +389,7 @@ export function CardDetail({
           />
         )}
       </div>
+      {!isMcq && c.status === 'ready' && c.manual_marking && c.status_reason && <div className="notice info">{c.status_reason}</div>}
       {!isMcq && flagged(c) && (
         <div className="notice bad spread">
           <span>

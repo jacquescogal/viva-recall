@@ -1,7 +1,8 @@
 import { CLOZE_QUALITY_RULE } from './generator'
 import type { BankEntry, Card, CheckSetRow, NoteFields, NoteKind } from '@shared/types'
+import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const REPAIR_PROMPT_VERSION = 'repair-2026-11-27.3'
+export const REPAIR_PROMPT_VERSION = 'repair-2026-11-27.4'
 
 /** Hidden first user turn: chat APIs need a user message before the assistant speaks. */
 export const REPAIR_KICKOFF = '[system] Diagnose this card and offer fixes.'
@@ -17,6 +18,8 @@ For each card, the learner wrote a question and an answer. A generator turned th
 - Plain sentences: no headings or tables. Use **bold** only to quote the card's text or name a check.
 - You may say the learner's answer looks factually wrong, and why. But it is their card: changing the answer is only ever an option they choose.
 - If the question is weak for recall (yes/no, vague, several questions in one), say so briefly and offer a rewrite.
+
+${MODEL_TEXT_NOTE}
 
 ## Options
 End every message that proposes fixes with an options block of 1–4 options, best first:
@@ -83,7 +86,7 @@ export function repairContext(input: {
           const checks = Object.entries(e.results)
             .map(([id, r]) => `${id}=${r.p.toFixed(2)}(${r.band})`)
             .join(' ')
-          return `- "${e.entry.answer}": expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}${e.agrees ? '' : '  ← FAILED'}\n  ${checks}`
+          return `- "${modelText(e.entry.answer)}": expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}${e.agrees ? '' : '  ← FAILED'}\n  ${checks}`
         })
         .join('\n')
     : '(no markability run recorded)'
@@ -91,8 +94,8 @@ export function repairContext(input: {
 
 ## This card
 Status: ${card.status}${card.status_reason ? `\nWhy it is flagged: ${card.status_reason}` : ''}${lapsesText(card)}
-<question>${card.question}</question>
-<answer>${card.answer}</answer>
+<question>${modelText(card.question)}</question>
+<answer>${modelText(card.answer)}</answer>
 ${noteText(note)}
 ## Current check set${checkSet ? ` (version ${checkSet.version})` : ''}
 ${checkSet ? '```json\n' + JSON.stringify(checkSet.json, null, 2) + '\n```' : '(none: generation has not succeeded)'}
@@ -101,7 +104,7 @@ ${checkSet ? '```json\n' + JSON.stringify(checkSet.json, null, 2) + '\n```' : '(
 ${runText}
 
 ## Learner's own settled answers (must keep their verdicts)
-${ownBank.map((b) => `- [${b.expected_verdict}] ${b.answer}`).join('\n') || '(none)'}`
+${ownBank.map((b) => `- [${b.expected_verdict}] ${modelText(b.answer)}`).join('\n') || '(none)'}`
 }
 
 /** The note kind line, and for a cloze card its whole passage, extra and rules. */
@@ -112,8 +115,8 @@ function noteText(note: RepairNote | null | undefined): string {
   }
   const extra = note.fields.extra?.trim()
   return `Note: a cloze card. Its question and answer come from the cloze passage below; a fix to either changes the passage, which all of the note's cards share.
-<passage>${note.fields.text}</passage>
-<extra>${extra || '(none)'}</extra>
+<passage>${modelText(note.fields.text)}</passage>
+<extra>${extra ? modelText(extra) : '(none)'}</extra>
 
 ## Cloze cards
 ${CLOZE_REPAIR_RULES}
@@ -134,6 +137,8 @@ const QUESTION_REWORK_SYSTEM = `You help a learner reword a multiple-choice flas
 - Plain sentences: no headings or tables. Use **bold** only to quote the question's text.
 - Keep the learner's intent. If you can't tell what they mean, ask one short question and still offer your best guesses.
 - Never change the answer or the options: they are the learner's. Only the question is reworded.
+
+${MODEL_TEXT_NOTE}
 
 ## Options
 End every message that proposes rewordings with an options block of 1–4 options, best first. Every option uses the action rewrite_question with the full reworded question in new_question:
@@ -164,7 +169,7 @@ export function escapeTags(value: string, names: readonly string[]): string {
 /** The question rework chat's system prompt: the draft and the generator's reason for declining it. */
 export function questionReworkContext(input: { question: string; answer: string | null; wrong: string[]; reason: string }): string {
   const { question, answer, wrong, reason } = input
-  const e = escapeTagged
+  const e = (value: string) => escapeTagged(modelText(value))
   return `${QUESTION_REWORK_SYSTEM}
 
 ## This draft

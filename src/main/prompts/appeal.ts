@@ -1,6 +1,7 @@
 import type { AppealRow, BankEntry, Card, CheckSetRow, DisputedAnswer, RegressionResult } from '@shared/types'
+import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-26.1'
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-27.1'
 
 export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
 
@@ -9,6 +10,8 @@ A decision model answered yes/no checks about the learner's answer and returned 
 
 ## Your authority
 The card's answer key, written by the learner when they made the card, is the authority on what is correct. Not how persuasive the learner's argument is now. "I basically said that" is the most common self-marking trap. Quote the answer key when explaining.
+
+${MODEL_TEXT_NOTE}
 
 ## The seven outcomes (fix_type)
 1. learner_wrong: the answer really does fall short of, or contradict, the answer key. Explain why, quoting the answer key, and change nothing. Expect this to be the most common outcome.
@@ -56,8 +59,8 @@ export function appealContext(input: {
   return `${APPEAL_SYSTEM_BASE}
 
 ## This card
-${questionSection(card.question, examQuestion)}
-<answer_key>${card.answer}</answer_key>
+${questionSection(modelText(card.question), examQuestion == null ? examQuestion : modelText(examQuestion))}
+<answer_key>${modelText(card.answer)}</answer_key>
 
 ## Check set used for marking (version ${checkSet.version})
 \`\`\`json
@@ -65,13 +68,13 @@ ${JSON.stringify(checkSet.json, null, 2)}
 \`\`\`
 
 ## Disputed mark${mark.source === 'exam' ? ' (from a practice exam)' : ''}
-<learner_answer>${mark.learner_answer}</learner_answer>
+<learner_answer>${modelText(mark.learner_answer)}</learner_answer>
 Verdict: ${mark.verdict}${mark.subtype ? ` (${mark.subtype})` : ''}. Reason: ${mark.reason || '—'}
 Check results:
 ${results || (mark.learner_answer.trim() ? '(no check results recorded)' : '(blank answer: no checks were run)')}
 
 ## Regression bank (${bank.length})
-${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${b.answer}`).join('\n') || '(empty)'}
+${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${modelText(b.answer)}`).join('\n') || '(empty)'}
 
 ## Past appeals on this card
 ${pastAppeals.filter((a) => a.closed_at).map((a) => `- ${a.fix_type}: ${a.proposal?.explanation ?? ''}`).join('\n') || '(none)'}`
@@ -86,6 +89,6 @@ function questionSection(current: string, asked: string | null | undefined): str
 export function gateFeedback(r: RegressionResult): string {
   const failed = r.entries.filter((e) => !e.agrees)
   return `[system] Your proposed check set failed the regression gate. These settled answers changed verdict:\n${failed
-    .map((e) => `- expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}: "${e.entry.answer}"`)
+    .map((e) => `- expected ${e.entry.expected}, got ${e.decision.verdict}${e.decision.reason ? ` (${e.decision.reason})` : ''}: "${modelText(e.entry.answer)}"`)
     .join('\n')}\nPropose a narrower change, or explain to the learner why no safe change exists.`
 }

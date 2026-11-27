@@ -4,12 +4,16 @@ import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
 import { GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage, repairMessage } from '../prompts/generator'
+import { isImageOnly } from '../prompts/modelText'
 import type { MarkingService } from './marking'
 
 export class GenerationError extends Error {}
 
 /** The error on a generation job that no longer applies to its card. */
 export const SUPERSEDED_REASON = 'Superseded: the card changed while its checks were generated'
+
+/** The status reason of a card made self-marked because its answer is only images: there is nothing to write checks from. */
+export const IMAGE_ANSWER_REASON = 'This answer is an image, so you mark it yourself'
 
 /** Generate + validate, with one repair retry that feeds validation errors back. `noteKind`: the card's note kind, if any. */
 export async function generateCheckSet(llm: LlmClient, question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): Promise<CheckSet> {
@@ -102,6 +106,7 @@ export class GenerationQueue {
     const { repo } = this.d
     const card = repo.getCard(cardId)
     if (!card) return repo.setJobStatus(jobId, 'failed', 'card deleted')
+    if (isImageOnly(card.answer)) return this.selfMarked(jobId, cardId)
     repo.setJobStatus(jobId, 'generating')
     repo.setCardStatus(cardId, 'generating')
     this.d.onChange(cardId)
@@ -140,6 +145,23 @@ export class GenerationQueue {
     } finally {
       this.d.onChange(cardId)
     }
+  }
+
+  /**
+   * An answer that is only images never reaches the generator: the card becomes ready and self-marked, with the
+   * reason. Checks written for its earlier text stop being active, so unticking manual marking queues it again
+   * instead of trusting them.
+   */
+  private selfMarked(jobId: string, cardId: string): void {
+    const { repo } = this.d
+    repo.tx(() => {
+      repo.setActiveCheckSet(cardId, null)
+      repo.setManualMarking(cardId, true)
+      repo.setCardStatus(cardId, 'ready', IMAGE_ANSWER_REASON)
+      this.d.scheduler.ensureScheduled(cardId)
+      repo.setJobStatus(jobId, 'done')
+    })
+    this.d.onChange(cardId)
   }
 
   /** Ends a stale job without touching its card; a job already failed by expiry keeps its error. */

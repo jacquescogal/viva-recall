@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Card, CheckSetRow } from '@shared/types'
-import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext } from './appeal'
+import type { BankEntry, Card, CheckSetRow, RegressionResult } from '@shared/types'
+import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext, gateFeedback } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
 import { CLOZE_CARD_NOTE, CLOZE_QUALITY_RULE, GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage } from './generator'
 import { CLOZE_REPAIR_RULES, escapeTagged, questionReworkContext, REPAIR_PROMPT_VERSION, repairContext } from './repair'
+import { NOTES_CARDS_PROMPT_VERSION, NOTES_CARDS_SYSTEM, notesCardsUserMessage } from './notesCards'
+import { hasTextBesideImages, isImageOnly, MODEL_TEXT_NOTE, restoreImages } from './modelText'
+import { mediaRef } from '@shared/richText'
 
 // The chats render only inline emphasis, so both agents are told to write plain prose.
 describe('agent formatting instructions', () => {
@@ -42,7 +45,7 @@ describe('appeal agent context', () => {
     appealContext({ card, checkSet, mark: { ...mark, source: o.source }, examQuestion: o.examQuestion, bank: [], pastAppeals: [] })
 
   it('has a bumped version', () => {
-    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-26.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-27.1')
   })
 
   it('labels the check set as the one used for marking, for study and exam disputes', () => {
@@ -136,7 +139,7 @@ describe('question rework prompt', () => {
 
 describe('generator user message', () => {
   it('has a bumped version for the cloze message', () => {
-    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.3')
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.4')
   })
 
   it('introduces a cloze card as a gap passage whose answer key fills the gap', () => {
@@ -171,9 +174,98 @@ describe('generator user message', () => {
   })
 })
 
+describe('card text with images and maths', () => {
+  const H = 'c'.repeat(64)
+  const img = mediaRef(H, 'diagram')
+  const card = { id: 'c', question: `Name the chamber marked A ${img}`, answer: 'The roots are $x = \\pm 2$', status: 'needs_attention', status_reason: null } as unknown as Card
+  const checkSet = { version: 1, json: { key_points: [] } } as unknown as CheckSetRow
+  const mark = { learner_answer: 'left', verdict: 'wrong' as const, subtype: null, reason: 'r', results: {} }
+
+  it('the note says images are descriptions and maths is LaTeX between $ signs', () => {
+    expect(MODEL_TEXT_NOTE).toContain('images appear only as a description, written [Image: description]')
+    expect(MODEL_TEXT_NOTE).toContain('Maths is written in LaTeX between $ signs')
+  })
+
+  it('every agent prompt carries the note', () => {
+    const prompts = [
+      GENERATOR_SYSTEM,
+      appealContext({ card, checkSet, mark, bank: [], pastAppeals: [] }),
+      repairContext({ card, checkSet: undefined, ownBank: [] }),
+      questionReworkContext({ question: 'Q?', answer: null, wrong: [], reason: 'r' }),
+      MCQ_OPTIONS_SYSTEM,
+      NOTES_CARDS_SYSTEM
+    ]
+    for (const p of prompts) expect(p).toContain(MODEL_TEXT_NOTE)
+  })
+
+  it('bumps every changed prompt version', () => {
+    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.4')
+    expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-27.1')
+    expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-27.1')
+  })
+
+  it('every prompt builder describes images, never sending a media hash, and keeps maths as written', () => {
+    const built = {
+      generator: generatorUserMessage(card.question, `${card.answer} ${img}`),
+      appeal: appealContext({ card, checkSet, mark, examQuestion: `Old ${img}`, bank: [], pastAppeals: [] }),
+      repair: repairContext({ card, checkSet: undefined, ownBank: [] }),
+      rework: questionReworkContext({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], reason: 'r' }),
+      mcq: mcqOptionsUserMessage({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], wrongCount: 1 }),
+      notes: notesCardsUserMessage({ notes: `Notes ${img} with $E = mc^2$`, kind: 'free', optionCount: 4, maxCards: 5 })
+    }
+    for (const [name, p] of Object.entries(built)) {
+      expect(p, name).toContain('[Image: diagram]')
+      expect(p, name).not.toContain(H)
+    }
+    expect(built.generator).toContain('<answer_key>\nThe roots are $x = \\pm 2$ [Image: diagram]\n</answer_key>')
+    expect(built.appeal).toContain('<question>Old [Image: diagram]</question>')
+    expect(built.appeal).toContain('<current_question>Name the chamber marked A [Image: diagram]</current_question>')
+    expect(built.notes).toContain('$E = mc^2$')
+  })
+
+  it('restoreImages puts back references the sources described, and nothing else', () => {
+    const other = mediaRef('d'.repeat(64))
+    expect(restoreImages('Which chamber? [Image: diagram] and [Image]', [card.question, `x ${other}`])).toBe(`Which chamber? ${img} and ${other}`)
+    expect(restoreImages('[Image: unknown] stays', [card.question])).toBe('[Image: unknown] stays')
+    expect(restoreImages('no images', [null, undefined])).toBe('no images')
+  })
+
+  it('restoreImages ignores references inside code or maths, which were never described as images', () => {
+    expect(restoreImages('See [Image: diagram]', ['`' + img + '`'])).toBe('See [Image: diagram]')
+    expect(restoreImages('See [Image: diagram]', ['```\n' + img + '\n```'])).toBe('See [Image: diagram]')
+    expect(restoreImages('See [Image: diagram]', ['$' + img + '$'])).toBe('See [Image: diagram]')
+  })
+
+  it('settled, markability and gate answers are described too', () => {
+    const entry = { entry: { id: 't0', answer: `left ${img}`, expected: 'correct' as const, source: 'seeded' as const }, decision: { verdict: 'wrong', subtype: null, reason: 'r', bands: {}, missing: [] }, results: {}, agrees: false }
+    const run = { passed: false, entries: [entry] } as unknown as RegressionResult
+    const bank = [{ id: 'b', answer: `bank ${img}`, expected_verdict: 'correct', source: 'user' }] as unknown as BankEntry[]
+    const withRun = { version: 1, json: { key_points: [] }, markability: run } as unknown as CheckSetRow
+    const built = [
+      appealContext({ card, checkSet, mark, bank, pastAppeals: [] }),
+      repairContext({ card, checkSet: withRun, ownBank: bank }),
+      gateFeedback(run)
+    ]
+    for (const p of built) {
+      expect(p).toContain('[Image: diagram]')
+      expect(p).not.toContain(H)
+    }
+  })
+
+  it('finds answers that are only images', () => {
+    expect(isImageOnly(img)).toBe(true)
+    expect(isImageOnly(`**${img}**  \n- ${img}`)).toBe(true)
+    expect(isImageOnly(`The valve ${img}`)).toBe(false)
+    expect(isImageOnly(`${img} $x$`)).toBe(false)
+    expect(isImageOnly('`' + img + '`')).toBe(false)
+    expect(isImageOnly('')).toBe(false)
+    expect(hasTextBesideImages('```\ncode\n```')).toBe(true)
+  })
+})
+
 describe('repair cloze rules', () => {
   it('use the generator’s cloze quality rule, so a recorded fact is one clear fill-in, and have a bumped version', () => {
-    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.3')
+    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.4')
     expect(CLOZE_REPAIR_RULES).toContain(CLOZE_QUALITY_RULE)
     expect(CLOZE_REPAIR_RULES).toContain('counts as one clear fill-in, even when other values are imaginable')
     expect(CLOZE_REPAIR_RULES).toContain('or agree with an earlier warning')

@@ -1,11 +1,14 @@
 import type { NoteKind } from '@shared/types'
+import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-27.3'
+export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-27.4'
 
 export const GENERATOR_SYSTEM = `You write the checks used to mark a learner's answers to one flashcard.
 
 ## The card
 The learner wrote the flashcard themselves: a question and the answer they consider correct. Their answer is the authority on what counts as correct. Every key point you write must be stated in, or follow directly from, that answer. Do not add outside knowledge.
+
+${MODEL_TEXT_NOTE} The learner answers in words, so write checks about what an answer says, never about an image itself.
 
 ## How marking works
 Later, the learner answers the question from memory. Their answer is marked by a decision model that answers yes/no questions about text and returns a probability for each. Each check you write becomes one such yes/no question. Code then combines the answers into a verdict using the rule you write.
@@ -68,9 +71,9 @@ export const CLOZE_QUALITY_RULE = `The visible passage is not expected to reveal
 /** Opens the user message of a cloze card (a card of a cloze note). */
 export const CLOZE_CARD_NOTE = `This is a cloze card. The question is a passage with a gap, shown as […] or as a hint in square brackets; the learner answers with the text that fills the gap. The answer key is that hidden text (several gaps are joined by "; "). Write key points from the hidden text only, not from the rest of the passage, which the learner can already see. Write misconceptions as plausible wrong fill-ins for the gap. Test answers are fill-ins, not sentences about the passage. For quality_warnings, judge the passage's gaps, not the passage as a standalone question: the learner wrote the passage from their own notes and sees all of it apart from the hidden text. ${CLOZE_QUALITY_RULE} accuracy_warnings work as for any card.`
 
-/** The card to write checks for; a cloze card (`noteKind` 'cloze') is introduced as a gap passage. */
+/** The card to write checks for, as model text (images described); a cloze card (`noteKind` 'cloze') is introduced as a gap passage. */
 export function generatorUserMessage(question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): string {
-  const card = `<question>\n${question}\n</question>\n<answer_key>\n${answer}\n</answer_key>`
+  const card = `<question>\n${modelText(question)}\n</question>\n<answer_key>\n${modelText(answer)}\n</answer_key>`
   return opts.noteKind === 'cloze' ? `${CLOZE_CARD_NOTE}\n\n${card}` : card
 }
 
