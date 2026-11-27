@@ -104,16 +104,19 @@ describe('buildPlan: decks', () => {
 })
 
 describe('buildPlan: skipping', () => {
-  it('skips invalid rows with their line numbers, and cloze notes', () => {
+  it('skips invalid rows with their line numbers, but not cloze notes', () => {
     const p = plan('question,answer\nQ1,A1\n,No question\n"<img src=""x.png"">",Image only\nThe {{c1::nucleus}} holds DNA,\n', {})
-    expect(p.toImport).toBe(1)
-    expect(p.skipped).toEqual({ invalid: 2, cloze: 1, duplicate: 0 })
+    expect(p.toImport).toBe(2)
+    expect(p.skipped).toEqual({ invalid: 2, duplicate: 0 })
+    expect(p.clozeNotes).toBe(1)
     expect(p.invalidLines).toEqual([3, 4])
   })
 
-  it('skips cloze notes by notetype', () => {
+  it('counts a cloze-notetype row without gaps as invalid', () => {
     const p = plan('#separator:tab\n#notetype column:1\nCloze\tSome text\tExtra\nBasic\tQ\tA\n')
-    expect(p.skipped.cloze).toBe(1)
+    expect(p.skipped.invalid).toBe(1)
+    expect(p.invalidLines).toEqual([3])
+    expect(p.clozeNotes).toBe(0)
     expect(p.toImport).toBe(1)
   })
 
@@ -141,14 +144,16 @@ describe('buildPlan: skipping', () => {
     expect(p.skipped.duplicate).toBe(1)
   })
 
-  it('reports the 312-row Anki file as 283 to import, 23 cloze and 6 duplicates', () => {
+  it('reports the 312-row file as 283 cards and 23 cloze notes to import, and 6 duplicates', () => {
     const lines = ['#separator:tab', '#notetype column:1']
     for (let i = 0; i < 283; i++) lines.push(`Basic\tQuestion ${i}\tAnswer number ${i}`)
     for (let i = 0; i < 6; i++) lines.push(`Basic\tQuestion ${i}\tAnswer number ${i}`)
     for (let i = 0; i < 23; i++) lines.push(`Cloze\tThe {{c1::thing}} ${i}\t`)
     const p = plan(lines.join('\n'), { fallbackDeckId: 'd1' }, { decks: [{ id: 'd1', name: 'Bio' }], questions: [] })
-    expect(p.toImport).toBe(283)
-    expect(p.skipped).toEqual({ invalid: 0, cloze: 23, duplicate: 6 })
+    expect(p.toImport).toBe(306)
+    expect(p.clozeNotes).toBe(23)
+    expect(p.clozeCards).toBe(23)
+    expect(p.skipped).toEqual({ invalid: 0, duplicate: 6 })
   })
 
   it('counts short answers and media removed among cards to import', () => {
@@ -278,5 +283,68 @@ describe('rowTags', () => {
 
   it('reads a blank cell as no tags', () => {
     expect(rowTags('   ')).toEqual({ tags: [], dropped: 0 })
+  })
+})
+
+describe('buildPlan: cloze rows', () => {
+  const bio: ExistingCards = { decks: [{ id: 'd1', name: 'Bio' }], questions: [] }
+  const FILE = [
+    '#separator:tab',
+    '#html:true',
+    '#notetype column:1',
+    '#tags column:4',
+    'Cloze\tThe {{c1::<b>nucleus</b>}} holds {{c2::DNA::molecule}}\tSee chapter 2\tbio',
+    'Cloze\t{{c1::Mitochondria}} make ATP&nbsp;\t\t',
+    'Basic\tWhat is ATP?\tEnergy\tchem'
+  ].join('\n')
+
+  it('plans 2 cloze notes making 3 cards plus 1 card, none skipped', () => {
+    const p = plan(FILE, { fallbackDeckId: 'd1' }, bio)
+    expect(p).toMatchObject({ toImport: 4, clozeNotes: 2, clozeCards: 3, skipped: { invalid: 0, duplicate: 0 } })
+    expect(p.cards.map((c) => c.cloze?.cards ?? null)).toEqual([2, 1, null])
+  })
+
+  it('keeps the gap markup through cleaning, the answer field as extra and the row tags', () => {
+    const p = plan(FILE, { fallbackDeckId: 'd1' }, bio)
+    expect(p.cards[0]).toMatchObject({ question: 'The {{c1::nucleus}} holds {{c2::DNA::molecule}}', answer: 'See chapter 2', tags: ['bio'], deckId: 'd1' })
+    expect(p.cards[1]).toMatchObject({ question: '{{c1::Mitochondria}} make ATP', answer: '', tags: [] })
+    expect(p.sample[0]).toMatchObject({ clozeCards: 2, tags: ['bio'] })
+    expect(p.sample[2].clozeCards).toBeUndefined()
+    expect(p.tags.distinct).toBe(2)
+  })
+
+  it('leaves cloze cards out of the short-answer warning', () => {
+    const p = plan(FILE, { fallbackDeckId: 'd1' }, bio)
+    // Only "Energy" counts; the cloze rows have short or blank extras.
+    expect(p.shortAnswers).toBe(1)
+  })
+
+  it('counts a passage with an unclosed gap as invalid with its line', () => {
+    const p = plan('question,answer\nQ1,A1\nThe {{c1::nucleus holds DNA,\n', { fallbackDeckId: 'd1' }, bio)
+    expect(p.skipped).toEqual({ invalid: 1, duplicate: 0 })
+    expect(p.invalidLines).toEqual([3])
+    expect(p.clozeNotes).toBe(0)
+  })
+
+  it('counts a passage already in the target deck, or earlier in the file, as a duplicate', () => {
+    const existing: ExistingCards = {
+      decks: [
+        { id: 'd1', name: 'Bio' },
+        { id: 'd2', name: 'Chem' }
+      ],
+      // A cloze card's question is rendered text; only the passage is compared.
+      questions: [{ deck_id: 'd1', question: 'The […] holds DNA' }],
+      clozePassages: [{ deck_id: 'd1', text: 'The {{c1::nucleus}} holds DNA' }]
+    }
+    const file = 'deck,question,answer\nBio,The  {{c1::nucleus}} holds dna,\nChem,The {{c1::nucleus}} holds DNA,\nChem,The {{c1::nucleus}} holds DNA,again\n'
+    const p = plan(file, {}, existing)
+    expect(p.skipped.duplicate).toBe(2)
+    expect(p.cards.map((c) => c.deckName)).toEqual(['Chem'])
+  })
+
+  it('does not treat a basic question matching a passage as a duplicate', () => {
+    const existing: ExistingCards = { ...bio, clozePassages: [{ deck_id: 'd1', text: 'The {{c1::nucleus}} holds DNA' }] }
+    const p = plan('question,answer\nThe nucleus holds DNA,Yes it does\n', { fallbackDeckId: 'd1' }, existing)
+    expect(p.skipped.duplicate).toBe(0)
   })
 })

@@ -239,7 +239,8 @@ async function cardSearchChecks(page, theme) {
 }
 
 /**
- * Import preview of a plain-text note export whose header lines name a tags column (the screenshot), then the Tags
+ * Import preview of a plain-text note export whose header lines name a tags column, with one cloze note among its
+ * rows (the screenshot), then the Tags
  * column choice changed with the arrow keys alone: the preview follows it, focus stays on it, and the panel's Tab
  * order is the same afterwards. Nothing is imported; the panel is closed again.
  */
@@ -251,7 +252,8 @@ async function importTagsChecks(page, theme) {
     '#deck column:1',
     '#tags column:4',
     'Biology::Imported\tWhich organelle packages proteins for export?\tThe Golgi apparatus\tbio ch-4',
-    `Biology::Imported\tWhat does a lysosome digest?\tWorn-out organelles and food particles\tbio ch-5 ${long}`
+    `Biology::Imported\tWhat does a lysosome digest?\tWorn-out organelles and food particles\tbio ch-5 ${long}`,
+    'Biology::Imported\tThe {{c1::nucleus}} holds the cell’s {{c2::DNA}}\tSee chapter 2\tbio'
   ].join('\n')
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.getByLabel('File to import').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from(text) })
@@ -265,6 +267,12 @@ async function importTagsChecks(page, theme) {
     `${theme}: the export's tags column is mapped, with 3 tags to import and 1 dropped ("${first}")`
   )
   check((await page.getByRole('cell', { name: 'bio ch-4' }).count()) === 1, `${theme}: the sample shows a card's tags`)
+  const cardsLine = await page.locator('p', { hasText: /cloze notes? making/ }).textContent()
+  check(cardsLine.startsWith('2 cards and 1 cloze note making 2 cards to import') && !cardsLine.includes('Skipped'), `${theme}: the cloze row is counted as a cloze note and its cards, not skipped ("${cardsLine}")`)
+  check(
+    (await page.getByRole('cell', { name: /^Cloze note, 2 cards\s+See chapter 2$/ }).count()) === 1,
+    `${theme}: the sample marks the cloze row with its card count and shows its extra`
+  )
   await shot(page, theme, 'library-import-tags')
 
   const tabStops = async () => {

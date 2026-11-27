@@ -11550,7 +11550,7 @@
       "branch": "foreman/T-087",
       "head": null,
       "base_synced_at": "1ad1e27e63c23f646f4e1e0d20ef421f2a43ad55",
-      "merge_commit": "pending",
+      "merge_commit": "2db61522bec9424a3fe99a3341f8fd2f6d264ad1",
       "approved": true,
       "approved_head": "22a362c9c77f5ad3daad7559593fb6fe9a918bbe",
       "verify_iterations": 1,
@@ -11650,7 +11650,7 @@
         "Given a reverse card's edit form, when the user changes the front and saves with the writing keys, then both cards show the new text and the form states that both were updated",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-020",
       "change": "t088-card-page-notes-tags",
       "followup_changes": [],
@@ -11662,9 +11662,16 @@
       "approved": false,
       "approved_head": null,
       "verify_iterations": 0,
-      "review_rounds": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-088-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "b683b8c282d12619af29ff8127e10ff5ff12ea45",
+          "at": "2026-11-27T12:08Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11681,6 +11688,46 @@
           "at": "2026-11-27T11:31Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T11:51Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:51Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:56Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T12:02Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T12:02Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T12:02Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T12:03Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T12:08Z",
+          "from": "in_review",
+          "to": "applying"
         }
       ]
     },
@@ -11870,21 +11917,28 @@
         "Given a cloze row whose answer field is 'See chapter 2' and whose tags are 'bio', when it is imported, then each of its cards has tag 'bio' and the note's extra is 'See chapter 2'",
         "Given a cloze row with an unclosed gap, or one whose passage already exists in the target deck, when previewed, then it is counted as invalid (with its line) or as a duplicate respectively"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-020",
-      "change": null,
+      "change": "t090-import-cloze-notes",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-090",
+      "branch": "foreman/T-090",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "2db61522bec9424a3fe99a3341f8fd2f6d264ad1",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "3311ba9e9ec4f3cbf7c8623d9beb98ebb0d6261e",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-090-r1.md",
+          "verdict": "APPROVED",
+          "head": "3311ba9e9ec4f3cbf7c8623d9beb98ebb0d6261e",
+          "at": "2026-11-27T12:15Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11896,6 +11950,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T11:51Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T12:04Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T12:04Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T12:07Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T12:07Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T12:07Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T12:15Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T12:15Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11932,7 +12026,7 @@
         "Given Tags 'bio ch-4', when three cards are written in a row, then all three have both tags and the field still shows them",
         "Given the e2e keyboard walkthrough including a cloze and a both-ways card, when it runs, then it is green and the shortcuts help lists the cloze keys"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-020",
       "change": "t091-write-cloze-reverse-tags",
       "followup_changes": [],
@@ -11943,7 +12037,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11963,6 +12057,16 @@
           "at": "2026-11-27T11:41Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T12:02Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T12:02Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },

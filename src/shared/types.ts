@@ -711,6 +711,8 @@ export interface ImportCard {
   options?: string[]
   /** The row's valid tags (rules in src/shared/tags.ts); empty without a tags column. Sorted in the preview sample. */
   tags: string[]
+  /** Set for a cloze row: the number of cards its note makes. `question` is then the passage and `answer` the extra. */
+  clozeCards?: number
 }
 
 export interface ImportPlan {
@@ -719,8 +721,12 @@ export interface ImportPlan {
   hasHeader: boolean
   /** The file had Anki header lines. */
   anki: boolean
+  /** Every card the import will create, cloze cards included. */
   toImport: number
-  skipped: { invalid: number; cloze: number; duplicate: number }
+  skipped: { invalid: number; duplicate: number }
+  /** Cloze rows to import as cloze notes, and the cards they make (part of `toImport`). */
+  clozeNotes: number
+  clozeCards: number
   /** Line numbers of invalid rows (first 20). */
   invalidLines: number[]
   newDecks: string[]

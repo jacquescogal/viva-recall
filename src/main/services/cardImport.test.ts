@@ -301,4 +301,100 @@ describe('CardService import', () => {
       expect(tagsOf(repo)['Which planet is largest?']).toEqual(['Ch-4', 'planets'])
     })
   })
+
+  describe('cloze rows', () => {
+    // 2 cloze rows (3 gap numbers) and 1 basic row, as a plain-text note export with header lines.
+    const CLOZE = [
+      '#separator:tab',
+      '#html:true',
+      '#notetype column:1',
+      '#deck column:2',
+      '#tags column:5',
+      'Cloze\tBio\tThe {{c1::nucleus}} holds {{c2::DNA}}\tSee chapter 2\tbio',
+      'Cloze\tBio\t{{c1::Mitochondria}} make ATP\t\tbio cells',
+      'Basic\tBio\tWhat is ATP?\tEnergy currency of cells\tbio'
+    ].join('\n')
+
+    it('previews 2 cloze notes making 3 cards plus 1 card, none skipped', () => {
+      const { cards } = setup()
+      expect(cards.previewImport(CLOZE, {})).toMatchObject({ toImport: 4, clozeNotes: 2, clozeCards: 3, skipped: { invalid: 0, duplicate: 0 } })
+    })
+
+    it('generate mode: 4 cards, the cloze cards share their notes and every card is queued', () => {
+      const { repo, cards, queue } = setup()
+      queue.stop()
+      expect(cards.import(CLOZE, {}, 'generate').imported).toBe(4)
+      const all = repo.listCards()
+      expect(all).toHaveLength(4)
+      expect(all.every((c) => c.status === 'queued' && !c.manual_marking && jobs(repo, c.id) === 1)).toBe(true)
+      const byNote = new Map<string, number[]>()
+      for (const c of all) if (c.note) byNote.set(c.note.id, [...(byNote.get(c.note.id) ?? []), c.note.ord].sort())
+      expect([...byNote.values()].sort()).toEqual([[1], [1, 2]])
+      expect(all.filter((c) => !c.note).map((c) => c.question)).toEqual(['What is ATP?'])
+    })
+
+    it('manual mode: every card is ready, manually marked and scheduled, with nothing queued', () => {
+      const { repo, cards, llm } = setup()
+      cards.import(CLOZE, {}, 'manual')
+      const all = repo.listCards()
+      expect(all).toHaveLength(4)
+      expect(all.every((c) => c.status === 'ready' && c.manual_marking && repo.getFsrsState(c.id) && jobs(repo, c.id) === 0)).toBe(true)
+      expect(all.filter((c) => c.note)).toHaveLength(3)
+      expect(llm.calls).toBe(0)
+    })
+
+    it("keeps the answer field as the note's extra and gives each card the row's tags", () => {
+      const { repo, cards } = setup()
+      cards.import(CLOZE, {}, 'manual')
+      const gapped = repo.listCards().filter((c) => c.note && c.note.ord === 2)
+      expect(gapped).toHaveLength(1)
+      const note = repo.getNote(gapped[0].note!.id)!
+      expect(note.fields).toEqual({ text: 'The {{c1::nucleus}} holds {{c2::DNA}}', extra: 'See chapter 2' })
+      expect(note.cards.map((c) => repo.getCard(c.id)!.tags)).toEqual([['bio'], ['bio']])
+      const q = Object.fromEntries(repo.listCards().map((c) => [c.question, c]))
+      expect(q['The […] holds DNA'].answer).toBe('nucleus')
+      expect(q['[…] make ATP'].tags).toEqual(['bio', 'cells'])
+    })
+
+    it('writes tags in one batch per distinct tag list, not per card', () => {
+      const { repo, cards } = setup()
+      const batch = vi.spyOn(repo, 'insertTagsOn')
+      const single = vi.spyOn(repo, 'insertCardTags')
+      cards.import(CLOZE, {}, 'manual')
+      expect(single).not.toHaveBeenCalled()
+      expect(batch.mock.calls.map(([ids, tags]) => [ids.length, tags])).toEqual([
+        [3, ['bio']],
+        [1, ['bio', 'cells']]
+      ])
+    })
+
+    it('a passage already in the target deck is a duplicate; re-importing the file adds nothing', () => {
+      const { repo, cards } = setup()
+      cards.import(CLOZE, {}, 'manual')
+      expect(cards.previewImport(CLOZE, {})).toMatchObject({ toImport: 0, clozeNotes: 0, skipped: { duplicate: 3 } })
+      expect(cards.import(CLOZE, {}, 'manual').imported).toBe(0)
+      expect(repo.listCards()).toHaveLength(4)
+    })
+
+    it('counts an unclosed gap as invalid with its line', () => {
+      const { cards } = setup()
+      const plan = cards.previewImport('deck,question,answer\nBio,Q1,A1\nBio,The {{c1::nucleus holds DNA,\n', {})
+      expect(plan.skipped.invalid).toBe(1)
+      expect(plan.invalidLines).toEqual([3])
+    })
+
+    it('a failure while saving a cloze card leaves no notes, cards or tags', () => {
+      const { repo, cards } = setup()
+      const real = repo.createCard.bind(repo)
+      let n = 0
+      vi.spyOn(repo, 'createCard').mockImplementation((...args) => {
+        if (++n === 2) throw new Error('disk full')
+        return real(...args)
+      })
+      expect(() => cards.import(CLOZE, {}, 'generate')).toThrow('disk full')
+      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM cards').get()).toEqual({ n: 0 })
+      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM notes').get()).toEqual({ n: 0 })
+      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM generation_jobs').get()).toEqual({ n: 0 })
+    })
+  })
 })

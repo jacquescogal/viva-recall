@@ -5,6 +5,7 @@ import { clozePassage, parseCloze } from '@shared/cloze'
 import { normaliseTags } from '@shared/tags'
 import type {
   Card,
+  CardStatus,
   CardSearchResults,
   CheckSetRow,
   ClozeEditResult,
@@ -132,16 +133,22 @@ export class CardService {
     const tagList = normaliseTags(tags)
     if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
     const ids = this.repo.tx(() => {
-      const note = this.repo.createNote('cloze', v.value)
-      const ids = deriveNoteCards('cloze', v.value).map((d) => {
-        const card = this.repo.createCard(deckId, d.question, d.answer, { note: { id: note.id, ord: d.ord } })
-        if (tagList.length) this.repo.insertCardTags(card.id, tagList)
-        return card.id
-      })
+      const ids = this.insertClozeNote(deckId, v.value)
+      if (tagList.length) this.repo.insertTagsOn(ids, tagList)
       this.queue.enqueueMany(ids)
       return ids
     })
     return ids.map((cardId) => this.repo.getCard(cardId)!)
+  }
+
+  /**
+   * Saves a cloze note from validated fields and one card per gap number in the deck (ord = the number), created
+   * with `cardOpts`; returns the card ids in ord order. No tags, no enqueue, no transaction of its own: callers
+   * (createCloze, import) do those.
+   */
+  private insertClozeNote(deckId: string, fields: NoteFields, cardOpts: { status?: CardStatus; manualMarking?: boolean } = {}): string[] {
+    const note = this.repo.createNote('cloze', fields)
+    return deriveNoteCards('cloze', fields).map((d) => this.repo.createCard(deckId, d.question, d.answer, { ...cardOpts, note: { id: note.id, ord: d.ord } }).id)
   }
 
   /**
@@ -351,13 +358,16 @@ export class CardService {
   /**
    * Imports in one transaction, re-planning against current data so cards or decks added since the
    * preview are respected. Generation is queued only after the commit. Multiple-choice rows are saved
-   * ready and scheduled in either mode, and never queued.
+   * ready and scheduled in either mode, and never queued. A cloze row saves a cloze note and one card per gap
+   * number, each following the mode like any free-text card.
    */
   import(text: string, options: ImportOptions, mode: ImportMode): ImportResult {
     const parsed = parseDelimited(text)
     const created: string[] = []
     const toGenerate: string[] = []
     const deckIds = new Set<string>()
+    /** Card ids by their identical tag list, so each list is written with one batch insert. */
+    const byTags = new Map<string, { tags: string[]; ids: string[] }>()
     this.repo.tx(() => {
       const plan = this.planImport(parsed, options)
       if (plan.needsFallback) throw new Error('Choose a deck for rows without one')
@@ -380,20 +390,29 @@ export class CardService {
           }
           deckId = parentId!
         }
+        const manual = mode === 'manual' ? ({ status: 'ready', manualMarking: true } as const) : {}
+        let ids: string[]
         if (c.mcq) {
           const card = this.repo.createMcqCard(deckId, c.question, c.mcq)
           this.scheduler.ensureScheduled(card.id)
-          created.push(card.id)
+          ids = [card.id]
         } else {
-          const card = this.repo.createCard(deckId, c.question, c.answer, mode === 'manual' ? { status: 'ready', manualMarking: true } : {})
-          if (mode === 'manual') this.scheduler.ensureScheduled(card.id)
-          else toGenerate.push(card.id)
-          created.push(card.id)
+          // The plan validated a cloze row's fields as createCloze does; the import re-plans inside this transaction.
+          ids = c.cloze ? this.insertClozeNote(deckId, { text: c.question, extra: c.answer }, manual) : [this.repo.createCard(deckId, c.question, c.answer, manual).id]
+          if (mode === 'manual') for (const cardId of ids) this.scheduler.ensureScheduled(cardId)
+          else toGenerate.push(...ids)
         }
-        // The plan's tags are already checked by the tag rules (rowTags); the card is new, so insert is a replace.
-        if (c.tags.length) this.repo.insertCardTags(created[created.length - 1], c.tags)
+        created.push(...ids)
+        // The plan's tags are already checked by the tag rules (rowTags); the cards are new, so insert is a replace.
+        if (c.tags.length) {
+          const key = c.tags.join('\u0000')
+          const group = byTags.get(key) ?? { tags: c.tags, ids: [] }
+          group.ids.push(...ids)
+          byTags.set(key, group)
+        }
         deckIds.add(deckId)
       }
+      for (const group of byTags.values()) this.repo.insertTagsOn(group.ids, group.tags)
     })
     // enqueueMany notifies the renderer itself; otherwise notify once for whatever was saved.
     if (toGenerate.length) this.queue.enqueueMany(toGenerate)
@@ -417,7 +436,11 @@ export class CardService {
   }
 
   private planImport(parsed: ParsedFile, options: ImportOptions): FullPlan {
-    return buildPlan(parsed, options, { decks: this.repo.listDecks({ includeArchived: true }), questions: this.repo.listQuestions() })
+    return buildPlan(parsed, options, {
+      decks: this.repo.listDecks({ includeArchived: true }),
+      questions: this.repo.listQuestions(),
+      clozePassages: this.repo.listClozePassages()
+    })
   }
 
   regenerate(cardId: string): void {

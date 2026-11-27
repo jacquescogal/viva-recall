@@ -122,6 +122,23 @@ function ColumnSelect({ label, value, columns, optional, onChange }: { label: st
   )
 }
 
+/** "4 cards", or with cloze rows "1 card and 2 cloze notes making 3 cards" (or just the cloze part). */
+function ImportCount({ plan }: { plan: ImportPlan }) {
+  if (!plan.clozeNotes) return <strong>{plural(plan.toImport, 'card')}</strong>
+  const basic = plan.toImport - plan.clozeCards
+  const cloze = (
+    <strong>
+      {plural(plan.clozeNotes, 'cloze note')} making {plural(plan.clozeCards, 'card')}
+    </strong>
+  )
+  if (!basic) return cloze
+  return (
+    <>
+      <strong>{plural(basic, 'card')}</strong> and {cloze}
+    </>
+  )
+}
+
 function Preview({
   plan,
   includeArchived,
@@ -139,7 +156,6 @@ function Preview({
 }) {
   const { skipped } = plan
   const skips = [
-    skipped.cloze && plural(skipped.cloze, 'cloze note'),
     skipped.duplicate && plural(skipped.duplicate, 'duplicate'),
     skipped.invalid && `${skipped.invalid.toLocaleString()} invalid`
   ].filter(Boolean)
@@ -170,7 +186,7 @@ function Preview({
       )}
 
       <p>
-        <strong>{plural(plan.toImport, 'card')}</strong> to import
+        <ImportCount plan={plan} /> to import
         {skips.length > 0 && <span className="muted"> · Skipped: {skips.join(' · ')}</span>}
       </p>
       {tagsMapped && (
@@ -186,7 +202,7 @@ function Preview({
       )}
       {plan.invalidLines.length > 0 && (
         <p className="small muted">
-          Invalid rows have an empty question or answer, or multiple-choice options that break the option rules or don’t include the answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
+          Invalid rows have an empty question or answer, multiple-choice options that break the option rules or don’t include the answer, or a cloze passage that breaks the gap rules: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
           {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
         </p>
       )}
@@ -228,7 +244,12 @@ function Preview({
               <tr key={c.line}>
                 <td style={{ whiteSpace: 'pre-wrap' }}>{c.question}</td>
                 <td style={{ whiteSpace: 'pre-wrap' }}>
-                  {c.options ? (
+                  {c.clozeCards !== undefined ? (
+                    <>
+                      <span className="small muted">Cloze note, {plural(c.clozeCards, 'card')}</span>
+                      {c.answer && <>{'\n'}{c.answer}</>}
+                    </>
+                  ) : c.options ? (
                     <>
                       <span className="small muted">Multiple choice: </span>
                       {c.options.map((o, i) => (

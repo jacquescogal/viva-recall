@@ -17,7 +17,9 @@ function planFor(opts: ImportOptions): ImportPlan {
     hasHeader: true,
     anki: false,
     toImport: 1,
-    skipped: { invalid: 0, cloze: 0, duplicate: 0 },
+    skipped: { invalid: 0, duplicate: 0 },
+    clozeNotes: 0,
+    clozeCards: 0,
     invalidLines: [],
     newDecks: ['Bio'],
     mediaRemoved: 0,
@@ -28,14 +30,14 @@ function planFor(opts: ImportOptions): ImportPlan {
   }
 }
 
-async function openWithFile() {
-  const api = stubApi({ 'cards:importPreview': (_text, opts) => planFor(opts), 'decks:list': () => [], 'decks:stats': () => ({}) })
+async function openWithFile(preview: (opts: ImportOptions) => ImportPlan = planFor, waitFor: RegExp = /2 tags/) {
+  const api = stubApi({ 'cards:importPreview': (_text, opts) => preview(opts), 'decks:list': () => [], 'decks:stats': () => ({}) })
   const user = userEvent.setup()
   render(<ImportPanel cardsVersion={0} onClose={() => {}} onImported={() => {}} />)
   // jsdom's File has no text(); the panel reads the file with it.
   const file = Object.assign(new File([FILE], 'tags.csv', { type: 'text/csv' }), { text: async () => FILE })
   await user.upload(screen.getByLabelText('File to import'), file)
-  await screen.findByText(/2 tags/)
+  await screen.findByText(waitFor)
   return { api, user }
 }
 
@@ -82,5 +84,35 @@ describe('ImportPanel tags column', () => {
     await waitFor(() => expect(screen.queryByText(/tags? to import/)).toBeNull())
     expect(api.callsTo('cards:importPreview').at(-1)?.[1].mapping?.tags).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Tags' })).toBeNull()
+  })
+})
+
+describe('ImportPanel cloze rows', () => {
+  /** FILE's card plus two cloze notes making three cards; short answers exclude the cloze cards. */
+  const clozePlan = (opts: ImportOptions): ImportPlan => {
+    const base = planFor(opts)
+    return {
+      ...base,
+      toImport: 4,
+      clozeNotes: 2,
+      clozeCards: 3,
+      sample: [
+        ...base.sample,
+        { line: 3, question: 'The {{c1::nucleus}} holds {{c2::DNA}}', answer: 'See chapter 2', deckName: 'Bio', tags: ['bio'], clozeCards: 2 }
+      ]
+    }
+  }
+
+  it('counts the cloze notes and their cards apart from the other cards, and marks cloze rows in the sample', async () => {
+    await openWithFile(clozePlan, /cloze notes/)
+    expect(screen.getByText(/cloze notes making/).closest('p')!.textContent).toBe('1 card and 2 cloze notes making 3 cards to import')
+    expect(screen.queryByText(/Skipped/)).toBeNull()
+    const cell = screen.getByText('Cloze note, 2 cards').closest('td')!
+    expect(cell.textContent).toBe('Cloze note, 2 cards\nSee chapter 2')
+  })
+
+  it('shows only the cloze part when every row is a cloze note', async () => {
+    await openWithFile((opts) => ({ ...clozePlan(opts), toImport: 3 }), /cloze notes/)
+    expect(screen.getByText(/cloze notes making/).closest('p')!.textContent).toBe('2 cloze notes making 3 cards to import')
   })
 })

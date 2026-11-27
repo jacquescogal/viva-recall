@@ -531,6 +531,14 @@ export class Repo {
   listQuestions(): { deck_id: string; question: string }[] {
     return this.db.prepare('SELECT deck_id, question FROM cards').all() as { deck_id: string; question: string }[]
   }
+  /** Each cloze note's passage, once per deck its cards are in, for spotting duplicate cloze rows on import. */
+  listClozePassages(): { deck_id: string; text: string }[] {
+    return this.db
+      .prepare(
+        "SELECT DISTINCT c.deck_id, json_extract(n.fields_json, '$.text') AS text FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.kind = 'cloze'"
+      )
+      .all() as { deck_id: string; text: string }[]
+  }
   listCardsSince(since: string): Card[] {
     return this.db
       .prepare(`SELECT c.*, ${lapsesOf('c')}, ${tagsOf('c')}, ${noteKindOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)

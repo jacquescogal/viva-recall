@@ -36,6 +36,11 @@ describe('cleanField', () => {
   it('removes sound references from plain fields too', () => {
     expect(cleanField('Hola [sound:hola.mp3]', false).text).toBe('Hola')
   })
+
+  it('keeps cloze gap markup, hints included, while stripping HTML around and inside gaps', () => {
+    expect(cleanField('The {{c1::<b>nucleus</b>}} holds&nbsp;{{c2::DNA::a <i>molecule</i>}}<br>', true).text).toBe('The {{c1::nucleus}} holds {{c2::DNA::a molecule}}')
+    expect(cleanField('{{c1::x < y}} and {{c2::z}}', false).text).toBe('{{c1::x < y}} and {{c2::z}}')
+  })
 })
 
 describe('isCloze', () => {

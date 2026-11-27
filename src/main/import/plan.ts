@@ -1,3 +1,5 @@
+import { validateNoteFields } from '@shared/cardNotes'
+import { parseCloze } from '@shared/cloze'
 import { validateMcq } from '@shared/mcq'
 import { normaliseTags, sortTags, tagKey, TagError, TAGS_PER_CARD_MAX } from '@shared/tags'
 import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan, McqOptions } from '@shared/types'
@@ -9,6 +11,8 @@ export interface ExistingCards {
   /** `parent_id` omitted or null: a top-level deck. */
   decks: { id: string; name: string; parent_id?: string | null }[]
   questions: { deck_id: string; question: string }[]
+  /** Cloze notes' passages, once per deck their cards are in; omitted: none. */
+  clozePassages?: { deck_id: string; text: string }[]
 }
 
 export interface PlannedCard extends ImportCard {
@@ -18,6 +22,8 @@ export interface PlannedCard extends ImportCard {
   newDeck?: { parentId: string | null; names: string[] }
   /** Set for a multiple-choice row; the card is saved ready, never queued. */
   mcq?: McqOptions
+  /** Set for a cloze row: `question` is the passage, `answer` the extra, and the note makes `cards` cards. */
+  cloze?: { cards: number }
 }
 
 export interface FullPlan extends ImportPlan {
@@ -105,8 +111,8 @@ export function rowTags(cell: string): { tags: string[]; dropped: number } {
 }
 
 /**
- * Plans an import without touching the database: maps columns, cleans fields, skips invalid, cloze
- * and duplicate rows, and resolves decks. Used for both the preview and the commit.
+ * Plans an import without touching the database: maps columns, cleans fields, plans cloze rows as cloze
+ * notes, skips invalid and duplicate rows, and resolves decks. Used for both the preview and the commit.
  */
 export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: ExistingCards): FullPlan {
   const { rows, anki } = parsed
@@ -142,9 +148,13 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   const paths = deckPathMap(existing.decks, DISPLAY_PATH_SEP)
   const fallback = existing.decks.find((d) => d.id === options.fallbackDeckId) ?? null
   const seen = new Set(existing.questions.map((q) => `id:${q.deck_id}\u0000${questionKey(q.question)}`))
+  // Cloze rows are compared by passage, in a key space of their own.
+  for (const p of existing.clozePassages ?? []) seen.add(`cloze:id:${p.deck_id}\u0000${questionKey(p.text)}`)
 
   const cards: PlannedCard[] = []
-  const skipped = { invalid: 0, cloze: 0, duplicate: 0 }
+  const skipped = { invalid: 0, duplicate: 0 }
+  let clozeNotes = 0
+  let clozeCards = 0
   const invalidLines: number[] = []
   /** New deck path key -> its level name and display path, in first-seen order, so parents come before subdecks. */
   const newDecks = new Map<string, { name: string; path: string }>()
@@ -157,15 +167,19 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   for (const row of data) {
     const field = (i: number | null) => (i === null ? '' : (row.fields[i] ?? ''))
     const rawQuestion = field(mapping.question)
-    if (isCloze(rawQuestion, anki?.notetypeCol !== undefined ? field(anki.notetypeCol) : undefined)) {
-      skipped.cloze++
-      continue
-    }
+    const cloze = isCloze(rawQuestion, anki?.notetypeCol !== undefined ? field(anki.notetypeCol) : undefined)
+    // Cleaning leaves `{{cN::…}}` markup alone, so the cleaned question is the passage.
     const q = cleanField(rawQuestion, html)
     const a = cleanField(field(mapping.answer), html)
-    const o = cleanField(field(mapping.options ?? null), html)
+    const o = cleanField(cloze ? '' : field(mapping.options ?? null), html)
     let mcq: McqOptions | undefined
-    let valid = Boolean(q.text && a.text)
+    let clozeCount = 0
+    // A cloze row's answer is its note's extra, which may be blank; the passage is checked as createCloze checks it.
+    let valid = cloze ? validateNoteFields('cloze', { text: q.text, extra: a.text }).ok : Boolean(q.text && a.text)
+    if (valid && cloze) {
+      const p = parseCloze(q.text)
+      clozeCount = p.ok ? p.numbers.length : 0
+    }
     if (valid && o.text) {
       const texts = o.text.split('\n').map((t) => t.trim()).filter(Boolean)
       const v = validateMcq(q.text, texts.map((text) => ({ text, correct: text === a.text })))
@@ -214,7 +228,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
       target = { key: 'fallback', deckId: null, deckName: '' }
     }
 
-    const dupKey = `${target.key}\u0000${questionKey(q.text)}`
+    const dupKey = `${cloze ? 'cloze:' : ''}${target.key}\u0000${questionKey(q.text)}`
     if (seen.has(dupKey)) {
       skipped.duplicate++
       continue
@@ -224,13 +238,19 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     for (const [key, level] of newLevels) if (!newDecks.has(key)) newDecks.set(key, level)
     if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
     // The short-answer warning is about auto-marking, which multiple-choice cards never use.
-    if (!mcq && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
+    // Cloze cards' answers are their hidden text, short by design, so they are left out too.
+    if (!mcq && !cloze && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
     const tagged = rowTags(field(mapping.tags ?? null))
     for (const t of tagged.tags) tagKeys.add(tagKey(t))
     droppedTags += tagged.dropped
     const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId, tags: tagged.tags }
     if (target.newDeck) card.newDeck = target.newDeck
     if (mcq) card.mcq = mcq
+    if (cloze) {
+      card.cloze = { cards: clozeCount }
+      clozeNotes++
+      clozeCards += clozeCount
+    }
     cards.push(card)
   }
 
@@ -239,18 +259,21 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     mapping,
     hasHeader,
     anki: anki !== null,
-    toImport: cards.length,
+    toImport: cards.length - clozeNotes + clozeCards,
     skipped,
+    clozeNotes,
+    clozeCards,
     invalidLines,
     newDecks: [...newDecks.values()].map((d) => d.path),
     mediaRemoved,
     shortAnswers,
-    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags }) => ({
+    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags, cloze }) => ({
       line,
       question,
       answer,
       deckName,
       ...(mcq ? { options: mcq.options } : {}),
+      ...(cloze ? { clozeCards: cloze.cards } : {}),
       tags: sortTags(tags)
     })),
     needsFallback,
