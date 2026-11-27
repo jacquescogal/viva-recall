@@ -180,7 +180,9 @@ const BLANK_WEEKS: null[][] = Array.from({ length: CALENDAR_ROWS }, () => Array<
  * Month calendar of due counts, always 6 week rows tall, the rows past the month showing the adjacent
  * months' days, muted and inert. The month's days from today on are buttons with a
  * roving tab stop: arrows move between days (and across months), Enter/Space selects.
- * "Next due →" jumps to and selects the next day with cards due and focuses its Study ahead button.
+ * "Next due →" jumps to and selects the next day with cards due after the selected day (or after today, or the
+ * start of a later viewed month, when nothing is selected there) and focuses its Study ahead button, so pressing
+ * it again steps on to the following due day, across months.
  */
 export function ForecastCalendar({
   deckIds,
@@ -202,9 +204,11 @@ export function ForecastCalendar({
   const aheadRef = useRef<HTMLButtonElement>(null)
   const prevRef = useRef<HTMLButtonElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
+  // "Next due" steps forward from the selected day when it is in the viewed month (main ignores a past one).
+  const stepFrom = selected && month && monthOf(selected) === month ? selected : null
   const forecast = useAsync(
-    () => call('study:forecast', deckIds, month ?? new Date().toISOString().slice(0, 7), tz()),
-    [deckIds.join(','), month, version]
+    () => call('study:forecast', deckIds, month ?? new Date().toISOString().slice(0, 7), tz(), stepFrom),
+    [deckIds.join(','), month, version, stepFrom]
   )
   const f = forecast.data
 
@@ -305,7 +309,7 @@ export function ForecastCalendar({
     setSelected(date)
     setFocusDate(date)
   }
-  const after = month === thisMonth ? 'today' : fmtMonth(month)
+  const after = stepFrom && stepFrom >= today ? fmtDay(stepFrom) : month === thisMonth ? 'today' : `the start of ${fmtMonth(month)}`
 
   const sel = selected ? byDate.get(selected) : undefined
   const ahead = selected ? f.aheadCounts[selected] : undefined

@@ -48,7 +48,11 @@ export class StudyStatsService {
     }
   }
 
-  forecast(selected: string[], month: string, tz: number): Forecast {
+  /**
+   * `after` is the day the user has selected in the viewed month, if any: "Next due" steps forward from it.
+   * Without one it starts from today in the current month (or earlier), else from the start of the viewed month.
+   */
+  forecast(selected: string[], month: string, tz: number, after: string | null = null): Forecast {
     const deckIds = this.repo.studyDecks(selected)
     const now = this.now()
     const buckets = bucketByLocalDate(this.repo.readySchedules(deckIds), now, tz)
@@ -64,12 +68,14 @@ export class StudyStatsService {
       return day
     })
     const today = localDate(now, tz)
+    const from =
+      after && monthOf(after) === month && after >= today ? after : month <= monthOf(today) ? today : addDays(dates[0], -1)
     return {
       today,
       month,
       days,
       aheadCounts,
-      nextDue: nextDueDate(buckets.keys(), month <= monthOf(today) ? today : dates[dates.length - 1]),
+      nextDue: nextDueDate(buckets.keys(), from),
       perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW))
     }
   }

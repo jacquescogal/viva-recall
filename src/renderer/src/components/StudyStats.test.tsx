@@ -13,7 +13,7 @@ import { ForecastCalendar, StudyHistoryPanel, historyMonths, monthCells } from '
 const TODAY = '2026-11-23'
 
 /** What main's study:forecast returns for `month`, given the count due on each local date. */
-function forecastFor(due: Record<string, number>, month: string): Forecast {
+function forecastFor(due: Record<string, number>, month: string, step: string | null = null): Forecast {
   const dates = monthDays(month)
   let running = 0
   for (const [d, n] of Object.entries(due)) if (d < dates[0]) running += n
@@ -25,7 +25,8 @@ function forecastFor(due: Record<string, number>, month: string): Forecast {
     const byDeck: Record<string, number> = count ? { 'deck-1': count } : {}
     return { date, count, byDeck }
   })
-  const after = month <= monthOf(TODAY) ? TODAY : dates[dates.length - 1]
+  // Like main: step from the selected day in this month, else from today, else from the month's start.
+  const after = step && monthOf(step) === month && step >= TODAY ? step : month <= monthOf(TODAY) ? TODAY : `${month}-00`
   const later = Object.keys(due)
     .filter((d) => d > after)
     .sort()
@@ -33,7 +34,7 @@ function forecastFor(due: Record<string, number>, month: string): Forecast {
 }
 
 function mount(due: Record<string, number>, onStudyAhead = vi.fn()) {
-  const api = stubApi({ 'study:forecast': (_ids, month) => forecastFor(due, month) })
+  const api = stubApi({ 'study:forecast': (_ids, month, _tz, step) => forecastFor(due, month, step) })
   render(
     <StrictMode>
       <ForecastCalendar deckIds={[]} decks={[deck()]} version={0} onStudyAhead={onStudyAhead} />
@@ -161,6 +162,35 @@ describe('ForecastCalendar', () => {
     expect(onStudyAhead).toHaveBeenCalledWith('2027-02-18')
   })
 
+  it('"Next due" pressed again steps on to the following due day, within the month and across months', async () => {
+    const user = userEvent.setup()
+    mount({ [TODAY]: 2, '2026-11-24': 1, '2026-11-26': 3, '2026-12-03': 2, '2027-01-10': 1 })
+    const pressed = async (month: string, day: RegExp) => {
+      const grid = await calendar(month)
+      await waitFor(() => expect(within(grid).getByRole('button', { name: day }).getAttribute('aria-pressed')).toBe('true'))
+    }
+    const next = async () => user.click(await screen.findByRole('button', { name: /^Next due/ }))
+    await calendar('2026-11')
+    await next()
+    await pressed('2026-11', /\b(24 Nov|Nov 24):/)
+    await next()
+    await pressed('2026-11', /\b(26 Nov|Nov 26):/)
+    await next()
+    await pressed('2026-12', /\b(3 Dec|Dec 3):/)
+    await next()
+    await pressed('2027-01', /\b(10 Jan|Jan 10):/)
+    expect(await screen.findByRole('button', { name: 'Nothing due later' })).toBeTruthy()
+  })
+
+  it('"Next due" steps from a day the user picked, not from today', async () => {
+    const user = userEvent.setup()
+    mount({ [TODAY]: 2, '2026-11-24': 1, '2026-11-26': 3 })
+    const nov = await calendar('2026-11')
+    await user.click(within(nov).getByRole('button', { name: /25 Nov|Nov 25/ }))
+    await user.click(await screen.findByRole('button', { name: /^Next due: .*26/ }))
+    await waitFor(() => expect(within(nov).getByRole('button', { name: /26 Nov|Nov 26/ }).getAttribute('aria-pressed')).toBe('true'))
+  })
+
   it('choosing the jumped-to day again only keeps it selected', async () => {
     const user = userEvent.setup()
     const { onStudyAhead } = mount({ [TODAY]: 2, '2027-02-18': 3 })
@@ -204,10 +234,10 @@ describe('ForecastCalendar', () => {
     await calendar('2026-11')
     await user.click(screen.getByRole('button', { name: /^Next due/ }))
     await calendar('2026-12')
-    // Nothing after December.
-    const none = screen.getByRole('button', { name: 'Nothing due later' }) as HTMLButtonElement
+    // Nothing after 3 December, the day it jumped to and selected.
+    const none = (await screen.findByRole('button', { name: 'Nothing due later' })) as HTMLButtonElement
     expect(none.disabled).toBe(true)
-    expect(none.title).toBe(`Nothing is due after ${fmtMonth('2026-12')}`)
+    expect(none.title).toBe(`Nothing is due after ${fmtDay('2026-12-03')}`)
     // Both labels are always laid out (one hidden), so the button keeps one width.
     expect(none.textContent).toContain('Next due →')
     expect(screen.queryByRole('button', { name: /^Next due/ })).toBeNull()

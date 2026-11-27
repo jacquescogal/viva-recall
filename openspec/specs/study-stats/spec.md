@@ -167,23 +167,31 @@ The forecast calendar SHALL always lay out 6 consecutive week rows, starting wit
 - **THEN** the calendar keeps its header and a 6-row grid instead of collapsing
 
 ### Requirement: Jump to next due date
-The forecast calendar SHALL offer a "Next due →" button that jumps to the month containing the next local date with `ready` cards due after the viewed month, or after today when the current month is shown. The jump SHALL select that day and move keyboard focus to the day detail's "Study ahead" button, which starts the study-ahead session. Choosing the selected day again SHALL not start a session. When nothing is due later, the button SHALL be disabled with a label saying so.
+The forecast calendar SHALL offer a "Next due →" button that jumps to the next local date with `ready` cards due after the selected day (when it is in the viewed month and not before today), else after today, or from the start of a later viewed month. It SHALL show that month, select the day and focus its "Study ahead" button, so pressing again steps on. Choosing the selected day again SHALL not start a session. With nothing due later, the button SHALL be disabled, saying so.
 
 #### Scenario: Next cards months away
 - **WHEN** today is 23 November, the next cards are due on 18 February, and the user presses "Next due →"
 - **THEN** the calendar shows February with 18 February selected and its "Study ahead" button focused, and pressing that button starts a study-ahead session to 18 February
 
 #### Scenario: From a future month
-- **WHEN** the user is viewing December, cards are due on 3 December and 10 January, and presses "Next due →"
-- **THEN** the calendar shows January with 10 January selected
+- **WHEN** the user is viewing December with no day selected, cards are due on 3 December and 10 January, and presses "Next due →"
+- **THEN** 3 December is selected, and pressing "Next due →" again shows January with 10 January selected
+
+#### Scenario: Stepping through due days
+- **WHEN** today is 23 November, cards are due on 24 and 26 November and 3 December, and the user presses "Next due →" three times
+- **THEN** 24 November, then 26 November, then 3 December (with December shown) is selected in turn
+
+#### Scenario: From a picked day
+- **WHEN** the user selects 25 November, which has nothing due, and presses "Next due →"
+- **THEN** 26 November is selected
 
 #### Scenario: Choosing the day again
 - **WHEN** after the jump the user clicks the selected day again
 - **THEN** the day stays selected and no session starts
 
 #### Scenario: Nothing due later
-- **WHEN** no cards are due after the viewed month
-- **THEN** the button is disabled and reads "Nothing due later", with the tooltip "Nothing is due after" the viewed month (or today)
+- **WHEN** no cards are due after the point "Next due →" steps from
+- **THEN** the button is disabled and reads "Nothing due later", with the tooltip "Nothing is due after" the selected day (or today, or the start of the viewed month)
 
 #### Scenario: Keyboard
 - **WHEN** the user tabs to "Next due →" and presses Enter, then Enter again

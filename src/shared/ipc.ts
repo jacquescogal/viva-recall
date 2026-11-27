@@ -149,7 +149,8 @@ export const CHANNELS = {
   'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
   // tz: the renderer's Date.getTimezoneOffset(), so dates are the user's local dates.
   'study:stats': z.tuple([z.array(id), tz]),
-  'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz]),
+  // after: the selected day in the viewed month (YYYY-MM-DD) that "Next due" steps forward from, or null.
+  'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()]),
   'study:dueNext': z.tuple([z.array(id), tz]),
   'study:history': z.tuple([z.array(id), tz]),
 

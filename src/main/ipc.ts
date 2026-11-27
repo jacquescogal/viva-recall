@@ -128,7 +128,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),
     'study:selfRate': (cardId, markId, g, thinkMs) => ctx.study.selfRate(cardId, markId, g, thinkMs),
     'study:stats': (deckIds, tz) => ctx.studyStats.stats(deckIds, tz),
-    'study:forecast': (deckIds, month, tz) => ctx.studyStats.forecast(deckIds, month, tz),
+    'study:forecast': (deckIds, month, tz, after) => ctx.studyStats.forecast(deckIds, month, tz, after),
     'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
     'study:history': (deckIds, tz) => ctx.studyStats.history(deckIds, tz),
 

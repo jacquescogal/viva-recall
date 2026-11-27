@@ -79,15 +79,31 @@ describe('next due date', () => {
     expect(nextDueDate([], '2026-11-23')).toBeNull()
   })
 
-  it('from the current month it is the first date after today; from a later month, after that month', () => {
+  it('with nothing selected: after today in the current month, else from the start of the viewed month', () => {
     const { svc, bio, chem } = seed()
     expect(svc.forecast([bio.id, chem.id], '2026-11', UTC8).nextDue).toBe('2026-11-24')
     expect(svc.forecast([chem.id], '2026-11', UTC8).nextDue).toBe('2026-11-26')
     expect(svc.forecast([bio.id], '2026-11', UTC8).nextDue).toBe('2026-11-24')
-    // December holds the last cards: nothing after it.
-    expect(svc.forecast([bio.id, chem.id], '2026-12', UTC8).nextDue).toBeNull()
+    // A later month's own due days count: December's 3rd, not something after December.
+    expect(svc.forecast([bio.id, chem.id], '2026-12', UTC8).nextDue).toBe('2026-12-03')
+    expect(svc.forecast([bio.id, chem.id], '2027-01', UTC8).nextDue).toBeNull()
     // Viewing October-or-earlier is treated like the current month.
     expect(svc.forecast([chem.id], '2026-10', UTC8).nextDue).toBe('2026-11-26')
+  })
+
+  it('steps forward from the selected day, so pressing again moves on across months', () => {
+    const { svc, bio, chem } = seed()
+    const both = [bio.id, chem.id]
+    // Today 23 Nov → 24th → 26th → December's 3rd → nothing.
+    expect(svc.forecast(both, '2026-11', UTC8, null).nextDue).toBe('2026-11-24')
+    expect(svc.forecast(both, '2026-11', UTC8, '2026-11-24').nextDue).toBe('2026-11-26')
+    expect(svc.forecast(both, '2026-11', UTC8, '2026-11-26').nextDue).toBe('2026-12-03')
+    expect(svc.forecast(both, '2026-12', UTC8, '2026-12-03').nextDue).toBeNull()
+    // Selecting a day with nothing due still steps from it.
+    expect(svc.forecast(both, '2026-11', UTC8, '2026-11-25').nextDue).toBe('2026-11-26')
+    // A selection outside the viewed month, or before today, is ignored.
+    expect(svc.forecast(both, '2026-12', UTC8, '2026-11-26').nextDue).toBe('2026-12-03')
+    expect(svc.forecast(both, '2026-11', UTC8, '2026-11-20').nextDue).toBe('2026-11-24')
   })
 
   it('finds cards months away, in local dates', () => {
@@ -98,9 +114,10 @@ describe('next due date', () => {
     s.ensureScheduled(c.id, now)
     // 18:00 UTC on 17 Feb is 02:00 on 18 Feb at UTC+8.
     repo.setFsrsState(c.id, repo.getFsrsState(c.id)!.state, '2027-02-17T18:00:00Z')
-    expect(svc.forecast([bio.id], '2026-12', UTC8).nextDue).toBe('2027-02-18')
+    expect(svc.forecast([bio.id], '2026-12', UTC8, '2026-12-03').nextDue).toBe('2027-02-18')
     expect(svc.forecast([bio.id], '2027-01', UTC8).nextDue).toBe('2027-02-18')
-    expect(svc.forecast([bio.id], '2027-02', UTC8).nextDue).toBeNull()
+    expect(svc.forecast([bio.id], '2027-02', UTC8).nextDue).toBe('2027-02-18')
+    expect(svc.forecast([bio.id], '2027-02', UTC8, '2027-02-18').nextDue).toBeNull()
   })
 
   it('only counts decks the forecast counts', () => {
