@@ -239,4 +239,66 @@ describe('CardService import', () => {
       expect(repo.deckPath(repo.listCards()[0].deck_id)).toBe('Biology / Cells')
     })
   })
+
+  describe('tags', () => {
+    const TAGGED = 'Deck,Question,Answer,Tags\nBiology,What is ATP?,Energy currency of cells,bio  Ch-4 ch-4\nBiology,What is DNA?,Genetic material,\nSpace,Largest planet?,Jupiter,space\n'
+    const tagsOf = (repo: ReturnType<typeof memoryRepo>) => Object.fromEntries(repo.listCards().map((c) => [c.question, c.tags]))
+    const tagRows = (repo: ReturnType<typeof memoryRepo>) => (repo.db.prepare('SELECT COUNT(*) AS n FROM card_tags').get() as { n: number }).n
+
+    it.each(['manual', 'generate'] as const)('gives each card its row tags (%s)', (mode) => {
+      const { repo, cards, queue } = setup()
+      queue.stop()
+      expect(cards.previewImport(TAGGED, {}).tags).toEqual({ distinct: 3, dropped: 0 })
+      expect(cards.import(TAGGED, {}, mode).imported).toBe(3)
+      expect(tagsOf(repo)).toEqual({ 'What is ATP?': ['bio', 'Ch-4'], 'What is DNA?': [], 'Largest planet?': ['space'] })
+      expect(repo.listTagCounts().map((t) => t.tag)).toEqual(['bio', 'Ch-4', 'space'])
+    })
+
+    it('a failure partway leaves no tags either', () => {
+      const { repo, cards } = setup()
+      const real = repo.createCard.bind(repo)
+      let n = 0
+      vi.spyOn(repo, 'createCard').mockImplementation((...args) => {
+        if (++n === 3) throw new Error('disk full')
+        return real(...args)
+      })
+      expect(() => cards.import(TAGGED, {}, 'manual')).toThrow('disk full')
+      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM cards').get()).toEqual({ n: 0 })
+      expect(tagRows(repo)).toBe(0)
+    })
+
+    it('imports a row whose tag is too long, without that tag', () => {
+      const { repo, cards } = setup()
+      const text = `question,answer,tags\nWhat is ATP?,Energy currency,bio ${'x'.repeat(41)}\n`
+      expect(cards.previewImport(text, { fallbackDeckId: repo.createDeck('Bio').id }).tags).toEqual({ distinct: 1, dropped: 1 })
+      cards.import(text, { fallbackDeckId: repo.listDecks()[0].id }, 'manual')
+      expect(repo.listCards()[0].tags).toEqual(['bio'])
+    })
+
+    it('exports a tags column only when a card has tags, space-separated', () => {
+      const { repo, cards } = setup()
+      cards.import(TAGGED, {}, 'manual')
+      const byQ = Object.fromEntries(repo.listCards().map((c) => [c.question, c.id]))
+      expect(cards.exportCsv([byQ['What is ATP?'], byQ['What is DNA?']]).csv).toBe(
+        '\uFEFFdeck,question,answer,options,tags\r\nBiology,What is ATP?,Energy currency of cells,,bio Ch-4\r\nBiology,What is DNA?,Genetic material,,\r\n'
+      )
+      expect(cards.exportCsv([byQ['What is DNA?']]).csv).toBe('\uFEFFdeck,question,answer,options\r\nBiology,What is DNA?,Genetic material,\r\n')
+    })
+
+    it('round-trips tags through an export into an empty database', () => {
+      const source = setup()
+      const deck = source.repo.createDeck('Space')
+      const mcq = source.cards.createMcq(deck.id, 'Which planet is largest?', options(['Mars', 'Venus', 'Jupiter'], 'Jupiter'))
+      const free = source.repo.createCard(deck.id, 'Why is Mars red?', 'Iron oxide on its surface')
+      const plain = source.repo.createCard(deck.id, 'What orbits Earth?', 'The Moon')
+      source.repo.replaceCardTags(mcq.id, ['planets', 'Ch-4'])
+      source.repo.replaceCardTags(free.id, ['bio::cells', 'mars'])
+      const { csv } = source.cards.exportCsv([mcq.id, free.id, plain.id])
+
+      const { repo, cards } = setup()
+      expect(cards.import(csv, {}, 'manual').imported).toBe(3)
+      expect(tagsOf(repo)).toEqual(tagsOf(source.repo))
+      expect(tagsOf(repo)['Which planet is largest?']).toEqual(['Ch-4', 'planets'])
+    })
+  })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseDelimited } from './delimited'
-import { buildPlan, type ExistingCards } from './plan'
+import { buildPlan, rowTags, type ExistingCards } from './plan'
 
 const empty: ExistingCards = { decks: [], questions: [] }
 const plan = (text: string, opts = {}, existing = empty) => buildPlan(parseDelimited(text), opts, existing)
@@ -32,7 +32,7 @@ describe('buildPlan: mapping', () => {
     expect(p.mapping).toEqual({ question: 2, answer: 3, deck: 1 })
     expect(p.columns[0].metadata).toBe(true)
     expect(p.columns[3].example).toBe('Energy currency')
-    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology / Cells' })
+    expect(p.sample[0]).toEqual({ line: 5, question: 'What is ATP?', answer: 'Energy currency', deckName: 'Biology / Cells', tags: [] })
     expect(p.newDecks).toEqual(['Biology', 'Biology / Cells'])
   })
 })
@@ -211,6 +211,72 @@ describe('buildPlan: multiple-choice rows', () => {
     expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0 })
     expect('options' in p.mapping).toBe(false)
     expect(p.cards[0].mcq).toBeUndefined()
-    expect(p.sample[0]).toEqual({ line: 2, question: 'What is ATP?', answer: 'Energy\ncurrency', deckName: 'Bio' })
+    expect(p.sample[0]).toEqual({ line: 2, question: 'What is ATP?', answer: 'Energy\ncurrency', deckName: 'Bio', tags: [] })
+  })
+})
+
+describe('buildPlan: tags', () => {
+  const long = 'x'.repeat(41)
+
+  it('maps the tags column named by plain-text note export header lines, counting and showing its tags', () => {
+    const p = plan('#separator:tab\n#html:true\n#deck column:1\n#tags column:4\nBiology\tWhat is ATP?\tEnergy currency\tbio ch-4\n')
+    expect(p.mapping).toEqual({ question: 1, answer: 2, deck: 0, tags: 3 })
+    expect(p.columns[3].metadata).toBe(false)
+    expect(p.tags).toEqual({ distinct: 2, dropped: 0 })
+    expect(p.sample[0].tags).toEqual(['bio', 'ch-4'])
+    expect(p.cards[0].tags).toEqual(['bio', 'ch-4'])
+  })
+
+  it('keeps other metadata columns marked, and the tags column too once the user unmaps it', () => {
+    const text = '#separator:tab\n#notetype column:1\n#tags column:4\nBasic\tQ one?\tAnswer one\tbio\n'
+    const p = plan(text)
+    expect(p.columns.map((c) => c.metadata)).toEqual([true, false, false, false])
+    const off = plan(text, { mapping: { ...p.mapping, tags: null } })
+    expect(off.columns[3].metadata).toBe(true)
+    expect(off.cards[0].tags).toEqual([])
+    expect(off.tags).toEqual({ distinct: 0, dropped: 0 })
+  })
+
+  it('recognises a Tags header and counts tags case-insensitively across rows', () => {
+    const p = plan('Question,Answer,Tags\nQ1?,Answer one,Bio  ch-4\nQ2?,Answer two,bio formula\nQ3?,Answer three,\n')
+    expect(p.mapping).toEqual({ question: 0, answer: 1, deck: null, tags: 2 })
+    expect(p.tags).toEqual({ distinct: 3, dropped: 0 })
+    expect(p.cards.map((c) => c.tags)).toEqual([['Bio', 'ch-4'], ['bio', 'formula'], []])
+  })
+
+  it('drops tags that break the rules, keeps the row, and counts only cards to import', () => {
+    const p = plan(`question,answer,tags\nQ1?,Answer one,bio ${long}\nQ1?,Answer one,${long}\n`)
+    expect(p.toImport).toBe(1)
+    expect(p.skipped.duplicate).toBe(1)
+    expect(p.cards[0].tags).toEqual(['bio'])
+    expect(p.tags).toEqual({ distinct: 1, dropped: 1 })
+  })
+
+  it('applies a user tags mapping on a file without a tags header', () => {
+    const p = plan('What is ATP?,Energy currency,bio\n', { mapping: { question: 0, answer: 1, deck: null, tags: 2 }, hasHeader: false })
+    expect(p.sample[0].tags).toEqual(['bio'])
+  })
+
+  it('leaves the mapping of a file without a tags column unchanged', () => {
+    expect(plan('deck,question,answer\nBio,Q?,Answer one\n').mapping).toEqual({ question: 1, answer: 2, deck: 0 })
+  })
+})
+
+describe('rowTags', () => {
+  it('splits on whitespace and keeps the first spelling of a repeated tag', () => {
+    expect(rowTags('  bio  Ch-4 ch-4 bio::cells ')).toEqual({ tags: ['bio', 'Ch-4', 'bio::cells'], dropped: 0 })
+  })
+
+  it('drops a too-long tag but keeps the others', () => {
+    expect(rowTags(`bio ${'x'.repeat(41)} ${'y'.repeat(40)}`)).toEqual({ tags: ['bio', 'y'.repeat(40)], dropped: 1 })
+  })
+
+  it('keeps the first 20 different tags and counts the rest as dropped', () => {
+    const tags = Array.from({ length: 22 }, (_, i) => `t${i}`)
+    expect(rowTags([...tags, 'T0'].join(' '))).toEqual({ tags: tags.slice(0, 20), dropped: 2 })
+  })
+
+  it('reads a blank cell as no tags', () => {
+    expect(rowTags('   ')).toEqual({ tags: [], dropped: 0 })
   })
 })

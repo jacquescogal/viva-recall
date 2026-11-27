@@ -649,6 +649,8 @@ export interface ImportMapping {
   deck: number | null
   /** Multiple-choice options, one per line. Omitted or null: no options column. */
   options?: number | null
+  /** Tags, separated by whitespace. Omitted or null: no tags column. */
+  tags?: number | null
 }
 
 export interface ImportOptions {
@@ -679,6 +681,8 @@ export interface ImportCard {
   deckName: string
   /** Set for a multiple-choice row: its options in order (the answer is the correct one). */
   options?: string[]
+  /** The row's valid tags (rules in src/shared/tags.ts); empty without a tags column. Sorted in the preview sample. */
+  tags: string[]
 }
 
 export interface ImportPlan {
@@ -698,6 +702,8 @@ export interface ImportPlan {
   sample: ImportCard[]
   /** Some rows have no deck value and no fallback deck is chosen. */
   needsFallback: boolean
+  /** Over the cards to import: distinct tags (case-insensitive) and tags dropped for breaking the tag rules. */
+  tags: { distinct: number; dropped: number }
 }
 
 export interface ImportResult {

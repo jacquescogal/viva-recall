@@ -70,7 +70,7 @@ export function ImportPanel({
         }
       >
         <p className="small muted">
-          A CSV with question and answer columns (and optionally deck and options columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
+          A CSV with question and answer columns (and optionally deck, options and tags columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
         </p>
         <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
         {fileError && <div className="notice bad">{fileError}</div>}
@@ -143,6 +143,7 @@ function Preview({
     skipped.duplicate && plural(skipped.duplicate, 'duplicate'),
     skipped.invalid && `${skipped.invalid.toLocaleString()} invalid`
   ].filter(Boolean)
+  const tagsMapped = plan.mapping.tags != null
   const showFallback = plan.mapping.deck === null || plan.needsFallback || fallbackDeckId !== null
 
   return (
@@ -152,6 +153,7 @@ function Preview({
         <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
         <ColumnSelect label="Deck" value={plan.mapping.deck} columns={plan.columns} optional onChange={(v) => setColumn('deck', v)} />
         <ColumnSelect label="Options" value={plan.mapping.options ?? null} columns={plan.columns} optional onChange={(v) => setColumn('options', v)} />
+        <ColumnSelect label="Tags" value={plan.mapping.tags ?? null} columns={plan.columns} optional onChange={(v) => setColumn('tags', v)} />
         {!plan.anki && (
           <label className="inline">
             <input type="checkbox" checked={plan.hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
@@ -171,6 +173,17 @@ function Preview({
         <strong>{plural(plan.toImport, 'card')}</strong> to import
         {skips.length > 0 && <span className="muted"> · Skipped: {skips.join(' · ')}</span>}
       </p>
+      {tagsMapped && (
+        <p className="small">
+          {plural(plan.tags.distinct, 'tag')} to import
+          {plan.tags.dropped > 0 && (
+            <span className="muted">
+              {' '}
+              · {plural(plan.tags.dropped, 'tag')} dropped: tags can’t be longer than 40 characters, and a card keeps at most 20
+            </span>
+          )}
+        </p>
+      )}
       {plan.invalidLines.length > 0 && (
         <p className="small muted">
           Invalid rows have an empty question or answer, or multiple-choice options that break the option rules or don’t include the answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
@@ -207,6 +220,7 @@ function Preview({
               <th>Question</th>
               <th>Answer</th>
               <th style={{ width: 160 }}>Deck</th>
+              {tagsMapped && <th style={{ width: 160 }}>Tags</th>}
             </tr>
           </thead>
           <tbody>
@@ -231,6 +245,7 @@ function Preview({
                 <td className="muted" title={c.deckName || undefined}>
                   {c.deckName ? shortPath(c.deckName) : '—'}
                 </td>
+                {tagsMapped && <td className="muted" style={{ overflowWrap: 'anywhere' }}>{c.tags.length ? c.tags.join(' ') : '—'}</td>}
               </tr>
             ))}
           </tbody>

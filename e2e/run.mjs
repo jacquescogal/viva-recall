@@ -79,7 +79,8 @@ const EXPECTED_SHOTS = [
   'keyboard-focus-ring',
   'settings-leeches',
   'library-leech',
-  'card-leech'
+  'card-leech',
+  'library-import-tags'
 ]
 const THEMES = ['light', 'dark']
 
@@ -233,6 +234,60 @@ async function cardSearchChecks(page, theme) {
     await cardSearchMarkChecks(page, `${theme} "${query}"`)
   }
   await box.fill('')
+}
+
+/**
+ * Import preview of a plain-text note export whose header lines name a tags column (the screenshot), then the Tags
+ * column choice changed with the arrow keys alone: the preview follows it, focus stays on it, and the panel's Tab
+ * order is the same afterwards. Nothing is imported; the panel is closed again.
+ */
+async function importTagsChecks(page, theme) {
+  const long = 'x'.repeat(41)
+  const text = [
+    '#separator:tab',
+    '#html:false',
+    '#deck column:1',
+    '#tags column:4',
+    'Biology::Imported\tWhich organelle packages proteins for export?\tThe Golgi apparatus\tbio ch-4',
+    `Biology::Imported\tWhat does a lysosome digest?\tWorn-out organelles and food particles\tbio ch-5 ${long}`
+  ].join('\n')
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByLabel('File to import').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from(text) })
+  const summary = page.locator('p', { hasText: /tags? to import/ })
+  await summary.waitFor()
+  // The select's accessible name includes its selected option, so find it by its wrapping label.
+  const tags = page.locator('label.inline', { hasText: /^Tags/ }).locator('select')
+  const first = await summary.textContent()
+  check(
+    (await tags.inputValue()) === '3' && first.startsWith('3 tags to import') && first.includes('1 tag dropped'),
+    `${theme}: the export's tags column is mapped, with 3 tags to import and 1 dropped ("${first}")`
+  )
+  check((await page.getByRole('cell', { name: 'bio ch-4' }).count()) === 1, `${theme}: the sample shows a card's tags`)
+  await shot(page, theme, 'library-import-tags')
+
+  const tabStops = async () => {
+    await page.getByLabel('File to import').focus()
+    const seen = []
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab')
+      seen.push(await page.evaluate(() => {
+        const el = document.activeElement
+        return `${el.tagName.toLowerCase()}:${el.closest('label')?.firstChild?.textContent ?? el.textContent}`
+      }))
+    }
+    return seen.join(' | ')
+  }
+  const before = await tabStops()
+  await tags.focus()
+  await page.keyboard.press('ArrowUp')
+  await page.locator('p', { hasText: /^\d+ tags? to import/ }).filter({ hasNotText: first }).waitFor()
+  const moved = await summary.textContent()
+  check((await tags.inputValue()) === '2', `${theme}: ArrowUp on the Tags choice maps column 3 for tags ("${moved}")`)
+  check(await tags.evaluate((el) => el === document.activeElement), `${theme}: focus stays on the Tags choice after the preview updates`)
+  await page.keyboard.press('ArrowDown')
+  await page.locator('p', { hasText: first }).waitFor()
+  check((await tabStops()) === before, `${theme}: the import panel's Tab order is unchanged after a keyboard tags change (${before})`)
+  await page.getByRole('button', { name: 'Close import' }).click()
 }
 
 /** The highlight and no-match checks for the card search results on screen (see cardSearchChecks). */
@@ -1105,6 +1160,7 @@ async function run(theme) {
     await shot(page, theme, 'library-search')
     await page.getByPlaceholder('Search questions and answers…').fill('')
     await cardSearchChecks(page, theme)
+    await importTagsChecks(page, theme)
 
     await nav(page, 'Write cards')
     await page.waitForSelector('h1:text("Write cards")')

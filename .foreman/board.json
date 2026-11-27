@@ -11181,7 +11181,7 @@
         "Given cards with tags, when they are exported as CSV and re-imported into an empty database, then the cards come back with the same tags",
         "Given the import panel, when the user changes the tags column mapping using only the keyboard, then the preview updates and the Tab order is unchanged"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-020",
       "change": "t084-import-card-tags",
       "followup_changes": [],
@@ -11189,13 +11189,20 @@
       "branch": "foreman/T-084",
       "head": null,
       "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "c0630ad7718f1bb43c0a6f0fc3d8cd775297f66f",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-084-r1.md",
+          "verdict": "APPROVED",
+          "head": "c0630ad7718f1bb43c0a6f0fc3d8cd775297f66f",
+          "at": "2026-11-27T11:22Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11212,6 +11219,41 @@
           "at": "2026-11-27T10:59Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T11:15Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:15Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:19Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T11:19Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T11:19Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T11:22Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11248,7 +11290,7 @@
         "Given selected cards with tag 'old', when Remove tag 'old' is applied, then the tag is removed from them and the tag filter's list updates its counts",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "proposing",
+      "state": "verifying",
       "sprint": "S-020",
       "change": "t085-library-tags",
       "followup_changes": [],
@@ -11259,7 +11301,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11279,6 +11321,16 @@
           "at": "2026-11-27T10:59Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T11:18Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:18Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -11324,7 +11376,7 @@
       "branch": "foreman/T-086",
       "head": null,
       "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
-      "merge_commit": "pending",
+      "merge_commit": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
       "approved": true,
       "approved_head": "a8b722ab2ec9e2810a1b363fb9114a4da71914b1",
       "verify_iterations": 1,
@@ -11396,7 +11448,7 @@
       "id": "T-087",
       "requirement": "R-033",
       "title": "Sibling burying: one card per note per day",
-      "description": "Applies to cards that share a note_id (reverse and cloze alike). (a) Queue: todayQueue and StudyService.due (study-ahead and ignoreLimits paths) keep only the earliest-due card per note (ties by ord), and drop the others before admit, so they use no daily-limit slot and aren't counted as held back. (b) Rating: every new study rating (submit auto or choice, manualRate, selfRate; not the upgradeEasy override) buries the card's unsuspended, ready siblings whose effective due date is before the next local day start, until that start. It reuses setBuried and sets a new cards.buried_by_log = the log id (migration 20 'buried_by_log'). (c) StudyService.undo unburies the siblings whose buried_by_log is the undone log. Manual bury and unbury (CardService.bury/unbury) clear buried_by_log. (d) study:submit, study:manualRate and study:selfRate accept an optional trailing tz (as cards:bury does); Study.tsx passes getTimezoneOffset(). Rating results report buriedSiblings: string[]. Spec deltas: card-notes (sibling burying) and daily-limits (limited queue and held-back counts ignore deferred siblings).",
+      "description": "Applies to cards that share a note_id (reverse and cloze alike). (a) Queue: todayQueue and StudyService.due (study-ahead and ignoreLimits paths) keep only the earliest-due card per note (ties by ord), and drop the others before admit, so they use no daily-limit slot and aren't counted as held back. (b) Rating: every new study rating (submit auto or choice, manualRate, selfRate; not the upgradeEasy override) buries the card's unsuspended, ready siblings whose effective due date is before the next local day start, until that start. It reuses setBuried and sets a new cards.buried_by_log = the log id (migration 20 'buried_by_log'). (c) StudyService.undo unburies the siblings whose buried_by_log is the undone log. Manual bury and unbury (CardService.bury/unbury) clear buried_by_log. (d) study:submit, study:manualRate and study:selfRate accept an optional trailing tz (as cards:bury does); Study.tsx passes getTimezoneOffset(). Rating results report buriedSiblings: string[]. Spec deltas: card-notes (sibling burying) and daily-limits (limited queue and held-back counts ignore deferred siblings). From T-086 review: repo.ts card() looks up a note's kind with a separate query per note card (noteKindStmt); since your queue work touches dueCards/dueCardStates, fold it into the Card-producing SELECTs as a noteKindOf('c') subquery next to tagsOf('c') (getCard, listCards x3, listCardsSince, dueCards, examCandidates), map note_kind in card(), drop noteKindStmt.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -11429,12 +11481,12 @@
       ],
       "state": "ready",
       "sprint": "S-020",
-      "change": null,
+      "change": "t087-sibling-burying",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-087",
+      "branch": "foreman/T-087",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11460,7 +11512,7 @@
       "id": "T-088",
       "requirement": "R-033",
       "title": "Card page: tags, related cards and reverse notes",
-      "description": "Card page (CardDetail.tsx): a Tags field (space-separated text with Enter or blur to save, parsed with parseTags) that sets the same tags on the card and its related cards through cards:setTags. A 'Related cards' line for note cards, linking to each sibling (reverse direction, or cloze gap n) as keyboard-reachable links that keep the Back destination. 'Add reverse card' in the actions for standalone free-text cards (cards:addReverse), with focus moving to the result. The edit form for a reverse card edits the note's front and back and says it updates both cards, keeping the existing keep-schedule choice and writing keys. Spec deltas: card-notes, card-tags (card page parts); keyboard-navigation rules are followed, not changed. From T-086 verify (notes engine merged): (a) an appeal's 'ambiguous question' fix (appeals.ts ~195, revert ~205) rewrites one note card's question via repo.updateCardText, so the card and its note diverge and a later editNote silently discards the clarified question. Decide and implement: for a note card, update the note's field for that card's question without regenerating the appealed card (its new check set is already saved) and say the sibling's answer changes too \u2014 or refuse/warn; cover with a test. (b) A repair question/answer fix on a reverse card now edits and regenerates the sibling through editNote; only the repaired card gets the fixing marker \u2014 say so in the card page copy. (c) createReverse has no tags argument (T-083 landed after it); tags are set with cards:setTags on both cards.",
+      "description": "Card page (CardDetail.tsx): a Tags field (space-separated text with Enter or blur to save, parsed with parseTags) that sets the same tags on the card and its related cards through cards:setTags. A 'Related cards' line for note cards, linking to each sibling (reverse direction, or cloze gap n) as keyboard-reachable links that keep the Back destination. 'Add reverse card' in the actions for standalone free-text cards (cards:addReverse), with focus moving to the result. The edit form for a reverse card edits the note's front and back and says it updates both cards, keeping the existing keep-schedule choice and writing keys. Spec deltas: card-notes, card-tags (card page parts); keyboard-navigation rules are followed, not changed. From T-086 verify (notes engine merged): (a) an appeal's 'ambiguous question' fix (appeals.ts ~195, revert ~205) rewrites one note card's question via repo.updateCardText, so the card and its note diverge and a later editNote silently discards the clarified question. Decide and implement: for a note card, update the note's field for that card's question without regenerating the appealed card (its new check set is already saved) and say the sibling's answer changes too \u2014 or refuse/warn; cover with a test. (b) A repair question/answer fix on a reverse card now edits and regenerates the sibling through editNote; only the repaired card gets the fixing marker \u2014 say so in the card page copy. (c) createReverse has no tags argument (T-083 landed after it); tags are set with cards:setTags on both cards. From T-086 review: editText on a reverse card with keepSchedule=false also resets the sibling's schedule and history (per spec) \u2014 make the card editor's reset-schedule option say it applies to both cards of the note.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -11521,7 +11573,7 @@
       "id": "T-089",
       "requirement": "R-034",
       "title": "Cloze engine: parse passages and create cloze cards",
-      "description": "New src/shared/cloze.ts: parseCloze(text) -> gaps by number, with errors for none, nested, empty or unclosed gaps and more than 20 numbers. clozeCard(text, n) -> {question, answer}: the question has that number's gaps shown as '[\u2026]' or '[hint]' and the other gaps filled in; the answer is the hidden span, with several same-number spans joined by '; '. It also gives a filled passage for display. CardService.createCloze(deckId, text, extra, tags?) makes a 'cloze' note {text, extra} and one queued card per number (ord = number) in one transaction. editCloze(noteId, text, extra, keepSchedule) re-derives: unchanged cards untouched, changed cards regenerate (editText semantics), new numbers create queued cards, and removed numbers' cards are deleted (the service returns, and the IPC preview reports, which ords would be removed before confirmation). Generator: a cloze-aware generatorUserMessage telling the model the question is a passage with a gap and the answer key fills it (key points from the hidden span, misconceptions as plausible wrong fill-ins), and a GENERATOR_PROMPT_VERSION bump. GenerationQueue passes the card's note kind. IPC cards:createCloze, cards:previewCloze, cards:editCloze. Spec: new capability 'cloze-cards', plus a marking-checks delta for the generator. No mention of other apps. From T-086 verify (notes engine merged): editNote only updates cards whose ord the note already has; extend it (or add the cloze path) to create cards for new gap numbers and delete cards for removed ones, using the same transaction + enqueue pattern as createReverse. cardNotes.ts validateNoteFields/deriveNoteCards/fieldsFromCardText refuse 'cloze' today \u2014 add the cloze branch there. editText refuses non-reverse note cards ('Edit this card's note instead').",
+      "description": "New src/shared/cloze.ts: parseCloze(text) -> gaps by number, with errors for none, nested, empty or unclosed gaps and more than 20 numbers. clozeCard(text, n) -> {question, answer}: the question has that number's gaps shown as '[\u2026]' or '[hint]' and the other gaps filled in; the answer is the hidden span, with several same-number spans joined by '; '. It also gives a filled passage for display. CardService.createCloze(deckId, text, extra, tags?) makes a 'cloze' note {text, extra} and one queued card per number (ord = number) in one transaction. editCloze(noteId, text, extra, keepSchedule) re-derives: unchanged cards untouched, changed cards regenerate (editText semantics), new numbers create queued cards, and removed numbers' cards are deleted (the service returns, and the IPC preview reports, which ords would be removed before confirmation). Generator: a cloze-aware generatorUserMessage telling the model the question is a passage with a gap and the answer key fills it (key points from the hidden span, misconceptions as plausible wrong fill-ins), and a GENERATOR_PROMPT_VERSION bump. GenerationQueue passes the card's note kind. IPC cards:createCloze, cards:previewCloze, cards:editCloze. Spec: new capability 'cloze-cards', plus a marking-checks delta for the generator. No mention of other apps. From T-086 verify (notes engine merged): editNote only updates cards whose ord the note already has; extend it (or add the cloze path) to create cards for new gap numbers and delete cards for removed ones, using the same transaction + enqueue pattern as createReverse. cardNotes.ts validateNoteFields/deriveNoteCards/fieldsFromCardText refuse 'cloze' today \u2014 add the cloze branch there. editText refuses non-reverse note cards ('Edit this card's note instead'). From T-086 review: editNote reads the note outside the transaction it writes in; move getNote inside repo.tx while extending it for cloze.",
       "priority": 1,
       "estimate": "M",
       "depends_on": [
@@ -11554,18 +11606,18 @@
         "Given a cloze card being generated, when the generator is called, then its user message marks the question as a gap passage, and the check set it stores carries the new prompt version",
         "Given a 3-gap note, when editCloze changes gap 2's text, removes gap 3 and adds gap 4, then card 1 keeps its checks and schedule, card 2 regenerates, card 3 is deleted and card 4 is queued; previewCloze reported ord 3 as removed beforehand"
       ],
-      "state": "ready",
+      "state": "applying",
       "sprint": "S-020",
-      "change": null,
+      "change": "t089-cloze-cards",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-089",
+      "branch": "foreman/T-089",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "91c6506df7bf13796855e8f78ec4ed422e1b915d",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -11580,6 +11632,26 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T11:02Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T11:15Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T11:15Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T11:20Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },

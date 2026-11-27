@@ -236,6 +236,8 @@ export class CardService {
           else toGenerate.push(card.id)
           created.push(card.id)
         }
+        // The plan's tags are already checked by the tag rules (rowTags); the card is new, so insert is a replace.
+        if (c.tags.length) this.repo.insertCardTags(created[created.length - 1], c.tags)
         deckIds.add(deckId)
       }
     })
@@ -245,14 +247,17 @@ export class CardService {
     return { imported: created.length, deckIds: [...deckIds] }
   }
 
-  /** CSV of the given cards, in the given order, with each deck as its `::` path; ids of deleted cards are ignored. */
+  /**
+   * CSV of the given cards, in the given order, with each deck as its `::` path and a `tags` column when any card
+   * has tags; ids of deleted cards are ignored.
+   */
   exportCsv(cardIds: string[]): { csv: string; count: number } {
     const deckNames = deckPathMap(this.repo.listDecks({ includeArchived: true }), ANKI_PATH_SEP)
     const cards = cardIds.flatMap((id) => {
       const c = this.repo.getCard(id)
       if (!c) return []
       const options = c.kind === 'mcq' && c.mcq ? c.mcq.options : undefined
-      return [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer, options }]
+      return [{ deck: deckNames.get(c.deck_id) ?? '', question: c.question, answer: c.answer, options, tags: c.tags }]
     })
     return { csv: toCsv(cards), count: cards.length }
   }

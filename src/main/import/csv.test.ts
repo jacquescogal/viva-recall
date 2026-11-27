@@ -44,4 +44,17 @@ describe('toCsv', () => {
       ])
     }
   })
+
+  it('adds a space-separated tags column only when some card has tags', () => {
+    expect(toCsv([{ deck: 'Bio', question: 'Q?', answer: 'A', tags: [] }])).toBe('﻿deck,question,answer,options\r\nBio,Q?,A,\r\n')
+    const csv = toCsv([
+      { deck: 'Bio', question: 'Q1?', answer: 'A one', tags: ['Ch-4', 'formula'] },
+      { deck: 'Bio', question: 'Q2?', answer: 'A two' }
+    ])
+    expect(csv).toBe('﻿deck,question,answer,options,tags\r\nBio,Q1?,A one,,Ch-4 formula\r\nBio,Q2?,A two,,\r\n')
+    const plan = buildPlan(parseDelimited(csv), {}, { decks: [], questions: [] })
+    expect(plan.mapping.tags).toBe(4)
+    expect(plan.cards.map((c) => c.tags)).toEqual([['Ch-4', 'formula'], []])
+  })
 })
+

@@ -1,4 +1,5 @@
 import { validateMcq } from '@shared/mcq'
+import { normaliseTags, sortTags, tagKey, TagError, TAGS_PER_CARD_MAX } from '@shared/tags'
 import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan, McqOptions } from '@shared/types'
 import { cleanField, isCloze } from './clean'
 import { ImportFileError, MAX_IMPORT_ROWS, type ParsedFile } from './delimited'
@@ -68,9 +69,39 @@ function headerMapping(names: string[]): ImportMapping | null {
   if (question < 0 || answer < 0) return null
   const deck = find(['deck'])
   const options = find(['options'])
+  const tags = find(['tags'])
   const mapping: ImportMapping = { question, answer, deck: deck < 0 ? null : deck }
   if (options >= 0) mapping.options = options
+  if (tags >= 0) mapping.tags = tags
   return mapping
+}
+
+/**
+ * One row's tags cell, read as plain text: split on whitespace, each tag checked by the tag rules on its own.
+ * A tag that breaks a rule is dropped (not the row), case-insensitive repeats keep the first spelling, and tags
+ * past TAGS_PER_CARD_MAX are dropped. `dropped` counts the rule breakers and the overflow. Tags stay in file order.
+ */
+export function rowTags(cell: string): { tags: string[]; dropped: number } {
+  const tags: string[] = []
+  const seen = new Set<string>()
+  let dropped = 0
+  for (const token of cell.split(/\s+/)) {
+    let clean: string[]
+    try {
+      clean = normaliseTags([token], { max: Infinity })
+    } catch (e) {
+      if (!(e instanceof TagError)) throw e
+      dropped++
+      continue
+    }
+    for (const tag of clean) {
+      if (seen.has(tagKey(tag))) continue
+      seen.add(tagKey(tag))
+      if (tags.length < TAGS_PER_CARD_MAX) tags.push(tag)
+      else dropped++
+    }
+  }
+  return { tags, dropped }
 }
 
 /**
@@ -94,6 +125,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   else if (anki) {
     const noteCols = [...Array(Math.max(width, 2)).keys()].filter((i) => !metaCols.has(i) && i !== anki.deckCol)
     mapping = { question: noteCols[0], answer: noteCols[1], deck: anki.deckCol ?? null }
+    if (anki.tagsCol !== undefined) mapping.tags = anki.tagsCol
   } else if (hasHeader && namedHeader) mapping = namedHeader
   else mapping = { question: 0, answer: 1, deck: null }
 
@@ -102,7 +134,8 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     index,
     name: (hasHeader ? rows[0]?.fields[index]?.trim() : anki?.columns?.[index]) || null,
     example: cleanField(data[0]?.fields[index] ?? '', html).text.slice(0, 80),
-    metadata: metaCols.has(index)
+    // A mapped tags column is read as tags, so it is no longer just metadata.
+    metadata: metaCols.has(index) && index !== mapping.tags
   }))
   const childKey = (parentId: string | null, name: string) => `${parentId ?? ''}\u0000${deckKey(name)}`
   const decksByKey = new Map(existing.decks.map((d) => [childKey(d.parent_id ?? null, d.name), d]))
@@ -118,6 +151,8 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   let mediaRemoved = 0
   let shortAnswers = 0
   let needsFallback = false
+  const tagKeys = new Set<string>()
+  let droppedTags = 0
 
   for (const row of data) {
     const field = (i: number | null) => (i === null ? '' : (row.fields[i] ?? ''))
@@ -190,7 +225,10 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
     // The short-answer warning is about auto-marking, which multiple-choice cards never use.
     if (!mcq && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
-    const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId }
+    const tagged = rowTags(field(mapping.tags ?? null))
+    for (const t of tagged.tags) tagKeys.add(tagKey(t))
+    droppedTags += tagged.dropped
+    const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId, tags: tagged.tags }
     if (target.newDeck) card.newDeck = target.newDeck
     if (mcq) card.mcq = mcq
     cards.push(card)
@@ -207,14 +245,16 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     newDecks: [...newDecks.values()].map((d) => d.path),
     mediaRemoved,
     shortAnswers,
-    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq }) => ({
+    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags }) => ({
       line,
       question,
       answer,
       deckName,
-      ...(mcq ? { options: mcq.options } : {})
+      ...(mcq ? { options: mcq.options } : {}),
+      tags: sortTags(tags)
     })),
     needsFallback,
+    tags: { distinct: tagKeys.size, dropped: droppedTags },
     cards
   }
 }
