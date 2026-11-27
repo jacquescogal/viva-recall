@@ -1,6 +1,7 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
 import { validateMcq } from '@shared/mcq'
-import type { Card, CardSearchResults, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
+import { deriveNoteCards, fieldsFromCardText, validateNoteFields } from '@shared/cardNotes'
+import type { Card, CardSearchResults, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, NoteDetail, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { localDate, localDayStart } from '../domain/stats'
@@ -35,6 +36,77 @@ export class CardService {
     const card = this.repo.createCard(deckId, question.trim(), answer.trim())
     this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
+  }
+
+  /**
+   * A reverse card: one note {front, back} and two free-text cards in the deck (ord 0 asks the front, ord 1 the
+   * back), both queued for generation, all in one transaction. Returns the cards in ord order.
+   */
+  createReverse(deckId: string, front: string, back: string): Card[] {
+    const v = validateNoteFields('reverse', { front, back })
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    if (!this.repo.getDeck(deckId)) throw new Error('deck not found')
+    const ids = this.repo.tx(() => {
+      const note = this.repo.createNote('reverse', v.value)
+      const ids = deriveNoteCards('reverse', v.value).map((d) => this.repo.createCard(deckId, d.question, d.answer, { note: { id: note.id, ord: d.ord } }).id)
+      // Last, so nothing can fail after it; generation itself runs only after the commit.
+      this.queue.enqueueMany(ids)
+      return ids
+    })
+    return ids.map((cardId) => this.repo.getCard(cardId)!)
+  }
+
+  /**
+   * Turns a standalone free-text card into ord 0 of a new reverse note (its question is the front, its answer the
+   * back), leaving its status, checks, schedule and history alone, and adds a queued ord-1 sibling in its deck.
+   * Returns both cards in ord order.
+   */
+  addReverse(cardId: string): Card[] {
+    const ids = this.repo.tx(() => {
+      const card = this.repo.getCard(cardId)
+      if (!card) throw new Error('card not found')
+      if (card.kind === 'mcq') throw new Error('Multiple-choice cards can’t have a reverse card')
+      if (card.note) throw new Error('This card already belongs to a note')
+      const v = validateNoteFields('reverse', { front: card.question, back: card.answer })
+      if (!v.ok) throw new Error(v.errors.join('; '))
+      const note = this.repo.createNote('reverse', v.value)
+      this.repo.setCardNote(cardId, note.id, 0)
+      const reverse = deriveNoteCards('reverse', v.value).find((d) => d.ord === 1)!
+      const sibling = this.repo.createCard(card.deck_id, reverse.question, reverse.answer, { note: { id: note.id, ord: 1 } })
+      this.queue.enqueueMany([sibling.id])
+      return [cardId, sibling.id]
+    })
+    return ids.map((id) => this.repo.getCard(id)!)
+  }
+
+  /** A note with its fields and cards, or null. */
+  getNote(noteId: string): NoteDetail | null {
+    return this.repo.getNote(noteId) ?? null
+  }
+
+  /**
+   * Replaces a note's fields and re-derives the text of every card it still has, each as `editText` would: checks
+   * regenerate, the schedule is kept unless `keepSchedule` is false. Deleted cards are not recreated.
+   */
+  editNote(noteId: string, fields: Record<string, string>, keepSchedule: boolean): NoteDetail {
+    const note = this.repo.getNote(noteId)
+    if (!note) throw new Error('This note no longer exists')
+    const v = validateNoteFields(note.kind, fields)
+    if (!v.ok) throw new Error(v.errors.join('; '))
+    const derived = new Map(deriveNoteCards(note.kind, v.value).map((d) => [d.ord, d]))
+    const edited: string[] = []
+    this.repo.tx(() => {
+      this.repo.updateNoteFields(noteId, v.value)
+      for (const c of note.cards) {
+        const d = derived.get(c.ord)
+        if (!d) continue
+        this.repo.updateCardText(c.id, d.question, d.answer)
+        if (!keepSchedule && this.repo.getFsrsState(c.id)) this.scheduler.resetSchedule(c.id)
+        edited.push(c.id)
+      }
+      this.queue.enqueueMany(edited)
+    })
+    return this.repo.getNote(noteId)!
   }
 
   /**
@@ -194,9 +266,19 @@ export class CardService {
     this.queue.enqueue(cardId)
   }
 
-  /** Editing question/answer always regenerates checks; the schedule is kept unless reset. */
+  /**
+   * Editing question/answer always regenerates checks; the schedule is kept unless reset. A reverse card's edit
+   * becomes an edit of its note (its sibling follows); cards of other note kinds are edited through their note only.
+   */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
     this.requireFree(cardId)
+    const note = this.repo.getCard(cardId)?.note
+    if (note) {
+      const fields = fieldsFromCardText(note.kind, note.ord, question, answer)
+      if (!fields) throw new Error('Edit this card’s note instead')
+      this.editNote(note.id, fields, keepSchedule)
+      return
+    }
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
     this.queue.enqueue(cardId)

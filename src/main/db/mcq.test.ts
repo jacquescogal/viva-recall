@@ -40,6 +40,7 @@ describe('mcq_cards migration', () => {
       suspended: null,
       buried_until: null,
       lapses: 0,
+      note: null,
       tags: []
     })
     expect(repo.getFsrsState('c')!.due_at).toBe(t)

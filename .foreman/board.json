@@ -11080,7 +11080,7 @@
       "branch": "foreman/T-083",
       "head": null,
       "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
-      "merge_commit": "pending",
+      "merge_commit": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
       "approved": true,
       "approved_head": "224b3fd6a7c7bf221ee179430a1a8e5a9ee484e4",
       "verify_iterations": 1,
@@ -11181,14 +11181,14 @@
         "Given cards with tags, when they are exported as CSV and re-imported into an empty database, then the cards come back with the same tags",
         "Given the import panel, when the user changes the tags column mapping using only the keyboard, then the preview updates and the Tab order is unchanged"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
-      "change": null,
+      "change": "t084-import-card-tags",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-084",
+      "branch": "foreman/T-084",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11207,6 +11207,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T10:59Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -11214,7 +11219,7 @@
       "id": "T-085",
       "requirement": "R-032",
       "title": "Library: tag chips, tag filter and bulk tagging",
-      "description": "LibraryFilters gains tag: string | null, matched case-insensitively, kept when navigating away and back (like the other filters), and EMPTY_FILTERS clears it. The filter control is a native select (or the existing Segmented/picker pattern) listing tags:list with counts. Card rows show tag chips as text (not separate Tab stops). Selected cards get 'Add tag' and 'Remove tag' inline panels following the existing bulk-panel focus rules: focus moves into the panel, Esc returns focus to the trigger, and a flash announces the result. Tags are typed in a text field with Enter to apply. Spec deltas: library, card-tags. The shortcuts help needs no new global keys.",
+      "description": "LibraryFilters gains tag: string | null, matched case-insensitively, kept when navigating away and back (like the other filters), and EMPTY_FILTERS clears it. The filter control is a native select (or the existing Segmented/picker pattern) listing tags:list with counts. Card rows show tag chips as text (not separate Tab stops). Selected cards get 'Add tag' and 'Remove tag' inline panels following the existing bulk-panel focus rules: focus moves into the panel, Esc returns focus to the trigger, and a flash announces the result. Tags are typed in a text field with Enter to apply. Spec deltas: library, card-tags. The shortcuts help needs no new global keys. From T-083 review (engine merged): (a) add a test that a successful addTags calls onChange(null); (b) test that addTags and removeTags bump updated_at; (c) repo.ts tag helpers (replaceCardTags/insertCardTags/deleteCardTags/cardTags) prepare statements and call now() per card inside the service loops \u2014 prepare once per bulk call with one timestamp, since Library selections can be large; (d) optionally skip touching updated_at/broadcasting when an add/remove changes no rows.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -11231,7 +11236,10 @@
         "src/renderer/src/screens/Library.test.tsx",
         "src/renderer/src/librarySelection.ts",
         "src/renderer/src/styles.css",
-        "openspec/changes/library-tags/**"
+        "openspec/changes/library-tags/**",
+        "src/main/db/repo.ts",
+        "src/main/services/tags.ts",
+        "src/main/services/tags.test.ts"
       ],
       "acceptance": [
         "Given cards tagged 'formula' in two decks, when the tag filter is set to 'formula' with All decks, then exactly those cards are listed, and combining it with a deck filter narrows to that deck's subtree",
@@ -11240,14 +11248,14 @@
         "Given selected cards with tag 'old', when Remove tag 'old' is applied, then the tag is removed from them and the tag filter's list updates its counts",
         "Given the e2e keyboard walkthrough, when it runs, then it stays green"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-020",
-      "change": null,
+      "change": "t085-library-tags",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-085",
+      "branch": "foreman/T-085",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "37131c44b9b5593fc9d7fa5892a116ab07806afe",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -11266,6 +11274,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-020"
+        },
+        {
+          "at": "2026-11-27T10:59Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -11303,7 +11316,7 @@
         "Given a reverse note, when one card is deleted, then the other remains and still works as a card; when the last card is deleted, then the note row is gone",
         "Given a deck whose only exam-eligible cards are a reverse pair, when a 2-question exam starts, then it has 1 question"
       ],
-      "state": "syncing_base",
+      "state": "done",
       "sprint": "S-020",
       "change": "t086-reverse-cards",
       "followup_changes": [],
@@ -11311,13 +11324,20 @@
       "branch": "foreman/T-086",
       "head": null,
       "base_synced_at": "8e720eb7d20f9e830b9a0328745ca4861deb4da1",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "a8b722ab2ec9e2810a1b363fb9114a4da71914b1",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-086-r1.md",
+          "verdict": "APPROVED",
+          "head": "a8b722ab2ec9e2810a1b363fb9114a4da71914b1",
+          "at": "2026-11-27T11:01Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -11354,6 +11374,21 @@
           "at": "2026-11-27T10:54Z",
           "from": "archiving",
           "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T10:59Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T11:01Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T11:01Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -11425,7 +11460,7 @@
       "id": "T-088",
       "requirement": "R-033",
       "title": "Card page: tags, related cards and reverse notes",
-      "description": "Card page (CardDetail.tsx): a Tags field (space-separated text with Enter or blur to save, parsed with parseTags) that sets the same tags on the card and its related cards through cards:setTags. A 'Related cards' line for note cards, linking to each sibling (reverse direction, or cloze gap n) as keyboard-reachable links that keep the Back destination. 'Add reverse card' in the actions for standalone free-text cards (cards:addReverse), with focus moving to the result. The edit form for a reverse card edits the note's front and back and says it updates both cards, keeping the existing keep-schedule choice and writing keys. Spec deltas: card-notes, card-tags (card page parts); keyboard-navigation rules are followed, not changed.",
+      "description": "Card page (CardDetail.tsx): a Tags field (space-separated text with Enter or blur to save, parsed with parseTags) that sets the same tags on the card and its related cards through cards:setTags. A 'Related cards' line for note cards, linking to each sibling (reverse direction, or cloze gap n) as keyboard-reachable links that keep the Back destination. 'Add reverse card' in the actions for standalone free-text cards (cards:addReverse), with focus moving to the result. The edit form for a reverse card edits the note's front and back and says it updates both cards, keeping the existing keep-schedule choice and writing keys. Spec deltas: card-notes, card-tags (card page parts); keyboard-navigation rules are followed, not changed. From T-086 verify (notes engine merged): (a) an appeal's 'ambiguous question' fix (appeals.ts ~195, revert ~205) rewrites one note card's question via repo.updateCardText, so the card and its note diverge and a later editNote silently discards the clarified question. Decide and implement: for a note card, update the note's field for that card's question without regenerating the appealed card (its new check set is already saved) and say the sibling's answer changes too \u2014 or refuse/warn; cover with a test. (b) A repair question/answer fix on a reverse card now edits and regenerates the sibling through editNote; only the repaired card gets the fixing marker \u2014 say so in the card page copy. (c) createReverse has no tags argument (T-083 landed after it); tags are set with cards:setTags on both cards.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -11441,7 +11476,10 @@
         "src/renderer/src/screens/CardDetail.tsx",
         "src/renderer/src/screens/CardDetail.test.tsx",
         "src/renderer/src/styles.css",
-        "openspec/changes/card-page-notes-tags/**"
+        "openspec/changes/card-page-notes-tags/**",
+        "src/main/services/appeals.ts",
+        "src/main/services/appeals.test.ts",
+        "src/main/services/cards.ts"
       ],
       "acceptance": [
         "Given a card in a reverse note, when the user types 'bio ch-4' in Tags and presses Enter, then both cards in the note have those tags and the field shows them",
@@ -11483,7 +11521,7 @@
       "id": "T-089",
       "requirement": "R-034",
       "title": "Cloze engine: parse passages and create cloze cards",
-      "description": "New src/shared/cloze.ts: parseCloze(text) -> gaps by number, with errors for none, nested, empty or unclosed gaps and more than 20 numbers. clozeCard(text, n) -> {question, answer}: the question has that number's gaps shown as '[\u2026]' or '[hint]' and the other gaps filled in; the answer is the hidden span, with several same-number spans joined by '; '. It also gives a filled passage for display. CardService.createCloze(deckId, text, extra, tags?) makes a 'cloze' note {text, extra} and one queued card per number (ord = number) in one transaction. editCloze(noteId, text, extra, keepSchedule) re-derives: unchanged cards untouched, changed cards regenerate (editText semantics), new numbers create queued cards, and removed numbers' cards are deleted (the service returns, and the IPC preview reports, which ords would be removed before confirmation). Generator: a cloze-aware generatorUserMessage telling the model the question is a passage with a gap and the answer key fills it (key points from the hidden span, misconceptions as plausible wrong fill-ins), and a GENERATOR_PROMPT_VERSION bump. GenerationQueue passes the card's note kind. IPC cards:createCloze, cards:previewCloze, cards:editCloze. Spec: new capability 'cloze-cards', plus a marking-checks delta for the generator. No mention of other apps.",
+      "description": "New src/shared/cloze.ts: parseCloze(text) -> gaps by number, with errors for none, nested, empty or unclosed gaps and more than 20 numbers. clozeCard(text, n) -> {question, answer}: the question has that number's gaps shown as '[\u2026]' or '[hint]' and the other gaps filled in; the answer is the hidden span, with several same-number spans joined by '; '. It also gives a filled passage for display. CardService.createCloze(deckId, text, extra, tags?) makes a 'cloze' note {text, extra} and one queued card per number (ord = number) in one transaction. editCloze(noteId, text, extra, keepSchedule) re-derives: unchanged cards untouched, changed cards regenerate (editText semantics), new numbers create queued cards, and removed numbers' cards are deleted (the service returns, and the IPC preview reports, which ords would be removed before confirmation). Generator: a cloze-aware generatorUserMessage telling the model the question is a passage with a gap and the answer key fills it (key points from the hidden span, misconceptions as plausible wrong fill-ins), and a GENERATOR_PROMPT_VERSION bump. GenerationQueue passes the card's note kind. IPC cards:createCloze, cards:previewCloze, cards:editCloze. Spec: new capability 'cloze-cards', plus a marking-checks delta for the generator. No mention of other apps. From T-086 verify (notes engine merged): editNote only updates cards whose ord the note already has; extend it (or add the cloze path) to create cards for new gap numbers and delete cards for removed ones, using the same transaction + enqueue pattern as createReverse. cardNotes.ts validateNoteFields/deriveNoteCards/fieldsFromCardText refuse 'cloze' today \u2014 add the cloze branch there. editText refuses non-reverse note cards ('Edit this card's note instead').",
       "priority": 1,
       "estimate": "M",
       "depends_on": [
@@ -11610,7 +11648,7 @@
       "id": "T-091",
       "requirement": "R-034",
       "title": "Write cards: cloze type, both-ways toggle and sticky tags",
-      "description": "Author.tsx: the Card type Segmented gains 'Cloze' (Free text | Multiple choice | Cloze). The cloze mode has a passage textarea and an Extra field; Ctrl/Cmd+Shift+C wraps the selection (or inserts an empty gap at the caret) as the next gap number, and Ctrl/Cmd+Alt+Shift+C reuses the last number. A live hint like McqHint says 'Makes N cards' or the parse error. Free text gains an 'Also make the reverse card' checkbox (cards:createReverse when checked). A Tags field (space-separated) applies to every card written and stays filled across the rapid writing loop until changed. The writing keys (Enter advances, the existing newline key in textareas, Esc ends the session) apply to the new fields. The new keys are listed in ShortcutsHelp and shortcuts.ts. The e2e keyboard walkthrough is extended to write one cloze card and one both-ways card by keyboard alone. Spec deltas: card-authoring, keyboard-navigation.",
+      "description": "Author.tsx: the Card type Segmented gains 'Cloze' (Free text | Multiple choice | Cloze). The cloze mode has a passage textarea and an Extra field; Ctrl/Cmd+Shift+C wraps the selection (or inserts an empty gap at the caret) as the next gap number, and Ctrl/Cmd+Alt+Shift+C reuses the last number. A live hint like McqHint says 'Makes N cards' or the parse error. Free text gains an 'Also make the reverse card' checkbox (cards:createReverse when checked). A Tags field (space-separated) applies to every card written and stays filled across the rapid writing loop until changed. The writing keys (Enter advances, the existing newline key in textareas, Esc ends the session) apply to the new fields. The new keys are listed in ShortcutsHelp and shortcuts.ts. The e2e keyboard walkthrough is extended to write one cloze card and one both-ways card by keyboard alone. Spec deltas: card-authoring, keyboard-navigation. Note: createReverse(deckId, front, back) has no tags argument; set tags on both returned cards with TagService/cards:setTags in the same flow (or add an optional tags parameter to createReverse in one transaction).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

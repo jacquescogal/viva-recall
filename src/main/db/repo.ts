@@ -26,6 +26,10 @@ import type {
   McqOptions,
   MarkerProfile,
   MarkRow,
+  Note,
+  NoteDetail,
+  NoteFields,
+  NoteKind,
   RatingSource,
   RegressionResult,
   RepairAction,
@@ -47,6 +51,7 @@ const bool = (v: unknown) => v === 1 || v === true
  * Card columns a duplicate copies from its source: everything describing the card itself.
  * Ids, deck, active check set and timestamps are set by duplicateCard; add new content columns here.
  * Never add the fixing marker (fixing, fixing_since): a copy is not being fixed.
+ * Never add the note columns (note_id, note_ord): a copy is a standalone card.
  */
 const CARD_COPY_COLUMNS = ['question', 'answer', 'status', 'status_reason', 'manual_marking', 'kind', 'options_json'] as const
 
@@ -149,6 +154,9 @@ export class Repo {
   tx<T>(fn: () => T): T {
     return this.db.transaction(fn)()
   }
+
+  /** Looks up a note's kind for `card()`; prepared once. */
+  private noteKindStmt?: ReturnType<DB['prepare']>
 
   // ---------- decks ----------
   /** Trims and checks a name against the decks under `parentId` (null = top level), ignoring `exceptId`. */
@@ -406,21 +414,27 @@ export class Repo {
 
   // ---------- cards ----------
   private card(r: any): Card {
-    const { options_json, tags_json, ...rest } = r
+    const { options_json, note_id, note_ord, tags_json, ...rest } = r
     return {
       ...rest,
       manual_marking: bool(r.manual_marking),
       kind: r.kind ?? 'free',
       mcq: options_json ? JSON.parse(options_json) : null,
       lapses: r.lapses ?? 0,
+      note: note_id ? { id: note_id, kind: this.noteKind(note_id), ord: note_ord } : null,
       tags: tags_json ? sortTags(JSON.parse(tags_json) as string[]) : []
     }
   }
+  private noteKind(noteId: string): NoteKind {
+    this.noteKindStmt ??= this.db.prepare('SELECT kind FROM notes WHERE id = ?')
+    return (this.noteKindStmt.get(noteId) as { kind: NoteKind }).kind
+  }
+  /** Inserts a free-text card; with `note`, as that note's card at `note.ord` (unique within the note). */
   createCard(
     deckId: string,
     question: string,
     answer: string,
-    opts: { status?: CardStatus; manualMarking?: boolean } = {}
+    opts: { status?: CardStatus; manualMarking?: boolean; note?: { id: string; ord: number } } = {}
   ): Card {
     const t = now()
     const c = {
@@ -430,13 +444,15 @@ export class Repo {
       answer,
       status: opts.status ?? 'queued',
       manual_marking: opts.manualMarking ? 1 : 0,
+      note_id: opts.note?.id ?? null,
+      note_ord: opts.note?.ord ?? null,
       created_at: t,
       updated_at: t
     }
     this.db
       .prepare(
-        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, created_at, updated_at)
-         VALUES (@id, @deck_id, @question, @answer, @status, @manual_marking, @created_at, @updated_at)`
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, note_id, note_ord, created_at, updated_at)
+         VALUES (@id, @deck_id, @question, @answer, @status, @manual_marking, @note_id, @note_ord, @created_at, @updated_at)`
       )
       .run(c)
     return this.getCard(c.id)!
@@ -692,9 +708,55 @@ export class Repo {
       this.db.prepare('DELETE FROM marks WHERE card_id = ?').run(cardId)
       this.db.prepare('UPDATE check_sets SET parent_id = NULL WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM check_sets WHERE card_id = ?').run(cardId)
+      const noteId = (this.db.prepare('SELECT note_id FROM cards WHERE id = ?').get(cardId) as { note_id: string | null } | undefined)?.note_id
       this.db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM cards WHERE id = ?').run(cardId)
+      // A note goes with its last card.
+      if (noteId) this.db.prepare('DELETE FROM notes WHERE id = ? AND NOT EXISTS (SELECT 1 FROM cards WHERE note_id = ?)').run(noteId, noteId)
     })
+  }
+
+  // ---------- notes ----------
+  /**
+   * Notes own text shared by sibling cards (see `src/shared/cardNotes.ts` for each kind's fields and derivation).
+   * Callers validate fields; the repo only stores them. Each card of a note keeps its own checks, schedule and history.
+   */
+  createNote(kind: NoteKind, fields: NoteFields): Note {
+    const t = now()
+    const noteId = id()
+    this.db
+      .prepare('INSERT INTO notes (id, kind, fields_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(noteId, kind, JSON.stringify(fields), t, t)
+    return { id: noteId, kind, fields, created_at: t, updated_at: t }
+  }
+  /** A note with its fields and the cards it still has, in ord order. */
+  getNote(noteId: string): NoteDetail | undefined {
+    const r = this.db.prepare('SELECT * FROM notes WHERE id = ?').get(noteId) as
+      | { id: string; kind: NoteKind; fields_json: string; created_at: string; updated_at: string }
+      | undefined
+    if (!r) return undefined
+    const cards = this.db.prepare('SELECT id, note_ord AS ord FROM cards WHERE note_id = ? ORDER BY note_ord').all(noteId) as { id: string; ord: number }[]
+    return { id: r.id, kind: r.kind, fields: JSON.parse(r.fields_json), created_at: r.created_at, updated_at: r.updated_at, cards }
+  }
+  /** Replaces a note's fields; its cards' text is re-derived by the caller. */
+  updateNoteFields(noteId: string, fields: NoteFields): void {
+    if (this.db.prepare('UPDATE notes SET fields_json = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(fields), now(), noteId).changes === 0)
+      throw new Error('This note no longer exists')
+  }
+  /** Puts an existing card into a note at `ord` (unique within the note), leaving the rest of the card untouched. */
+  setCardNote(cardId: string, noteId: string, ord: number): void {
+    if (this.db.prepare('UPDATE cards SET note_id = ?, note_ord = ?, updated_at = ? WHERE id = ?').run(noteId, ord, now(), cardId).changes === 0)
+      throw new Error('This card no longer exists')
+  }
+  /** The other cards of this card's note, in ord order; empty for a standalone or unknown card. */
+  noteSiblingIds(cardId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT s.id FROM cards c JOIN cards s ON s.note_id = c.note_id AND s.id <> c.id
+         WHERE c.id = ? AND c.note_id IS NOT NULL ORDER BY s.note_ord`
+      )
+      .all(cardId) as { id: string }[]
+    return rows.map((r) => r.id)
   }
 
   // ---------- tags (rules in @shared/tags; TagService validates before calling these) ----------

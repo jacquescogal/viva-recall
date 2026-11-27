@@ -448,5 +448,25 @@ CREATE TABLE card_tags (
 CREATE UNIQUE INDEX card_tags_card_tag ON card_tags(card_id, lower(tag));
 CREATE INDEX card_tags_tag ON card_tags(lower(tag));
 `
+  },
+  {
+    id: 19,
+    name: 'card_notes',
+    // A note owns text shared by sibling cards (fields_json: a JSON object of named strings; reverse = {front, back}).
+    // Each card of a note has an ordinal unique within it (reverse: 0 = front→back, 1 = back→front; cloze: the gap
+    // number). Cards keep their materialised question/answer and kind 'free'; standalone cards have both columns NULL.
+    // A note is deleted with its last card, so the reference needs no ON DELETE.
+    sql: `
+CREATE TABLE notes (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('reverse','cloze')),
+  fields_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+ALTER TABLE cards ADD COLUMN note_id TEXT REFERENCES notes(id);
+ALTER TABLE cards ADD COLUMN note_ord INTEGER CHECK ((note_id IS NULL) = (note_ord IS NULL));
+CREATE UNIQUE INDEX cards_note_ord ON cards(note_id, note_ord) WHERE note_id IS NOT NULL;
+`
   }
 ]

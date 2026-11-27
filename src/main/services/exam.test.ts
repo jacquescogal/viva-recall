@@ -135,6 +135,24 @@ describe('ExamService start', () => {
     expect([...exam.questions[0].choices!].sort()).toEqual(['Jupiter', 'Mars', 'Saturn', 'Venus'])
   })
 
+  it('asks at most one card of a note', async () => {
+    const { repo, exams, deck, free } = setup()
+    const note = repo.createNote('reverse', { front: 'Mitochondria', back: 'Powerhouse of the cell' })
+    const a = free()
+    const b = free(deck.id, 'Powerhouse of the cell')
+    repo.setCardNote(a.id, note.id, 0)
+    repo.setCardNote(b.id, note.id, 1)
+    for (let i = 0; i < 5; i++) {
+      const exam = await exams.start([deck.id], 2)
+      expect(exam.questions).toHaveLength(1)
+      expect([a.id, b.id]).toContain(exam.questions[0].card_id)
+    }
+    const standalone = free(deck.id, 'What does ATP store?')
+    const exam = await exams.start([deck.id], 2)
+    expect(exam.questions).toHaveLength(2)
+    expect(exam.questions.map((q) => q.card_id)).toContain(standalone.id)
+  })
+
   it('refuses free-text cards when the marker is not calibrated; multiple choice alone is fine', async () => {
     const s = setup({ calibrated: false })
     s.free()

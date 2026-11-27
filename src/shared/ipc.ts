@@ -150,6 +150,14 @@ export const CHANNELS = {
   'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
+  // Reverse cards (card notes). Deck id, front, back: saves a reverse note and its two queued cards; returns them in ord order.
+  'cards:createReverse': z.tuple([id, z.string().max(100_000), z.string().max(100_000)]),
+  // Standalone free-text card id: it becomes ord 0 of a new reverse note with a queued ord-1 sibling; returns both cards.
+  'cards:addReverse': z.tuple([id]),
+  // Note id; returns NoteDetail (fields and cards in ord order) or null.
+  'cards:getNote': z.tuple([id]),
+  // Note id, its new fields (rules checked in main), keepSchedule; re-derives and regenerates its cards; returns NoteDetail.
+  'cards:editNote': z.tuple([id, z.record(z.string().max(100), z.string().max(100_000)), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
   // Card ids, then the target deck id.

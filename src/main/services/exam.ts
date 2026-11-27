@@ -1,4 +1,4 @@
-import type { CheckResult, ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
+import type { Card, CheckResult, ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
 import type { ExamAnswerRow, ExamQuestionInput, ExamSessionRow, Repo } from '../db/repo'
 import { isOption, markChoice, optionIndex, shuffleOptions } from '../domain/mcq'
 import type { Marker } from '../marker/marker'
@@ -36,8 +36,8 @@ export class ExamService {
   ) {}
 
   /**
-   * Starts an exam of up to `size` distinct cards (all eligible cards when there are fewer). `selected`
-   * follows the study rules: empty = every effectively active deck, subdecks included, archived never.
+   * Starts an exam of up to `size` distinct cards (all eligible cards when there are fewer), at most one per note.
+   * `selected` follows the study rules: empty = every effectively active deck, subdecks included, archived never.
    */
   async start(selected: string[], size: number, timeLimitMs: number | null = null): Promise<ExamDetail> {
     if (!Number.isInteger(size) || size < 1) throw new Error('An exam needs at least one question')
@@ -45,13 +45,18 @@ export class ExamService {
     const startedAt = this.now()
     const pool = this.repo.examCandidates(this.repo.studyDecks(selected))
     if (!pool.length) throw new Error('There are no cards to examine in the chosen decks')
-    // Partial Fisher–Yates: the first `n` entries become a uniform random sample.
-    const n = Math.min(size, pool.length)
-    for (let i = 0; i < n; i++) {
+    // Partial Fisher–Yates: cards are drawn uniformly without replacement until `size` are kept. A card whose note
+    // already has a card in the sample is drawn but not kept, so siblings never share an exam.
+    const sample: Card[] = []
+    const notes = new Set<string>()
+    for (let i = 0; i < pool.length && sample.length < size; i++) {
       const j = i + Math.floor(this.random() * (pool.length - i))
       ;[pool[i], pool[j]] = [pool[j], pool[i]]
+      const note = pool[i].note?.id
+      if (note && notes.has(note)) continue
+      if (note) notes.add(note)
+      sample.push(pool[i])
     }
-    const sample = pool.slice(0, n)
     if (sample.some((c) => c.kind !== 'mcq') && !(await this.profileFactory())) throw new Error(UNCALIBRATED)
     const questions: ExamQuestionInput[] = sample.map((c) =>
       c.kind === 'mcq'

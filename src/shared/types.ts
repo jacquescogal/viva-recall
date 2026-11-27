@@ -204,8 +204,40 @@ export interface Card {
   buried_until: string | null
   /** Times the card was rated Again in the Review state, by its live schedule (0 without one). See `isLeech`. */
   lapses: number
+  /** The note this card is derived from, or null for a standalone card. See `src/shared/cardNotes.ts`. */
+  note: CardNote | null
   /** The card's tags, sorted by `sortTags` (empty when untagged). Rules in src/shared/tags.ts. */
   tags: string[]
+}
+
+/**
+ * A note's kind. 'reverse': fields {front, back}, ord 0 asks front→back, ord 1 back→front. 'cloze': one card per gap
+ * number (ord = the number). Cards of a note are always kind 'free'.
+ */
+export type NoteKind = 'reverse' | 'cloze'
+
+/** A note's named text fields (reverse: front, back). Values are trimmed and never blank. */
+export type NoteFields = Record<string, string>
+
+/** Where a card sits in its note: `ord` is unique within the note. */
+export interface CardNote {
+  id: string
+  kind: NoteKind
+  ord: number
+}
+
+/** A note row: text shared by its sibling cards, which each keep their own checks, schedule and history. */
+export interface Note {
+  id: string
+  kind: NoteKind
+  fields: NoteFields
+  created_at: string
+  updated_at: string
+}
+
+/** A note with the cards it still has (cards:getNote, cards:editNote), in ord order. */
+export interface NoteDetail extends Note {
+  cards: { id: string; ord: number }[]
 }
 
 /** One card the Library's panel search matched (see `cards:search`). */
