@@ -34,8 +34,8 @@ Examples:
 
 - Commit as work progresses and push the working branch whenever it
   helps (e.g. after each merge); no need to ask.
-- Updating `develop` (fast-forward from the working branch) still waits
-  for an explicit ask.
+- Update `develop` whenever too, by fast-forward from the working
+  branch (`git push origin <working-branch>:develop`); no need to ask.
 - Pushing doesn't change the Foreman rule below: `.foreman/` board
   updates stay uncommitted until the next squash or sprint close.
 
