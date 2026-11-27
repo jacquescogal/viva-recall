@@ -3,9 +3,19 @@
   "counters": {
     "R": 25,
     "T": 67,
-    "S": 17
+    "S": 18
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-018",
+    "status": "running",
+    "goal": "Finish keyboard polish: screen-reader labels, focus after appeals and setup, panel triggers",
+    "tasks": [
+      "T-067"
+    ],
+    "created": "2026-11-27T04:02Z",
+    "approved": "2026-11-27T04:02Z",
+    "started": "2026-11-27T04:02Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -9027,8 +9037,8 @@
         "Given the Library flash, when Dismiss is pressed, then focus is on the pane heading",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "backlog",
-      "sprint": null,
+      "state": "ready",
+      "sprint": "S-018",
       "change": null,
       "followup_changes": [],
       "worktree": null,
@@ -9047,6 +9057,12 @@
         {
           "at": "2026-11-27T02:31Z",
           "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T04:02Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-018"
         }
       ]
     }
