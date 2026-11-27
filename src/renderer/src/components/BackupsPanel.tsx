@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { BackupInfo, BackupKind, PickedBackupFile } from '@shared/types'
 import { call } from '../api'
 import { Dialog } from './Dialog'
@@ -25,6 +25,11 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** "3 images in this backup could not be found" (data-backup spec). */
+export function missingImagesText(n: number): string {
+  return `${n} ${n === 1 ? 'image' : 'images'} in this backup could not be found`
+}
+
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** What the restore confirmation is about: a listed backup, or a file picked with Restore from file…. */
@@ -41,6 +46,15 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
   const [status, setStatus] = useState('')
   const [target, setTarget] = useState<RestoreTarget | null>(null)
   const [keepText, setKeepText] = useState(String(keepDays))
+  const backUpButton = useRef<HTMLButtonElement>(null)
+  // Hidden at once on Dismiss; focus moves to Back up now so it doesn't drop to the page with the removed button.
+  const [noticeDismissed, setNoticeDismissed] = useState(false)
+  const dismissNotice = useAction(async () => {
+    await call('backup:dismissRestoreNotice')
+    setNoticeDismissed(true)
+    backUpButton.current?.focus()
+  })
+  const runDismissNotice = () => void (dismissNotice.busy || dismissNotice.run())
 
   const backUp = useAction(async () => {
     setStatus('')
@@ -71,6 +85,7 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
 
   const backups = overview.data?.backups ?? []
   const failure = overview.data?.lastFailure ?? null
+  const restoreNotice = noticeDismissed ? null : (overview.data?.restoreNotice ?? null)
   return (
     <Panel title="Backups">
       <p className="muted">
@@ -89,7 +104,7 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
         <span className="small muted">1–60, saved with Save settings. Manual and before-restore backups are always kept.</span>
       </label>
       <div className="row backups-actions">
-        <button className="btn" aria-disabled={backUp.busy || undefined} onClick={runBackUp}>
+        <button ref={backUpButton} className="btn" aria-disabled={backUp.busy || undefined} onClick={runBackUp}>
           {backUp.busy ? 'Backing up…' : 'Back up now'}
         </button>
         <button className="btn" aria-disabled={pick.busy || undefined} onClick={runPick}>
@@ -102,6 +117,17 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
       <p className="small muted backups-status" role="status">
         {status}
       </p>
+      {restoreNotice && (
+        <div className="notice warn backups-restore-notice">
+          <p id="backups-restore-notice">
+            {missingImagesText(restoreNotice.missingImages)} (restored {fmtDate(restoreNotice.at)}). Cards that use them show a
+            missing-image placeholder.
+          </p>
+          <button className="btn" aria-describedby="backups-restore-notice" aria-disabled={dismissNotice.busy || undefined} onClick={runDismissNotice}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <div role="status" className="backups-failure">
         {failure && (
           <p className="notice bad">
@@ -109,7 +135,7 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
           </p>
         )}
       </div>
-      <ErrorNotice error={overview.error ?? backUp.error ?? pick.error ?? openFolder.error} />
+      <ErrorNotice error={overview.error ?? backUp.error ?? pick.error ?? openFolder.error ?? dismissNotice.error} />
       {overview.data && backups.length === 0 && <p className="muted">No backups yet.</p>}
       {backups.length > 0 && (
         <table className="backups-table">

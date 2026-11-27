@@ -12918,21 +12918,28 @@
         "Given a database file picked from outside the backups folder that references images available nowhere, when it is restored, then the restore succeeds and the user is told how many images could not be found.",
         "Given copying media fails during a backup, when the backup runs, then the failure is recorded as backup failures are today and the app keeps working."
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-021",
       "change": "t098-media-backups",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-098",
       "branch": "foreman/T-098",
       "head": null,
-      "base_synced_at": "17907ac7be5b2ad5f049c29f2b54ab8b1fb216f3",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "c134171590a7bdfcb670ed3e4af8bceddf6a30de",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-098-r1.md",
+          "verdict": "APPROVED",
+          "head": "c134171590a7bdfcb670ed3e4af8bceddf6a30de",
+          "at": "2026-11-27T15:26Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -12959,6 +12966,41 @@
           "at": "2026-11-27T15:12Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:19Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T15:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:23Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:23Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:23Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T15:26Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T15:26Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -12996,14 +13038,14 @@
         "Given an existing card edited on the card page, when an image is added to the cloze extra and saved, then Study shows the image when that card is revealed.",
         "Given the e2e keyboard walkthrough, when it runs including the new image step, then it is green."
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-021",
-      "change": null,
+      "change": "t099-image-authoring",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-099",
+      "branch": "foreman/T-099",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -13022,6 +13064,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T15:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -13055,14 +13102,14 @@
         "Given a card with maths in its answer, when checks are generated, then the generator receives the LaTeX source unchanged and the new prompt version is recorded on the check set.",
         "Given a prompt test, when the prompts are built, then they contain the image and maths note."
       ],
-      "state": "verifying",
+      "state": "in_review",
       "sprint": "S-021",
       "change": "t100-model-text-for-images",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-100",
       "branch": "foreman/T-100",
       "head": null,
-      "base_synced_at": "924feba89bea631dcf34c946baa0bb2976a14fbb",
+      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -13096,6 +13143,21 @@
           "at": "2026-11-27T14:59Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T15:24Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T15:24Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T15:24Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -13130,7 +13192,7 @@
       "branch": "foreman/T-101",
       "head": null,
       "base_synced_at": "f5b6b9b2cf6f5550ee94e186c8425b09fd3469b1",
-      "merge_commit": "pending",
+      "merge_commit": "c242768304793bbe9aead253e100281a589e0478",
       "approved": true,
       "approved_head": "5cf2f52d108e320562b7a71c8efe4463e49589a5",
       "verify_iterations": 1,
@@ -13284,7 +13346,7 @@
       "id": "T-102",
       "requirement": "R-038",
       "title": "Read the newer deck package format",
-      "description": "Add fzstd (pure-JS zstd decompression, MIT). When collection.anki21b is present, prefer it over the placeholder collection.anki2: decompress it to the temp folder and read the schema-18 tables (notetypes, fields, templates, decks, notes, cards, revlog). Get the note type's kind (normal or cloze) from notetypes.config with a minimal protobuf varint reader. Fall back to detecting cloze markers in the first field if the config can't be read. Decode the media map, which is zstd-compressed protobuf MediaEntries (the index is its position in the list), and decompress zstd media entries. The output is the same PackageContents as r38-t1, so planning never needs to know the format.",
+      "description": "Add fzstd (pure-JS zstd decompression, MIT). When collection.anki21b is present, prefer it over the placeholder collection.anki2: decompress it to the temp folder and read the schema-18 tables (notetypes, fields, templates, decks, notes, cards, revlog). Get the note type's kind (normal or cloze) from notetypes.config with a minimal protobuf varint reader. Fall back to detecting cloze markers in the first field if the config can't be read. Decode the media map, which is zstd-compressed protobuf MediaEntries (the index is its position in the list), and decompress zstd media entries. The output is the same PackageContents as r38-t1, so planning never needs to know the format. Base notes (T-101 merged): readPackage(path, limits?, {signal?, collectionTimeoutMs?}) returns PackageContents (src/main/import/package/types.ts: noteTypes with templates, decks with filtered flag, notes with guid/fields/tags, cards with queue/type/ivl/due/reps/lapses/originalDeckId, reviews with id(ms)/ease/type/time, media with lazy read(), createdAt, schedulerVersion); errors are PackageError with a user-facing message and code (incl. 'cancelled', 'io'). The read runs in a child process; pass an AbortSignal to cancel (note: an abort that arrives after the reply still resolves with the data). Extend the child-side reader (src/main/import/package/collection.ts / readPackage.ts) for the newer format; keep the structure/integrity checks and the child-process timeout.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -13304,14 +13366,14 @@
         "Given a package with both collection.anki21b and a placeholder collection.anki2, when it is read, then the newer collection is used.",
         "Given a corrupt zstd stream or protobuf, when it is read, then a readable error is thrown and temp files are removed."
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-021",
-      "change": null,
+      "change": "t102-newer-package-format",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-102",
+      "branch": "foreman/T-102",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -13330,6 +13392,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T15:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -13337,7 +13404,7 @@
       "id": "T-103",
       "requirement": "R-038",
       "title": "Plan a package import: note types, fields, decks, tags and media",
-      "description": "Add src/main/import/package/plan.ts, which turns PackageContents plus the existing cards into a PackagePlan, in the same spirit as plan.ts. Each note type gets a mapping with defaults that the user can change in the preview. Normal types use the first field as the question and the second as the answer. A note with cards at template 0 and 1 becomes a reverse note, and one with only template 0 a standalone free card; templates 2 and above are skipped and counted. Cloze types use the Text field (or the first field) as the passage and Extra (or Back Extra) as the extra, and each card's ord+1 is its gap. Add htmlToSource to clean.ts: <b>/<strong> become **, <i>/<em> become *, <br>, <div> and <p> become newlines, <li> becomes '- ', \\(\u2026\\) becomes $\u2026$, \\[\u2026\\] becomes $$\u2026$$, <img src=name> becomes ![](media:<pending name>), [sound:\u2026] is dropped and counted, and other tags are stripped with entities decoded. Literal '$', '*' and '_' are escaped so plain text stays plain. Decks use deckLevels and the existing deck resolution, tags use normaliseTags (invalid ones dropped and counted), queue -1 becomes suspended 'user', duplicates are skipped by questionKey or the cloze passage, and images over the limit or of a type not allowed are skipped and counted. The plan includes counts, per-note-type summaries, samples and skipped reasons, and every planned text is checked with the r36-t1 parser. From the T-095 review: add and export escapeText(plain) from src/shared/richText.ts \u2014 backslash-escape ASCII punctuation (always safe there) plus line-start list/fence markers \u2014 with a round-trip test toPlainText(escapeText(x)) === x, and use it in htmlToSource for literal text. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. Count it as 1 card in the preview.",
+      "description": "Add src/main/import/package/plan.ts, which turns PackageContents plus the existing cards into a PackagePlan, in the same spirit as plan.ts. Each note type gets a mapping with defaults that the user can change in the preview. Normal types use the first field as the question and the second as the answer. A note with cards at template 0 and 1 becomes a reverse note, and one with only template 0 a standalone free card; templates 2 and above are skipped and counted. Cloze types use the Text field (or the first field) as the passage and Extra (or Back Extra) as the extra, and each card's ord+1 is its gap. Add htmlToSource to clean.ts: <b>/<strong> become **, <i>/<em> become *, <br>, <div> and <p> become newlines, <li> becomes '- ', \\(\u2026\\) becomes $\u2026$, \\[\u2026\\] becomes $$\u2026$$, <img src=name> becomes ![](media:<pending name>), [sound:\u2026] is dropped and counted, and other tags are stripped with entities decoded. Literal '$', '*' and '_' are escaped so plain text stays plain. Decks use deckLevels and the existing deck resolution, tags use normaliseTags (invalid ones dropped and counted), queue -1 becomes suspended 'user', duplicates are skipped by questionKey or the cloze passage, and images over the limit or of a type not allowed are skipped and counted. The plan includes counts, per-note-type summaries, samples and skipped reasons, and every planned text is checked with the r36-t1 parser. From the T-095 review: add and export escapeText(plain) from src/shared/richText.ts \u2014 backslash-escape ASCII punctuation (always safe there) plus line-start list/fence markers \u2014 with a round-trip test toPlainText(escapeText(x)) === x, and use it in htmlToSource for literal text. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. Count it as 1 card in the preview. Base notes (T-101 merged): readPackage(path, limits?, {signal?, collectionTimeoutMs?}) returns PackageContents (src/main/import/package/types.ts: noteTypes with templates, decks with filtered flag, notes with guid/fields/tags, cards with queue/type/ivl/due/reps/lapses/originalDeckId, reviews with id(ms)/ease/type/time, media with lazy read(), createdAt, schedulerVersion); errors are PackageError with a user-facing message and code (incl. 'cancelled', 'io'). The read runs in a child process; pass an AbortSignal to cancel (note: an abort that arrives after the reply still resolves with the data).",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -13363,14 +13430,14 @@
         "Given deck 'Bio::Cells', tags 'ch4 exam::1' and a suspended card, when it is planned, then the card targets nested decks Bio / Cells, gets valid tags (invalid ones counted) and is planned as suspended.",
         "Given a note whose question already exists in the target deck, when it is planned, then it is skipped as a duplicate and counted."
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-021",
-      "change": null,
+      "change": "t103-package-plan",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-103",
+      "branch": "foreman/T-103",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "c242768304793bbe9aead253e100281a589e0478",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -13389,6 +13456,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T15:20Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -13396,7 +13468,7 @@
       "id": "T-104",
       "requirement": "R-038",
       "title": "Replay review history and commit a package import atomically",
-      "description": "Migration 22 rebuilds review_log so its source CHECK allows 'imported' (keeping every column and index, using the rebuild pattern from migrations.ts). Add a pure replayHistory(revlog, params, schedulerVersion) in src/main/domain/. It keeps entries with ease 1-4 and types learn, review, relearn and filtered, skips manual reschedules (type 4 or ease 0), maps learning ease 3 to 4 for old v1-scheduler collections, and steps through scheduler.step in time order from emptyState at the first review. It returns entries with state before and after, the review time and the answer time (capped), plus the final state. Add CardService.importPackage(plan, options): first it writes the needed media through MediaService.add, swapping pending names for hashes. Then, in one transaction re-planned against current data, it creates decks, cards, notes, tags and the suspended state. With history on, it inserts review_log rows (source 'imported', no mark) and fsrs_cards from the replay; with history off, cards start new. Generation is queued per the import mode as cards:import does. It returns counts. Undo and appeal code ignore imported entries; stats and leech counting include them. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. History: replay the review log of the note's card that has the most reviews (ties: lowest ord) onto that single card; ignore the other ords' logs (count them as not imported).",
+      "description": "Migration 22 rebuilds review_log so its source CHECK allows 'imported' (keeping every column and index, using the rebuild pattern from migrations.ts). Add a pure replayHistory(revlog, params, schedulerVersion) in src/main/domain/. It keeps entries with ease 1-4 and types learn, review, relearn and filtered, skips manual reschedules (type 4 or ease 0), maps learning ease 3 to 4 for old v1-scheduler collections, and steps through scheduler.step in time order from emptyState at the first review. It returns entries with state before and after, the review time and the answer time (capped), plus the final state. Add CardService.importPackage(plan, options): first it writes the needed media through MediaService.add, swapping pending names for hashes. Then, in one transaction re-planned against current data, it creates decks, cards, notes, tags and the suspended state. With history on, it inserts review_log rows (source 'imported', no mark) and fsrs_cards from the replay; with history off, cards start new. Generation is queued per the import mode as cards:import does. It returns counts. Undo and appeal code ignore imported entries; stats and leech counting include them. HUMAN DECISION (R-039, later): a cloze passage is ONE card with all its gaps hidden together, never one card per gap number. Plan and import each package cloze note as a single cloze note with ONE card (all gaps; answer key = hidden texts in order joined by '; '), not one card per ord. History: replay the review log of the note's card that has the most reviews (ties: lowest ord) onto that single card; ignore the other ords' logs (count them as not imported). Base notes (T-101 merged): readPackage(path, limits?, {signal?, collectionTimeoutMs?}) returns PackageContents (src/main/import/package/types.ts: noteTypes with templates, decks with filtered flag, notes with guid/fields/tags, cards with queue/type/ivl/due/reps/lapses/originalDeckId, reviews with id(ms)/ease/type/time, media with lazy read(), createdAt, schedulerVersion); errors are PackageError with a user-facing message and code (incl. 'cancelled', 'io'). The read runs in a child process; pass an AbortSignal to cancel (note: an abort that arrives after the reply still resolves with the data). Scheduler v1 learning/relearning eases are 1 again, 2 good, 3 easy; unlisted revlog types and ease 0 are not answers to replay.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

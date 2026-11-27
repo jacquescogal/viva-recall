@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BackupInfo, BackupOverview } from '@shared/types'
 import { fmtDate } from './ui'
 import { ipcError, stubApi } from '../testing/api'
-import { BackupsPanel, formatBytes, kindLabel } from './BackupsPanel'
+import { BackupsPanel, formatBytes, kindLabel, missingImagesText } from './BackupsPanel'
 
 const daily: BackupInfo = { name: 'study-20261126-090000-daily.db', kind: 'daily', created_at: '2026-11-26T09:00:00.000Z', bytes: 81920 }
 const pre: BackupInfo = { name: 'study-20261125-080000-pre-migration.db', kind: 'pre-migration', created_at: '2026-11-25T08:00:00.000Z', bytes: 3 * 1024 * 1024 }
@@ -190,7 +190,50 @@ describe('BackupsPanel', () => {
   })
 })
 
+describe('BackupsPanel restore notice', () => {
+  const notice = { at: '2026-11-27T09:30:00.000Z', missingImages: 3 }
+
+  it('says how many images the last restore could not find; Dismiss from the keyboard hides it and focuses Back up now', async () => {
+    const api = stubBackups({ restoreNotice: notice }, { 'backup:dismissRestoreNotice': () => undefined })
+    const user = userEvent.setup()
+    mount()
+    const text = await screen.findByText(/^3 images in this backup could not be found/)
+    expect(text.textContent).toContain(fmtDate(notice.at))
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    expect(dismiss.getAttribute('aria-describedby')).toBe(text.id)
+    // Reached with Tab like any other control.
+    screen.getByRole('button', { name: 'Open backups folder' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(dismiss)
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.queryByText(/could not be found/)).toBeNull())
+    expect(api.callsTo('backup:dismissRestoreNotice')).toEqual([[]])
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back up now' }))
+  })
+
+  it('keeps the notice and shows the error when dismissing fails', async () => {
+    stubBackups({ restoreNotice: notice }, { 'backup:dismissRestoreNotice': () => ipcError('disk is read-only') })
+    const user = userEvent.setup()
+    mount()
+    await user.click(await screen.findByRole('button', { name: 'Dismiss' }))
+    expect(await screen.findByText(/disk is read-only/)).toBeTruthy()
+    expect(screen.getByText(/could not be found/)).toBeTruthy()
+  })
+
+  it('shows nothing without a notice', async () => {
+    stubBackups({ restoreNotice: null })
+    mount()
+    await screen.findAllByRole('button', { name: 'Restore…' })
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+  })
+})
+
 describe('backup labels', () => {
+  it('says how many images are missing, singular for one', () => {
+    expect(missingImagesText(1)).toBe('1 image in this backup could not be found')
+    expect(missingImagesText(3)).toBe('3 images in this backup could not be found')
+  })
+
   it('names kinds and sizes', () => {
     expect(kindLabel('pre-restore')).toBe('Before restore')
     expect(kindLabel('quit')).toBe('On quit')

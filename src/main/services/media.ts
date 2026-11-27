@@ -95,7 +95,8 @@ export class MediaService {
   }
 
   /**
-   * Removes every image no card question or answer, note field or exam snapshot references (by `mediaRefs`) whose
+   * Removes every image no card question, answer or multiple-choice option, note field, or exam question or option
+   * snapshot references (by `mediaRefs`) whose
    * latest add is older than MEDIA_SWEEP_GRACE_MS: the row and its file, and hash-named files with no row by file
    * age. Temporary files of interrupted writes older than an hour go too. Other files are left alone. Never throws.
    */
@@ -184,12 +185,17 @@ export class MediaService {
 
   /** Whether `file` is a regular file whose bytes hash to `hash` (a damaged or replaced file is written again). */
   private holds(file: string, hash: string): boolean {
-    try {
-      if (!lstatSync(file).isFile()) return false
-      return createHash('sha256').update(readFileSync(file)).digest('hex') === hash
-    } catch {
-      return false
-    }
+    return fileHoldsHash(file, hash)
+  }
+}
+
+/** Whether `file` is a regular file (not a symlink) whose bytes hash to `hash`. Never throws. */
+export function fileHoldsHash(file: string, hash: string): boolean {
+  try {
+    if (!lstatSync(file).isFile()) return false
+    return createHash('sha256').update(readFileSync(file)).digest('hex') === hash
+  } catch {
+    return false
   }
 }
 

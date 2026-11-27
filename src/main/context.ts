@@ -64,6 +64,7 @@ export class AppContext {
   }) {
     this.stubs = opts.stubs
     const backupsDir = opts.backupsDir ?? join(dirname(opts.dbFile), 'backups')
+    const mediaDir = opts.mediaDir ?? join(dirname(opts.dbFile), 'media')
     let preMigrationError: unknown
     this.repo = new Repo(openDatabase(opts.dbFile, { backupsDir, onBackupError: (e) => (preMigrationError = e) }))
     this.config = new ConfigStore(this.repo, opts.cipher)
@@ -71,6 +72,7 @@ export class AppContext {
       dir: backupsDir,
       db: this.repo.db,
       dbFile: opts.dbFile,
+      mediaDir,
       relaunch: opts.relaunch,
       keepDays: () => this.config.get().backups!.keepDays
     })
@@ -97,14 +99,16 @@ export class AppContext {
     this.repair = new RepairService(this.repo, () => this.llm('appeal'), this.cards, this.queue, this.marking, opts.onCardChanged)
     this.tags = new TagService(this.repo, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
-    this.media = new MediaService(this.repo, opts.mediaDir ?? join(dirname(opts.dbFile), 'media'))
+    this.media = new MediaService(this.repo, mediaDir)
   }
 
   start(): void {
+    // Prunes and (synchronously) copies the images the backups list into their store first, so the sweep below never
+    // removes one a backup still needs; then today's daily backup (if none yet, queued after the sweep) and hourly
+    // re-checks. Failures are logged, never thrown.
+    void this.backups.startDaily()
     // Images no card, note or exam result uses and not added in the last 24 hours. Never throws.
     this.media.sweep()
-    // Today's daily backup (if none yet), then hourly re-checks. Async; failures are logged, never thrown.
-    void this.backups.startDaily()
     // Every launch, not just setup, so existing users get the starter deck too. Never blocks startup.
     try {
       this.templates.seedSolarSystem()

@@ -217,7 +217,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'notes:generateCards': (request): Promise<NotesGenerated> =>
       generateCardsFromNotes(ctx.llm('generator'), request, ctx.config.get().mcqDefaultOptions),
 
-    'backup:list': (): BackupOverview => ({ backups: ctx.backups.list(), lastFailure: ctx.backups.lastFailure }),
+    'backup:list': (): BackupOverview => ({ backups: ctx.backups.list(), lastFailure: ctx.backups.lastFailure, restoreNotice: ctx.backups.restoreNotice() }),
     'backup:create': () => ctx.backups.create('manual'),
     'backup:restore': async (name) => {
       await ctx.backups.restore(ctx.backups.pathOf(name))
@@ -240,6 +240,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       const error = await host.openPath(ctx.backups.dir)
       if (error) throw new Error(`Could not open the backups folder: ${error}`)
     },
+    'backup:dismissRestoreNotice': () => ctx.backups.dismissRestoreNotice(),
 
     'media:add': (bytes): string => ctx.media.add(bytes)
   } satisfies Handlers

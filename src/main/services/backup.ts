@@ -1,10 +1,26 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
-import type { BackupFailure, BackupInfo, BackupKind } from '@shared/types'
+import { isMediaHash } from '@shared/richText'
+import type { BackupFailure, BackupInfo, BackupKind, RestoreNotice } from '@shared/types'
 import { freshBackupPath, localDay, parseBackupName, type ParsedBackupName } from '../db/backup-names'
 import type { DB } from '../db/connection'
 import { MIGRATIONS } from '../db/migrations'
+import { fileHoldsHash } from './media'
 
 export const BACKUP_KINDS: readonly BackupKind[] = ['daily', 'quit', 'manual', 'pre-migration', 'pre-restore']
 /** Kinds the app takes on its own; one per local day is kept. */
@@ -15,6 +31,13 @@ export const PRE_MIGRATION_KEEP = 3
 export const CORE_TABLES = ['decks', 'cards', 'review_log'] as const
 /** How often the open app re-checks that today has a daily backup. */
 export const DAILY_CHECK_MS = 60 * 60 * 1000
+
+/** The backups' shared image store, `<backups>/media/<hash>`: every image some backup's media table lists. */
+export const MEDIA_STORE_DIR = 'media'
+/** Temporary files of an image being placed; the same prefix the media folder uses, so its sweep clears crashed ones. */
+const MEDIA_TEMP_PREFIX = '.tmp-'
+/** A temporary file in the image store this old is a crashed copy. */
+const MEDIA_TEMP_GRACE_MS = 60 * 60 * 1000
 
 type Entry = { name: string } & ParsedBackupName
 
@@ -49,6 +72,8 @@ export interface BackupServiceOptions {
   keepDays: () => number
   /** The live study database file; needed only for restore. */
   dbFile?: string
+  /** The card image folder (userData/media). Without it, backups and restores leave images alone. */
+  mediaDir?: string
   /** Restarts the app after a restore (production: app.relaunch + app.exit). */
   relaunch?: () => void
   /** Moves the checked copy over the study database; tests use it to simulate a failed rename. Defaults to renameSync. */
@@ -69,6 +94,56 @@ export const stagedRestorePath = (dbFile: string) => `${dbFile}.restoring`
 
 function removeSideFiles(file: string): void {
   for (const ext of SIDE_FILES) rmSync(`${file}${ext}`, { force: true })
+}
+
+/** Where restore keeps the missing-image count across the restart (data-backup spec). */
+export const restoreNoticePath = (dbFile: string) => `${dbFile}.restore-notice.json`
+
+/**
+ * The hashes `file`'s media table lists, through a read-only open; none for a file made before images existed.
+ * Throws when the file can't be read.
+ */
+export function listedMediaHashes(file: string): string[] {
+  // A read-only open of a WAL file leaves -wal/-shm behind; remove the ones this open created, and only those.
+  const created = SIDE_FILES.filter((ext) => !existsSync(`${file}${ext}`))
+  let db: DB | undefined
+  try {
+    db = new Database(file, { readonly: true, fileMustExist: true })
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'media'").get()) return []
+    const rows = db.prepare('SELECT hash FROM media').all() as { hash: unknown }[]
+    return rows.flatMap((r) => (typeof r.hash === 'string' && isMediaHash(r.hash) ? [r.hash] : []))
+  } finally {
+    if (db?.open) db.close()
+    for (const ext of created) rmSync(`${file}${ext}`, { force: true })
+  }
+}
+
+function isRegularFile(file: string): boolean {
+  try {
+    return lstatSync(file).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Puts `src` at `<dir>/<hash>`: hard-linked where the file system allows, else copied, under a temporary name renamed
+ * into place so the hash-named file is absent or complete. Media files are never changed in place, so a link is safe.
+ */
+function placeImage(src: string, dir: string, hash: string): void {
+  mkdirSync(dir, { recursive: true })
+  const temp = join(dir, `${MEDIA_TEMP_PREFIX}${hash}-${randomBytes(6).toString('hex')}`)
+  try {
+    try {
+      linkSync(src, temp)
+    } catch {
+      copyFileSync(src, temp)
+    }
+    renameSync(temp, join(dir, hash))
+  } catch (e) {
+    rmSync(temp, { force: true })
+    throw e
+  }
 }
 
 /**
@@ -114,6 +189,7 @@ export class BackupService {
   private timer?: ReturnType<typeof setInterval>
   private failure: BackupFailure | null = null
   private dbFile?: string
+  private mediaDir?: string
   private relaunch?: () => void
   private replaceFile: (from: string, to: string) => void
   private latestMigration: number
@@ -123,6 +199,7 @@ export class BackupService {
     this.db = opts.db
     this.keepDays = opts.keepDays
     this.dbFile = opts.dbFile
+    this.mediaDir = opts.mediaDir
     this.relaunch = opts.relaunch
     this.replaceFile = opts.replaceFile ?? renameSync
     this.latestMigration = opts.latestMigration ?? Math.max(...MIGRATIONS.map((m) => m.id))
@@ -176,14 +253,41 @@ export class BackupService {
     return this.serial(() => this.write(kind))
   }
 
-  /** Deletes what retention no longer keeps; returns the deleted names. */
+  /**
+   * Deletes what retention no longer keeps and returns the deleted names; then brings the image store up to date with
+   * the remaining backups (copies in what they list and it lacks, deletes what none lists).
+   */
   prune(): string[] {
+    let removed: string[] = []
     try {
-      return this.pruneNow()
+      removed = this.pruneNow()
     } catch (e) {
       this.recordFailure('Could not prune backups', e)
-      return []
     }
+    this.syncMediaStore()
+    return removed
+  }
+
+  /** The image store's folder. */
+  get mediaStoreDir(): string {
+    return join(this.dir, MEDIA_STORE_DIR)
+  }
+
+  /** The missing-image count of the last restore, until dismissed; null when there is none or it can't be read. */
+  restoreNotice(): RestoreNotice | null {
+    if (!this.dbFile) return null
+    try {
+      const v = JSON.parse(readFileSync(restoreNoticePath(this.dbFile), 'utf8')) as Partial<RestoreNotice>
+      if (typeof v.at !== 'string' || !Number.isInteger(v.missingImages) || v.missingImages! <= 0) return null
+      return { at: v.at, missingImages: v.missingImages! }
+    } catch {
+      return null
+    }
+  }
+
+  /** Forgets the last restore's missing-image count. */
+  dismissRestoreNotice(): void {
+    if (this.dbFile) rmSync(restoreNoticePath(this.dbFile), { force: true })
   }
 
   /** True when an automatic backup exists for the clock's local day. */
@@ -235,8 +339,9 @@ export class BackupService {
   /**
    * Replaces the study database with the backup at `file`, then restarts the app. The file is checked on a
    * private copy first (a refused file changes nothing and takes no backup); then a pre-restore backup is
-   * taken, the live database is closed and the checked copy is renamed over it, leaving no -wal/-shm files.
-   * The backup itself is never opened.
+   * taken, the images the file's media table lists are placed in the media folder (from there or the image store;
+   * none is ever deleted), the live database is closed and the checked copy is renamed over it, leaving no -wal/-shm
+   * files. Images found nowhere are counted into the restore notice. The backup itself is never opened.
    */
   restore(file: string): Promise<void> {
     return this.serial(async () => {
@@ -265,6 +370,13 @@ export class BackupService {
         discard()
         throw new Error(`Could not take a safety backup first, so nothing was restored: ${e instanceof Error ? e.message : String(e)}`)
       }
+      let missingImages: number
+      try {
+        missingImages = this.placeRestoredImages(staged)
+      } catch (e) {
+        discard()
+        throw new Error(`Could not read the images in this backup, so nothing was restored: ${e instanceof Error ? e.message : String(e)}`)
+      }
       this.stop()
       this.db.close()
       try {
@@ -276,6 +388,7 @@ export class BackupService {
         relaunch()
         throw e
       }
+      this.writeRestoreNotice(dbFile, missingImages)
       relaunch()
     })
   }
@@ -303,6 +416,14 @@ export class BackupService {
         // nothing was written
       }
       throw e
+    }
+    // The snapshot is a good backup even if its images can't be stored: record that, as any backup failure.
+    if (this.mediaDir) {
+      try {
+        this.storeImages(listedMediaHashes(dest))
+      } catch (e) {
+        this.recordFailure('Could not copy images into the backup', e)
+      }
     }
     if (AUTOMATIC_KINDS.includes(kind)) this.prune()
     const name = dest.slice(this.dir.length + 1)
@@ -334,6 +455,109 @@ export class BackupService {
     const remove = planPrune(readdirSync(this.dir), this.keepDays())
     for (const name of remove) unlinkSync(join(this.dir, name))
     return remove
+  }
+
+  /**
+   * Copies each of `hashes` the image store lacks into it from the media folder. An image the media folder doesn't
+   * hold intact is skipped (there is nothing to keep). Throws after trying every image if any copy failed.
+   */
+  private storeImages(hashes: Iterable<string>): void {
+    if (!this.mediaDir) return
+    const store = this.mediaStoreDir
+    let failed = 0
+    let first: unknown
+    for (const hash of new Set(hashes)) {
+      if (isRegularFile(join(store, hash))) continue
+      const src = join(this.mediaDir, hash)
+      if (!fileHoldsHash(src, hash)) continue
+      try {
+        placeImage(src, store, hash)
+      } catch (e) {
+        failed++
+        first ??= e
+      }
+    }
+    if (failed) throw new Error(`${failed} image${failed === 1 ? '' : 's'} not copied: ${first instanceof Error ? first.message : String(first)}`)
+  }
+
+  /**
+   * Brings the image store up to date with every listed backup: copies in what they list and it lacks (the
+   * pre-migration backup is written before this service exists), then deletes what none lists and crashed copies. A
+   * backup that can't be read doesn't stop the others' images being copied in, but then nothing is deleted.
+   */
+  private syncMediaStore(): void {
+    if (!this.mediaDir) return
+    const listed = new Set<string>()
+    let unreadable: unknown
+    for (const b of this.list()) {
+      try {
+        for (const h of listedMediaHashes(join(this.dir, b.name))) listed.add(h)
+      } catch (e) {
+        unreadable ??= new Error(`${b.name}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (unreadable) this.recordFailure('Could not read the images the backups list', unreadable)
+    try {
+      this.storeImages(listed)
+    } catch (e) {
+      this.recordFailure('Could not copy images into the backups', e)
+    }
+    if (unreadable) return
+    const store = this.mediaStoreDir
+    try {
+      if (!existsSync(store)) return
+      const cutoff = this.now().getTime() - MEDIA_TEMP_GRACE_MS
+      for (const name of readdirSync(store)) {
+        const file = join(store, name)
+        if (isMediaHash(name) ? listed.has(name) : !name.startsWith(MEDIA_TEMP_PREFIX)) continue
+        if (!isMediaHash(name) && !(statSync(file).mtimeMs < cutoff)) continue
+        if (isRegularFile(file)) unlinkSync(file)
+      }
+    } catch (e) {
+      this.recordFailure('Could not prune the backups’ images', e)
+    }
+  }
+
+  /**
+   * Places every image `file`'s media table lists in the media folder, from there or the image store (whose copy must
+   * match its hash). Returns how many were found in neither; one that can't be copied counts as not found. Never
+   * deletes a file from the media folder. Throws only when `file` can't be read.
+   */
+  private placeRestoredImages(file: string): number {
+    if (!this.mediaDir) return 0
+    let hashes: string[]
+    try {
+      hashes = listedMediaHashes(file)
+    } finally {
+      removeSideFiles(file)
+    }
+    let missing = 0
+    for (const hash of new Set(hashes)) {
+      if (isRegularFile(join(this.mediaDir, hash))) continue
+      const src = join(this.mediaStoreDir, hash)
+      if (!fileHoldsHash(src, hash)) {
+        missing++
+        continue
+      }
+      try {
+        placeImage(src, this.mediaDir, hash)
+      } catch (e) {
+        missing++
+        this.log(`Could not restore image ${hash}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    return missing
+  }
+
+  /** Keeps the missing-image count for after the restart, or removes an older count when none is missing. Never throws. */
+  private writeRestoreNotice(dbFile: string, missingImages: number): void {
+    const file = restoreNoticePath(dbFile)
+    try {
+      if (missingImages > 0) writeFileSync(file, JSON.stringify({ at: this.now().toISOString(), missingImages } satisfies RestoreNotice))
+      else rmSync(file, { force: true })
+    } catch (e) {
+      this.log(`Could not keep the restore notice: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {

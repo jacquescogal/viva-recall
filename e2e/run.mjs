@@ -11,7 +11,7 @@
  * (no context.tracing.start() call), which is the library-API equivalent of `--trace off`.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -43,6 +43,7 @@ const EXPECTED_SHOTS = [
   'settings-daily-limits',
   'settings-scheduling',
   'settings-backups',
+  'settings-backups-restore-notice',
   'shortcuts-help',
   'library',
   'library-deck',
@@ -920,6 +921,36 @@ async function backupsChecks(app, page, theme, userData) {
   check(relaunches === 0, `${theme}/backups: the app never restarted (${relaunches})`)
 }
 
+/**
+ * After a restore that could not find some images (T-098): Settings › Backups says how many, and Dismiss from the
+ * keyboard removes the message for good with focus on Back up now. The notice file a restore writes is planted here,
+ * since nothing is restored in e2e.
+ */
+async function restoreNoticeChecks(page, theme, userData) {
+  const noticeFile = join(userData, 'study.db.restore-notice.json')
+  writeFileSync(noticeFile, JSON.stringify({ at: new Date().toISOString(), missingImages: 3 }))
+  // Leaving and coming back reloads the panel.
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  await nav(page, 'Settings')
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Backups', level: 3 }) })
+  const text = panel.getByText(/^3 images in this backup could not be found/)
+  await text.waitFor()
+  await panel.scrollIntoViewIfNeeded()
+  await shot(page, theme, 'settings-backups-restore-notice')
+  await panel.getByRole('button', { name: 'Open backups folder' }).focus()
+  await page.keyboard.press('Tab')
+  const dismiss = panel.getByRole('button', { name: 'Dismiss' })
+  check(await dismiss.evaluate((el) => el === document.activeElement), `${theme}/backups: Tab from Open backups folder reaches Dismiss`)
+  await page.keyboard.press('Enter')
+  await text.waitFor({ state: 'detached' })
+  check(
+    await panel.getByRole('button', { name: 'Back up now' }).evaluate((el) => el === document.activeElement),
+    `${theme}/backups: dismissing the missing-images message moves focus to Back up now`
+  )
+  check(!existsSync(noticeFile), `${theme}/backups: a dismissed missing-images message is forgotten`)
+}
+
 /** Settings' Daily limits panel: the defaults shown, with the parent/subdeck explanation. */
 async function dailyLimitSettingsChecks(page, theme) {
   const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Daily limits' }) })
@@ -1152,6 +1183,7 @@ async function run(theme) {
     await leechSettingsChecks(page, theme)
     await settingsKeyboardChecks(page, theme)
     await backupsChecks(app, page, theme, userData)
+    await restoreNoticeChecks(page, theme, userData)
     await keyboardChecks(page, theme)
 
     await nav(page, 'Library')

@@ -606,6 +606,11 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .restore-dialog p { margin: 0; }
 /* ---- end Settings backups ---- */
 
+/* ---- Settings backups: missing images after a restore (T-098) ---- */
+.backups-restore-notice { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.backups-restore-notice p { margin: 0; }
+/* ---- end Settings backups: missing images ---- */
+
 /* ---- Study undo (T-071) ----
    The session tools row under the study progress bar: Undo rating, its reason when undo stops, and its error. */
 .study-session-tools { justify-content: flex-end; margin: -2px 0 8px; }

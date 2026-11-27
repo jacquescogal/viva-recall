@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -9,7 +9,10 @@ import { MIGRATIONS } from '../db/migrations'
 import { AppContext } from '../context'
 import { solarSystemTemplatePath } from '../templates/template'
 import { backupFileName, parseBackupName } from '../db/backup-names'
-import { BackupService, planPrune, RestoreRefused } from './backup'
+import { mediaRef } from '@shared/richText'
+import { Repo } from '../db/repo'
+import { BackupService, listedMediaHashes, planPrune, restoreNoticePath, RestoreRefused } from './backup'
+import { MediaService, mediaResponse } from './media'
 
 const dirs: string[] = []
 const dbs: DB[] = []
@@ -469,5 +472,262 @@ describe('AppContext backups', () => {
     await second.backups.whenIdle()
     second.backups.stop()
     expect(second.backups.list()).toHaveLength(1)
+  })
+})
+
+describe('backup images', () => {
+  const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  const png = (tail: string) => new Uint8Array([...PNG_SIG, ...Buffer.from(tail)])
+  const HOUR = 3_600_000
+
+  /** A live database with a media folder, an image service on it, and a backup service that knows the media folder. */
+  function setup(opts: { now?: () => Date; keepDays?: number; replaceFile?: (from: string, to: string) => void } = {}) {
+    const dir = tempDir()
+    const db = fileDb(dir, 1)
+    const repo = new Repo(db)
+    const mediaDir = join(dir, 'media')
+    const media = new MediaService(repo, mediaDir, () => {})
+    const file = join(dir, 'study.db')
+    let relaunched = 0
+    const logs: string[] = []
+    const svc = new BackupService({
+      dir: join(dir, 'backups'),
+      db,
+      dbFile: file,
+      mediaDir,
+      keepDays: () => opts.keepDays ?? 7,
+      now: opts.now,
+      log: (m) => logs.push(m),
+      relaunch: () => relaunched++,
+      replaceFile: opts.replaceFile
+    })
+    const store = join(dir, 'backups', 'media')
+    const stored = () => (existsSync(store) ? readdirSync(store).sort() : [])
+    return { dir, db, repo, media, mediaDir, file, svc, store, stored, logs, relaunches: () => relaunched }
+  }
+
+  /** A database file outside the backups folder whose media table lists `hashes`. */
+  function externalFile(dir: string, hashes: string[]): string {
+    const file = join(dir, 'elsewhere.db')
+    const db = openDatabase(file)
+    for (const h of hashes) db.prepare("INSERT INTO media (hash, mime, bytes, created_at) VALUES (?, 'image/png', 10, '2026-01-01T00:00:00.000Z')").run(h)
+    db.close()
+    return file
+  }
+
+  it('a manual backup puts the card’s image into the store under its hash', async () => {
+    const { repo, media, mediaDir, svc, store, stored } = setup()
+    const hash = media.add(png('cell'))
+    repo.createCard(repo.createDeck('Biology').id, `What is shown? ${mediaRef(hash, 'a cell')}`, 'A cell.')
+    const info = await svc.create('manual')
+    expect(listedMediaHashes(svc.pathOf(info.name))).toEqual([hash])
+    expect(stored()).toEqual([hash])
+    expect(readFileSync(join(store, hash))).toEqual(readFileSync(join(mediaDir, hash)))
+    // Only backups are listed, never the store or its files.
+    expect(svc.list().map((b) => b.name)).toEqual([info.name])
+    expect(readdirSync(svc.dir).sort()).toEqual([info.name, 'media'].sort())
+    expect(svc.lastFailure).toBeNull()
+  })
+
+  it('a failure to copy images is recorded, keeps the backup and never rejects', async () => {
+    const { media, svc, logs } = setup()
+    media.add(png('cell'))
+    mkdirSync(svc.dir, { recursive: true })
+    writeFileSync(join(svc.dir, 'media'), 'not a folder')
+    const info = await svc.create('manual')
+    expect(svc.list().map((b) => b.name)).toEqual([info.name])
+    expect(svc.lastFailure?.message).toMatch(/^Could not copy images into the backup: 1 image not copied/)
+    // An automatic backup records it too (then its store prune) and resolves.
+    logs.length = 0
+    await expect(svc.ensureDaily()).resolves.not.toBeNull()
+    expect(svc.list()).toHaveLength(2)
+    expect(logs[0]).toMatch(/^Could not copy images into the backup: /)
+    expect(svc.lastFailure).not.toBeNull()
+  })
+
+  it('pruning keeps an image two remaining backups share and removes one only the pruned backup listed', async () => {
+    const c = clock(new Date(2026, 10, 25, 9, 0, 0))
+    const { repo, media, svc, stored } = setup({ now: c.now, keepDays: 2 })
+    const lone = media.add(png('lone'))
+    await svc.create('daily')
+    repo.deleteMedia(lone)
+    const shared = media.add(png('shared'))
+    c.set(new Date(2026, 10, 26, 9, 0, 0))
+    await svc.create('daily')
+    expect(stored()).toEqual([lone, shared].sort())
+    c.set(new Date(2026, 10, 27, 9, 0, 0))
+    await svc.create('daily')
+    expect(svc.list().map((b) => b.name)).toEqual(['study-20261127-090000-daily.db', 'study-20261126-090000-daily.db'])
+    expect(stored()).toEqual([shared])
+  })
+
+  it('deletes nothing from the store when a backup can’t be read, and removes only old temporary files', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { media, svc, store, stored } = setup({ now: c.now })
+    const hash = media.add(png('kept'))
+    await svc.create('manual')
+    const orphan = 'f'.repeat(64)
+    writeFileSync(join(store, orphan), 'x')
+    writeFileSync(join(svc.dir, 'study-20261126-090000-manual.db'), 'not a database')
+    svc.prune()
+    expect(stored()).toEqual([hash, orphan].sort())
+    expect(svc.lastFailure?.message).toMatch(/Could not read the images the backups list/)
+    rmSync(join(svc.dir, 'study-20261126-090000-manual.db'))
+    const oldTemp = join(store, `.tmp-${hash}-aaaaaa`)
+    const newTemp = join(store, `.tmp-${hash}-bbbbbb`)
+    writeFileSync(oldTemp, 'x')
+    writeFileSync(newTemp, 'x')
+    writeFileSync(join(store, 'notes.txt'), 'x')
+    const old = new Date(c.now().getTime() - 2 * HOUR)
+    utimesSync(oldTemp, old, old)
+    svc.prune()
+    expect(stored()).toEqual([`.tmp-${hash}-bbbbbb`, hash, 'notes.txt'].sort())
+  })
+
+  it('an unreadable backup still lets a readable one’s images into the store, but deletes nothing', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { db, media, svc, store, stored } = setup({ now: c.now })
+    const hash = media.add(png('pre'))
+    mkdirSync(store, { recursive: true })
+    const orphan = 'f'.repeat(64)
+    writeFileSync(join(store, orphan), 'x')
+    await db.backup(join(svc.dir, 'study-20261127-080000-pre-migration.db'))
+    writeFileSync(join(svc.dir, 'study-20261126-090000-manual.db'), 'not a database')
+    svc.prune()
+    expect(stored()).toEqual([hash, orphan].sort())
+    expect(svc.lastFailure?.message).toMatch(/^Could not read the images the backups list: study-20261126-090000-manual\.db/)
+  })
+
+  it('at start, stores the images of a backup written without the service (the pre-migration backup)', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { db, media, svc, stored } = setup({ now: c.now })
+    const hash = media.add(png('pre'))
+    mkdirSync(svc.dir, { recursive: true })
+    await db.backup(join(svc.dir, 'study-20261127-080000-pre-migration.db'))
+    expect(stored()).toEqual([])
+    await svc.startDaily()
+    svc.stop()
+    expect(stored()).toEqual([hash])
+  })
+
+  it('restores images from the store when the media folder is gone, and deletes no live image', async () => {
+    const { repo, media, mediaDir, file, svc, relaunches } = setup()
+    const hash = media.add(png('cell'))
+    repo.createCard(repo.createDeck('Biology').id, `Q ${mediaRef(hash)}`, 'A')
+    const backup = await svc.create('manual')
+    rmSync(mediaDir, { recursive: true })
+    mkdirSync(mediaDir)
+    const unrelated = 'e'.repeat(64)
+    writeFileSync(join(mediaDir, unrelated), 'some other image')
+    await svc.restore(svc.pathOf(backup.name))
+    expect(relaunches()).toBe(1)
+    expect(readdirSync(mediaDir).sort()).toEqual([hash, unrelated].sort())
+    expect(readFileSync(join(mediaDir, hash))).toEqual(Buffer.from(png('cell')))
+    expect(existsSync(restoreNoticePath(file))).toBe(false)
+    expect(svc.restoreNotice()).toBeNull()
+  })
+
+  it('a backup restored after the sweep removed its image brings the image back from the store', async () => {
+    const { repo, media, mediaDir, svc } = setup()
+    const hash = media.add(png('cell'), new Date(Date.now() - 48 * HOUR))
+    const card = repo.createCard(repo.createDeck('Biology').id, `Q ${mediaRef(hash)}`, 'A')
+    const backup = await svc.create('manual')
+    repo.deleteCard(card.id)
+    expect(media.sweep().rows).toEqual([hash])
+    expect(existsSync(join(mediaDir, hash))).toBe(false)
+    await svc.restore(svc.pathOf(backup.name))
+    expect(readFileSync(join(mediaDir, hash))).toEqual(Buffer.from(png('cell')))
+  })
+
+  it('restores a file from elsewhere whose images are nowhere, and keeps the count until dismissed or the next restore', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { dir, media, file, svc, relaunches } = setup({ now: c.now })
+    const known = media.add(png('known'))
+    const unknown = ['a', 'b', 'c'].map((x) => x.repeat(64))
+    await svc.restore(externalFile(dir, [known, ...unknown]))
+    expect(relaunches()).toBe(1)
+    expect(svc.restoreNotice()).toEqual({ at: c.now().toISOString(), missingImages: 3 })
+    svc.dismissRestoreNotice()
+    expect(svc.restoreNotice()).toBeNull()
+
+    // A corrupt store copy counts as not found; a later restore with none missing clears an old notice.
+    writeFileSync(restoreNoticePath(file), JSON.stringify({ at: c.now().toISOString(), missingImages: 2 }))
+    const next = setup({ now: c.now })
+    mkdirSync(next.store, { recursive: true })
+    writeFileSync(join(next.store, unknown[0]), 'damaged')
+    await next.svc.restore(externalFile(next.dir, [unknown[0]]))
+    expect(next.svc.restoreNotice()).toEqual({ at: c.now().toISOString(), missingImages: 1 })
+    const clean = setup({ now: c.now })
+    writeFileSync(restoreNoticePath(clean.file), JSON.stringify({ at: c.now().toISOString(), missingImages: 2 }))
+    await clean.svc.restore(externalFile(clean.dir, []))
+    expect(clean.svc.restoreNotice()).toBeNull()
+  })
+
+  it('a failed swap writes no notice and leaves the live images alone', async () => {
+    const { dir, media, mediaDir, svc, relaunches } = setup({
+      replaceFile: () => {
+        throw new Error('rename refused')
+      }
+    })
+    const hash = media.add(png('live'))
+    await expect(svc.restore(externalFile(dir, ['a'.repeat(64)]))).rejects.toThrow(/rename refused/)
+    expect(relaunches()).toBe(1)
+    expect(svc.restoreNotice()).toBeNull()
+    expect(readdirSync(mediaDir)).toEqual([hash])
+  })
+
+  it('ignores a notice file that does not parse', () => {
+    const { file, svc } = setup()
+    writeFileSync(restoreNoticePath(file), '{nope')
+    expect(svc.restoreNotice()).toBeNull()
+  })
+})
+
+describe('AppContext backup images', () => {
+  const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() }
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Buffer.from('a planet')])
+  const OTHER = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Buffer.from('unused')])
+  function context(dir: string, relaunch?: () => void) {
+    const ctx = new AppContext({
+      dbFile: join(dir, 'study.db'),
+      backupsDir: join(dir, 'backups'),
+      mediaDir: join(dir, 'media'),
+      fixturesFile: join(__dirname, '../../../resources/fixtures/fixtures.json'),
+      solarSystemTemplateFile: solarSystemTemplatePath(),
+      cipher,
+      onCardChanged: () => {},
+      relaunch
+    })
+    dbs.push(ctx.repo.db)
+    return ctx
+  }
+
+  it('an image backed up, lost with the media folder and restored is shown after the relaunch; the first sweep keeps it', async () => {
+    const dir = tempDir()
+    let relaunched = 0
+    const first = context(dir, () => relaunched++)
+    // Added long ago, so the restored rows are past the sweep's grace window.
+    const long = new Date(Date.now() - 30 * 24 * 3_600_000)
+    const hash = first.media.add(PNG, long)
+    const unused = first.media.add(OTHER, long)
+    first.repo.createCard(first.repo.createDeck('Planets').id, `Which planet? ${mediaRef(hash, 'a planet')}`, 'Saturn.')
+    const backup = await first.backups.create('manual')
+    expect(readdirSync(join(dir, 'backups', 'media')).sort()).toEqual([hash, unused].sort())
+    rmSync(join(dir, 'media'), { recursive: true })
+    await first.backups.restore(first.backups.pathOf(backup.name))
+    expect(relaunched).toBe(1)
+
+    const second = context(dir)
+    second.start()
+    await second.backups.whenIdle()
+    second.backups.stop()
+    const res = mediaResponse(second.media, `vr-media://m/${hash}`)
+    expect(res.status).toBe(200)
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG)
+    // The sweep removed only the unreferenced old image; the backups' store still keeps both for the backups.
+    expect(second.media.has(hash)).toBe(true)
+    expect(second.media.has(unused)).toBe(false)
+    expect(existsSync(join(dir, 'backups', 'media', unused))).toBe(true)
+    expect(statSync(join(dir, 'media', hash)).isFile()).toBe(true)
   })
 })

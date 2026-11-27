@@ -527,6 +527,16 @@ export interface BackupOverview {
   /** Newest first. */
   backups: BackupInfo[]
   lastFailure: BackupFailure | null
+  /** Set after a restore that could not find some images, until dismissed (data-backup spec). */
+  restoreNotice?: RestoreNotice | null
+}
+
+/** What the last restore could not bring back, shown in Settings › Backups after the restart. */
+export interface RestoreNotice {
+  /** ISO timestamp of the restore. */
+  at: string
+  /** Images the restored file lists that were in neither the media folder nor the backups' image store. */
+  missingImages: number
 }
 
 /** A database file picked for Restore from file…, remembered by the main process until it is restored. */

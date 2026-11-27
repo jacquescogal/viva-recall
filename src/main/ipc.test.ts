@@ -54,15 +54,28 @@ describe('backup handlers', () => {
         if (!name.startsWith('study-')) throw new Error(`Not a backup: ${name}`)
         return `/data/backups/${name}`
       },
-      restore: async (file: string) => void restored.push(file)
+      restore: async (file: string) => void restored.push(file),
+      notice: { at: '2026-11-27T09:30:00.000Z', missingImages: 3 } as { at: string; missingImages: number } | null,
+      restoreNotice(): { at: string; missingImages: number } | null {
+        return this.notice
+      },
+      dismissRestoreNotice() {
+        this.notice = null
+      }
     }
     return { backups, restored }
   }
 
-  it('lists backups with the last failure', () => {
+  it('lists backups with the last failure and the restore notice, which can be dismissed', () => {
     const { backups } = fakeBackups()
     const handlers = buildHandlers({ backups } as unknown as AppContext, () => undefined)
-    expect(handlers['backup:list']()).toEqual({ backups: backups.list(), lastFailure: backups.lastFailure })
+    expect(handlers['backup:list']()).toEqual({
+      backups: backups.list(),
+      lastFailure: backups.lastFailure,
+      restoreNotice: { at: '2026-11-27T09:30:00.000Z', missingImages: 3 }
+    })
+    handlers['backup:dismissRestoreNotice']()
+    expect(handlers['backup:list']().restoreNotice).toBeNull()
   })
 
   it('restores a listed backup by name and refuses anything else', async () => {

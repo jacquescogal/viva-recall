@@ -278,6 +278,8 @@ export const CHANNELS = {
   // Restores the file last picked with backup:pickFile, like backup:restore.
   'backup:restoreFile': z.tuple([]),
   'backup:openFolder': z.tuple([]),
+  // Forgets the missing-images message of the last restore (BackupOverview.restoreNotice).
+  'backup:dismissRestoreNotice': z.tuple([]),
 
   // Stores image bytes (PNG/JPEG/GIF/WebP by magic bytes, at most 5 MB); returns the sha256 hash for mediaRef.
   'media:add': z.tuple([z.instanceof(Uint8Array).refine((b) => b.byteLength <= MEDIA_MAX_BYTES, MEDIA_TOO_LARGE)])
