@@ -292,7 +292,7 @@ async function readNewerMediaList(
         missingMedia.push(name)
         continue
       }
-      media.push({ index, name, size, read: () => readNewerMedia(dir, decoder, data, size, sha1?.slice()) })
+      media.push({ index, name, size, read: (o) => readNewerMedia(dir, decoder, data, size, sha1?.slice(), o?.signal) })
     }
   } catch (e) {
     if (e instanceof PackageError) throw e
@@ -307,18 +307,29 @@ async function readNewerMedia(
   decoder: ZstdDecoder,
   entry: ZipEntry,
   size: number,
-  sha1: Uint8Array | undefined
+  sha1: Uint8Array | undefined,
+  signal?: AbortSignal
 ): Promise<Uint8Array> {
-  const bytes = await decoder.decodeBytes(await readEntry(dir, entry), {
+  const bytes = await decoder.decodeBytes(await readEntry(dir, entry, abortCheck(signal)), {
     maxOutput: size,
     tooLarge: () => damaged('a media file inside it unpacks to more than its listed size'),
-    what: 'a media file inside it can’t be unpacked'
+    what: 'a media file inside it can’t be unpacked',
+    signal
   })
   if (bytes.length !== size) throw damaged('a media file inside it is shorter than its listed size')
   if (sha1 && sha1.length > 0 && !createHash('sha1').update(bytes).digest().equals(sha1)) {
     throw damaged('a media file inside it fails its checksum')
   }
   return bytes
+}
+
+/** A check that throws a `cancelled` error once `signal` has aborted; undefined without a signal. */
+function abortCheck(signal: AbortSignal | undefined): (() => void) | undefined {
+  return signal
+    ? () => {
+        if (signal.aborted) throw cancelled(signal.reason)
+      }
+    : undefined
 }
 
 async function readMediaList(dir: ZipDirectory): Promise<MediaList> {
@@ -337,7 +348,7 @@ async function readMediaList(dir: ZipDirectory): Promise<MediaList> {
       missingMedia.push(name)
       continue
     }
-    media.push({ index, name, size: data.size, read: () => readEntry(dir, data) })
+    media.push({ index, name, size: data.size, read: (o) => readEntry(dir, data, abortCheck(o?.signal)) })
   }
   return { media, missingMedia, mediaBytes: 0 }
 }

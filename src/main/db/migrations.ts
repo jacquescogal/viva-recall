@@ -42,6 +42,29 @@ function relaxMarkRefs(db: Database.Database): void {
 }
 
 /**
+ * Rebuilds `review_log` so its `source` CHECK also accepts 'imported' (SQLite can't change a CHECK in place). As
+ * `relaxMarkRefs` does, the new table is derived from the current definition, so every column and index any other
+ * migration added is kept. The runner turns foreign keys off; `superseded_by` still names `review_log` after the swap.
+ */
+function allowImportedSource(db: Database.Database): void {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'review_log'").get() as { sql: string }
+  const check = /(source\s+TEXT\s+NOT\s+NULL\s+CHECK\s*\(\s*source\s+IN\s*\()([^)]*)(\)\s*\))/i
+  if (!check.test(table.sql)) throw new Error('review_log: could not find the source check')
+  const rebuilt = table.sql
+    .replace(/^CREATE TABLE\s+"?review_log"?/i, 'CREATE TABLE review_log_new')
+    .replace(check, (_m, open: string, list: string, close: string) => (/'imported'/.test(list) ? `${open}${list}${close}` : `${open}${list},'imported'${close}`))
+  const indexes = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'review_log' AND sql IS NOT NULL")
+    .all() as { sql: string }[]
+  const cols = (db.prepare('PRAGMA table_info(review_log)').all() as { name: string }[]).map((c) => `"${c.name}"`).join(', ')
+  db.exec(rebuilt)
+  db.exec(`INSERT INTO review_log_new (${cols}) SELECT ${cols} FROM review_log`)
+  db.exec('DROP TABLE review_log')
+  db.exec('ALTER TABLE review_log_new RENAME TO review_log')
+  for (const ix of indexes) db.exec(ix.sql)
+}
+
+/**
  * Turns decks named like Anki paths ("A::B::C") into nested decks. Each is resolved from its own parent:
  * levels are trimmed (empty ones dropped) and matched by the per-parent name rule, missing ones created. A deck
  * whose place is free is moved and renamed in place (keeping id, state, subdecks and cards); otherwise it is
@@ -493,5 +516,11 @@ CREATE TABLE media (
   created_at TEXT NOT NULL
 );
 `
+  },
+  {
+    id: 22,
+    name: 'review_log_imported_source',
+    // Review history brought in by a deck package import is logged with source 'imported' (no mark).
+    run: allowImportedSource
   }
 ]

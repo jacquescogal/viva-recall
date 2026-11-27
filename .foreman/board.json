@@ -1,8 +1,8 @@
 {
   "version": 1,
   "counters": {
-    "R": 40,
-    "T": 109,
+    "R": 44,
+    "T": 121,
     "S": 21
   },
   "sprint": {
@@ -1081,9 +1081,61 @@
       "source": "human",
       "priority": 1,
       "tasks": [
-        "T-109"
+        "T-109",
+        "T-110",
+        "T-111"
       ],
       "created": "2026-11-27T15:56Z"
+    },
+    {
+      "id": "R-041",
+      "title": "Card-level question variants",
+      "detail": "Card-level reworded question variants (no deck switch). A free-text card can have up to TWO variants that ask for exactly the same answer, so the card's checks apply. Made either (a) when writing: a sticky Write cards checkbox 'Also make 2 reworded questions' (hidden for multiple choice) makes them in the card's existing background generation job, one extra generator call returning both; or (b) later from the card page (Library) with Generate, one at a time, up to two in total. Each card has a 'Use reworded questions' toggle, on by default once it has a fresh variant; off keeps them but never asks them. Study/Exam: a card's first showing is always the original; later the original or a fresh variant is picked at random, with a 'Reworded' badge; the shown question is saved on the mark. Editing the question or answer marks variants stale; stale variants are never asked until rechecked (one call) or regenerated. Nothing generates in the background except (a). Non-goals: deck-level switch, multiple-choice variants. Source: human, 2026-11-27.",
+      "source": "human, 2026-11-27",
+      "priority": 3,
+      "tasks": [
+        "T-112",
+        "T-113",
+        "T-114"
+      ],
+      "created": "2026-11-27T16:44Z"
+    },
+    {
+      "id": "R-042",
+      "title": "Exam-date planner",
+      "detail": "Exam date per deck (subdecks included). Advice only: days left, new cards per day needed to start every card a few days before the exam, expected reviews per day, predicted recall on exam day, and a 'Use N new cards a day' button that sets the deck's daily limit. Scheduling is unchanged. Non-goals: calendar sync, multiple exams per deck, a global date.",
+      "source": "human, 2026-11-27",
+      "priority": 3,
+      "tasks": [
+        "T-115",
+        "T-116"
+      ],
+      "created": "2026-11-27T16:44Z"
+    },
+    {
+      "id": "R-043",
+      "title": "Generate cards from files (PDF, Word, slides, text, Markdown)",
+      "detail": "Pick a .pdf, .docx, .pptx, .txt or .md file instead of pasting notes. Stated, enforced limits: files up to 20 MB; up to 20,000 characters of selected text per generation run (unchanged notes limit); no page limit. A file whose extracted text exceeds 20,000 characters (one run, about 8-10 dense pages) is refused with a message saying so; this limit is stated next to the button too. Text is read from the file's own text layer (no OCR): scanned PDFs and slide images are refused with 'no selectable text'. Extraction runs in a killable child process with a time limit; the file is read in place, never copied or stored, and no temp files remain. Extracted text lives only in memory on the Write cards screen and is gone when the drafts are saved or the screen is left; saved cards keep no file name, path or text. The limits are shown next to the From file button. Source: human, 2026-11-27.",
+      "source": "human, 2026-11-27",
+      "priority": 2,
+      "tasks": [
+        "T-117",
+        "T-118",
+        "T-119"
+      ],
+      "created": "2026-11-27T16:44Z"
+    },
+    {
+      "id": "R-044",
+      "title": "S-021 polish and hardening",
+      "detail": "Review carry-overs from S-021 (T-098, T-099, T-100, T-103): image-adding focus and pending-state polish; backup media and prompt-note hardening; deep deck path performance. Non-goals: new features.",
+      "source": "human, 2026-11-27",
+      "priority": 4,
+      "tasks": [
+        "T-120",
+        "T-121"
+      ],
+      "created": "2026-11-27T16:44Z"
     }
   ],
   "tasks": [
@@ -13454,7 +13506,7 @@
       "branch": "foreman/T-102",
       "head": null,
       "base_synced_at": "257a15bd65d9d0925df3c5021314d7aa3a5e9634",
-      "merge_commit": "pending",
+      "merge_commit": "83af86125aa79ded83abf576dbecc8c4ac9bac30",
       "approved": true,
       "approved_head": "483286da3ad5b30bf6133ba3b6eb89401aabc03a",
       "verify_iterations": 3,
@@ -13731,21 +13783,28 @@
         "Given history off, when it is committed, then the imported cards are new, with no review_log rows.",
         "Given an existing database at migration 21, when migration 22 runs, then its review_log rows are kept and the existing source values are still accepted."
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-021",
       "change": "t104-package-commit",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-104",
       "branch": "foreman/T-104",
       "head": null,
-      "base_synced_at": "257a15bd65d9d0925df3c5021314d7aa3a5e9634",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "83af86125aa79ded83abf576dbecc8c4ac9bac30",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "6f36d912f3dbf87564df6facd197b86267447df5",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-104-r1.md",
+          "verdict": "APPROVED",
+          "head": "6f36d912f3dbf87564df6facd197b86267447df5",
+          "at": "2026-11-27T17:20Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -13762,6 +13821,41 @@
           "at": "2026-11-27T16:39Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T17:11Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T17:11Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T17:16Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T17:16Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T17:16Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T17:20Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T17:20Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -13999,7 +14093,7 @@
       "priority": 1,
       "estimate": "S",
       "depends_on": [
-        "T-109"
+        "T-111"
       ],
       "capabilities": [
         "card-authoring",
@@ -14016,9 +14110,9 @@
         "openspec/specs/**"
       ],
       "acceptance": [
-        "Given Write cards with 'Mark these myself' checked, when a free-text card is saved, then it is ready, manually marked and due, and no generation job is created",
-        "Given the box checked, when a reverse pair or a cloze passage is saved, then every card it makes is ready and manually marked with no generation job",
-        "Given the box checked, when three cards are written in a row and the card type is switched, then it stays checked; it is not shown for multiple choice",
+        "Given Write cards with Mark these myself checked, when a free-text card is saved, then it is ready, manually marked and due, and no generation job is created",
+        "Given the box checked, when a multiple-choice card is being written, then the box is hidden and the card saves as usual",
+        "Given the box checked, when three cards are written in a row and the card type is switched, then it stays checked",
         "Given an older caller sending 3 or 4 arguments to cards:create, when called, then it behaves as before (queued for generation)",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
@@ -14048,30 +14142,31 @@
     {
       "id": "T-109",
       "requirement": "R-040",
-      "title": "Remove cloze and reverse cards, deleting existing ones",
-      "description": "HUMAN DECISION (final): the app supports no cloze and no reverse cards. A new migration deletes every cloze card and every card belonging to a reverse note (both directions), with their checks, review history, buried/sibling records, card_notes rows and exam references handled so no row dangles; the existing pre-migration backup is the safety copy, so confirm it is taken before this migration runs and say so in the spec. Remove from the product: the Write cards Reverse checkbox and Cloze type, the cloze passage/extra editors and gap shortcut, card page cloze and note editing, Study and Exam cloze drawing (ClozeText) and reverse handling, sibling burying, cloze/reverse branches in the generator, repair (new_passage, editCloze), appeals (replaceHiddenTexts), CLOZE_QUALITY_RULE and related prompt text (bump prompt versions), text-file import cloze/reverse rows (skip and count them in the import summary), export of cloze/reverse, IPC channels and types that only serve them, ShortcutsHelp entries and stats. Keep the generic card_notes/media/formatting pieces only if something else uses them; otherwise drop them. Specs: remove the cloze-cards capability and the reverse/sibling/card-notes requirements (REMOVED deltas with reasons), update every spec that mentions cloze or reverse. e2e: remove cloze/reverse screenshots from EXPECTED_SHOTS and the keyboard walkthrough steps; nothing else regresses. Do not mention other apps.",
+      "title": "Remove cloze and reverse cards from the renderer and e2e",
+      "description": "HUMAN DECISION R-040 (final): the app supports no cloze and no reverse cards. Step 1 of 3, run alone after S-021 (T-104, T-105) merges. Remove from the renderer: Write cards Cloze type and Reverse checkbox, clozeDraft, useGapShortcut, ClozeText, ClozeEditCard, card page note editing (related cards, add reverse, edit note), cloze drawing in Study and Exam, Repair new-passage and Appeal hidden-text UI, ShortcutsHelp entries, cloze/reverse counts in the import summary and study stats. The UI must tolerate data main still sends until r0-t2. Remove cloze/reverse seeds from src/main/e2e/seed.ts, EXPECTED_SHOTS entries and walkthrough steps. Spec deltas for UI-only requirements (card-authoring, cloze-cards UI, card-notes UI, keyboard-navigation). No mention of other apps.",
       "priority": 1,
       "estimate": "L",
-      "depends_on": [],
+      "depends_on": [
+        "T-104",
+        "T-105"
+      ],
       "capabilities": [
         "cloze-cards",
         "card-notes",
         "card-authoring",
-        "study-session",
-        "card-import-export",
         "keyboard-navigation"
       ],
       "paths": [
-        "src/**",
+        "src/renderer/**",
+        "src/main/e2e/**",
         "e2e/**",
-        "openspec/specs/**"
+        "openspec/changes/**"
       ],
       "acceptance": [
-        "Given a library with a cloze card, a reverse pair and two free cards, when the app starts on the new version, then a pre-migration backup exists, only the two free cards remain, and no orphan rows reference the deleted cards",
-        "Write cards offers no Cloze type and no Reverse checkbox; the card page has no cloze or note editing",
-        "A text-file import containing cloze and reverse rows imports the plain rows and the summary counts the skipped cloze and reverse rows",
-        "No prompt sent to a model mentions cloze or gaps",
-        "npm test, typecheck, lint, npm run e2e and openspec validate --specs --strict pass"
+        "Given Write cards, when the type choice is tabbed through, then it offers no Cloze type and no Reverse checkbox",
+        "Given a card page, when it opens, then it shows no cloze passage editor, related cards or add-reverse action",
+        "Given the e2e keyboard walkthrough without the cloze and reverse steps, when npm run e2e runs, then it is green and EXPECTED_SHOTS holds no cloze or reverse screenshots",
+        "npm test, typecheck and lint pass"
       ],
       "state": "backlog",
       "sprint": null,
@@ -14092,6 +14187,661 @@
       "history": [
         {
           "at": "2026-11-27T15:56Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-110",
+      "requirement": "R-040",
+      "title": "Delete existing cloze and reverse cards; remove them from main services, import and export",
+      "description": "Migration 23 (after T-104's 22) deletes every cloze card and every card of a reverse note (both directions), with their check sets, marks, review_log, fsrs_cards, appeals, generation jobs, tags, burial links and exam answer references, leaving no row pointing at a deleted card. Drop notes/note_id/note_ord/buried_by_log if nothing else uses them (rebuild pattern). The data-backup spec states the pre-migration backup is taken before this runs. Remove from cards.ts/notes/study.ts: note and sibling creation, onePerNote, sibling burying and its undo. Remove shared/cloze.ts and cloze parts of richText, plus IPC channels, preload calls and types that only served them. The delimited text importer (src/main/import/plan.ts) skips cloze and reverse rows and counts them in the summary; export writes none. Specs: remove the cloze-cards capability and card-notes sibling requirements (REMOVED with reasons); update card-import-export, review-scheduling, data-backup. No mention of other apps.",
+      "priority": 1,
+      "estimate": "L",
+      "depends_on": [
+        "T-109"
+      ],
+      "capabilities": [
+        "cloze-cards",
+        "card-notes",
+        "card-import-export",
+        "review-scheduling",
+        "data-backup"
+      ],
+      "paths": [
+        "src/main/db/**",
+        "src/main/services/**",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts",
+        "src/main/import/clean.ts",
+        "src/shared/**",
+        "src/main/ipc.ts",
+        "src/preload/**",
+        "openspec/changes/**"
+      ],
+      "acceptance": [
+        "Given a database with a cloze card, a reverse pair and two free cards, when the app starts on the new version, then a pre-migration backup exists, only the two free cards remain, and a foreign-key and orphan check finds no row naming a deleted card",
+        "Given a text file with plain, cloze and reverse rows, when it is imported, then the plain rows are imported and the summary counts the skipped cloze and reverse rows",
+        "Given a rated card, when it is undone, then no sibling burying code runs and onePerNote no longer exists",
+        "npm test, typecheck, lint and openspec validate --specs --strict pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-111",
+      "requirement": "R-040",
+      "title": "Remove cloze and reverse from model prompts, repair and appeals",
+      "description": "Remove the generator's cloze message and CLOZE_QUALITY_RULE, repair new_passage/editCloze proposals (service and prompt), appeals replaceHiddenTexts, and any cloze/gap wording in modelText and other prompts. Bump every changed prompt version. Update marking-checks, card-repair and grade-appeals specs (REMOVED deltas with reasons). Add a prompts test asserting no system prompt mentions cloze or gaps.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-110"
+      ],
+      "capabilities": [
+        "marking-checks",
+        "card-repair",
+        "grade-appeals"
+      ],
+      "paths": [
+        "src/main/prompts/**",
+        "src/main/services/generation.ts",
+        "src/main/services/generation.test.ts",
+        "src/main/services/repair.ts",
+        "src/main/services/repair.test.ts",
+        "src/main/services/appeals.ts",
+        "src/main/services/appeals.test.ts",
+        "src/shared/types.ts",
+        "openspec/changes/**"
+      ],
+      "acceptance": [
+        "Given every exported system prompt and user-message builder, when the prompts test runs, then none contains 'cloze', 'gap' or 'reverse card'",
+        "Given a repair session on a free-text card, when the assistant proposes a change, then only question, answer and check proposals are possible",
+        "Given changed prompts, when versions are read, then each changed prompt has a new version string",
+        "npm test, typecheck, lint, npm run e2e and openspec validate --specs --strict pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-112",
+      "requirement": "R-041",
+      "title": "Variant storage, generation at writing time or on demand, and staleness",
+      "description": "Migration: card_variants (card_id, text, prompt_version, source_question, source_answer, stale, created_at) and cards.use_variants (default 1). Prompt src/main/prompts/variants.ts (versioned): rewordings that ask for exactly the same answer, add no facts, don't give the answer away; one call can return 1 or 2. Validate: distinct from the original and from each other (case/space-insensitive), length-bounded, not containing the answer text; one repair retry. VariantService with ctx.llm('generator'): generate(cardId, n) adds up to the remaining slots of TWO per card, free-text only. CardService.create gains optional {variants: true}: the card's existing generation job also makes 2 variants after its checks are ready (a variant failure never fails the card; it is reported on the card page). Editing question or answer marks variants stale (kept). recheck(variantId) re-validates against the current card (deterministic checks + one generator call) and clears stale or returns why not. delete(variantId). setUseVariants(cardId, on). No deck setting. IPC: list/generate/recheck/delete variants, set use_variants; create channels accept the optional flag (older calls unchanged). e2e stub reply.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "question-variants",
+        "card-authoring"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/prompts/variants.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/services/variants.ts",
+        "src/main/services/variants.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/context.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/preload/**",
+        "src/main/e2e/stubs.ts"
+      ],
+      "acceptance": [
+        "Given a free-text card created with variants requested, when its generation job finishes, then it has two valid variants from one extra generator call and use_variants is on",
+        "Given a card with one variant, when generate is called twice, then the first adds one (two total) and the second is refused with a readable message; multiple-choice cards are refused",
+        "Given a card with variants, when its answer is edited, then its variants are marked stale and kept",
+        "Given a stale variant, when recheck succeeds, then it is no longer stale; when the generator says it no longer matches, it stays stale with the reason",
+        "Given the generator returns a variant equal to the original or containing the answer, when validated, then it is rejected (one repair retry)"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-113",
+      "requirement": "R-041",
+      "title": "Study and exams ask fresh variants; marks record the question shown",
+      "description": "Pure pickQuestion(card, variants, isFirstShowing, rng) in src/main/domain. For cards with use_variants on and at least one fresh variant, Study reviews (never a card's first showing) and exam questions pick the original or a NON-stale variant at random; stale variants are never asked. Migration: marks.question_shown. The marker state and appeals use the question as shown; retries in the same session keep the same wording.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-112"
+      ],
+      "capabilities": [
+        "question-variants",
+        "review-scheduling",
+        "exam-mode"
+      ],
+      "paths": [
+        "src/main/domain/variants.ts",
+        "src/main/domain/variants.test.ts",
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/exam.ts",
+        "src/main/services/exam.test.ts",
+        "src/main/services/marking.ts",
+        "src/main/services/appeals.ts",
+        "src/shared/types.ts"
+      ],
+      "acceptance": [
+        "Given a new card with variants, when it is first studied, then the original question is shown",
+        "Given a review card with one fresh and one stale variant and a seeded rng, when studied repeatedly, then only the original or the fresh variant is shown and the shown text is saved as question_shown",
+        "Given a mark with a variant shown, when it is appealed, then the agent prompt holds the variant text",
+        "Given a card with use_variants off, when it is studied or examined, then the original question is always shown"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-114",
+      "requirement": "R-041",
+      "title": "Variants option in Write cards and the Question variants section on the card page",
+      "description": "Write cards: sticky 'Also make 2 reworded questions' checkbox next to Tags (stays checked across the writing loop and type switches; hidden for multiple choice), passing {variants: true}. Card page: a Question variants section listing up to two variants with Generate (unavailable at two with the reason), Delete, a 'Use reworded questions' toggle, and for stale ones a 'Stale: the question or answer changed' label with Recheck and Regenerate; busy and error states; a failed writing-time generation shows here. Study shows a small 'Reworded' badge when a variant is asked. All keyboard-operable and announced; ShortcutsHelp if shortcuts are added. e2e walkthrough writes a card with the box ticked (stub), sees two variants on its card page, edits the answer, sees them stale and regenerates one.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-113"
+      ],
+      "capabilities": [
+        "question-variants",
+        "card-authoring",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/components/VariantsList.tsx",
+        "src/renderer/src/components/VariantsList.test.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/api.ts",
+        "e2e/run.mjs",
+        "src/main/e2e/**"
+      ],
+      "acceptance": [
+        "Given Write cards with the box ticked, when a free-text card is saved, then its card page later lists two variants with Use reworded questions on",
+        "Given a card page with two variants, when it opens, then Generate is unavailable with a message saying two is the limit",
+        "Given a card whose answer was edited, when its page opens, then its variants show as stale with Recheck and Regenerate",
+        "Given Study asks a variant, when the question shows, then a Reworded badge is shown",
+        "Given the e2e keyboard walkthrough, when it runs, then the variants steps pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-115",
+      "requirement": "R-042",
+      "title": "Exam date on decks and a pure planner",
+      "description": "Migration: decks.exam_date (nullable date). Pure planExam(cards' FSRS states, today, examDate, bufferDays, limits, retention params) in src/main/domain/planner.ts returning days left, unstarted count, required new per day, whether current limits meet it, expected reviews per day (simulated with the scheduler's expected intervals) and mean predicted recall at the exam date. Selected deck includes subdecks; suspended and archived cards excluded. PlannerService + IPC: set/clear date, get plan, apply the suggested new-per-day limit via the daily-limits setter.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "exam-planner",
+        "daily-limits"
+      ],
+      "paths": [
+        "src/main/domain/planner.ts",
+        "src/main/domain/planner.test.ts",
+        "src/main/services/planner.ts",
+        "src/main/services/planner.test.ts",
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/preload/**"
+      ],
+      "acceptance": [
+        "Given 100 unstarted cards, an exam in 12 days and a 2-day buffer, when planned, then required new per day is 10",
+        "Given an exam date today or in the past, when planned, then it reports today/passed and suggests no limit",
+        "Given a plan, when apply is called, then the deck's new_per_day equals the suggestion and the queue uses it",
+        "Given suspended cards in the deck, when planned, then they are not counted"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-116",
+      "requirement": "R-042",
+      "title": "Exam planner panel in the deck pane and the Study lobby",
+      "description": "ExamPlanner component in the deck pane: exam date field (keyboard date entry, Clear), plan figures, on-track/behind message, 'Use N new cards a day' button. Study lobby shows 'Exam in N days' for selected decks with a date. Plan text announced. e2e walkthrough sets a date and applies the suggestion by keyboard.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-115"
+      ],
+      "capabilities": [
+        "exam-planner",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/components/ExamPlanner.tsx",
+        "src/renderer/src/components/ExamPlanner.test.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/api.ts",
+        "e2e/run.mjs",
+        "src/main/e2e/**"
+      ],
+      "acceptance": [
+        "Given a deck pane, when an exam date is typed and confirmed by keyboard, then the plan figures appear",
+        "Given a plan behind schedule, when 'Use N new cards a day' is activated, then the deck's limit shows N and the message says on track",
+        "Given a selected deck with an exam date, when the Study lobby shows, then it reads 'Exam in N days'",
+        "Given the e2e keyboard walkthrough, when it runs, then the planner steps pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-117",
+      "requirement": "R-043",
+      "title": "Safe text extraction for .txt, .md, .docx and .pptx in a killable child process",
+      "description": "src/main/import/sources/ with readSource(path, {signal}) -> {kind, sections:[{label,text}]}, run in a forked child built as its own entry (electron.vite.config.ts; test bundle like collectionReader), size-derived time limit, kill on timeout or abort. Limits (R-043, stated to the user): file over 20 MB refused before reading; extracted text over 20,000 characters refused with a message. The file is read in place: never copied, no temp files, nothing stored. .txt/.md: UTF-8/UTF-16 by BOM, binary rejected, .md split at headings. .docx: paragraphs from word/document.xml, split at headings. .pptx: slide text in slide order as 'Slide N' (no speaker notes, no OCR of images). Zip formats go through zip.ts limits (entry count, uncompressed size, unsafe names), no new dependency; XML parsing must be linear on hostile input (no entity expansion, no DTDs). SourceError codes with user-facing messages that state the limit hit.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "card-sources"
+      ],
+      "paths": [
+        "src/main/import/sources/**",
+        "electron.vite.config.ts",
+        "vitest.config.ts",
+        "src/main/testing/**"
+      ],
+      "acceptance": [
+        "Given a 3-slide .pptx fixture, when read, then 3 sections 'Slide 1..3' hold the slide text in order",
+        "Given a .docx zip bomb or a file over 50 MB, when read, then it fails with too_large without inflating it",
+        "Given a child that hangs (test hook), when the time limit passes, then it is killed and a timeout error returned",
+        "Given an aborted read, when abort fires, then the child is killed and a cancelled error returned"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-118",
+      "requirement": "R-043",
+      "title": "PDF text extraction",
+      "description": "Add PDF support to the source child using pdfjs-dist's legacy Node build (Apache-2.0; npm run licenses and licenses:check, update THIRD_PARTY_NOTICES.md). Text comes from the PDF's own text layer (no OCR). Each page becomes a section 'Page N'; no page limit, but the 20 MB file cap and 20,000-character extracted-text cap are enforced while reading. Encrypted PDFs give a readable error; a PDF with no text layer gives 'This PDF has no selectable text (scanned pages aren't supported)'. No temp files; confirm the packaged build includes the library in the child.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-117"
+      ],
+      "capabilities": [
+        "card-sources"
+      ],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "THIRD_PARTY_NOTICES.md",
+        "src/main/import/sources/**",
+        "electron.vite.config.ts"
+      ],
+      "acceptance": [
+        "Given a 2-page text PDF fixture, when read, then sections 'Page 1' and 'Page 2' hold each page's text",
+        "Given an image-only PDF fixture, when read, then the no-selectable-text error is returned",
+        "Given a password-protected PDF, when read, then a readable encrypted error is returned",
+        "Given the new dependency, when npm run licenses:check runs, then it passes"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-119",
+      "requirement": "R-043",
+      "title": "'From file\u2026' in Write cards' From notes view",
+      "description": "'From file\u2026' button opening a main-side native dialog (IpcHost.pickSourceFile with e2e stub; the renderer never sends a path), then sources:read. SourceSections list: checkboxes, Select all, running character count against the 20,000 limit. 'Use selected' fills the notes box (editable); Generate and draft review as today. Inline errors. Fully keyboard-driven; e2e walkthrough picks a stubbed .md, selects sections and generates drafts.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-117"
+      ],
+      "capabilities": [
+        "card-sources",
+        "card-authoring",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/components/NotesDrafts.tsx",
+        "src/renderer/src/components/SourceSections.tsx",
+        "src/renderer/src/components/SourceSections.test.tsx",
+        "src/renderer/src/api.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/preload/**",
+        "src/main/index.ts",
+        "src/main/e2e/**",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given a picked .md file with 3 sections, when two are ticked and Use selected is activated, then the notes box holds their text and Generate is enabled",
+        "Given ticked sections over 20,000 characters, when the count shows, then Use selected is disabled with the limit message",
+        "Given a file over 20 MB or with more than 20,000 characters of text, when picked, then an inline message names the limit and the notes box is unchanged",
+        "Given the Write cards From notes view, when it shows, then the accepted types and limits are stated next to From file (PDF, Word, slides, text or Markdown, up to 20 MB and 20,000 characters of text; up to 20,000 characters per run)",
+        "Given the e2e keyboard walkthrough, when it runs, then the from-file steps pass"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-120",
+      "requirement": "R-044",
+      "title": "Image adding: focus and pending-state polish",
+      "description": "ImageInsert refocuses the field only if focus is still on the field, the body or the Insert button. 'Adding image\u2026' clears when the target field is gone. Submit is disabled while an add is pending. A second paste during an add is announced as ignored. MediaImage retries a previously failed hash when shown again.",
+      "priority": 4,
+      "estimate": "S",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "card-media",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/components/ImageInsert.tsx",
+        "src/renderer/src/components/ImageInsert.test.tsx",
+        "src/renderer/src/components/MediaImage.tsx",
+        "src/renderer/src/components/MediaImage.test.tsx",
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/CardDetail.tsx"
+      ],
+      "acceptance": [
+        "Given an image add in progress, when the user Tabs to another control, then focus is not pulled back when the add finishes",
+        "Given an image add in progress, when Submit is reached, then it is disabled until the add settles",
+        "Given a second paste during an add, then a polite message says it was ignored",
+        "Given a MediaImage whose hash failed earlier, when it renders again after the file exists, then the image loads"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "T-121",
+      "requirement": "R-044",
+      "title": "Harden backup media, model-text prompt notes and deep deck paths",
+      "description": "Backups: storeImages re-hashes an existing store file when the live source is intact and replaces it if damaged; syncMediaStore delete loop wraps stat/unlink per file; list() treats an unreadable backup-named file as unreadable before any delete; missing-image count counts only referenced hashes; the restore notice also shows where the app opens. Prompts: notes-to-cards and MCQ options use a MODEL_TEXT_NOTE variant without the copy-images sentence (bump versions); clear auto manual marking when status_reason is IMAGE_ANSWER_REASON and the answer regains text. Import: memoise deckPathMap (src/main/import/plan.ts) so path building is linear in deck count for deep chains.",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-111"
+      ],
+      "capabilities": [
+        "data-backup",
+        "marking-checks",
+        "card-import-export"
+      ],
+      "paths": [
+        "src/main/services/backup.ts",
+        "src/main/services/backup.test.ts",
+        "src/main/services/media.ts",
+        "src/main/services/media.test.ts",
+        "src/renderer/src/App.tsx",
+        "src/renderer/src/components/BackupsPanel.tsx",
+        "src/main/prompts/modelText.ts",
+        "src/main/prompts/**",
+        "src/main/services/modelText.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/import/plan.ts",
+        "src/main/import/plan.test.ts"
+      ],
+      "acceptance": [
+        "Given a damaged store image whose live source is intact, when a backup runs, then the store file is replaced with matching bytes",
+        "Given a file whose unlink throws, when syncMediaStore runs, then the other files are still processed",
+        "Given a restored backup, when the app next opens, then the restore notice shows on the opening screen",
+        "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued",
+        "Given a chain of 20,000 nested decks, when an import is planned, then deck paths are built in under a second"
+      ],
+      "state": "backlog",
+      "sprint": null,
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T16:45Z",
           "to": "backlog"
         }
       ]

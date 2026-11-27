@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path'
 import type { App, Session } from 'electron'
+import { writeLegacyPackage } from '../import/package/testing/legacyPackage'
 import { guardMainFetch, StubLlm, StubMarker, type BlockedRequest } from './stubs'
 import { loadFixture, seedE2eFixture, type SeedTarget } from './seed'
 import type { E2eSwitch } from './switch'
@@ -20,6 +21,8 @@ export interface E2eProbe {
   filePicks: () => number
   /** How many times Insert image… asked for a file; no native dialog opens in e2e and the fixture image is picked. */
   imagePicks: () => number
+  /** How many times a deck package import asked for a file; no native dialog opens and E2E_PACKAGE is picked. */
+  packagePicks: () => number
 }
 
 export interface E2eRun {
@@ -36,6 +39,30 @@ export interface E2eRun {
   pickDatabaseFile(): Promise<string | null>
   /** Records an Insert image… pick and answers with the fixture image (fixture-shapes.png beside the fixture file). */
   pickImageFile(): Promise<string | null>
+  /** Records a deck package pick and answers with a small package written into the user-data folder (E2E_PACKAGE). */
+  pickPackageFile(): Promise<string | null>
+}
+
+/**
+ * The deck package a package import picks in e2e runs: two notes in Bio::Cells, one with a three-answer history and
+ * an image, the other with a reverse card. Written on each pick so the run needs no binary fixture.
+ */
+export const E2E_PACKAGE = {
+  notes: [
+    { id: 1, fields: ['Which molecule stores energy?', 'ATP <img src="atp.png">'], tags: 'ch4' },
+    { id: 2, fields: ['What carries genes?', 'DNA'] }
+  ],
+  cards: [
+    { id: 11, noteId: 1, type: 2, queue: 2 },
+    { id: 12, noteId: 2 },
+    { id: 21, noteId: 2, ord: 1 }
+  ],
+  reviews: [
+    { id: Date.UTC(2025, 0, 1), cardId: 11, ease: 1, type: 0 },
+    { id: Date.UTC(2025, 0, 2), cardId: 11, ease: 3, type: 0 },
+    { id: Date.UTC(2025, 0, 5), cardId: 11, ease: 3, type: 1 }
+  ],
+  media: { 'atp.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) }
 }
 
 /** The image Insert image… picks in e2e runs, next to the fixture file. */
@@ -57,11 +84,13 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   let relaunches = 0
   let filePicks = 0
   let imagePicks = 0
+  let packagePicks = 0
   host.__vivaRecallE2e = {
     opened,
     relaunches: () => relaunches,
     filePicks: () => filePicks,
     imagePicks: () => imagePicks,
+    packagePicks: () => packagePicks,
     blocked,
     markerCalls: () => stubs.marker.calls,
     llmCalls: () => stubs.llm.calls,
@@ -85,6 +114,10 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
     async pickImageFile() {
       imagePicks++
       return join(dirname(sw.fixtureFile), E2E_PICKED_IMAGE)
+    },
+    async pickPackageFile() {
+      packagePicks++
+      return writeLegacyPackage(sw.userDataDir, E2E_PACKAGE, 'e2e-deck.apkg')
     },
     stubs,
     guardRenderer(s) {

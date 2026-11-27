@@ -61,7 +61,10 @@ export interface BoundedZstdOptions {
   tooLarge: () => PackageError
   /** Completes "This deck package (.apkg) is damaged: …" for a malformed stream, e.g. "its media list can’t be unpacked". */
   what: string
-  /** Called between slices of work; throws (for example a `cancelled` error) to stop the decompression. */
+  /**
+   * Called between slices of work; throws (for example a `cancelled` error) to stop the decompression. A test hook:
+   * the app never passes it, since it stops a decode by terminating its worker thread (zstdDecoder.ts).
+   */
   checkAborted?: () => void
 }
 
@@ -72,7 +75,7 @@ type State =
   | { kind: 'skip'; left: number; then: 'magic' | 'blockHeader'; toDecoder: boolean }
   | { kind: 'blockHeader' }
 
-const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+export const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
 /** Streams a Zstandard input to `sink`, bounded as described above. Push input with `push`, then call `end`. */
 export class BoundedZstd {
@@ -300,23 +303,4 @@ function concat(parts: Uint8Array[]): Uint8Array {
     at += p.length
   }
   return out
-}
-
-/** Decompresses a whole Zstandard input held in memory, producing at most `options.maxOutput` bytes. */
-export async function decompressBounded(input: Uint8Array, options: BoundedZstdOptions): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = []
-  const z = new BoundedZstd(options, (c) => {
-    chunks.push(c)
-  })
-  const STEP = 64 * 1024
-  for (let at = 0; at < input.length; at += STEP) {
-    await z.push(input.subarray(at, at + STEP))
-    // Each step is cheap (its work is bounded), but a large input is many steps: let other work in between.
-    if (input.length > STEP) {
-      await yieldToEventLoop()
-      options.checkAborted?.()
-    }
-  }
-  await z.end()
-  return concat(chunks)
 }

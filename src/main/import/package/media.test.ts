@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_MAX_BYTES } from '@shared/media'
-import { PACKAGE_FIELD_MAX_CHARS, inspectPackageMedia } from './media'
+import { MEDIA_BUDGET_MAX_MS, PACKAGE_FIELD_MAX_CHARS, inspectPackageMedia, mediaBudgetMs, readPlannedImage } from './media'
 import { PNG, SVG, contents, mediaFile, sha } from './fixtures.test-helpers'
 import { damaged, packageUnreadable } from './types'
 
@@ -65,5 +65,66 @@ describe('inspectPackageMedia', () => {
     const images = await inspectPackageMedia(contents({ media: [a], notes: [{ ...note(1, '<img src="a.png">', ''), noteTypeId: 2 }] }))
     expect(images.size).toBe(0)
     expect(a.reads).toBe(0)
+  })
+
+  it('passes its signal to each media read', async () => {
+    const seen: (AbortSignal | undefined)[] = []
+    const m = { ...mediaFile('0', 'a.png', PNG), read: async (o?: { signal?: AbortSignal }) => (seen.push(o?.signal), PNG) }
+    await inspectPackageMedia(contents({ media: [m], notes: [note(1, '<img src="a.png">', '')] }))
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBeInstanceOf(AbortSignal)
+  })
+
+  it('refuses reads that together outlast the media budget, aborting the read in progress', async () => {
+    let readSignal: AbortSignal | undefined
+    const slow = {
+      ...mediaFile('0', 'a.png', PNG),
+      read: (o?: { signal?: AbortSignal }) => {
+        readSignal = o?.signal
+        return new Promise<Uint8Array>(() => undefined)
+      }
+    }
+    const started = Date.now()
+    const err = await inspectPackageMedia(contents({ media: [slow], notes: [note(1, '<img src="a.png">', '')] }), { budgetMs: 50 }).catch((e: unknown) => e)
+    expect(err).toMatchObject({ code: 'unsupported', message: expect.stringMatching(/images take too long to read/) })
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(readSignal?.aborted).toBe(true)
+  })
+
+  it('cancels a read in progress when its signal aborts', async () => {
+    const ac = new AbortController()
+    const slow = { ...mediaFile('0', 'a.png', PNG), read: () => (setTimeout(() => ac.abort(), 10), new Promise<Uint8Array>(() => undefined)) }
+    await expect(inspectPackageMedia(contents({ media: [slow], notes: [note(1, '<img src="a.png">', '')] }), { signal: ac.signal })).rejects.toMatchObject({ code: 'cancelled' })
+  })
+
+  it('grows the default budget with the listed media size, within its maximum', () => {
+    expect(mediaBudgetMs(0)).toBe(30_000)
+    expect(mediaBudgetMs(80 * 1024 * 1024)).toBe(40_000)
+    expect(mediaBudgetMs(1e12)).toBe(MEDIA_BUDGET_MAX_MS)
+  })
+})
+
+describe('readPlannedImage', () => {
+  const planned = { name: 'a.png', index: '0', bytes: PNG.byteLength, hash: sha(PNG), mime: 'image/png' as const }
+
+  it('reads a planned image again when it still matches', async () => {
+    const a = mediaFile('0', 'a.png', PNG)
+    expect(await readPlannedImage(contents({ media: [a] }), planned)).toEqual(PNG)
+  })
+
+  it('refuses without reading an image listed over 5 MB or at another size, and one whose bytes changed', async () => {
+    const big = mediaFile('0', 'a.png', PNG, { size: MEDIA_MAX_BYTES + 1 })
+    await expect(readPlannedImage(contents({ media: [big] }), planned)).rejects.toMatchObject({ code: 'damaged' })
+    expect(big.reads).toBe(0)
+    const resized = mediaFile('0', 'a.png', PNG, { size: PNG.byteLength + 1 })
+    await expect(readPlannedImage(contents({ media: [resized] }), planned)).rejects.toMatchObject({ code: 'damaged' })
+    expect(resized.reads).toBe(0)
+    const changed = PNG.slice()
+    changed[changed.length - 1] ^= 1
+    await expect(readPlannedImage(contents({ media: [mediaFile('0', 'a.png', changed)] }), planned)).rejects.toMatchObject({
+      code: 'damaged',
+      message: expect.stringMatching(/no longer matches/)
+    })
+    await expect(readPlannedImage(contents({ media: [] }), planned)).rejects.toMatchObject({ code: 'damaged' })
   })
 })

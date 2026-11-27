@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { fields, ProtobufError, readMessage, readVarint } from './protobuf'
 import { concat, pbBytes, pbInt, pbMessage, pbVarint, rleFrame, skippableFrame, zstdFrame } from './testing/encode'
 import { PackageError } from './types'
-import { BoundedZstd, decompressBounded, MAX_ZSTD_WINDOW, WORK_ALLOWANCE, WORK_PER_BYTE } from './zstd'
+import { BoundedZstd, MAX_ZSTD_WINDOW, WORK_ALLOWANCE, WORK_PER_BYTE } from './zstd'
+import { decompressBounded } from './testing/zstd'
 
 const tooLarge = (): PackageError => new PackageError('too_large', 'This deck package (.apkg) is too large to import.')
 const opts = (maxOutput = 64 * 1024 * 1024) => ({ maxOutput, tooLarge, what: 'its test data can’t be unpacked' })

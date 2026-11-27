@@ -17,6 +17,7 @@ import { ExamService } from './services/exam'
 import { GenerationQueue } from './services/generation'
 import { MediaService } from './services/media'
 import { MarkingService } from './services/marking'
+import { PackageImportService } from './services/packageImport'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
 import { StudyStatsService } from './services/studyStats'
@@ -42,6 +43,8 @@ export class AppContext {
   readonly tags: TagService
   /** Card images under `mediaDir` (card-media spec). */
   readonly media: MediaService
+  /** Deck package (.apkg) import sessions (deck-package-import spec). */
+  readonly packageImport: PackageImportService
   private markerCache?: { key: string; marker: Marker }
   /** e2e only (src/main/e2e): local stand-ins for the marker and the agents. */
   private stubs?: { marker: Marker; llm: LlmClient }
@@ -100,6 +103,7 @@ export class AppContext {
     this.tags = new TagService(this.repo, opts.onCardChanged)
     this.templates = new TemplateSeeder(this.repo, this.scheduler, opts.solarSystemTemplateFile)
     this.media = new MediaService(this.repo, mediaDir)
+    this.packageImport = new PackageImportService({ repo: this.repo, cards: this.cards, media: this.media, fsrs: () => this.config.get().fsrs! })
   }
 
   start(): void {

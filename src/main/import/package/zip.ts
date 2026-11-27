@@ -225,11 +225,13 @@ export async function extractEntry(
   }
 }
 
-/** Extracts one entry into memory (at most its declared size). */
-export async function readEntry(dir: ZipDirectory, entry: ZipEntry): Promise<Uint8Array> {
+/** Extracts one entry into memory (at most its declared size), calling `checkAborted` (which throws to stop) before each chunk. */
+export async function readEntry(dir: ZipDirectory, entry: ZipEntry, checkAborted?: () => void): Promise<Uint8Array> {
+  checkAborted?.()
   const out = new Uint8Array(entry.size)
   let at = 0
   await extractEntry(dir, entry, (chunk) => {
+    checkAborted?.()
     out.set(chunk, at)
     at += chunk.length
   })

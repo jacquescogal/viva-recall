@@ -13,8 +13,13 @@ export default defineConfig({
           // Forked as its own process to read a deck package's collection (see readCollectionInChild.ts).
           collectionReader: resolve('src/main/import/package/collectionReader.ts'),
           // Run as a worker thread to decode a deck package's Zstandard streams (see zstdDecoder.ts).
-          zstdWorker: resolve('src/main/import/package/zstdWorker.ts')
-        }
+          zstdWorker: resolve('src/main/import/package/zstdWorker.ts'),
+          // Run as a worker thread to read, check and plan a deck package import (see session.ts).
+          packageWorker: resolve('src/main/import/package/packageWorker.ts')
+        },
+        // Shared chunks sit next to the entries, not in chunks/: code that finds a script with join(__dirname, …)
+        // (zstdWorker.js, collectionReader.js, packageWorker.js) must see out/main as __dirname wherever it lands.
+        output: { chunkFileNames: '[name]-[hash].js' }
       }
     }
   },

@@ -31,6 +31,16 @@ const importOptions = z.object({
 
 /** Card ids for a bulk card change; unknown ids refuse the whole request. */
 const cardIds = z.array(id).min(1).max(50_000)
+
+/** A deck package import's options: field mappings by note type id, and the deck for notes without one. */
+const packageColumn = z.number().int().min(0).max(1000)
+const packageImportOptions = z.object({
+  mappings: z
+    .record(z.string().max(30), z.object({ question: packageColumn, answer: packageColumn }))
+    .refine((m) => Object.keys(m).length <= 10_000, 'Too many note types')
+    .optional(),
+  fallbackDeckId: id.nullable().optional()
+})
 /** Tags as sent; only sizes are bounded here, the tag rules (src/shared/tags.ts) are checked in main so errors are readable. */
 const tagList = z.array(z.string().max(1000)).max(1000)
 
@@ -284,7 +294,17 @@ export const CHANNELS = {
   // Stores image bytes (PNG/JPEG/GIF/WebP by magic bytes, at most 5 MB); returns the sha256 hash for mediaRef.
   'media:add': z.tuple([z.instanceof(Uint8Array).refine((b) => b.byteLength <= MEDIA_MAX_BYTES, MEDIA_TOO_LARGE)]),
   // Insert image…: opens a file dialog for an image, stores the chosen file like media:add; returns its hash or null when cancelled.
-  'media:pickImage': z.tuple([])
+  'media:pickImage': z.tuple([]),
+
+  // Deck package (.apkg) import. open: main asks for the file (the renderer never sends a path), reads and checks it
+  // off the main thread and returns PackageImportOpened, or null when the dialog is cancelled; opening closes any open
+  // package. preview: options → PackageImportPlan. commit: options, { history, mode } → PackageImportResult.
+  // cancel: stops every package call in progress (each rejects as cancelled) and closes the package. close: closes it.
+  'packageImport:open': z.tuple([]),
+  'packageImport:preview': z.tuple([packageImportOptions]),
+  'packageImport:commit': z.tuple([packageImportOptions, z.object({ history: z.boolean(), mode: z.enum(['manual', 'generate']) })]),
+  'packageImport:cancel': z.tuple([]),
+  'packageImport:close': z.tuple([])
 } as const
 
 export type Channel = keyof typeof CHANNELS

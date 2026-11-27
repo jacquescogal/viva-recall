@@ -425,6 +425,41 @@ export class Repo {
       tags: tags_json ? sortTags(JSON.parse(tags_json) as string[]) : []
     }
   }
+  /**
+   * Inserts a standalone free-text card for an import and returns its id, without reading it back (an import writes
+   * up to 50,000 of them in one transaction).
+   */
+  insertImportedCard(deckId: string, question: string, answer: string, opts: { status: CardStatus; manualMarking: boolean }): string {
+    const t = now()
+    const cardId = id()
+    this.db
+      .prepare(
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(cardId, deckId, question, answer, opts.status, opts.manualMarking ? 1 : 0, t, t)
+    return cardId
+  }
+  /**
+   * Writes a card's imported review history: one 'imported' review-log entry (no mark) per rating, entry `i` going
+   * from `states[i]` to `states[i + 1]` (JSON, stored as given), and the last state as its schedule, due at `dueAt`.
+   */
+  insertImportedHistory(
+    cardId: string,
+    h: { states: string[]; ratings: Grade[]; reviewedAt: string[]; answerMs: (number | null)[]; dueAt: string }
+  ): void {
+    const ins = this.db.prepare(
+      `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at, answer_ms)
+       VALUES (?, ?, NULL, ?, 'imported', ?, ?, ?, ?)`
+    )
+    for (let i = 0; i < h.ratings.length; i++) ins.run(id(), cardId, h.ratings[i], h.states[i], h.states[i + 1], h.reviewedAt[i], h.answerMs[i])
+    this.db
+      .prepare(
+        `INSERT INTO fsrs_cards (card_id, state_json, due_at) VALUES (?, ?, ?)
+         ON CONFLICT(card_id) DO UPDATE SET state_json = excluded.state_json, due_at = excluded.due_at`
+      )
+      .run(cardId, h.states[h.states.length - 1], h.dueAt)
+  }
   /** Inserts a free-text card; with `note`, as that note's card at `note.ord` (unique within the note). */
   createCard(
     deckId: string,

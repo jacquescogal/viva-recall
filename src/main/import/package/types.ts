@@ -109,6 +109,11 @@ export interface PackageReview {
   time: number
 }
 
+export interface MediaReadOptions {
+  /** Aborting stops the read (between zip chunks, or by stopping its decompression) with a `cancelled` error. */
+  signal?: AbortSignal
+}
+
 /** One media file of the package, read only on demand. */
 export interface PackageMedia {
   /**
@@ -128,9 +133,10 @@ export interface PackageMedia {
    * decompressed and checked against the media list's SHA-1 when it gives one). Each call reopens the
    * package file; nothing is written to disk. Rejects with a `PackageError`: `damaged` if the entry is damaged, `io` if
    * the package file can no longer be read (for example because it was moved or deleted), and in the newer format
-   * `unsupported` if decompressing it outlasts its time limit (it runs in a worker thread, never on the caller's).
+   * `unsupported` if decompressing it outlasts its time limit (it runs in a worker thread, never on the caller's), and
+   * `cancelled` once `options.signal` aborts.
    */
-  read(): Promise<Uint8Array>
+  read(options?: MediaReadOptions): Promise<Uint8Array>
 }
 
 /**

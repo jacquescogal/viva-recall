@@ -148,7 +148,7 @@ export class Scheduler {
 
   /**
    * Overturn a past review: supersede it with a corrected rating at the original time,
-   * then rebuild the card's state by replaying every live entry in order.
+   * then rebuild the card's state by replaying every live entry in order. Imported entries are refused.
    */
   override(logId: string, grade: Grade, source: RatingSource = 'appeal_override'): ReviewLogRow {
     return this.repo.tx(() => {
@@ -156,6 +156,8 @@ export class Scheduler {
       if (!original) throw new Error(`review log ${logId} not found`)
       if (original.superseded_by) throw new Error(`review log ${logId} is already superseded`)
       if (original.undone_at) throw new Error(`review log ${logId} was undone`)
+      // Imported history has no mark or answer of the app's to rate again.
+      if (original.source === 'imported') throw new Error('Imported review history can’t be changed')
       const replacement = this.repo.appendReviewLog({
         card_id: original.card_id,
         mark_id: original.mark_id,
@@ -177,13 +179,15 @@ export class Scheduler {
    * Undo the card's latest live rating: mark the entry undone (it is kept) and put the card's FSRS state and due
    * date back to the entry's state before. Only the latest live entry qualifies, so its state before is the state
    * after the previous live entry, or the start state when it was the only one (which `replay` can't rebuild).
-   * Refuses, changing nothing, an entry that is missing, replaced, retired by a reset, already undone or not latest.
+   * Refuses, changing nothing, an entry that is missing, replaced, retired by a reset, already undone, imported from a
+   * deck package or not latest.
    */
   undo(logId: string, at = new Date()): { due_at: string } {
     return this.repo.tx(() => {
       const entry = this.repo.getReviewLog(logId)
       if (!entry) throw new Error('This rating no longer exists, so it can’t be undone')
       if (entry.undone_at) throw new Error('This rating has already been undone')
+      if (entry.source === 'imported') throw new Error('Imported review history can’t be undone')
       if (entry.superseded_by === entry.id) throw new Error('This rating can’t be undone: the card’s schedule was reset since')
       if (entry.superseded_by) throw new Error('This rating can’t be undone: it was replaced by another rating')
       const live = this.repo.listReviewLog(entry.card_id)

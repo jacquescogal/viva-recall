@@ -2560,6 +2560,40 @@ async function keyboardRun(theme) {
   }
 }
 
+/**
+ * A deck package import through the built app's IPC, on its own fresh app (no UI yet): proves the package worker, the
+ * collection reader and the media store resolve from out/main. The picked package is written by the e2e switch.
+ */
+async function packageImportRun() {
+  console.log('\ndeck package import (IPC)')
+  const { app, page, userData } = await launch()
+  try {
+    const invoke = (channel, ...args) => page.evaluate(([c, a]) => window.api.invoke(c, a), [channel, args])
+    const opened = await invoke('packageImport:open')
+    check(!opened?.__ipcError && opened?.plan?.toImport === 2, `package import: open plans 2 cards (${JSON.stringify(opened?.plan?.toImport ?? opened)})`)
+    check(opened?.fileName === 'e2e-deck.apkg', `package import: open names the picked file (${opened?.fileName})`)
+    check(opened?.plan?.skippedCards?.reverse === 1, 'package import: the reverse card is counted as skipped')
+    const swapped = await invoke('packageImport:preview', { mappings: { 1700000000001: { question: 1, answer: 0 } } })
+    check(swapped?.sample?.[1]?.question === 'DNA', `package import: a re-plan with a swapped mapping asks the Back field (${swapped?.sample?.[1]?.question})`)
+    const result = await invoke('packageImport:commit', {}, { history: true, mode: 'manual' })
+    check(!result?.__ipcError && result?.imported === 2 && result?.reviews === 3 && result?.images === 1, `package import: commit imports 2 cards, 3 reviews, 1 image (${JSON.stringify(result)})`)
+    const cards = await invoke('cards:list', result?.deckIds?.[0])
+    const atp = Array.isArray(cards) ? cards.find((c) => c.question.startsWith('Which molecule stores energy')) : null
+    const log = atp ? await invoke('history:log', atp.id) : []
+    check(
+      Array.isArray(log) && log.length === 3 && log.every((l) => l.source === 'imported' && l.mark_id === null),
+      `package import: the history is logged as imported (${JSON.stringify(Array.isArray(cards) ? cards.map((c) => c.question) : cards)}, ${Array.isArray(log) ? log.length : JSON.stringify(log)})`
+    )
+    const picks = await app.evaluate(() => globalThis.__vivaRecallE2e.packagePicks())
+    check(picks === 1, `package import: one file pick (${picks})`)
+    const blocked = await app.evaluate(() => globalThis.__vivaRecallE2e.blocked.length)
+    check(blocked === 0, `package import: no outbound request (${blocked})`)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 try {
@@ -2567,6 +2601,7 @@ try {
     await run(theme)
     await keyboardRun(theme)
   }
+  await packageImportRun()
 } catch (e) {
   failures.push(`run aborted: ${e.message}`)
   console.error(e)

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { TEST_COLLECTION_READER, TEST_ZSTD_WORKER } from './src/main/testing/buildCollectionReader'
+import { TEST_COLLECTION_READER, TEST_PACKAGE_WORKER, TEST_ZSTD_WORKER } from './src/main/testing/buildCollectionReader'
 
 export default defineConfig({
   resolve: { alias: { '@shared': resolve('src/shared') } },
@@ -17,7 +17,8 @@ export default defineConfig({
     globalSetup: ['src/main/testing/buildCollectionReader.ts'],
     env: {
       VR_COLLECTION_READER: process.env.VR_COLLECTION_READER || TEST_COLLECTION_READER,
-      VR_ZSTD_WORKER: process.env.VR_ZSTD_WORKER || TEST_ZSTD_WORKER
+      VR_ZSTD_WORKER: process.env.VR_ZSTD_WORKER || TEST_ZSTD_WORKER,
+      VR_PACKAGE_WORKER: process.env.VR_PACKAGE_WORKER || TEST_PACKAGE_WORKER
     },
     setupFiles: ['src/main/testing/proxySetup.ts', 'src/renderer/src/testing/setup.ts']
   }

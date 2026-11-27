@@ -142,6 +142,9 @@ export class ZstdDecoder {
     const w = new Worker(script, { resourceLimits: RESOURCE_LIMITS })
     // An idle worker must not keep the app from exiting.
     w.unref()
+    // Always listened for: an error while no decode is running (an idle worker) must not be an unhandled 'error' event.
+    // A decode's own listener reports errors during it.
+    w.on('error', () => undefined)
     const id = w.threadId
     this.onWorkerStart?.(id)
     w.once('exit', () => {

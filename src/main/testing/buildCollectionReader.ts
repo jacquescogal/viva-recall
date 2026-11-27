@@ -6,6 +6,8 @@ import { dirname, resolve } from 'node:path'
  * points `VR_COLLECTION_READER` at the result.
  */
 export const TEST_COLLECTION_READER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/collectionReader.js')
+/** The deck package import session's worker thread (packageWorker.ts), bundled the same way. */
+export const TEST_PACKAGE_WORKER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/packageWorker.js')
 /** The deck package Zstandard worker thread (zstdWorker.ts), bundled the same way. */
 export const TEST_ZSTD_WORKER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/zstdWorker.js')
 
@@ -37,6 +39,24 @@ export default async function setup(): Promise<void> {
       target: 'node20',
       minify: false,
       rollupOptions: { external: ['fzstd'], output: { format: 'cjs', entryFileNames: 'zstdWorker.js' } }
+    }
+  })
+  // It finds the collection reader and the zstd worker through VR_COLLECTION_READER and VR_ZSTD_WORKER, which its
+  // thread inherits from the test process.
+  await build({
+    configFile: false,
+    logLevel: 'warn',
+    resolve: { alias: { '@shared': resolve(__dirname, '../../shared') } },
+    build: {
+      ssr: resolve(__dirname, '../import/package/packageWorker.ts'),
+      outDir: dirname(TEST_PACKAGE_WORKER),
+      emptyOutDir: false,
+      target: 'node20',
+      minify: false,
+      rollupOptions: {
+        external: ['better-sqlite3', 'fzstd', 'fflate', 'ts-fsrs', 'zod'],
+        output: { format: 'cjs', entryFileNames: 'packageWorker.js' }
+      }
     }
   })
 }

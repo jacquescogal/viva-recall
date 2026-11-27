@@ -114,7 +114,7 @@ app.whenReady().then(() => {
     ctx,
     () => win?.webContents,
     e2e
-      ? { openPath: async (p) => (e2e.blockOpenPath(p), ''), pickDatabaseFile: () => e2e.pickDatabaseFile(), pickImageFile: () => e2e.pickImageFile() }
+      ? { openPath: async (p) => (e2e.blockOpenPath(p), ''), pickDatabaseFile: () => e2e.pickDatabaseFile(), pickImageFile: () => e2e.pickImageFile(), pickPackageFile: () => e2e.pickPackageFile() }
       : DESKTOP_HOST
   )
   ctx.start()

@@ -16,6 +16,9 @@ import type {
   ImportOptions,
   ImportPlan,
   ImportResult,
+  FsrsSettings,
+  Grade,
+  PackageImportResult,
   NoteCardChanges,
   NoteDetail,
   NoteFields,
@@ -28,7 +31,8 @@ import { localDate, localDayStart } from '../domain/stats'
 import { addDays } from '@shared/dates'
 import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
-import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, type FullPlan } from '../import/plan'
+import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, questionKey, type FullPlan } from '../import/plan'
+import type { PreparedHistory, PreparedPackageImport } from '../import/package/prepare'
 import type { GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
 
@@ -36,6 +40,34 @@ export type SaveChecksResult =
   | { status: 'invalid'; errors: string[] }
   | { status: 'blocked'; regression: RegressionResult }
   | { status: 'saved'; checkSet: CheckSetRow; regression: RegressionResult }
+
+/** A package import refused because what it was prepared against changed in the meantime. */
+export const PACKAGE_CHANGED = 'Your decks or scheduling settings changed while this import was being prepared. Import it again.'
+
+const sameSettings = (a: FsrsSettings, b: FsrsSettings): boolean =>
+  a.desiredRetention === b.desiredRetention && a.maximumInterval === b.maximumInterval && a.enableFuzz === b.enableFuzz
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+/**
+ * A prepared history checked before it is stored (the worker made it, but the database only takes what it should):
+ * consistent lengths, string states, grades 1-4, ISO times and whole non-negative durations.
+ */
+function checkedHistory(h: PreparedHistory): { states: string[]; ratings: Grade[]; reviewedAt: string[]; answerMs: (number | null)[]; dueAt: string } {
+  const n = h.ratings.length
+  const ok =
+    h.states.length === n + 1 &&
+    h.reviewedAt.length === n &&
+    h.answerMs.length === n &&
+    h.states.every((s) => typeof s === 'string') &&
+    h.ratings.every((r) => r === 1 || r === 2 || r === 3 || r === 4) &&
+    h.reviewedAt.every((t) => typeof t === 'string' && ISO.test(t)) &&
+    h.answerMs.every((m) => m === null || (Number.isInteger(m) && m >= 0)) &&
+    typeof h.due === 'string' &&
+    ISO.test(h.due)
+  if (!ok) throw new Error('This deck package’s review history could not be prepared for import.')
+  return { states: h.states, ratings: h.ratings, reviewedAt: h.reviewedAt, answerMs: h.answerMs, dueAt: h.due }
+}
 
 /** Most card matches the Library's panel search lists; the rest are only counted. */
 export const CARD_SEARCH_LIMIT = 50
@@ -435,6 +467,101 @@ export class CardService {
     if (toGenerate.length) this.queue.enqueueMany(toGenerate)
     else if (created.length) this.onChange(null)
     return { imported: created.length, deckIds: [...deckIds] }
+  }
+
+  /**
+   * Commits a prepared deck package import (see `preparePackageImport`) in one transaction, re-checked against the
+   * decks and questions stored now: a target deck that no longer exists refuses the import; a new deck level whose
+   * name now exists under its parent is used, not created again; a question already in its final deck (or earlier in
+   * this import) is skipped as a duplicate. Each card is a standalone free card (no note, no sibling) with its tags and
+   * suspension; manual mode saves it ready and manually marked, generate mode queued (generation is queued after the
+   * commit, as `import` does). With `history` and a prepared history, its 'imported' review-log entries and schedule
+   * are written, after checking it was replayed with the retention and settings that apply now (`fsrs`, the current
+   * global settings); otherwise the card starts new. Anything thrown rolls the whole import back.
+   */
+  importPackage(prepared: PreparedPackageImport, options: { mode: ImportMode; history: boolean; fsrs: FsrsSettings }): PackageImportResult {
+    const history = options.history && prepared.history
+    const created: string[] = []
+    const toGenerate: string[] = []
+    const deckIds = new Set<string>()
+    let duplicates = 0
+    let suspendedCount = 0
+    let reviews = 0
+    let reviewsDropped = 0
+    this.repo.tx(() => {
+      if (prepared.needsFallback) throw new Error('Choose a deck for notes without one')
+      if (history && !sameSettings(prepared.fsrs, options.fsrs)) throw new Error(PACKAGE_CHANGED)
+      const decks = this.repo.listDecks({ includeArchived: true })
+      const known = new Set(decks.map((d) => d.id))
+      const childKey = (parentId: string | null, name: string) => `${parentId ?? ''}\u0000${deckKey(name)}`
+      const byKey = new Map(decks.map((d) => [childKey(d.parent_id ?? null, d.name), d.id]))
+      const seen = new Set(this.repo.listQuestions().map((q) => `${q.deck_id}\u0000${questionKey(q.question)}`))
+      const retention = new Map<string, number>()
+      const retentionOf = (deckId: string): number => {
+        let r = retention.get(deckId)
+        if (r === undefined) {
+          r = this.repo.deckRetention(deckId)?.value ?? options.fsrs.desiredRetention
+          retention.set(deckId, r)
+        }
+        return r
+      }
+      const suspended: string[] = []
+      /** Card ids by their identical tag list, so each list is written with one batch insert. */
+      const byTags = new Map<string, { tags: string[]; ids: string[] }>()
+      const manual = options.mode === 'manual'
+
+      for (const c of prepared.cards) {
+        let deckId = c.deckId
+        if (deckId) {
+          if (!known.has(deckId)) throw new Error(PACKAGE_CHANGED)
+        } else {
+          if (!c.newDeck) throw new Error('Choose a deck for notes without one')
+          let parentId = c.newDeck.parentId
+          if (parentId && !known.has(parentId)) throw new Error(PACKAGE_CHANGED)
+          for (const name of c.newDeck.names) {
+            const key = childKey(parentId, name)
+            let levelId = byKey.get(key)
+            if (!levelId) {
+              levelId = this.repo.createDeck(name, parentId).id
+              byKey.set(key, levelId)
+              known.add(levelId)
+            }
+            parentId = levelId
+          }
+          deckId = parentId!
+        }
+        const dupKey = `${deckId}\u0000${questionKey(c.question)}`
+        if (seen.has(dupKey)) {
+          duplicates++
+          continue
+        }
+        seen.add(dupKey)
+        const cardId = this.repo.insertImportedCard(deckId, c.question, c.answer, { status: manual ? 'ready' : 'queued', manualMarking: manual })
+        if (history && c.history) {
+          if (c.retention !== retentionOf(deckId)) throw new Error(PACKAGE_CHANGED)
+          const h = checkedHistory(c.history)
+          this.repo.insertImportedHistory(cardId, h)
+          reviews += h.ratings.length
+          reviewsDropped += c.history.dropped
+        } else if (manual) this.scheduler.ensureScheduled(cardId)
+        if (!manual) toGenerate.push(cardId)
+        if (c.suspended) suspended.push(cardId)
+        if (c.tags.length) {
+          const key = c.tags.join('\u0000')
+          const group = byTags.get(key) ?? { tags: c.tags, ids: [] }
+          group.ids.push(cardId)
+          byTags.set(key, group)
+        }
+        created.push(cardId)
+        deckIds.add(deckId)
+      }
+      for (const group of byTags.values()) this.repo.insertTagsOn(group.ids, group.tags)
+      if (suspended.length) this.repo.setSuspended(suspended, 'user')
+      suspendedCount = suspended.length
+    })
+    if (toGenerate.length) this.queue.enqueueMany(toGenerate)
+    else if (created.length) this.onChange(null)
+    return { imported: created.length, deckIds: [...deckIds], duplicates, suspended: suspendedCount, reviews, reviewsDropped, images: prepared.images.length }
   }
 
   /**

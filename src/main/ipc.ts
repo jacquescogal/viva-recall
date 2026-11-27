@@ -5,7 +5,7 @@ import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type WebContents } 
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
-import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PickedBackupFile } from '@shared/types'
+import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PackageImportOpened, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
 import { effectiveRetention } from './domain/scheduler'
 import { generateMcqOptions } from './services/mcqOptions'
@@ -23,6 +23,8 @@ export interface IpcHost {
   pickDatabaseFile: (win: BrowserWindow | null) => Promise<string | null>
   /** Asks for one image file to add to a card (Insert image…); resolves to its path or null when cancelled. Defaults to DESKTOP_HOST's. */
   pickImageFile?: (win: BrowserWindow | null) => Promise<string | null>
+  /** Asks for one deck package (.apkg) to import; resolves to its path or null when cancelled. Defaults to DESKTOP_HOST's. */
+  pickPackageFile?: (win: BrowserWindow | null) => Promise<string | null>
 }
 
 export const DESKTOP_HOST: IpcHost = {
@@ -34,6 +36,11 @@ export const DESKTOP_HOST: IpcHost = {
   },
   pickImageFile: async (win) => {
     const opts = { title: 'Insert image', properties: ['openFile' as const], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }] }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
+  },
+  pickPackageFile: async (win) => {
+    const opts = { title: 'Import deck package', properties: ['openFile' as const], filters: [{ name: 'Deck package', extensions: ['apkg'] }] }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
   }
@@ -257,7 +264,17 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       if (!path) return null
       if (statSync(path).size > MEDIA_MAX_BYTES) throw new Error(MEDIA_TOO_LARGE)
       return ctx.media.add(new Uint8Array(await readFile(path)))
-    }
+    },
+
+    'packageImport:open': async (): Promise<PackageImportOpened | null> => {
+      const path = await (host.pickPackageFile ?? DESKTOP_HOST.pickPackageFile!)(senderWindow())
+      if (!path) return null
+      return ctx.packageImport.open(path)
+    },
+    'packageImport:preview': (options) => ctx.packageImport.preview(options),
+    'packageImport:commit': (options, commit) => ctx.packageImport.commit(options, commit),
+    'packageImport:cancel': () => ctx.packageImport.cancel(),
+    'packageImport:close': () => ctx.packageImport.close()
   } satisfies Handlers
 }
 

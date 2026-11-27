@@ -22,7 +22,8 @@ export type VerdictSubtype =
 export type Band = 'yes' | 'no' | 'unsure'
 export type Author = 'generator' | 'user' | 'appeal_agent'
 export type BankSource = 'seeded' | 'user' | 'appeal'
-export type RatingSource = 'auto' | 'manual' | 'self_rated_unsure' | 'appeal_override'
+/** 'imported': review history brought in by a deck package import (never has a mark). */
+export type RatingSource = 'auto' | 'manual' | 'self_rated_unsure' | 'appeal_override' | 'imported'
 /** FSRS grades: 1 Again, 2 Hard, 3 Good, 4 Easy. */
 export type Grade = 1 | 2 | 3 | 4
 
@@ -840,6 +841,35 @@ export interface PackageImportPlan {
    */
   media: { images: number; tooLarge: number; unsupported: number; damaged: number; missing: number; sounds: number; formattingDropped: number }
   sample: PackageSampleNote[]
+}
+
+/** How a package import is committed. */
+export interface PackageImportCommitOptions {
+  /** Bring review history: replayed through the scheduler and kept. Off: the cards start new. */
+  history: boolean
+  /** As the text import: 'manual' saves cards ready and manually marked, 'generate' queues them for checks. */
+  mode: ImportMode
+}
+
+export interface PackageImportResult {
+  /** Cards created. */
+  imported: number
+  deckIds: string[]
+  /** Planned cards skipped because their question was stored in their deck by the time of the commit. */
+  duplicates: number
+  /** Imported cards left suspended. */
+  suspended: number
+  /** Imported review-log entries written, and replayed entries left out by the per-import cap (the oldest). */
+  reviews: number
+  reviewsDropped: number
+  /** Images stored. */
+  images: number
+}
+
+/** An opened package import: the file's name (never its path) and the preview with default options. */
+export interface PackageImportOpened {
+  fileName: string
+  plan: PackageImportPlan
 }
 
 // ---------- exams ----------

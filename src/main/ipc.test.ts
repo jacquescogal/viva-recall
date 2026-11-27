@@ -279,3 +279,32 @@ describe('media:pickImage', () => {
     expect(files()).toEqual([])
   })
 })
+
+describe('packageImport channels', () => {
+  it('take no path from the renderer and check the options', () => {
+    expect(CHANNELS['packageImport:open'].safeParse([]).success).toBe(true)
+    expect(CHANNELS['packageImport:open'].safeParse(['/etc/passwd']).success).toBe(false)
+    const preview = CHANNELS['packageImport:preview']
+    expect(preview.safeParse([{}]).success).toBe(true)
+    expect(preview.safeParse([{ mappings: { '17': { question: 1, answer: 0 } }, fallbackDeckId: 'd' }]).success).toBe(true)
+    expect(preview.safeParse([{ mappings: { '17': { question: -1, answer: 0 } } }]).success).toBe(false)
+    expect(preview.safeParse([{ mappings: { '17': { question: 0.5, answer: 0 } } }]).success).toBe(false)
+    const commit = CHANNELS['packageImport:commit']
+    expect(commit.safeParse([{}, { history: true, mode: 'manual' }]).success).toBe(true)
+    expect(commit.safeParse([{}, { history: 'yes', mode: 'manual' }]).success).toBe(false)
+    expect(commit.safeParse([{}, { history: true, mode: 'auto' }]).success).toBe(false)
+  })
+
+  it('open asks the host for the file and returns null when the dialog is cancelled', async () => {
+    const opened: string[] = []
+    const packageImport = { open: async (p: string) => (opened.push(p), { fileName: 'x.apkg', plan: {} }) }
+    let pick: string | null = null
+    const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickPackageFile: async () => pick }
+    const handlers = buildHandlers({ repo: memoryRepo(), packageImport } as unknown as AppContext, () => undefined, host)
+    await expect(handlers['packageImport:open']()).resolves.toBeNull()
+    expect(opened).toEqual([])
+    pick = '/somewhere/x.apkg'
+    await expect(handlers['packageImport:open']()).resolves.toMatchObject({ fileName: 'x.apkg' })
+    expect(opened).toEqual(['/somewhere/x.apkg'])
+  })
+})
