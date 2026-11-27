@@ -1,11 +1,32 @@
 {
   "version": 1,
   "counters": {
-    "R": 35,
-    "T": 93,
-    "S": 20
+    "R": 38,
+    "T": 105,
+    "S": 21
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-021",
+    "status": "running",
+    "goal": "Richer content: Markdown-subset and maths formatting, images on cards (media store, backups, editors, text-only marking), and deck package (.apkg) import with history; plus S-020 polish",
+    "tasks": [
+      "T-094",
+      "T-095",
+      "T-096",
+      "T-097",
+      "T-098",
+      "T-099",
+      "T-100",
+      "T-101",
+      "T-102",
+      "T-103",
+      "T-104",
+      "T-105"
+    ],
+    "created": "2026-11-27T13:41Z",
+    "approved": "2026-11-27T13:41Z",
+    "started": "2026-11-27T13:41Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -994,8 +1015,51 @@
       "detail": "Small leftovers from S-020 reviews: (1) card page cloze editor: Confirm should save exactly the passage/extra it previewed, not the form's current text; (2) move CardDetail.tsx's edit forms (ClozeEditCard, EditCard, CardTags) into their own module (file ~1630 lines); (3) Library bulk tag panel still parses with parseTags directly \u2014 use readTagText; (4) daily-limits 'Unlimited queues' sibling clause reads as covering exams; (5) tests: multiple-choice sibling burying, focus after a cloze edit deletes this card's gap, an e2e confirm of a cloze deletion; (6) cloze import re-parses passages after validation and rebuilds manual options per row; (7) card-import-export spec tidy-up: 'Cloze note skipped' scenario name and 'Duplicate rows skipped' pointing at the cloze comparison.",
       "source": "S-020 reviews",
       "priority": 5,
-      "tasks": [],
+      "tasks": [
+        "T-094"
+      ],
       "created": "2026-11-27T13:03Z"
+    },
+    {
+      "id": "R-036",
+      "title": "Formatted card text: maths and a small Markdown subset",
+      "detail": "Solo learners studying maths, science and code need formulas and light formatting in questions, answers and cloze passages. The source text the user types stays the stored truth; it is parsed into a safe syntax tree and rendered as React elements, with maths drawn by a bundled renderer (KaTeX, fonts shipped with the app, no network). Raw HTML is never rendered. The marker and generator read the source text. Non-goals: a WYSIWYG editor, formatting in multiple-choice options, maths preview of the learner's typed answer, and changing delimited import cleaning.",
+      "source": "human, 2026-11-27",
+      "priority": 1,
+      "tasks": [
+        "T-095",
+        "T-096"
+      ],
+      "created": "2026-11-27T13:41Z"
+    },
+    {
+      "id": "R-037",
+      "title": "Images on cards",
+      "detail": "Learners studying diagrams and anatomy need images in their cards. Images are stored locally as content-addressed files with a media table, referenced from card text as ![alt](media:<hash>), served to the renderer only through an allowlisted custom protocol, kept in backups and restore, and swept when orphaned. The marker is text-only: it sees alt text in place of an image, and a card whose answer has no text without its images is self-marked. Non-goals: image occlusion, audio, video, SVG, image editing, and exporting media in CSV.",
+      "source": "human, 2026-11-27",
+      "priority": 2,
+      "tasks": [
+        "T-097",
+        "T-098",
+        "T-099",
+        "T-100"
+      ],
+      "created": "2026-11-27T13:41Z"
+    },
+    {
+      "id": "R-038",
+      "title": "Deck package (.apkg) import with history, tags and media",
+      "detail": "Learners switching from another flashcard app need to bring whole decks across without starting over: cards, note types, nested decks, tags, suspended state, images and review history. A deck package (.apkg) is picked in the import panel, previewed with counts and samples, and committed atomically, following the existing import pattern. Imported history is replayed through this app's FSRS scheduler. Non-goals: audio, image occlusion, more than two card templates per note type, filtered decks, exporting packages, sync, and any mention of other apps in specs or UI.",
+      "source": "human, 2026-11-27",
+      "priority": 2,
+      "tasks": [
+        "T-101",
+        "T-102",
+        "T-103",
+        "T-104",
+        "T-105"
+      ],
+      "created": "2026-11-27T13:41Z"
     }
   ],
   "tasks": [
@@ -12378,6 +12442,699 @@
           "at": "2026-11-27T10:53Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-094",
+      "requirement": "R-035",
+      "title": "Cloze Confirm saves the previewed text; split card edit forms; bulk tags use readTagText",
+      "description": "Under R-035. (1) The ClozeEditCard flow: Confirm sends the passage and extra captured when the preview was made, not the form's current text. If the form changed after the preview, the preview is dropped, so Confirm always matches what was shown. (2) Move EditCard, ClozeEditCard, McqEditCard and CardTags, with their helpers (clozeSavedMessage, sameTagSet), out of src/renderer/src/screens/CardDetail.tsx into src/renderer/src/screens/cardEdit/ (for example CardEditForms.tsx), with no change in behaviour. Re-export what tests import, or update the tests. (3) The Library bulk tag panel (Library.tsx:217) uses readTagText from @shared/tags in the same way Author and CardTags do, so it gives the same messages. Also add the R-035 item 5 test for focus after a cloze edit deletes this card's gap. This task comes first so later editor work (r36-t2, r37-t3) builds on the new module.",
+      "priority": 2,
+      "estimate": "S",
+      "depends_on": [],
+      "capabilities": [
+        "cloze-cards",
+        "card-tags"
+      ],
+      "paths": [
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/cardEdit/**",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/*.test.tsx"
+      ],
+      "acceptance": [
+        "Given a cloze edit has been previewed, when the passage is changed and Confirm is used, then the change is not saved. The user either confirms the text that was previewed or has to preview again, and the saved passage and extra always equal the last preview's.",
+        "Given the card page, when it is opened for a free, reverse, cloze or multiple-choice card, then the edit forms behave exactly as before and now live outside CardDetail.tsx. CardDetail.tsx is clearly shorter, and the existing CardDetail tests pass.",
+        "Given tag text with an invalid tag in the Library bulk tag panel, when it is applied, then the same message appears as in Write cards (from readTagText), and remove mode still accepts any number of tags.",
+        "Given a cloze edit that deletes the open card's own gap, when it is confirmed, then focus lands on a defined element, covered by a test."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-095",
+      "requirement": "R-036",
+      "title": "Shared rich-text parser with plain-text and model-text views",
+      "description": "Add src/shared/richText.ts, a pure parser from source text to a typed syntax tree. Nodes: paragraphs and hard line breaks (newlines are kept, as pre-wrap does today), **bold**, *italic* / _italic_ with flanking rules, `inline code`, fenced code blocks, - and 1. lists, inline maths $\u2026$ and display maths $$\u2026$$ with Pandoc dollar rules (no space just inside the delimiters, and a closing $ not followed by a digit, so '$5 and $10' stays text), backslash escapes (\\$ \\* \\_ \\\\), and image references ![alt](media:<64-hex sha256>). Any other text, including '<tag>', stays literal. Also export toPlainText(text) for list rows, snippets and search display (maths shown as its source, images as '[image: alt]'), toModelText(text) (source with images replaced by '[Image: alt]' or '[Image]'), and mediaRefs(text) (the hashes referenced). The parser must be total (it never throws) and linear-time. This module defines the reference format the media and import tasks depend on. New capability card-formatting, spec written without comparisons to other apps.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-formatting"
+      ],
+      "paths": [
+        "src/shared/richText.ts",
+        "src/shared/richText.test.ts",
+        "openspec/changes/**"
+      ],
+      "acceptance": [
+        "Given 'Solve $x^2 = 4$ and **show** working', when it is parsed, then the tree has a text node, an inline maths node 'x^2 = 4', text, a bold node and text, and toPlainText returns 'Solve x^2 = 4 and show working'.",
+        "Given 'It costs $5 and $10', '2*3*4' and '<b>hi</b>', when they are parsed, then none of them produce maths, italic or HTML nodes, and each renders as written.",
+        "Given 'See ![heart](media:<sha>) here', when mediaRefs and toModelText are called, then mediaRefs returns [<sha>] and toModelText returns 'See [Image: heart] here'. A malformed hash is not treated as a reference.",
+        "Given an unterminated '$$' block or deeply nested markers, when it is parsed, then the parser returns without throwing, falls back to literal text, and finishes in linear time (a fuzz or long-input test)."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-096",
+      "requirement": "R-036",
+      "title": "Render formatted text and maths everywhere cards are shown",
+      "description": "Add the katex dependency, with its CSS and fonts bundled by Vite and served from 'self'. Regenerate THIRD_PARTY_NOTICES.md (npm run licenses) and keep the CSP free of remote sources. Add src/renderer/src/components/RichText.tsx: it maps the r36-t1 tree to React elements. Maths is the only injected HTML, through katex.renderToString({throwOnError:false, trust:false, strict:'ignore', maxSize, maxExpand}); a maths error shows the source in an error style with the message as its title. Images render as a placeholder until r37 (alt text in a box) so this task doesn't depend on the media store. Use RichText for the question and answer in Study, Exam, ExamResults, Appeal and the card page heading and answer. Make ClozeText format the text between gaps and inside gaps (maths that crosses a gap boundary falls back to source). Use toPlainText in Library rows, DeckNav snippets, StudySummary and the ImportPanel preview. Display maths gets an aria-label with the source, so screen readers and keyboard users aren't lost.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-095",
+        "T-094"
+      ],
+      "capabilities": [
+        "card-formatting"
+      ],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "THIRD_PARTY_NOTICES.md",
+        "src/renderer/src/components/RichText.tsx",
+        "src/renderer/src/components/ClozeText.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/ExamResults.tsx",
+        "src/renderer/src/screens/Appeal.tsx",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/components/DeckNav.tsx",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/styles.css",
+        "src/renderer/src/main.tsx"
+      ],
+      "acceptance": [
+        "Given a card whose question contains $\\frac{a}{b}$, when it is studied, then the fraction is drawn with the bundled fonts, and no network request is made (checked with the e2e renderer guard).",
+        "Given a card whose text contains '<img src=x onerror=alert(1)>' or a \\href{javascript:\u2026} maths command, when it is shown on any screen, then no element is created from the HTML, the text shows literally, and the maths shows without a link.",
+        "Given a cloze passage '{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}', when card 1 is studied and revealed, then the gap shows the formula drawn as maths and highlighted, and card 2 shows the formula unhidden.",
+        "Given the Library and deck search, when a card with maths or bold is listed, then the row shows toPlainText output, with no markup characters such as ** and no drawn maths.",
+        "Given the e2e keyboard walkthrough, when it runs, then it stays green."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-097",
+      "requirement": "R-037",
+      "title": "Media store, safe image protocol and orphan sweep",
+      "description": "Migration 21 adds `media (hash TEXT PRIMARY KEY, mime TEXT NOT NULL, bytes INTEGER NOT NULL, created_at TEXT NOT NULL)`. Add src/main/services/media.ts with add(bytes) (check the type by magic bytes, PNG/JPEG/GIF/WebP only; enforce the size limit; sha256 the bytes; write userData/media/<hash> atomically through a temp file and rename; skip files already stored; upsert the row; return the hash), has, path and sweep. Register a privileged 'vr-media' scheme before ready and handle it with protocol.handle. Only URLs of the form vr-media://m/<64-hex> with a row and a file are served, with Content-Type from the row, X-Content-Type-Options: nosniff and a restrictive CSP; anything else gets 404. Add vr-media: to img-src in index.html. Add IPC media:add (Uint8Array, checked by zod, at most the limit) and wire it into AppContext with a mediaDir under userData. The sweep runs at start: it deletes rows and files referenced by no card question or answer and no note fields_json (using mediaRefs) and older than 24 hours, so unsaved drafts survive. RichText's image node then renders <img src='vr-media://m/<hash>' alt=\u2026>, with a 'missing image' placeholder when the image fails to load. New capability card-media.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [
+        "T-095"
+      ],
+      "capabilities": [
+        "card-media"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/media.ts",
+        "src/main/services/media.test.ts",
+        "src/main/index.ts",
+        "src/main/context.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/preload/**",
+        "src/renderer/index.html",
+        "src/renderer/src/components/RichText.tsx"
+      ],
+      "acceptance": [
+        "Given PNG bytes, when media:add is called twice, then one file and one row exist and the same hash is returned both times. Given bytes that only claim to be an image, or are over the limit, then the call is refused with a readable message and nothing is written.",
+        "Given the renderer, when it requests vr-media://m/<stored hash>, then it gets the image with its stored mime type and nosniff. When it requests an unknown hash, a path such as vr-media://m/../study.db, or another host, then it gets 404 and no file outside the media folder is read.",
+        "Given a card showing ![x](media:<hash>) whose file was deleted, when it is displayed, then a 'missing image' placeholder shows the alt text and the screen keeps working.",
+        "Given one media file referenced by a card, one unreferenced file older than 24 hours and one unreferenced file from the last hour, when the start-up sweep runs, then only the old unreferenced file and its row are removed."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-098",
+      "requirement": "R-037",
+      "title": "Images in backups and restore",
+      "description": "Backups stay single SQLite files and gain a shared, content-addressed store at backups/media/<hash>. After each backup write, any media file the snapshot's media table lists that is missing from the store is copied in (hard-linked where possible). After pruning, files no remaining backup lists are deleted (each backup's media table is read through a read-only open). On restore, after checkRestorable and before the rename, every hash in the restored file's media table is copied into userData/media from the live folder or backups/media. Hashes found in neither place are counted, and the restore still goes ahead with a message ('3 images in this backup could not be found'). Live media files are never deleted by a restore; the sweep removes unreferenced ones later. Keep the existing guarantees: failures never block the app, and a failed restore never loses data.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-097"
+      ],
+      "capabilities": [
+        "data-backup",
+        "card-media"
+      ],
+      "paths": [
+        "src/main/services/backup.ts",
+        "src/main/services/backup.test.ts",
+        "src/main/services/media.ts",
+        "src/main/context.ts",
+        "src/renderer/src/components/BackupsPanel.tsx"
+      ],
+      "acceptance": [
+        "Given a card with an image, when a manual backup is taken, then backups/media holds that image's file. If the live media folder is then deleted and the backup restored, the image shows again after the relaunch.",
+        "Given two backups that share an image and one that alone references another image, when retention prunes the third backup, then the shared image stays in backups/media and the other is removed.",
+        "Given a database file picked from outside the backups folder that references images available nowhere, when it is restored, then the restore succeeds and the user is told how many images could not be found.",
+        "Given copying media fails during a backup, when the backup runs, then the failure is recorded as backup failures are today and the app keeps working."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-099",
+      "requirement": "R-037",
+      "title": "Add images and preview formatting in Write cards and the card editor",
+      "description": "In Write cards (Author.tsx) and the card page edit forms (the cardEdit module from r35-t1, including the cloze passage and extra), the question and answer textareas accept pasting an image (Ctrl/Cmd+V) and dropping an image file. Each image goes through media:add and ![](media:<hash>) is inserted at the caret. An 'Insert image\u2026' button opens a native file dialog through a main-side host function (pickImageFile in IpcHost, with an e2e stub like pickDatabaseFile). Each editor gets a Preview toggle that renders the draft with RichText, so maths and images can be checked before saving. Alt text is edited in the source. If answer images are not allowed (see the questions), the answer field refuses them with a message. All controls can be reached by Tab and named; any shortcut is added to ShortcutsHelp, and the e2e keyboard walkthrough gains a step that inserts an image and previews it using only the keyboard.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-096",
+        "T-097",
+        "T-094"
+      ],
+      "capabilities": [
+        "card-authoring",
+        "card-media",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Author.tsx",
+        "src/renderer/src/screens/cardEdit/**",
+        "src/renderer/src/components/ImageInsert.tsx",
+        "src/renderer/src/components/ShortcutsHelp.tsx",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/main/e2e/**",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given Write cards with the question focused, when a PNG is pasted, then a media reference is inserted at the caret, and the Preview shows the image.",
+        "Given the 'Insert image\u2026' button reached by Tab, when Enter is pressed and a file is chosen (stubbed in e2e), then the reference is inserted into the field that last had focus, and focus returns to that field.",
+        "Given a non-image file or one over the size limit, when it is pasted or dropped, then nothing is inserted and an accessible message says why.",
+        "Given an existing card edited on the card page, when an image is added to the cloze extra and saved, then Study shows the image when that card is revealed.",
+        "Given the e2e keyboard walkthrough, when it runs including the new image step, then it is green."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-100",
+      "requirement": "R-037",
+      "title": "The marker and generator see text in place of images",
+      "description": "Everywhere card text reaches a model, send toModelText instead of the raw text: the marker state question (marking.ts markWith and its callers), generator input (generation.ts), appeal (prompts/appeal.ts, services/appeals.ts), repair (prompts/repair.ts, services/repair.ts), multiple-choice options and notes-to-cards. Images become '[Image: alt]'. Add a sentence to the generator and appeal prompts saying that images appear only as a description and that maths is written in LaTeX between $ signs. Bump GENERATOR_PROMPT_VERSION and the other prompt versions. In generation, a card whose answer has no text when its images are removed is not sent to the generator: it is set to manual_marking, with a status reason the card page shows ('This answer is an image, so you mark it yourself').",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-095"
+      ],
+      "capabilities": [
+        "answer-marking",
+        "marking-checks"
+      ],
+      "paths": [
+        "src/main/prompts/**",
+        "src/main/services/marking.ts",
+        "src/main/services/generation.ts",
+        "src/main/services/appeals.ts",
+        "src/main/services/repair.ts",
+        "src/main/services/mcqOptions.ts",
+        "src/main/services/notesCards.ts",
+        "src/main/services/*.test.ts"
+      ],
+      "acceptance": [
+        "Given a card whose question is 'Name the chamber marked A ![diagram](media:<h>)', when an answer is marked, then the marker receives 'Name the chamber marked A [Image: diagram]' and never a media hash or bytes.",
+        "Given a card whose answer is only an image reference, when it is saved for generation, then no generator call is made and the card becomes self-marked with the explanatory reason.",
+        "Given a card with maths in its answer, when checks are generated, then the generator receives the LaTeX source unchanged and the new prompt version is recorded on the check set.",
+        "Given a prompt test, when the prompts are built, then they contain the image and maths note."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-101",
+      "requirement": "R-038",
+      "title": "Deck package reader (older format)",
+      "description": "Add the fflate dependency, update the licence notices, and add src/main/import/package/. readPackage(path, limits) unzips the package with guards on the compressed size, the total uncompressed size, the entry count and path names. It opens collection.anki21, or else collection.anki2, with better-sqlite3 read-only from a temp copy in its own temp folder, which is always removed. From that schema-11 collection it reads: note types from col.models JSON (id, name, type with 1 meaning cloze, field names, template count), decks from col.decks JSON (id and the full :: name), the scheduler version from col.conf, notes (id, mid, fields split on \\x1f, tags), cards (id, nid, did, ord, queue, type) and revlog (id in ms, cid, ease, type, time). It also reads the JSON media map (zip entry name to filename) and returns a typed PackageContents with lazy byte readers for media. A package containing only the newer collection.anki21b is refused with a clear message until r38-t2. It writes nothing to the study database.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "deck-package-import"
+      ],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "THIRD_PARTY_NOTICES.md",
+        "src/main/import/package/**"
+      ],
+      "acceptance": [
+        "Given a small fixture package (built in the test with better-sqlite3 and fflate) with a two-field note type, a cloze note type, nested decks, tags, a suspended card, revlog entries and one image, when readPackage runs, then PackageContents lists them all with the right ids, fields and media filename.",
+        "Given a zip whose total uncompressed size goes over the limit, or a file that is not a zip or has no collection, when it is read, then a readable error is thrown, no temp files remain and nothing is extracted beyond the limit.",
+        "Given a package that only has the newer collection format, when it is read before r38-t2 lands, then the user-facing error explains that the format isn't supported yet.",
+        "Given a media entry named '../../evil', when media is read, then it is only reachable through the map by index, and nothing is written to disk by name."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-102",
+      "requirement": "R-038",
+      "title": "Read the newer deck package format",
+      "description": "Add fzstd (pure-JS zstd decompression, MIT). When collection.anki21b is present, prefer it over the placeholder collection.anki2: decompress it to the temp folder and read the schema-18 tables (notetypes, fields, templates, decks, notes, cards, revlog). Get the note type's kind (normal or cloze) from notetypes.config with a minimal protobuf varint reader. Fall back to detecting cloze markers in the first field if the config can't be read. Decode the media map, which is zstd-compressed protobuf MediaEntries (the index is its position in the list), and decompress zstd media entries. The output is the same PackageContents as r38-t1, so planning never needs to know the format.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-101"
+      ],
+      "capabilities": [
+        "deck-package-import"
+      ],
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "THIRD_PARTY_NOTICES.md",
+        "src/main/import/package/**"
+      ],
+      "acceptance": [
+        "Given a fixture in the newer format (zstd-compressed schema-18 collection, protobuf media map, compressed media), when readPackage runs, then it returns the same PackageContents as the older fixture with the same content.",
+        "Given a package with both collection.anki21b and a placeholder collection.anki2, when it is read, then the newer collection is used.",
+        "Given a corrupt zstd stream or protobuf, when it is read, then a readable error is thrown and temp files are removed."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-103",
+      "requirement": "R-038",
+      "title": "Plan a package import: note types, fields, decks, tags and media",
+      "description": "Add src/main/import/package/plan.ts, which turns PackageContents plus the existing cards into a PackagePlan, in the same spirit as plan.ts. Each note type gets a mapping with defaults that the user can change in the preview. Normal types use the first field as the question and the second as the answer. A note with cards at template 0 and 1 becomes a reverse note, and one with only template 0 a standalone free card; templates 2 and above are skipped and counted. Cloze types use the Text field (or the first field) as the passage and Extra (or Back Extra) as the extra, and each card's ord+1 is its gap. Add htmlToSource to clean.ts: <b>/<strong> become **, <i>/<em> become *, <br>, <div> and <p> become newlines, <li> becomes '- ', \\(\u2026\\) becomes $\u2026$, \\[\u2026\\] becomes $$\u2026$$, <img src=name> becomes ![](media:<pending name>), [sound:\u2026] is dropped and counted, and other tags are stripped with entities decoded. Literal '$', '*' and '_' are escaped so plain text stays plain. Decks use deckLevels and the existing deck resolution, tags use normaliseTags (invalid ones dropped and counted), queue -1 becomes suspended 'user', duplicates are skipped by questionKey or the cloze passage, and images over the limit or of a type not allowed are skipped and counted. The plan includes counts, per-note-type summaries, samples and skipped reasons, and every planned text is checked with the r36-t1 parser.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-095",
+        "T-101"
+      ],
+      "capabilities": [
+        "deck-package-import"
+      ],
+      "paths": [
+        "src/main/import/package/plan.ts",
+        "src/main/import/package/plan.test.ts",
+        "src/main/import/clean.ts",
+        "src/main/import/clean.test.ts",
+        "src/shared/types.ts"
+      ],
+      "acceptance": [
+        "Given a note type with fields Front and Back and two templates, when it is planned, then each note becomes one reverse note with two cards, and changing the mapping to Back\u2192Front swaps question and answer.",
+        "Given a cloze note '{{c1::Paris}} is the capital of {{c2::France}}' with Extra 'Europe' and cards at ord 0 and 1, when it is planned, then it becomes one cloze note with gaps 1 and 2 and extra 'Europe'.",
+        "Given a field '<b>Water</b> is H<sub>2</sub>O \\(x^2\\) <img src=\"a.png\"> [sound:a.mp3]', when it is converted, then it becomes '**Water** is H2O $x^2$ ![](media:\u2026)', with audio counted as dropped and the image linked to the package's a.png.",
+        "Given deck 'Bio::Cells', tags 'ch4 exam::1' and a suspended card, when it is planned, then the card targets nested decks Bio / Cells, gets valid tags (invalid ones counted) and is planned as suspended.",
+        "Given a note whose question already exists in the target deck, when it is planned, then it is skipped as a duplicate and counted."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-104",
+      "requirement": "R-038",
+      "title": "Replay review history and commit a package import atomically",
+      "description": "Migration 22 rebuilds review_log so its source CHECK allows 'imported' (keeping every column and index, using the rebuild pattern from migrations.ts). Add a pure replayHistory(revlog, params, schedulerVersion) in src/main/domain/. It keeps entries with ease 1-4 and types learn, review, relearn and filtered, skips manual reschedules (type 4 or ease 0), maps learning ease 3 to 4 for old v1-scheduler collections, and steps through scheduler.step in time order from emptyState at the first review. It returns entries with state before and after, the review time and the answer time (capped), plus the final state. Add CardService.importPackage(plan, options): first it writes the needed media through MediaService.add, swapping pending names for hashes. Then, in one transaction re-planned against current data, it creates decks, cards, notes, tags and the suspended state. With history on, it inserts review_log rows (source 'imported', no mark) and fsrs_cards from the replay; with history off, cards start new. Generation is queued per the import mode as cards:import does. It returns counts. Undo and appeal code ignore imported entries; stats and leech counting include them.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-097",
+        "T-103"
+      ],
+      "capabilities": [
+        "deck-package-import",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/domain/replay.ts",
+        "src/main/domain/replay.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/packageImport.ts",
+        "src/main/services/packageImport.test.ts",
+        "src/shared/types.ts"
+      ],
+      "acceptance": [
+        "Given a card with revlog Again, Good, Good on three days, when replayHistory runs, then it produces three entries whose states chain (each 'after' is the next 'before') and a final due date in the future. Running it twice gives the same result.",
+        "Given a planned import with history on, when it is committed, then review_log has 'imported' rows for those cards, fsrs_cards matches the replay's final state, and the cards appear as due or not due accordingly.",
+        "Given a failure partway through the transaction (for example a forced error after half the cards), when the import runs, then no decks, cards, notes, tags or log rows from it remain. Media written beforehand is unreferenced and later removed by the sweep.",
+        "Given history off, when it is committed, then the imported cards are new, with no review_log rows.",
+        "Given an existing database at migration 21, when migration 22 runs, then its review_log rows are kept and the existing source values are still accepted."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
+        }
+      ]
+    },
+    {
+      "id": "T-105",
+      "requirement": "R-038",
+      "title": "Deck package import in the import panel",
+      "description": "In ImportPanel, add a 'Deck package (.apkg)' choice next to the delimited file input. Picking goes through a main-side native dialog (IpcHost.pickPackageFile, with an e2e stub); main keeps the path, so the renderer never sends a path or the bytes, following backup:pickFile. Add IPC import:pickPackage, import:packagePreview(options) and import:package(options, mode). The preview shows counts (notes, cards by kind, decks, tags, images, history entries), mappings per note type (question and answer field selects for normal types), a 'Bring review history' checkbox, the import mode, skipped items with their reasons, and sample cards rendered with RichText, images included. Import runs with a busy state and ends with a summary. Errors such as an unsupported format or exceeding limits are shown inline. All text says 'deck package (.apkg)' and names no other app. Every control can be reached by Tab with visible focus, and the e2e keyboard walkthrough adds a stubbed package import done only with the keyboard.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-096",
+        "T-104"
+      ],
+      "capabilities": [
+        "deck-package-import",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/renderer/src/screens/PackageImport.tsx",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/preload/**",
+        "src/main/e2e/**",
+        "e2e/run.mjs"
+      ],
+      "acceptance": [
+        "Given the import panel, when 'Choose deck package\u2026' is activated by keyboard and a fixture is picked (stubbed in e2e), then the preview shows the fixture's counts, per-note-type mapping and samples with maths and an image drawn.",
+        "Given the preview, when a note type's question field is changed, then the preview is re-planned and the samples update.",
+        "Given 'Bring review history' is unchecked, when Import is confirmed, then the cards arrive as new; when it is checked, then they arrive with their replayed schedule, and the summary reports both counts.",
+        "Given a package over the size limit or in an unreadable format, when it is picked, then an inline message explains why and nothing is imported.",
+        "Given the e2e keyboard walkthrough including the package import step, when it runs, then it is green and no UI text mentions other apps."
+      ],
+      "state": "ready",
+      "sprint": "S-021",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T13:41Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T13:41Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-021"
         }
       ]
     }
