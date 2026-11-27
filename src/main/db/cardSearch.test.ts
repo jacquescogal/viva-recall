@@ -22,7 +22,7 @@ describe('Repo.searchCards', () => {
     repo.createCard(bio.id, 'Unrelated', 'nothing')
 
     expect(search(repo, 'BOILING').hits).toEqual([
-      { id: q.id, deck_id: bio.id, kind: 'free', question: q.question, answer: '100 C', in_question: true, in_answer: false, option: null }
+      { id: q.id, deck_id: bio.id, kind: 'free', question: q.question, answer: '100 C', in_question: true, in_answer: false, option: null, lapses: 0 }
     ])
     expect(search(repo, 'mitochond').hits).toMatchObject([{ id: a.id, in_question: false, in_answer: true, option: null }])
     expect(search(repo, 'pluto').hits).toMatchObject([{ id: m.id, kind: 'mcq', in_question: false, in_answer: false, option: 'Pluto' }])

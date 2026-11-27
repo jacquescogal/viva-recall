@@ -181,6 +181,28 @@ describe('Study session retries of missed cards', () => {
     expect(missed[0].textContent).toBe('Question 1? · 1 retry')
   })
 
+  it('does not bring back a missed card that the rating suspended as a leech', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(2, () => false, {
+      'study:submit': (cardId) => ({
+        kind: 'choice',
+        verdict: cardId === 'card-1' ? 'wrong' : 'correct',
+        mark: { id: `mark-${cardId}` },
+        log: { id: `log-${cardId}`, rating: cardId === 'card-1' ? 1 : 3 },
+        chosen: '1945',
+        correct: '1945',
+        ...(cardId === 'card-1' ? { becameLeech: true, leechSuspended: true } : {})
+      })
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('2')
+    await answerAndNext(user, 'Question 2?')
+    await screen.findByText(/Session complete · 2 cards/)
+    expect(submitted(api)).toEqual(['card-1', 'card-2'])
+  })
+
   it('brings a card back again each time its retry is rated Again, and a missed last card comes back at the end', async () => {
     const user = userEvent.setup()
     const api = setupRetry(2, (id, attempt) => id === 'card-2' && attempt <= 2)

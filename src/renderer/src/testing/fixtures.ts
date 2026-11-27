@@ -34,6 +34,7 @@ export const mcqCard = (over: Partial<Card> = {}): Card => ({
   fixing_since: null,
   suspended: null,
   buried_until: null,
+  lapses: 0,
   ...over
 })
 

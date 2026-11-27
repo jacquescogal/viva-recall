@@ -12,6 +12,7 @@ import {
   type FsrsSettings,
   type MarkerConfig
 } from '@shared/types'
+import { DEFAULT_LEECH, LEECH_THRESHOLD_MAX, LEECH_THRESHOLD_MIN, type LeechSettings } from '@shared/leech'
 import type { Repo } from './db/repo'
 import { DEFAULT_LIMITS } from './domain/limits'
 import { DEFAULT_FSRS_SETTINGS } from './domain/scheduler'
@@ -42,7 +43,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   setupComplete: false,
   limits: { ...DEFAULT_LIMITS },
   backups: { keepDays: 7 },
-  fsrs: { ...DEFAULT_FSRS_SETTINGS }
+  fsrs: { ...DEFAULT_FSRS_SETTINGS },
+  leech: { ...DEFAULT_LEECH }
 }
 
 /** Default daily limits kept within 0–DAILY_LIMIT_MAX (rounded); missing or unreadable values fall back to the defaults. */
@@ -71,6 +73,18 @@ export function clampFsrs(v: unknown): FsrsSettings {
       ? Math.max(MAX_INTERVAL_MIN, Math.min(MAX_INTERVAL_MAX, Math.round(o.maximumInterval)))
       : DEFAULT_FSRS_SETTINGS.maximumInterval,
     enableFuzz: typeof o.enableFuzz === 'boolean' ? o.enableFuzz : DEFAULT_FSRS_SETTINGS.enableFuzz
+  }
+}
+
+/** Leech settings kept within range: threshold a whole number 2–99, auto-suspend a boolean; otherwise the defaults. */
+export function clampLeech(v: unknown): LeechSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof LeechSettings, unknown>>
+  return {
+    threshold:
+      typeof o.threshold === 'number' && Number.isFinite(o.threshold)
+        ? Math.max(LEECH_THRESHOLD_MIN, Math.min(LEECH_THRESHOLD_MAX, Math.round(o.threshold)))
+        : DEFAULT_LEECH.threshold,
+    autoSuspend: typeof o.autoSuspend === 'boolean' ? o.autoSuspend : DEFAULT_LEECH.autoSuspend
   }
 }
 
@@ -112,7 +126,8 @@ export class ConfigStore {
       mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions),
       limits: clampLimits(stored?.limits),
       backups: { keepDays: clampKeepDays(stored?.backups?.keepDays) },
-      fsrs: clampFsrs(stored?.fsrs)
+      fsrs: clampFsrs(stored?.fsrs),
+      leech: clampLeech(stored?.leech)
     }
   }
 
@@ -143,7 +158,9 @@ export class ConfigStore {
     const limits = (next.limits as DailyLimits | undefined) ?? this.get().limits
     // Likewise the scheduling settings.
     const fsrs = next.fsrs ?? this.get().fsrs
-    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups, limits, fsrs })
+    // And the leech settings.
+    const leech = next.leech ?? this.get().leech
+    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups, limits, fsrs, leech })
   }
 
   /** When agents share config, the appeal agent uses the generator's key. */

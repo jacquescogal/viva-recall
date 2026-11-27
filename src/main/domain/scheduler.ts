@@ -71,12 +71,26 @@ export function ratingForVerdict(v: Verdict): Grade | null {
   return null
 }
 
+/** Called inside the write's transaction when a rating, replay, undo or reset changes a card's lapses. */
+export type LapsesChanged = (cardId: string, before: number, after: number) => void
+
+const lapses = (s: StoredFsrs | undefined): number => s?.lapses ?? 0
+
 export class Scheduler {
-  /** `paramsFor` gives the parameters a card is scheduled with now; it is asked at every rating and replay. */
+  /**
+   * `paramsFor` gives the parameters a card is scheduled with now; it is asked at every rating and replay.
+   * `onLapsesChanged` (optional) hears every change to a card's lapses; leech detection uses it.
+   */
   constructor(
     private repo: Repo,
-    private paramsFor: (cardId: string) => FsrsSettings = () => DEFAULT_FSRS_SETTINGS
+    private paramsFor: (cardId: string) => FsrsSettings = () => DEFAULT_FSRS_SETTINGS,
+    private onLapsesChanged?: LapsesChanged
   ) {}
+
+  /** Tell `onLapsesChanged` about a change, if the lapses did change. */
+  private lapsesChanged(cardId: string, before: number, after: number): void {
+    if (before !== after) this.onLapsesChanged?.(cardId, before, after)
+  }
 
   /** Called when a card first becomes ready. No-op if it already has a schedule. */
   ensureScheduled(cardId: string, at = new Date()): void {
@@ -89,8 +103,10 @@ export class Scheduler {
     this.repo.tx(() => {
       // Retire the old history so replays start from the new empty state; entries are kept, never deleted.
       for (const e of this.repo.listReviewLog(cardId)) this.repo.supersede(e.id, e.id)
+      const was = lapses(this.repo.getFsrsState(cardId)?.state as StoredFsrs | undefined)
       const s = emptyState(at)
       this.repo.setFsrsState(cardId, s, s.due)
+      this.lapsesChanged(cardId, was, lapses(s))
     })
   }
 
@@ -107,6 +123,7 @@ export class Scheduler {
       const before = (current?.state as StoredFsrs) ?? emptyState(at)
       const after = step(before, grade, at, this.paramsFor(cardId))
       this.repo.setFsrsState(cardId, after, after.due)
+      this.lapsesChanged(cardId, lapses(before), lapses(after))
       return this.repo.appendReviewLog({
         card_id: cardId,
         mark_id: markId,
@@ -163,8 +180,10 @@ export class Scheduler {
       const live = this.repo.listReviewLog(entry.card_id)
       if (live[live.length - 1]?.id !== entry.id) throw new Error('Only the card’s latest rating can be undone')
       this.repo.markReviewLogUndone(entry.id, at.toISOString())
+      const was = lapses(this.repo.getFsrsState(entry.card_id)?.state as StoredFsrs | undefined)
       const before = entry.state_before as StoredFsrs
       this.repo.setFsrsState(entry.card_id, before, before.due)
+      this.lapsesChanged(entry.card_id, was, lapses(before))
       return { due_at: before.due }
     })
   }
@@ -174,6 +193,7 @@ export class Scheduler {
     const live = this.repo.listReviewLog(cardId)
     if (!live.length) return
     const params = this.paramsFor(cardId)
+    const was = lapses(this.repo.getFsrsState(cardId)?.state as StoredFsrs | undefined)
     let state = live[0].state_before as StoredFsrs
     for (const e of live) {
       const after = step(state, e.rating, new Date(e.reviewed_at), params)
@@ -181,5 +201,6 @@ export class Scheduler {
       state = after
     }
     this.repo.setFsrsState(cardId, state, state.due)
+    this.lapsesChanged(cardId, was, lapses(state))
   }
 }

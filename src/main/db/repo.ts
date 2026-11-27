@@ -65,6 +65,8 @@ const ARCHIVED_RANK = 2
 const STUDYABLE = `c.status = 'ready' AND c.suspended IS NULL`
 const EFFECTIVE_DUE = `(CASE WHEN c.buried_until > f.due_at THEN c.buried_until ELSE f.due_at END)`
 const DUE_BY = `${STUDYABLE} AND ${EFFECTIVE_DUE} <= ?`
+/** A card's lapses by its live schedule, for cards aliased `alias` (NULL without a schedule; `card()` maps it to 0). */
+const lapsesOf = (alias: string) => `(SELECT json_extract(lf.state_json, '$.lapses') FROM fsrs_cards lf WHERE lf.card_id = ${alias}.id) AS lapses`
 const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
 /**
  * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
@@ -388,7 +390,13 @@ export class Repo {
   // ---------- cards ----------
   private card(r: any): Card {
     const { options_json, ...rest } = r
-    return { ...rest, manual_marking: bool(r.manual_marking), kind: r.kind ?? 'free', mcq: options_json ? JSON.parse(options_json) : null }
+    return {
+      ...rest,
+      manual_marking: bool(r.manual_marking),
+      kind: r.kind ?? 'free',
+      mcq: options_json ? JSON.parse(options_json) : null,
+      lapses: r.lapses ?? 0
+    }
   }
   createCard(
     deckId: string,
@@ -416,7 +424,7 @@ export class Repo {
     return this.getCard(c.id)!
   }
   getCard(cardId: string): Card | undefined {
-    const r = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId)
+    const r = this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.id = ?`).get(cardId)
     return r ? this.card(r) : undefined
   }
   /**
@@ -425,13 +433,13 @@ export class Repo {
    */
   listCards(deckId?: string, opts: { includeArchived?: boolean } = {}): Card[] {
     const rows = deckId
-      ? this.db.prepare('SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC').all(deckId)
+      ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.deck_id = ? ORDER BY c.created_at DESC`).all(deckId)
       : opts.includeArchived
-        ? this.db.prepare('SELECT * FROM cards ORDER BY created_at DESC').all()
+        ? this.db.prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c ORDER BY c.created_at DESC`).all()
         : this.db
           .prepare(
             `WITH RECURSIVE ${EFFECTIVE_CTE}
-             SELECT c.* FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
+             SELECT c.*, ${lapsesOf('c')} FROM cards c JOIN eff e ON e.id = c.deck_id WHERE e.rank < ${ARCHIVED_RANK} ORDER BY c.created_at DESC`
           )
           .all()
     return rows.map((r) => this.card(r))
@@ -450,7 +458,7 @@ export class Repo {
     const rows = this.db
       .prepare(
         `WITH RECURSIVE ${EFFECTIVE_CTE}
-         SELECT c.id, c.deck_id, c.kind, c.question, c.answer, c.options_json,
+         SELECT c.id, c.deck_id, c.kind, c.question, c.answer, c.options_json, ${lapsesOf('c')},
            ${like('c.question')} AS in_question, ${like('c.answer')} AS in_answer, COUNT(*) OVER () AS total
          FROM cards c
          WHERE (${like('c.question')} OR ${like('c.answer')}
@@ -469,6 +477,7 @@ export class Repo {
       in_question: number
       in_answer: number
       total: number
+      lapses: number | null
     }[]
     const needle = asciiLower(query)
     const hits = rows.map((r): CardSearchHit => {
@@ -482,7 +491,8 @@ export class Repo {
         answer: r.answer,
         in_question: bool(r.in_question),
         in_answer: bool(r.in_answer),
-        option
+        option,
+        lapses: r.lapses ?? 0
       }
     })
     return { hits, more: rows.length ? rows[0].total - rows.length : 0 }
@@ -493,7 +503,7 @@ export class Repo {
   }
   listCardsSince(since: string): Card[] {
     return this.db
-      .prepare('SELECT * FROM cards WHERE created_at >= ? OR updated_at >= ? ORDER BY created_at')
+      .prepare(`SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.created_at >= ? OR c.updated_at >= ? ORDER BY c.created_at`)
       .all(since, since)
       .map((r) => this.card(r))
   }
@@ -916,7 +926,7 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
-        `SELECT c.*, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+        `SELECT c.*, json_extract(f.state_json, '$.lapses') AS lapses, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
          WHERE ${DUE_BY} AND c.deck_id IN (${placeholders})
          ORDER BY f_due`
       )
@@ -1151,9 +1161,9 @@ export class Repo {
     const placeholders = deckIds.map(() => '?').join(',')
     return this.db
       .prepare(
-        `SELECT * FROM cards WHERE status = 'ready' AND suspended IS NULL AND deck_id IN (${placeholders})
-           AND (kind = 'mcq' OR (manual_marking = 0 AND active_check_set_id IS NOT NULL))
-         ORDER BY created_at, id`
+        `SELECT c.*, ${lapsesOf('c')} FROM cards c WHERE c.status = 'ready' AND c.suspended IS NULL AND c.deck_id IN (${placeholders})
+           AND (c.kind = 'mcq' OR (c.manual_marking = 0 AND c.active_check_set_id IS NOT NULL))
+         ORDER BY c.created_at, c.id`
       )
       .all(...deckIds)
       .map((r) => this.card(r))

@@ -1,5 +1,7 @@
-import type { DailyLimits, Decision, Grade, HeldBack, MarkRow, McqOptions, ReviewLogRow, StudyItem } from '@shared/types'
+import { DEFAULT_LEECH, type LeechSettings } from '@shared/leech'
+import type { DailyLimits, Decision, Grade, HeldBack, LeechOutcome, MarkRow, McqOptions, ReviewLogRow, StudyItem } from '@shared/types'
 import type { Repo } from '../db/repo'
+import { leechOutcome } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { markChoice, shuffleOptions } from '../domain/mcq'
 import { localDate, localDayEndIso, localDayStart } from '../domain/stats'
@@ -7,12 +9,16 @@ import { admit, DEFAULT_LIMITS, kindOfState } from '../domain/limits'
 import { MarkerError } from '../marker/marker'
 import type { MarkingService } from './marking'
 
+/** A rated result also says whether the rating made the card a leech (see `LeechOutcome`). */
 export type SubmitResult =
   | { kind: 'manual'; answerKey: string }
-  | { kind: 'marked'; mark: MarkRow; decision: Decision; log: ReviewLogRow | null; answerKey: string }
+  | ({ kind: 'marked'; mark: MarkRow; decision: Decision; log: ReviewLogRow | null; answerKey: string } & LeechOutcome)
   | { kind: 'marker_error'; message: string }
   /** A multiple-choice answer, marked by the chosen option. `chosen` and `correct` are option texts. */
-  | { kind: 'choice'; mark: MarkRow; verdict: 'correct' | 'wrong'; log: ReviewLogRow; chosen: string; correct: string }
+  | ({ kind: 'choice'; mark: MarkRow; verdict: 'correct' | 'wrong'; log: ReviewLogRow; chosen: string; correct: string } & LeechOutcome)
+
+/** A manual or self rating's result: the new log entry and what it did to the card's leech status. */
+export type RateResult = ReviewLogRow & LeechOutcome
 
 /**
  * Today's limited queue for a selection: the ready cards due now that the daily limits admit, in due order, and the
@@ -51,8 +57,13 @@ export class StudyService {
     private scheduler: Scheduler,
     private now: () => Date = () => new Date(),
     private random: () => number = Math.random,
-    private limits: () => DailyLimits = () => DEFAULT_LIMITS
+    private limits: () => DailyLimits = () => DEFAULT_LIMITS,
+    private leech: () => LeechSettings = () => DEFAULT_LEECH
   ) {}
+
+  private outcome(log: ReviewLogRow): LeechOutcome {
+    return leechOutcome(this.repo, log, this.leech().threshold)
+  }
 
   /**
    * Ready cards due now, ordered by due date. With `aheadTo` (a local YYYY-MM-DD, today or later), a
@@ -84,7 +95,7 @@ export class StudyService {
       const { mark, decision } = await this.marking.markStudyAnswer(cardId, answer, thinkMs)
       const grade = ratingForVerdict(decision.verdict)
       const log = grade ? this.scheduler.apply(cardId, grade, 'auto', mark.id, new Date(), mark.answer_ms) : null
-      return { kind: 'marked', mark, decision, log, answerKey: card.answer }
+      return { kind: 'marked', mark, decision, log, answerKey: card.answer, ...(log ? this.outcome(log) : {}) }
     } catch (e) {
       if (e instanceof MarkerError) return { kind: 'marker_error', message: e.message }
       throw e
@@ -110,7 +121,15 @@ export class StudyService {
       answer_ms: answerMs
     })
     const log = this.scheduler.apply(cardId, m.rating, 'auto', mark.id, new Date(), answerMs)
-    return { kind: 'choice', mark, verdict: m.verdict, log, chosen: mcq.options[m.chosen], correct: mcq.options[m.correct] }
+    return {
+      kind: 'choice',
+      mark,
+      verdict: m.verdict,
+      log,
+      chosen: mcq.options[m.chosen],
+      correct: mcq.options[m.correct],
+      ...this.outcome(log)
+    }
   }
 
   /**
@@ -149,9 +168,10 @@ export class StudyService {
     return this.scheduler.undo(logId, this.now())
   }
 
-  manualRate(cardId: string, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
+  manualRate(cardId: string, grade: Grade, thinkMs: number | null = null): RateResult {
     this.assertCardStudyable(cardId)
-    return this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs)
+    const log = this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs)
+    return { ...log, ...this.outcome(log) }
   }
 
   /**
@@ -160,7 +180,7 @@ export class StudyService {
    * Refused for a mark that isn't unsure (an undone correct or wrong mark has no live rating, but its verdict
    * decides it) or that already has a live rating.
    */
-  selfRate(cardId: string, markId: string | null, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
+  selfRate(cardId: string, markId: string | null, grade: Grade, thinkMs: number | null = null): RateResult {
     this.assertCardStudyable(cardId)
     let answerMs = thinkMs
     if (markId) {
@@ -171,6 +191,7 @@ export class StudyService {
       if (existing) throw new Error('this mark already has a rating')
       answerMs = mark.answer_ms ?? null
     }
-    return this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId, new Date(), answerMs)
+    const log = this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId, new Date(), answerMs)
+    return { ...log, ...this.outcome(log) }
   }
 }

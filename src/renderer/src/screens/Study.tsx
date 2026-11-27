@@ -100,7 +100,8 @@ export function StudyScreen({
   // Session record: one entry per finished card, plus what happened to the current one.
   const entries = useRef<SessionEntry[]>([])
   const startedAt = useRef(0)
-  const cur = useRef<{ grade: Grade | null; disputed: boolean; changed: boolean }>({ grade: null, disputed: false, changed: false })
+  // `leechSuspended`: the rating suspended the card as a leech, so it isn't retried in this session.
+  const cur = useRef<{ grade: Grade | null; disputed: boolean; changed: boolean; leechSuspended?: boolean }>({ grade: null, disputed: false, changed: false })
   // The session's undo stack (see `Undoable`); `undoVersion` re-renders the control when it changes.
   const undoStack = useRef<Undoable[]>([])
   const [, setUndoVersion] = useState(0)
@@ -143,7 +144,7 @@ export function StudyScreen({
         retry: !!item.retry
       })
       // A card that ends on Again comes back a few cards later, as a normal review; the total grows by one.
-      const q = cur.current.grade === 1 ? requeue(queue, i) : queue
+      const q = cur.current.grade === 1 && !cur.current.leechSuspended ? requeue(queue, i) : queue
       if (q !== queue) setQueue(q)
       const top = undoStack.current.at(-1)
       if (top?.index === i && q !== queue) top.requeued = true
@@ -171,6 +172,7 @@ export function StudyScreen({
     setRated((r.kind === 'marked' && !!r.log) || r.kind === 'choice')
     if ((r.kind === 'marked' || r.kind === 'choice') && r.log) {
       cur.current.grade = r.log.rating
+      cur.current.leechSuspended = !!r.leechSuspended
       recordRating(r.log.id)
     }
   })
@@ -186,9 +188,10 @@ export function StudyScreen({
     else undoStack.current.push({ logId, cardId: item!.card.id, index: i, entries: entries.current.length, requeued: false, disputed: false })
     bumpUndo()
   }
-  const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade }>) => {
+  const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade; leechSuspended?: boolean }>) => {
     const log = await fn()
     cur.current.grade = log.rating
+    cur.current.leechSuspended = !!log.leechSuspended
     recordRating(log.id)
     setRated(true)
   })

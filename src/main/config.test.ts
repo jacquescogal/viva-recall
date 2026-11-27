@@ -93,6 +93,28 @@ describe('ConfigStore', () => {
       expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, fsrs: { ...ok, ...bad } }).success).toBe(false)
   })
 
+  it('defaults the leech settings, clamps stored ones and keeps them when a save omits them', () => {
+    const repo = memoryRepo()
+    const store = new ConfigStore(repo, fakeCipher)
+    expect(store.get().leech).toEqual({ threshold: 8, autoSuspend: false })
+    store.save({ ...DEFAULT_CONFIG, leech: { threshold: 5, autoSuspend: true } })
+    const { leech: _, ...older } = DEFAULT_CONFIG
+    expect(AppConfigSchema.safeParse(older).success).toBe(true)
+    store.save(older)
+    expect(store.get().leech).toEqual({ threshold: 5, autoSuspend: true })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, leech: { threshold: 1.2, autoSuspend: 'yes' } })
+    expect(store.get().leech).toEqual({ threshold: 2, autoSuspend: false })
+    repo.setSetting('config', { ...DEFAULT_CONFIG, leech: { threshold: 500 } })
+    expect(store.get().leech).toEqual({ threshold: 99, autoSuspend: false })
+  })
+
+  it('refuses leech settings outside their ranges', () => {
+    const ok = { threshold: 8, autoSuspend: false }
+    expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, leech: ok }).success).toBe(true)
+    for (const bad of [{ threshold: 1 }, { threshold: 100 }, { threshold: 3.5 }, { autoSuspend: 'no' }])
+      expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, leech: { ...ok, ...bad } }).success).toBe(false)
+  })
+
   it('defaults backups.keepDays to 7 and keeps stored values within 1–60', () => {
     const repo = memoryRepo()
     const store = new ConfigStore(repo, fakeCipher)

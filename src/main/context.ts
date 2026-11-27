@@ -3,6 +3,7 @@ import type { ConnectionTestResult, MarkerProfile } from '@shared/types'
 import { ConfigStore, type Cipher } from './config'
 import { openDatabase } from './db/connection'
 import { Repo } from './db/repo'
+import { leechHook } from './domain/leech'
 import { cardParams, Scheduler } from './domain/scheduler'
 import { makeLlmClient, type LlmClient } from './llm/llm'
 import { JevMarker } from './marker/jev'
@@ -67,7 +68,8 @@ export class AppContext {
       keepDays: () => this.config.get().backups!.keepDays
     })
     if (preMigrationError) this.backups.recordFailure('Could not back up before migrating', preMigrationError)
-    this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!))
+    const leech = () => this.config.get().leech!
+    this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!), leechHook(this.repo, leech))
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
     this.queue = new GenerationQueue({
       repo: this.repo,
@@ -79,7 +81,7 @@ export class AppContext {
     })
     this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler, opts.onCardChanged)
     const limits = () => this.config.get().limits
-    this.study = new StudyService(this.repo, this.marking, this.scheduler, undefined, undefined, limits)
+    this.study = new StudyService(this.repo, this.marking, this.scheduler, undefined, undefined, limits, leech)
     this.studyStats = new StudyStatsService(this.repo, undefined, limits)
     this.exams = new ExamService(this.repo, () => this.marker(), () => this.activeProfile())
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler)

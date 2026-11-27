@@ -24,6 +24,7 @@ const hit = (over: Partial<CardSearchHit>): CardSearchHit => ({
   in_question: true,
   in_answer: false,
   option: null,
+  lapses: 0,
   ...over
 })
 

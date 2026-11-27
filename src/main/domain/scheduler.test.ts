@@ -308,3 +308,29 @@ describe('scheduling parameters', () => {
     expect(once.fsrs!.state).toEqual(st)
   })
 })
+
+describe('Scheduler lapses hook', () => {
+  it('hears every change to a card’s lapses (rating, replay, undo, reset) and nothing else', () => {
+    const repo = memoryRepo()
+    const card = repo.createCard(repo.createDeck('d').id, 'q', 'a')
+    const heard: [number, number][] = []
+    const s = new Scheduler(repo, undefined, (id, before, after) => {
+      expect(id).toBe(card.id)
+      heard.push([before, after])
+    })
+    s.ensureScheduled(card.id, t0)
+    s.apply(card.id, 3, 'manual', null, t0)
+    s.apply(card.id, 3, 'manual', null, days(1))
+    expect(heard).toEqual([])
+    const lapse = s.apply(card.id, 1, 'manual', null, days(4))
+    expect(heard).toEqual([[0, 1]])
+    s.undo(lapse.id, days(4))
+    expect(heard).toEqual([[0, 1], [1, 0]])
+    const again = s.apply(card.id, 1, 'manual', null, days(4))
+    s.override(again.id, 3)
+    expect(heard).toEqual([[0, 1], [1, 0], [0, 1], [1, 0]])
+    s.override(s.apply(card.id, 1, 'manual', null, days(5)).id, 1, 'manual')
+    s.resetSchedule(card.id, days(6))
+    expect(heard.slice(4)).toEqual([[0, 1], [1, 0]])
+  })
+})

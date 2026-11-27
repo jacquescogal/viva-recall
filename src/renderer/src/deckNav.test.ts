@@ -226,7 +226,7 @@ describe('deck search in the panel', () => {
 
 describe('groupCardHits', () => {
   const hit = (id: string, deck_id: string): CardSearchHit =>
-    ({ id, deck_id, kind: 'free', question: id, answer: '', in_question: true, in_answer: false, option: null })
+    ({ id, deck_id, kind: 'free', question: id, answer: '', in_question: true, in_answer: false, option: null, lapses: 0 })
 
   it('groups hits under their decks in tree order, keeping hit order, and drops unknown decks', () => {
     const groups = groupCardHits([hit('c1', 'c'), hit('b1', 'b'), hit('x1', 'gone'), hit('c2', 'c'), hit('a1', 'a')], decks)

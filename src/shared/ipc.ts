@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LEECH_THRESHOLD_MAX, LEECH_THRESHOLD_MIN } from './leech'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
 import { DAILY_LIMIT_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
@@ -88,7 +89,9 @@ export const AppConfigSchema = z.object({
   // Scheduling settings. Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
   fsrs: z
     .object({ desiredRetention: retention, maximumInterval: z.number().int().min(MAX_INTERVAL_MIN).max(MAX_INTERVAL_MAX), enableFuzz: z.boolean() })
-    .optional()
+    .optional(),
+  // Leech detection. Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
+  leech: z.object({ threshold: z.number().int().min(LEECH_THRESHOLD_MIN).max(LEECH_THRESHOLD_MAX), autoSuspend: z.boolean() }).optional()
 })
 
 /**

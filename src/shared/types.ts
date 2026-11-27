@@ -1,4 +1,5 @@
 import type { CheckSet } from './checkSet'
+import type { LeechSettings } from './leech'
 
 export type CardStatus = 'queued' | 'generating' | 'ready' | 'needs_attention' | 'failed'
 /** A repair assistant fix being processed: 'regenerating' for a regenerate option, 'fixing' otherwise. */
@@ -199,6 +200,8 @@ export interface Card {
   suspended: SuspendReason | null
   /** When the card's burial ends (ISO instant); it is not due before then. May be in the past (burial over). */
   buried_until: string | null
+  /** Times the card was rated Again in the Review state, by its live schedule (0 without one). See `isLeech`. */
+  lapses: number
 }
 
 /** One card the Library's panel search matched (see `cards:search`). */
@@ -213,6 +216,8 @@ export interface CardSearchHit {
   in_answer: boolean
   /** Multiple choice only: the first wrong option that matched, or null. */
   option: string | null
+  /** The card's lapses, as on `Card`. */
+  lapses: number
 }
 
 /** Card search results: the first `limit` matches, and how many more matched beyond them. */
@@ -411,6 +416,17 @@ export interface AppConfig {
   backups?: BackupSettings
   /** Global scheduling settings. Always filled in by the main process; optional so older payloads stay valid. */
   fsrs?: FsrsSettings
+  /** Leech detection. Always filled in by the main process; optional so older payloads stay valid. */
+  leech?: LeechSettings
+}
+
+/**
+ * What a rating did to the card's leech status; flags are present only when true. `becameLeech`: the rating took the
+ * card's lapses to the leech threshold. `leechSuspended`: the card was suspended automatically as a result.
+ */
+export interface LeechOutcome {
+  becameLeech?: boolean
+  leechSuspended?: boolean
 }
 
 // ---------- data backup ----------
