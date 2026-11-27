@@ -33,7 +33,13 @@ const EVERYWHERE = block('Everywhere', [
   ['Esc', 'Close a dialog']
 ])
 
-const LIBRARY = block('Library', [])
+const LIBRARY = block('Library', [
+  ['↑ ↓ Home End', 'Deck tree: move'],
+  ['→ ←', 'Deck tree: expand or collapse · go to a subdeck or the parent'],
+  ['↵ or Space', 'Deck tree: open the deck'],
+  ['↵', "Card list: open the focused card's page"],
+  ['Esc', 'Cancel a deck form, the import panel or Move to…']
+])
 
 const CARD_PAGE = block('Card page', [
   ['← / →', 'Tabs: previous / next tab'],

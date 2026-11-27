@@ -1,10 +1,11 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { shortPath, subdeckDeleteNote } from '@shared/deckTree'
 import type { Deck, DeckState } from '@shared/types'
 import { call } from '../api'
 import { breadcrumb, deckFacts, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
 import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
+import { landOn, useInlinePanel } from './keyboard'
 import { Segmented } from './Segmented'
 import { ConfirmPanel, ErrorNotice, useAction } from './ui'
 
@@ -54,9 +55,26 @@ export function DeckHeader({
   })
   const control = deck ? stateControl(deck) : null
   const close = () => setForm(null)
+  const header = useRef<HTMLDivElement>(null)
+  // A change of current deck can remove the focused control (a breadcrumb link, a subdeck, New deck after creating
+  // one): when focus fell to the page, the pane heading takes it. Not on mount, so opening the app moves nothing.
+  const shownDeck = useRef(deckId)
+  useEffect(() => {
+    if (shownDeck.current === deckId) return
+    shownDeck.current = deckId
+    const at = document.activeElement
+    const h1 = header.current?.querySelector<HTMLElement>('h1')
+    if ((!at || at === document.body) && h1) landOn(h1)
+  }, [deckId])
+  // One form at a time, keyed so switching form or deck opens a fresh one (taking focus) and closes the last.
+  const slot = (children: ReactNode) => (
+    <InlineForm key={`${form}-${deck?.id ?? ''}`} header={header} onClose={close}>
+      {children}
+    </InlineForm>
+  )
 
   return (
-    <div className="deck-header">
+    <div className="deck-header" ref={header}>
       <div className="spread">
         <div className="deck-header-title">
           {crumbs ? <BreadcrumbTitle crumbs={crumbs} onNavigate={onNavigate} /> : <h1>All decks</h1>}
@@ -119,13 +137,35 @@ export function DeckHeader({
       </div>
       <ErrorNotice error={setState.error} />
 
-      {!deck && form === 'newdeck' && <CreateForm parent={null} onCreated={onCreated} onCancel={close} />}
-      {deck && facts && form === 'subdeck' && <CreateForm key={deck.id} parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />}
-      {deck && facts && form === 'rename' && <RenameForm key={deck.id} deck={deck} path={facts.path} onDone={close} />}
-      {deck && facts && form === 'move' && <MoveForm key={deck.id} deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />}
-      {deck && facts && form === 'delete' && <DeleteDialog key={deck.id} deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />}
+      {!deck && form === 'newdeck' && slot(<CreateForm parent={null} onCreated={onCreated} onCancel={close} />)}
+      {deck && facts && form === 'subdeck' && slot(<CreateForm parent={{ id: deck.id, path: facts.path }} onCreated={onCreated} onCancel={close} />)}
+      {deck && facts && form === 'rename' && slot(<RenameForm deck={deck} path={facts.path} onDone={close} />)}
+      {deck && facts && form === 'move' && slot(<MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />)}
+      {deck && facts && form === 'delete' && slot(<DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />)}
     </div>
   )
+}
+
+/**
+ * A deck header form's container (see `useInlinePanel`): focus moves to its first field when it opens, Esc cancels,
+ * and focus goes back to the button that opened it when it closes. The trigger is also noted while rendering, before
+ * any autoFocus inside the form (the delete confirmation's typed name) can take focus from it; and when it is gone
+ * (a new or deleted deck changed the current deck), the pane heading takes focus instead of the page.
+ */
+function InlineForm({ header, onClose, children }: { header: RefObject<HTMLDivElement | null>; onClose: () => void; children: ReactNode }) {
+  const panel = useInlinePanel(true, onClose)
+  const [trigger] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null))
+  useEffect(
+    () => () => {
+      const at = document.activeElement
+      if (at && at !== document.body) return
+      if (trigger?.isConnected && !(trigger as HTMLButtonElement).disabled) return trigger.focus()
+      const h1 = header.current?.querySelector<HTMLElement>('h1')
+      if (h1) landOn(h1)
+    },
+    [trigger, header]
+  )
+  return <div ref={panel}>{children}</div>
 }
 
 /** The deck's path as the pane title, e.g. "… / B / C / D": ancestors are links, the full path is the tooltip. */
@@ -237,7 +277,6 @@ function CreateForm({ parent, onCreated, onCancel }: { parent: { id: string; pat
           className="grow"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          autoFocus
           placeholder={parent ? 'Subdeck name' : 'Deck name'}
           aria-label={parent ? `New subdeck name in ${parent.path}` : 'New deck name'}
         />
@@ -271,7 +310,7 @@ function RenameForm({ deck, path, onDone }: { deck: Deck; path: string; onDone: 
         <span className="small" title={path}>
           Rename “{shortPath(path)}” to
         </span>
-        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-label={`New name for ${path}`} />
+        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} aria-label={`New name for ${path}`} />
         <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
           Save
         </button>

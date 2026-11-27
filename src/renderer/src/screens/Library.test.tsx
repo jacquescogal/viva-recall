@@ -1,11 +1,11 @@
 import { StrictMode, useState } from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
-import { deck } from '../testing/fixtures'
+import { deck, mcqCard } from '../testing/fixtures'
 import { settle } from '../testing/settle'
 import { EMPTY_FILTERS, LibraryScreen, type LibraryFilters } from './Library'
 
@@ -197,7 +197,7 @@ describe('Library panel card search', () => {
     await loaded()
     await user.type(screen.getByRole('searchbox', { name: 'Search decks and cards' }), 'powerhouse')
     await user.click(await screen.findByRole('button', { name: /Powerhouse of the cell/ }))
-    expect(nav).toHaveBeenCalledWith({ name: 'card', id: 'card-9' })
+    expect(nav).toHaveBeenCalledWith({ name: 'card', id: 'card-9', back: { name: 'library', focusCard: 'card-9' } })
     expect(state.filters.deckId).toBe('bio')
     expect(state.expanded).toEqual(['sci'])
   })
@@ -277,5 +277,152 @@ describe('Library panel card search', () => {
       await act(async () => pending[1].resolve({ hits: [hit({ question: 'Comet archived' })], more: 0 }))
       expect(within(results()!).getByRole('button').textContent).toBe('Comet archived')
     })
+  })
+})
+
+describe('Library from the keyboard', () => {
+  const cards = [
+    mcqCard({ id: 'c1', deck_id: 'chem', question: 'What is an ion?' }),
+    mcqCard({ id: 'c2', deck_id: 'bio', question: 'What is an allele?' })
+  ]
+  function keyboardSetup(props: { focusCard?: string; flash?: string } = {}) {
+    stubApi({
+      'cards:list': () => cards,
+      'decks:list': () => decks,
+      'decks:stats': () => ({}),
+      'cards:search': () => ({ hits: [], more: 0 }),
+      'cards:move': () => undefined
+    })
+    const nav = vi.fn<(r: Route) => void>()
+    const state: { filters: LibraryFilters; expanded: string[] } = { filters: EMPTY_FILTERS, expanded: [] }
+    function Host() {
+      const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
+      const [expanded, setExpanded] = useState<string[]>([])
+      state.filters = filters
+      state.expanded = expanded
+      return (
+        <main>
+          <LibraryScreen nav={nav} cardsVersion={0} filters={filters} setFilters={setFilters} expanded={expanded} setExpanded={setExpanded} {...props} />
+        </main>
+      )
+    }
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>
+    )
+    return { nav, state, user: userEvent.setup() }
+  }
+  const question = (q: string) => screen.findByRole('button', { name: q })
+  const item = (name: string) => screen.getByRole('treeitem', { name })
+
+  it('Tab reaches a row checkbox, then its question; Enter opens the card with Back set to return to the row', async () => {
+    const { nav, user } = keyboardSetup()
+    const allele = await question('What is an allele?')
+    const box = screen.getByRole('checkbox', { name: 'Select “What is an allele?”' })
+    box.focus()
+    await user.keyboard(' ')
+    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(nav).not.toHaveBeenCalled()
+    await user.tab()
+    expect(document.activeElement).toBe(allele)
+    await user.keyboard('{Enter}')
+    expect(nav).toHaveBeenCalledTimes(1)
+    expect(nav).toHaveBeenCalledWith({ name: 'card', id: 'c2', back: { name: 'library', focusCard: 'c2' } })
+  })
+
+  it('a click on the row still opens the card once', async () => {
+    const { nav, user } = keyboardSetup()
+    await question('What is an ion?')
+    await user.click(screen.getByText('What is an ion?'))
+    await user.click(screen.getByText('What is an ion?').closest('tr')!.querySelector('td:last-child')!)
+    expect(nav.mock.calls).toEqual([[{ name: 'card', id: 'c1', back: { name: 'library', focusCard: 'c1' } }], [{ name: 'card', id: 'c1', back: { name: 'library', focusCard: 'c1' } }]])
+  })
+
+  it('coming Back from a card focuses its question once the rows are listed', async () => {
+    keyboardSetup({ focusCard: 'c2' })
+    const allele = await question('What is an allele?')
+    await waitFor(() => expect(document.activeElement).toBe(allele))
+  })
+
+  it('the deck tree is one Tab stop: ↓ → Enter move to, expand and open a deck, focus staying on it', async () => {
+    const { state, user } = keyboardSetup()
+    await loaded()
+    const tree = screen.getByRole('tree')
+    expect(within(tree).getAllByRole('treeitem').filter((el) => el.tabIndex === 0)).toEqual([item('All decks')])
+    screen.getByRole('searchbox', { name: 'Search decks and cards' }).focus()
+    await user.tab()
+    expect(document.activeElement).toBe(item('All decks'))
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(item('Chemistry'))
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(item('Science'))
+    await user.keyboard('{ArrowRight}')
+    expect(item('Science').getAttribute('aria-expanded')).toBe('true')
+    expect(item('Science / Biology').getAttribute('aria-level')).toBe('2')
+    await user.keyboard('{Enter}')
+    expect(state.filters.deckId).toBe('sci')
+    expect(item('Science').getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(item('Science'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Science')
+
+    // ↓ to Biology, ← back to its parent, ← again collapses it.
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(item('Science / Biology'))
+    await user.keyboard('{ArrowLeft}')
+    expect(document.activeElement).toBe(item('Science'))
+    await user.keyboard('{ArrowLeft}')
+    expect(item('Science').getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('treeitem', { name: 'Science / Biology' })).toBeNull()
+
+    // Tab leaves the tree rather than visiting another entry.
+    await user.tab()
+    expect(document.activeElement?.getAttribute('role')).not.toBe('treeitem')
+    expect(tree.contains(document.activeElement)).toBe(false)
+  })
+
+  it('a click on an entry\'s name selects it and makes it the tree\'s Tab stop', async () => {
+    const { state, user } = keyboardSetup()
+    await loaded()
+    await user.click(within(screen.getByRole('tree')).getByRole('button', { name: 'Chemistry' }))
+    expect(state.filters.deckId).toBe('chem')
+    expect(document.activeElement).toBe(item('Chemistry'))
+    expect(item('Chemistry').tabIndex).toBe(0)
+    expect(item('All decks').tabIndex).toBe(-1)
+  })
+
+  it('Import with Enter puts focus on the file field; Esc closes it with focus back on Import', async () => {
+    const { user } = keyboardSetup()
+    await loaded()
+    screen.getByRole('button', { name: 'Import' }).focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('File to import')))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByLabelText('File to import')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Import' }))
+  })
+
+  it('the bulk Move to… picker takes focus; Esc closes its list, then the picker, focus back on Move to…', async () => {
+    const { user } = keyboardSetup()
+    await question('What is an ion?')
+    await user.click(screen.getByRole('checkbox', { name: 'Select “What is an ion?”' }))
+    const move = screen.getByRole('button', { name: 'Move to…' })
+    move.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement?.closest('.picker-pop')).toBeTruthy())
+    await user.keyboard('{Escape}')
+    expect(document.querySelector('.picker-pop')).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move to…' }))
+  })
+
+  it('announces the flash as a status with a Dismiss button', async () => {
+    const { nav, user } = keyboardSetup({ flash: 'Moved 1 card' })
+    const status = await screen.findByRole('status')
+    expect(status.textContent).toContain('Moved 1 card')
+    within(status).getByRole('button', { name: 'Dismiss' }).focus()
+    await user.keyboard('{Enter}')
+    expect(nav).toHaveBeenCalledWith({ name: 'library' })
   })
 })

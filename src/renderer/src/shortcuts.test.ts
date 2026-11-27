@@ -23,7 +23,7 @@ describe('shortcut registry', () => {
 
   it('groups every screen once, in registry order', () => {
     const groups = helpGroups([], false)
-    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
+    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Library', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
     expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(SHORTCUTS.length)
   })
 
@@ -45,7 +45,7 @@ describe('shortcut registry', () => {
       ['Exam', 'ac'],
       ['Library', 'b']
     ])
-    // The Library, Card page and Settings blocks are still empty, so the help doesn't list them yet.
-    expect(helpGroups([], false).map((g) => g.where)).not.toContain('Library')
+    // The Card page and Settings blocks are still empty, so the help doesn't list them yet.
+    expect(helpGroups([], false).map((g) => g.where)).not.toContain('Settings')
   })
 })

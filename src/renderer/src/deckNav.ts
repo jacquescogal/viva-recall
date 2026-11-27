@@ -223,3 +223,46 @@ export function importedInto(deckIds: readonly string[], decks: Deck[]): string 
   const names = deckTree(decks).filter((r) => want.has(r.deck.id)).map((r) => r.path)
   return names.length ? ` into ${names.map((p) => shortPath(p)).join(', ')}` : ''
 }
+
+/** What a key pressed on a deck tree entry does (see `treeKey`); `null` ids are "All decks". */
+export type TreeAction = { focus: string | null } | { toggle: string } | { select: string | null }
+
+/** The keys the deck tree handles itself (ARIA tree pattern); the others pass through. */
+export const TREE_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End', 'Enter', ' '])
+
+/**
+ * The deck tree's response to `key` with focus on entry `at` (null for "All decks", listed first, beside the top-level
+ * decks): ↓/↑ the next/previous entry, Home/End the first/last; → expands a collapsed deck or moves to its first
+ * subdeck, ← collapses an expanded deck or moves to its parent; Enter/Space selects. While `searching`, rows show their
+ * ancestors expanded without a toggle, so → and ← only move. Null when the key does nothing there (e.g. ↓ on the last).
+ */
+export function treeKey(rows: readonly NavRow[], at: string | null, key: string, searching: boolean): TreeAction | null {
+  const ids: (string | null)[] = [null, ...rows.map((r) => r.deck.id)]
+  const i = Math.max(0, ids.indexOf(at))
+  const row = i > 0 ? rows[i - 1] : undefined
+  switch (key) {
+    case 'ArrowDown':
+      return i < ids.length - 1 ? { focus: ids[i + 1] } : null
+    case 'ArrowUp':
+      return i > 0 ? { focus: ids[i - 1] } : null
+    case 'Home':
+      return { focus: ids[0] }
+    case 'End':
+      return { focus: ids[ids.length - 1] }
+    case 'ArrowRight':
+      if (!row?.hasChildren) return null
+      if (!row.expanded) return searching ? null : { toggle: row.deck.id }
+      return rows[i] && rows[i].depth > row.depth ? { focus: rows[i].deck.id } : null
+    case 'ArrowLeft': {
+      if (!row) return null
+      if (row.hasChildren && row.expanded && !searching) return { toggle: row.deck.id }
+      for (let j = i - 2; j >= 0; j--) if (rows[j].depth < row.depth) return { focus: rows[j].deck.id }
+      return null
+    }
+    case 'Enter':
+    case ' ':
+      return { select: at }
+    default:
+      return null
+  }
+}

@@ -8224,21 +8224,28 @@
         "Given a deck is selected, when the user activates Rename with Enter, then focus is in the name field; pressing Escape closes the form and focus is back on Rename",
         "Given the Delete deck confirmation is open, then Tab reaches Cancel and Delete and Escape cancels; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "archiving",
+      "state": "done",
       "sprint": "S-017",
       "change": "t060-keyboard-library",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-060",
       "branch": "foreman/T-060",
-      "head": "1ce63c2eba7da68ac6ed99b88c3dacd5327232a1",
+      "head": "3964117b7838de4ce1b0b3642a8b03cb457222ef",
       "base_synced_at": "dafe59275d61e31e3b39165e055ddc398ff13cb0",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "3964117b7838de4ce1b0b3642a8b03cb457222ef",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-060-r1.md",
+          "verdict": "APPROVED",
+          "head": "3964117b7838de4ce1b0b3642a8b03cb457222ef",
+          "at": "2026-11-27T02:31Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -8270,6 +8277,26 @@
           "at": "2026-11-27T02:24Z",
           "from": "verifying",
           "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T02:27Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T02:29Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T02:31Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T02:31Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -8309,7 +8336,7 @@
       "branch": "foreman/T-061",
       "head": "dde03fc153c3281dc56d9a1b5be67a70d5ecd806",
       "base_synced_at": "dafe59275d61e31e3b39165e055ddc398ff13cb0",
-      "merge_commit": "pending",
+      "merge_commit": "4c7f4cd033d43108214c78e77a0163f66eb1af96",
       "approved": true,
       "approved_head": "dde03fc153c3281dc56d9a1b5be67a70d5ecd806",
       "verify_iterations": 1,
@@ -8579,14 +8606,14 @@
         "Given the question rework chat was opened from Write cards and is closed with Escape, then focus returns to the control that opened it",
         "Given the Write cards screen, when the user Tabs through it, then every control is reached once in visual order; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-017",
-      "change": null,
+      "change": "t064-keyboard-write-cards",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-064",
+      "branch": "foreman/T-064",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "4c7f4cd033d43108214c78e77a0163f66eb1af96",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -8605,6 +8632,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-017"
+        },
+        {
+          "at": "2026-11-27T02:27Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

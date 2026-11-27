@@ -3,7 +3,7 @@ import { shortPath } from '@shared/deckTree'
 import type { CardSearchHit, CardSearchResults, Deck } from '@shared/types'
 import { call } from '../api'
 import { badgeText, stateBadge } from '../deckStates'
-import { enterTarget, groupCardHits, moveHighlight, nameHighlight, textSnippet, type NavRow } from '../deckNav'
+import { enterTarget, groupCardHits, moveHighlight, nameHighlight, textSnippet, TREE_KEYS, treeKey, type NavRow } from '../deckNav'
 
 /** The card search's answer for the current query (see `useCardSearch`): its results, 'failed', or null for none yet. */
 export type CardSearch = CardSearchResults | 'failed' | null
@@ -139,6 +139,9 @@ function CardResults({ results, decks, query, onOpen }: { results: CardSearchRes
  * The Library's deck navigation panel: a deck-name search box, an "All decks" root and the deck tree. Rows, counts and
  * the current deck are worked out by the caller (see deckNav.ts); while `query` has text, `rows` are the search results
  * (`searchRows`), whose ancestors are shown expanded without a toggle so the remembered expansion is left alone.
+ *
+ * The entries form an ARIA tree with one Tab stop (roving tabindex): ↑/↓ Home/End move, →/← expand, collapse or move
+ * to a subdeck / the parent, Enter/Space select (see `treeKey`). The toggle and name buttons are for the mouse only.
  */
 export function DeckNav({
   rows,
@@ -178,6 +181,45 @@ export function DeckNav({
   const hiRef = useRef<HTMLButtonElement>(null)
   useEffect(() => hiRef.current?.scrollIntoView?.({ block: 'nearest' }), [hi])
 
+  // The tree's one Tab stop: the entry the arrow keys last reached, reset to the current deck when that changes, and
+  // the current deck (else All decks) when the entry is no longer listed.
+  const [active, setActive] = useState<string | null>(current)
+  useEffect(() => setActive(current), [current])
+  const listed = (id: string | null) => id === null || rows.some((r) => r.deck.id === id)
+  const stop = listed(active) ? active : listed(current) ? current : null
+  const items = useRef(new Map<string, HTMLLIElement>())
+  const itemRef = (id: string | null) => (el: HTMLLIElement | null) => {
+    if (el) items.current.set(id ?? '', el)
+    else items.current.delete(id ?? '')
+  }
+  const onTreeKey = (e: React.KeyboardEvent, at: string | null) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !TREE_KEYS.has(e.key)) return
+    e.preventDefault()
+    const action = treeKey(rows, at, e.key, searching)
+    if (!action) return
+    if ('focus' in action) {
+      setActive(action.focus)
+      items.current.get(action.focus ?? '')?.focus()
+    } else if ('toggle' in action) onToggle(action.toggle)
+    else {
+      setActive(action.select)
+      onSelect(action.select)
+    }
+  }
+  // A click on an entry's toggle or name focuses that button; hand focus to the entry, which owns the keys.
+  const onItemFocus = (e: React.FocusEvent<HTMLLIElement>, id: string | null) => {
+    setActive(id)
+    if (e.target !== e.currentTarget) e.currentTarget.focus()
+  }
+  const treeItem = (id: string | null) => ({
+    ref: itemRef(id),
+    role: 'treeitem',
+    tabIndex: stop === id ? 0 : -1,
+    'aria-selected': current === id,
+    onKeyDown: (e: React.KeyboardEvent<HTMLLIElement>) => onTreeKey(e, id),
+    onFocus: (e: React.FocusEvent<HTMLLIElement>) => onItemFocus(e, id)
+  })
+
   const onKey = (e: React.KeyboardEvent) => {
     // Keys that confirm an IME composition belong to the search box.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
@@ -214,11 +256,11 @@ export function DeckNav({
           No matches
         </p>
       )}
-      <ul>
-        <li>
+      <ul role="tree" aria-label="Deck tree">
+        <li {...treeItem(null)} aria-level={1} aria-label="All decks">
           <div className={`deck-nav-row root ${current === null ? 'current' : ''}`}>
             <span className="deck-nav-toggle" aria-hidden />
-            <button className="deck-nav-name" onClick={() => onSelect(null)} aria-current={current === null ? 'true' : undefined}>
+            <button className="deck-nav-name" tabIndex={-1} onClick={() => onSelect(null)} aria-current={current === null ? 'true' : undefined}>
               All decks
             </button>
             <span className="deck-nav-count">{total}</span>
@@ -229,7 +271,7 @@ export function DeckNav({
           const selected = current === r.deck.id
           const [before, hit, after] = r.match ? nameHighlight(r.deck.name, query) : ['', '', '']
           return (
-            <li key={r.deck.id}>
+            <li key={r.deck.id} {...treeItem(r.deck.id)} aria-level={r.depth + 1} aria-expanded={r.hasChildren ? r.expanded : undefined} aria-label={r.path}>
               <div
                 className={`deck-nav-row ${selected ? 'current' : ''} ${r.match ? 'match' : ''} ${hi === r.deck.id ? 'hi' : ''} ${badge ? `deck-${badge.state}` : ''}`}
                 style={{ '--depth': r.depth } as React.CSSProperties}
@@ -241,6 +283,7 @@ export function DeckNav({
                 ) : r.hasChildren ? (
                   <button
                     className="deck-nav-toggle"
+                    tabIndex={-1}
                     onClick={() => onToggle(r.deck.id)}
                     aria-expanded={r.expanded}
                     aria-label={`Subdecks of ${r.path}`}
@@ -254,6 +297,7 @@ export function DeckNav({
                 <button
                   ref={hi === r.deck.id ? hiRef : undefined}
                   className="deck-nav-name"
+                  tabIndex={-1}
                   title={r.path}
                   onClick={() => onSelect(r.deck.id)}
                   aria-current={selected ? 'true' : undefined}

@@ -3,6 +3,7 @@ import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult 
 import { shortPath } from '@shared/deckTree'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
+import { useInlinePanel } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { syncFallback, type ImportDefaults } from '../deckPane'
 
@@ -55,42 +56,47 @@ export function ImportPanel({
   const setColumn = (role: keyof ImportMapping, value: number | null) =>
     plan && setOverrides({ ...overrides, mapping: { ...plan.mapping, [role]: value } })
 
+  // Opened from the Import button: focus moves to the file field, Esc closes, and focus goes back to the button.
+  const panel = useInlinePanel(true, onClose)
+
   return (
-    <Panel
-      title="Import cards"
-      actions={
-        <button className="btn small" onClick={onClose}>
-          Close
-        </button>
-      }
-    >
-      <p className="small muted">
-        A CSV with question and answer columns (and optionally deck and options columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
-      </p>
-      <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
-      {fileError && <div className="notice bad">{fileError}</div>}
-      {file && <ErrorNotice error={preview.error} />}
-      {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
-      {file && plan && (
-        <>
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
-              Import as manual
-            </button>
-            <button className="btn primary" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('generate')}>
-              Import &amp; generate checks
-            </button>
-            {plan.needsFallback && (
-              <span className="small muted">{plan.mapping.deck === null ? 'Choose a deck for these cards.' : 'Choose a deck for rows without one.'}</span>
-            )}
-          </div>
-          <p className="small muted">
-            Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
-          </p>
-          <ErrorNotice error={run.error} />
-        </>
-      )}
-    </Panel>
+    <div ref={panel}>
+      <Panel
+        title="Import cards"
+        actions={
+          <button className="btn small" onClick={onClose}>
+            Close
+          </button>
+        }
+      >
+        <p className="small muted">
+          A CSV with question and answer columns (and optionally deck and options columns), or an Anki export: File › Export › Notes in Plain Text (.txt).
+        </p>
+        <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
+        {fileError && <div className="notice bad">{fileError}</div>}
+        {file && <ErrorNotice error={preview.error} />}
+        {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
+        {file && plan && (
+          <>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
+                Import as manual
+              </button>
+              <button className="btn primary" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('generate')}>
+                Import &amp; generate checks
+              </button>
+              {plan.needsFallback && (
+                <span className="small muted">{plan.mapping.deck === null ? 'Choose a deck for these cards.' : 'Choose a deck for rows without one.'}</span>
+              )}
+            </div>
+            <p className="small muted">
+              Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
+            </p>
+            <ErrorNotice error={run.error} />
+          </>
+        )}
+      </Panel>
+    </div>
   )
 }
 

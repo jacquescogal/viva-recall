@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import type { Card, ImportMode, ImportResult } from '@shared/types'
 import { call } from '../api'
-import type { Nav } from '../App'
+import type { Nav, Route } from '../App'
 import { DeckNav, useCardSearch } from '../components/DeckNav'
 import { DeckHeader, SubdeckList, type DeckForm } from '../components/DeckPane'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { ErrorNotice, Panel, StatusBadge, useAction, useAsync } from '../components/ui'
 import { commonAncestor, currentDeck, expandTo, importedInto, navRows, searchRows, selectFromSearch, subtreeCounts, toggleExpanded } from '../deckNav'
 import {
@@ -31,6 +32,9 @@ import { ImportPanel } from './ImportPanel'
 export { EMPTY_FILTERS, type LibraryFilters } from '../libraryFilter'
 
 type RowSelection = { selected: Selection; onChange: (s: Selection) => void }
+
+/** A card's page, opened from the Library: Back returns to the Library with focus on that card's row. */
+export const cardRoute = (id: string): Route => ({ name: 'card', id, back: { name: 'library', focusCard: id } })
 
 export function CardTable({
   cards,
@@ -68,7 +72,7 @@ export function CardTable({
       </thead>
       <tbody>
         {cards.map((c) => (
-          <tr key={c.id} className="clickable" onClick={() => nav({ name: 'card', id: c.id })}>
+          <tr key={c.id} className="clickable" onClick={() => nav(cardRoute(c.id))}>
             {selection && (
               // The checkbox cell selects without opening the card.
               <td className="select-col" onClick={(e) => e.stopPropagation()}>
@@ -81,7 +85,18 @@ export function CardTable({
               </td>
             )}
             <td>
-              {c.question}
+              {/* The row is clickable; the question gives keyboard users the same action. */}
+              <button
+                type="button"
+                className="link card-link"
+                data-card-link={c.id}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  nav(cardRoute(c.id))
+                }}
+              >
+                {c.question}
+              </button>
               {c.status_reason && flagged(c) && (
                 <div className="small" style={{ color: 'var(--bad)' }}>
                   {c.status_reason}
@@ -175,7 +190,8 @@ export function LibraryScreen({
   setFilters,
   expanded,
   setExpanded,
-  flash
+  flash,
+  focusCard
 }: {
   nav: Nav
   cardsVersion: number
@@ -185,6 +201,8 @@ export function LibraryScreen({
   expanded: string[]
   setExpanded: (ids: string[]) => void
   flash?: string
+  /** The card whose row gets focus once listed (coming Back from its page, see `cardRoute`). */
+  focusCard?: string
 }) {
   // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
   const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
@@ -222,7 +240,7 @@ export function LibraryScreen({
   const openCard = (cardId: string, deckId: string) => {
     setFilters({ ...filters, deckId })
     setExpanded(selectFromSearch(decks ?? [], expanded, deckId, true))
-    nav({ name: 'card', id: cardId })
+    nav(cardRoute(cardId))
   }
   const subRows = subdeckRows(decks ?? [], current, filters.showArchived, counts, stats)
   // A deck action form belongs to the deck it was opened on; the import panel stays open.
@@ -241,6 +259,16 @@ export function LibraryScreen({
     setExpanded(next.expanded)
   }
 
+  // Back from a card: focus its row's question once it is listed, unless focus has moved on to something by then.
+  const refocus = useRef(focusCard)
+  useEffect(() => {
+    const id = refocus.current
+    if (!id || !cards.data || !decks) return
+    const link = [...document.querySelectorAll<HTMLElement>('[data-card-link]')].find((el) => el.dataset.cardLink === id)
+    refocus.current = undefined
+    if (link && nothingFocused()) link.focus()
+  })
+
   // Only shown cards can be selected; changing a filter starts a fresh selection.
   const [selection, setSelection] = useState<Selection>(NO_SELECTION)
   const [picking, setPicking] = useState(false)
@@ -250,6 +278,17 @@ export function LibraryScreen({
   useEffect(() => {
     if (!selectedIds.length) setPicking(false)
   }, [selectedIds.length])
+  // The bulk picker: focus into it, Esc cancels. Its list opens at once and focuses its own search box first, so the
+  // hook can't see "Move to…" as the trigger: focus goes back to that button here when the picker closes.
+  const picker = useInlinePanel<HTMLSpanElement>(picking, () => setPicking(false))
+  const moveButton = useRef<HTMLButtonElement>(null)
+  const wasPicking = useRef(false)
+  useEffect(() => {
+    const closed = wasPicking.current && !picking
+    wasPicking.current = picking
+    const at = document.activeElement
+    if (closed && (!at || at === document.body) && moveButton.current && !moveButton.current.disabled) moveButton.current.focus()
+  }, [picking])
 
   const moveCards = useAction(async (deckId: string) => {
     await call('cards:move', selectedIds, deckId)
@@ -328,7 +367,7 @@ export function LibraryScreen({
         <ErrorNotice error={exportCards.error || moveCards.error} />
 
         {flash && (
-          <div className="notice ok spread">
+          <div className="notice ok spread" role="status">
             <span>{flash}</span>
             <button className="btn small" onClick={() => nav({ name: 'library' })} aria-label="Dismiss">
               ×
@@ -364,7 +403,7 @@ export function LibraryScreen({
           <span className="row selection-actions">
             {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
             {picking ? (
-              <>
+              <span className="row" ref={picker}>
                 <DeckPicker
                   mode="single"
                   value={null}
@@ -376,9 +415,9 @@ export function LibraryScreen({
                 <button className="btn small" onClick={() => setPicking(false)}>
                   Cancel
                 </button>
-              </>
+              </span>
             ) : (
-              <button className="btn small" disabled={!selectedIds.length} onClick={() => setPicking(true)}>
+              <button ref={moveButton} className="btn small" disabled={!selectedIds.length} onClick={() => setPicking(true)}>
                 Move to…
               </button>
             )}

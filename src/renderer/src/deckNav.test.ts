@@ -15,7 +15,8 @@ import {
   selectFromSearch,
   subtreeCounts,
   textSnippet,
-  toggleExpanded
+  toggleExpanded,
+  treeKey
 } from './deckNav'
 import { EMPTY_FILTERS, filterCards, visibleCards } from './libraryFilter'
 
@@ -329,5 +330,51 @@ describe('textSnippet', () => {
   it('returns the start of the text when the query is not in it', () => {
     expect(textSnippet('Short', 'zzz')).toEqual(['Short', '', ''])
     expect(textSnippet('x'.repeat(30), 'zzz', 5, 5, 5)).toEqual([`${'x'.repeat(10)}…`, '', ''])
+  })
+})
+
+describe('treeKey (deck tree keys)', () => {
+  // A > B > D, C; A and B expanded.
+  const deep = [...decks, deck('d', 'D', 'b')]
+  const open = navRows(deep, ['a', 'b'], false)
+  const shut = navRows(deep, [], false)
+
+  it('↓/↑ move through All decks and the listed decks, stopping at the ends; Home/End jump', () => {
+    expect(treeKey(shut, null, 'ArrowDown', false)).toEqual({ focus: 'a' })
+    expect(treeKey(shut, 'a', 'ArrowDown', false)).toEqual({ focus: 'c' })
+    expect(treeKey(shut, 'c', 'ArrowDown', false)).toBeNull()
+    expect(treeKey(shut, 'a', 'ArrowUp', false)).toEqual({ focus: null })
+    expect(treeKey(shut, null, 'ArrowUp', false)).toBeNull()
+    expect(treeKey(open, 'b', 'Home', false)).toEqual({ focus: null })
+    expect(treeKey(open, null, 'End', false)).toEqual({ focus: 'c' })
+  })
+
+  it('→ expands a collapsed deck, then moves to its first subdeck; does nothing on a deck without subdecks', () => {
+    expect(treeKey(shut, 'a', 'ArrowRight', false)).toEqual({ toggle: 'a' })
+    expect(treeKey(open, 'a', 'ArrowRight', false)).toEqual({ focus: 'b' })
+    expect(treeKey(open, 'd', 'ArrowRight', false)).toBeNull()
+    expect(treeKey(open, null, 'ArrowRight', false)).toBeNull()
+  })
+
+  it('← collapses an expanded deck, else moves to its parent; a top-level deck and All decks stay put', () => {
+    expect(treeKey(open, 'b', 'ArrowLeft', false)).toEqual({ toggle: 'b' })
+    expect(treeKey(open, 'd', 'ArrowLeft', false)).toEqual({ focus: 'b' })
+    expect(treeKey(shut, 'a', 'ArrowLeft', false)).toBeNull()
+    expect(treeKey(open, 'c', 'ArrowLeft', false)).toBeNull()
+    expect(treeKey(open, null, 'ArrowLeft', false)).toBeNull()
+  })
+
+  it('while searching, → and ← only move: results never toggle', () => {
+    const rows = searchRows(deep, 'd', false)
+    expect(names(rows)).toEqual(['A', '-B', '--D'])
+    expect(treeKey(rows, 'a', 'ArrowRight', true)).toEqual({ focus: 'b' })
+    expect(treeKey(rows, 'b', 'ArrowLeft', true)).toEqual({ focus: 'a' })
+  })
+
+  it('Enter and Space select the entry; an entry no longer listed counts as All decks; other keys do nothing', () => {
+    expect(treeKey(open, 'b', 'Enter', false)).toEqual({ select: 'b' })
+    expect(treeKey(open, null, ' ', false)).toEqual({ select: null })
+    expect(treeKey(shut, 'gone', 'ArrowDown', false)).toEqual({ focus: 'a' })
+    expect(treeKey(open, 'a', 'x', false)).toBeNull()
   })
 })

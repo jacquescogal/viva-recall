@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
+import type { Deck } from '@shared/types'
 import { deck } from '../testing/fixtures'
-import { DeckHeader } from './DeckPane'
+import { DeckHeader, type DeckForm } from './DeckPane'
 
 const DECKS = [deck({ id: 'bio', name: 'Biology' }), deck({ id: 'cells', name: 'Cells', parent_id: 'bio' }), deck({ id: 'chem', name: 'Chemistry' })]
 const STATS = { bio: { cards: 5, due: 0 }, cells: { cards: 2, due: 0 }, chem: { cards: 1, due: 0 } }
@@ -52,5 +54,138 @@ describe('DeckHeader delete dialog', () => {
     await user.click(radio(/^Move the cards/))
     expect(screen.getByText('Move the cards to')).toBeTruthy()
     expect(screen.queryByLabelText('Type “Biology” to confirm')).toBeNull()
+  })
+})
+
+/** A DeckHeader whose form, current deck and decks behave as the Library keeps them. */
+function Host({ start, initial, stats }: { start: string | null; initial: Deck[]; stats: Record<string, { cards: number; due: number }> }) {
+  const [decks, setDecks] = useState(initial)
+  const [deckId, setDeckId] = useState(start)
+  const [form, setForm] = useState<DeckForm | null>(null)
+  return (
+    <>
+      <DeckHeader
+        deckId={deckId}
+        decks={decks}
+        stats={stats}
+        form={form}
+        setForm={setForm}
+        onCreated={(d) => {
+          setDecks((ds) => [...ds, d])
+          setForm(null)
+          setDeckId(d.id)
+        }}
+        onMoved={() => setForm(null)}
+        onDeleted={() => {
+          setForm(null)
+          setDeckId(null)
+        }}
+        onNavigate={(id) => {
+          setForm(null)
+          setDeckId(id)
+        }}
+      />
+      <button>After the header</button>
+    </>
+  )
+}
+
+const keyboardMount = (start: string | null, decks: Deck[] = DECKS, stats: Record<string, { cards: number; due: number }> = STATS) => {
+  const api = stubApi({
+    'decks:list': () => decks,
+    'decks:stats': () => stats,
+    'decks:rename': () => undefined,
+    'decks:create': (name, parent) => deck({ id: 'new', name, parent_id: parent ?? null })
+  })
+  render(<Host start={start} initial={decks} stats={stats} />)
+  return { api, user: userEvent.setup() }
+}
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+const focused = () => document.activeElement
+
+describe('DeckHeader forms from the keyboard', () => {
+  it('Rename with Enter puts focus in the name field; Esc closes it with focus back on Rename', async () => {
+    const { user } = keyboardMount('chem')
+    button('Rename').focus()
+    await user.keyboard('{Enter}')
+    const field = await screen.findByRole('textbox', { name: 'New name for Chemistry' })
+    await waitFor(() => expect(focused()).toBe(field))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'New name for Chemistry' })).toBeNull()
+    expect(focused()).toBe(button('Rename'))
+  })
+
+  it('Saving a rename also gives focus back to Rename', async () => {
+    const { api, user } = keyboardMount('chem')
+    button('Rename').focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toBe(screen.getByRole('textbox', { name: 'New name for Chemistry' })))
+    await user.keyboard('{Control>}a{/Control}Chem{Enter}')
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New name for Chemistry' })).toBeNull())
+    expect(api.callsTo('decks:rename')).toEqual([['chem', 'Chem']])
+    expect(focused()).toBe(button('Rename'))
+  })
+
+  it('New subdeck and Move to… take focus into their form and Esc returns it to their button', async () => {
+    const { user } = keyboardMount('chem')
+    button('New subdeck').focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toBe(screen.getByRole('textbox', { name: 'New subdeck name in Chemistry' })))
+    await user.keyboard('{Escape}')
+    expect(focused()).toBe(button('New subdeck'))
+
+    button('Move to…').focus()
+    await user.keyboard('{Enter}')
+    // The deck picker is the move form's first control.
+    await waitFor(() => expect(focused()?.classList.contains('picker-button')).toBe(true))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Move' })).toBeNull()
+    expect(focused()).toBe(button('Move to…'))
+  })
+
+  it('the Delete confirmation: Tab reaches Cancel and Delete, and Esc cancels with focus back on Delete', async () => {
+    const empty = deck({ id: 'empty', name: 'Empty' })
+    const { user } = keyboardMount('empty', [...DECKS, empty], { ...STATS, empty: { cards: 0, due: 0 } })
+    button('Delete').focus()
+    await user.keyboard('{Enter}')
+    await screen.findByText('Delete the empty deck “Empty”?')
+    await waitFor(() => expect(focused()!.textContent).toBe('Cancel'))
+    await user.tab()
+    expect(focused()!.textContent).toBe('Delete')
+    expect(focused()!.closest('.confirm')).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('Delete the empty deck “Empty”?')).toBeNull()
+    expect(focused()).toBe(button('Delete'))
+  })
+
+  it('Esc returns focus to Delete even when the confirmation opens on its type-to-confirm field', async () => {
+    // Cards of its own and nowhere to move them: only "delete the cards" is offered, with the typed name.
+    const only = [deck({ id: 'solo', name: 'Solo' })]
+    const { user } = keyboardMount('solo', only, { solo: { cards: 3, due: 0 } })
+    button('Delete').focus()
+    await user.keyboard('{Enter}')
+    await screen.findByLabelText('Type “Solo” to confirm')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByLabelText('Type “Solo” to confirm')).toBeNull()
+    expect(focused()).toBe(button('Delete'))
+  })
+
+  it('creating a deck from New deck leaves focus on the new deck\'s heading', async () => {
+    const { user } = keyboardMount(null)
+    button('New deck').focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(focused()).toBe(screen.getByRole('textbox', { name: 'New deck name' })))
+    await user.keyboard('Physics{Enter}')
+    await waitFor(() => expect(focused()).toBe(screen.getByRole('heading', { level: 1 })))
+    expect(focused()!.textContent).toBe('Physics')
+  })
+
+  it('a breadcrumb link is reachable with Tab and opens its deck, focus then on the heading', async () => {
+    const { user } = keyboardMount('cells')
+    await user.tab()
+    expect(focused()).toBe(button('Biology'))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Biology'))
+    expect(focused()).toBe(screen.getByRole('heading', { level: 1 }))
   })
 })

@@ -17,7 +17,7 @@ import { globalKey, sectionKeyLabel } from './keys'
 import type { SessionRecord } from './studyStats'
 
 export type Route =
-  | { name: 'library'; flash?: string }
+  | { name: 'library'; flash?: string; focusCard?: string }
   | { name: 'author' }
   | { name: 'study' }
   | { name: 'exam' }
@@ -184,6 +184,7 @@ export function App() {
             expanded={libraryExpanded}
             setExpanded={setLibraryExpanded}
             flash={route.flash}
+            focusCard={route.focusCard}
           />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}
