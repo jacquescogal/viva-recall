@@ -1,35 +1,11 @@
 {
   "version": 1,
   "counters": {
-    "R": 30,
+    "R": 31,
     "T": 82,
     "S": 19
   },
-  "sprint": {
-    "id": "S-019",
-    "status": "running",
-    "goal": "Safety and control: backups, undo, suspend/bury/leeches, daily limits, FSRS settings",
-    "tasks": [
-      "T-068",
-      "T-069",
-      "T-070",
-      "T-071",
-      "T-072",
-      "T-073",
-      "T-074",
-      "T-075",
-      "T-076",
-      "T-077",
-      "T-078",
-      "T-079",
-      "T-080",
-      "T-081",
-      "T-082"
-    ],
-    "created": "2026-11-27T07:46Z",
-    "approved": "2026-11-27T07:46Z",
-    "started": "2026-11-27T07:46Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -488,6 +464,54 @@
         "blocked": [],
         "cancelled": []
       }
+    },
+    {
+      "id": "S-019",
+      "status": "done",
+      "goal": "Safety and control: backups, undo, suspend/bury/leeches, daily limits, FSRS settings",
+      "tasks": [
+        "T-068",
+        "T-069",
+        "T-070",
+        "T-071",
+        "T-072",
+        "T-073",
+        "T-074",
+        "T-075",
+        "T-076",
+        "T-077",
+        "T-078",
+        "T-079",
+        "T-080",
+        "T-081",
+        "T-082"
+      ],
+      "created": "2026-11-27T07:46Z",
+      "approved": "2026-11-27T07:46Z",
+      "started": "2026-11-27T07:46Z",
+      "closed": "2026-11-27T10:03Z",
+      "summary": {
+        "done": [
+          "T-068",
+          "T-069",
+          "T-070",
+          "T-071",
+          "T-072",
+          "T-073",
+          "T-074",
+          "T-075",
+          "T-076",
+          "T-077",
+          "T-078",
+          "T-079",
+          "T-080",
+          "T-081",
+          "T-082"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
     }
   ],
   "requirements": [
@@ -872,6 +896,15 @@
         "T-082"
       ],
       "created": "2026-11-27T07:46Z"
+    },
+    {
+      "id": "R-031",
+      "title": "S-019 polish follow-ups",
+      "detail": "Small leftovers from S-019 reviews: (1) Save settings: a repeated refusal isn't re-announced and shows a duplicate ErrorNotice (apply T-082's flushSync clear + no-throw pattern from Test connections); (2) leech.ts pinnedLeech.pin is sync-only - document or type it to reject async callbacks; (3) CardDetail pendingRepair isn't reset when the card id changes; (4) workload estimate counts all waiting new cards as a daily rate when fewer than the limit are waiting, and ignores learning steps.",
+      "source": "S-019 reviews",
+      "priority": 5,
+      "tasks": [],
+      "created": "2026-11-27T10:03Z"
     }
   ],
   "tasks": [
@@ -10876,7 +10909,7 @@
       "branch": "foreman/T-082",
       "head": null,
       "base_synced_at": "5902c30d02005a3515c27720a4a67f35797f704d",
-      "merge_commit": "pending",
+      "merge_commit": "f5517a1e8780c9793f983c7f49f86e1604b00e3a",
       "approved": true,
       "approved_head": "4c358de4d76e221b387de11d1b511fcfc4c9f703",
       "verify_iterations": 1,
