@@ -1,4 +1,4 @@
-import type { DailyLimits, Forecast, StudyHistory, StudyStats } from '@shared/types'
+import { DEFAULT_FSRS_SETTINGS, type DailyLimits, type Forecast, type FsrsSettings, type StudyHistory, type StudyStats, type WorkloadEstimate } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { addDays, monthDays, monthOf } from '@shared/dates'
 import {
@@ -12,9 +12,11 @@ import {
   retention,
   reviewHeatmap,
   streaks,
-  TIMED_WINDOW
+  TIMED_WINDOW,
+  workloadEstimate
 } from '../domain/stats'
-import { DEFAULT_LIMITS } from '../domain/limits'
+import { admit, DEFAULT_LIMITS, kindOfState } from '../domain/limits'
+import { fsrsFor } from '../domain/scheduler'
 import { todayQueue } from './study'
 
 /** The earliest date strictly after `after` (YYYY-MM-DD) among `dates`, or null. */
@@ -32,7 +34,8 @@ export class StudyStatsService {
   constructor(
     private repo: Repo,
     private now: () => Date = () => new Date(),
-    private limits: () => DailyLimits = () => DEFAULT_LIMITS
+    private limits: () => DailyLimits = () => DEFAULT_LIMITS,
+    private fsrs: () => FsrsSettings = () => DEFAULT_FSRS_SETTINGS
   ) {}
 
   stats(selected: string[], tz: number): StudyStats {
@@ -109,5 +112,35 @@ export class StudyStatsService {
       streak: streaks(entries, now, tz),
       decks: deckRetention(entries, now, tz)
     }
+  }
+
+  /**
+   * Rough reviews a day at each retention (see `workloadEstimate`) over the ready, unsuspended cards in the decks.
+   * Intervals are the scheduler's at that retention, without fuzz and within the global maximum interval; the
+   * retention is applied to every card, deck overrides included. New cards a day are those the daily new-card
+   * limits would admit with nothing studied yet, from the new cards waiting.
+   */
+  workload(selected: string[], retentions: number[]): WorkloadEstimate {
+    const deckIds = this.repo.studyDecks(selected)
+    const schedules = this.repo.readySchedules(deckIds)
+    const decks = this.repo.listDecks({ includeArchived: true })
+    const known = new Set(decks.map((d) => d.id))
+    const { admitted } = admit({
+      candidates: schedules
+        .filter((s) => kindOfState((s.state as { state?: number } | null)?.state) === 'new')
+        .map((s) => ({ cardId: s.card_id, deckId: s.deck_id, kind: 'new' as const })),
+      parents: new Map(decks.map((d) => [d.id, d.parent_id])),
+      overrides: new Map(decks.map((d) => [d.id, { newPerDay: d.new_per_day ?? null, reviewsPerDay: d.reviews_per_day ?? null }])),
+      global: this.limits(),
+      doneToday: new Map(),
+      roots: selected.length ? new Set(selected.filter((d) => known.has(d))) : null
+    })
+    const { maximumInterval } = this.fsrs()
+    return workloadEstimate(
+      schedules.map((s) => s.state),
+      admitted.length,
+      retentions,
+      (desiredRetention, stability) => fsrsFor({ desiredRetention, maximumInterval, enableFuzz: false }).next_interval(stability, 0)
+    )
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { DEFAULT_FSRS_SETTINGS, type AgentConfig, type AgentName, type AppConfig, type ConnectionTestResult, type MarkerKind } from '@shared/types'
 import { call } from '../api'
 import { BackupsPanel } from '../components/BackupsPanel'
@@ -135,6 +136,8 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   // Announced through status regions; cleared when an action starts so a repeated message is announced again.
   const [testStatus, setTestStatus] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
+  // Successful saves so far: the Scheduling section fetches its workload estimate again after each.
+  const [saves, setSaves] = useState(0)
   // Why a Settings section can't be saved now (a field holds an invalid value), by section; checked by Save settings
   // and Test connections alike, since both save.
   const [problems, setProblems] = useState<Record<string, string | null>>({})
@@ -161,13 +164,17 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     setKeys({ marker: '', generator: '', appeal: '' })
     const saved = await call('config:save', { ...cfg, setupComplete })
     setCfg(saved)
+    setSaves((n) => n + 1)
     return saved
   }
 
   const test = useAction(async () => {
     if (problem) {
+      // Empty the status region first (flushed, not batched with the next line) so a repeated refusal is announced
+      // again. The status says it all: no error is thrown, so no second notice repeats it.
+      flushSync(() => setTestStatus(''))
       setTestStatus(`Connections not tested: ${problem}`)
-      throw new Error(`Settings not saved: ${problem}`)
+      return undefined
     }
     setTestStatus('Testing connections…')
     try {
@@ -365,6 +372,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           }}
         />
         <SchedulingSettings
+          refreshKey={saves}
           value={cfg.fsrs ?? DEFAULT_FSRS_SETTINGS}
           onChange={(fsrs, p) => {
             setProblem('scheduling', p)

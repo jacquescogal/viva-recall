@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FsrsSettings } from '@shared/types'
 import { ConfigStore, DEFAULT_CONFIG, type Cipher } from '../config'
 import { memoryRepo } from '../testing/helpers'
-import { cardParams, DEFAULT_FSRS_SETTINGS, emptyState, fsrsFor, Scheduler, step, type StoredFsrs } from './scheduler'
+import { cardParams, DEFAULT_FSRS_SETTINGS, effectiveRetention, emptyState, fsrsFor, Scheduler, step, type StoredFsrs } from './scheduler'
 
 function setup() {
   const repo = memoryRepo()
@@ -224,6 +224,13 @@ describe('scheduling parameters', () => {
     expect(params(otherCard)).toEqual(DEFAULT_FSRS_SETTINGS)
   })
 
+  it('effectiveRetention: the override when there is one, else the global setting', () => {
+    const g = { ...DEFAULT_FSRS_SETTINGS, desiredRetention: 0.85 }
+    expect(effectiveRetention(0.8, g)).toBe(0.8)
+    expect(effectiveRetention(null, g)).toBe(0.85)
+    expect(effectiveRetention(undefined, g)).toBe(0.85)
+  })
+
   it("a deck's lower retention gives a longer interval for the same card state rated Good twice", () => {
     const { s, repo, bioCard, otherCard } = world()
     for (const id of [bioCard, otherCard]) {
@@ -306,6 +313,21 @@ describe('scheduling parameters', () => {
     let st = emptyState(t0)
     for (const [g, at] of [[3, t0], [3, days(1)], [3, days(4)], [4, days(15)]] as const) st = step(st, g, at, fuzz)
     expect(once.fsrs!.state).toEqual(st)
+  })
+
+  it('short intervals are not fuzzed: with fuzz on, 1- and 2-day intervals stay exact across review times', () => {
+    const fuzz = { ...DEFAULT_FSRS_SETTINGS, enableFuzz: true }
+    /** A review card with low stability, last reviewed at t0; rated Hard it gets a 1- or 2-day interval. */
+    const weak = (stability: number): StoredFsrs => ({ ...mature(), stability, due: days(1).toISOString(), scheduled_days: 1 })
+    for (const [stability, expected] of [[0.3, 1], [1, 2]] as const) {
+      for (let k = 0; k < 12; k++) {
+        const at = new Date(days(1).getTime() + k * 45 * 60_000)
+        const after = step(weak(stability), 2, at, fuzz)
+        expect(after.scheduled_days).toBe(expected)
+        expect(intervalDays(after, at)).toBe(expected)
+        expect(after).toEqual(step(weak(stability), 2, at, { ...fuzz, enableFuzz: false }))
+      }
+    }
   })
 })
 

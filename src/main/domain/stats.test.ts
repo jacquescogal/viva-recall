@@ -1,6 +1,7 @@
 import { monthDays } from '@shared/dates'
 import type { Grade, RatingSource, ReviewLogRow } from '@shared/types'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_FSRS_SETTINGS, fsrsFor } from './scheduler'
 import {
   bucketByLocalDate,
   deckRetention,
@@ -13,6 +14,7 @@ import {
   maturity,
   perCardTime,
   retention,
+  workloadEstimate,
   reviewHeatmap,
   streaks
 } from './stats'
@@ -248,5 +250,40 @@ describe('study history', () => {
       { ...at('2026-11-22', '12:05:00'), rating: 3, deck_id: 'bio' }
     ]).flat()
     expect(deckRetention(e, now, UTC8)).toEqual([{ deckId: 'bio', reviews: 10, recalled: 5, share: 0.5 }])
+  })
+})
+
+describe('workloadEstimate', () => {
+  /** The scheduler's interval at a retention, without fuzz. */
+  const fsrsInterval = (desiredRetention: number, stability: number) =>
+    fsrsFor({ ...DEFAULT_FSRS_SETTINGS, desiredRetention, enableFuzz: false }).next_interval(stability, 0)
+  const review = (stability: number) => ({ state: 2, stability })
+
+  it('sums one review per interval over Review-state cards; higher retention means more reviews', () => {
+    const states = [review(10), review(100), { state: 0, stability: 0 }, { state: 1, stability: 2 }, { state: 3, stability: 1 }]
+    const w = workloadEstimate(states, 0, [0.85, 0.9, 0.95], fsrsInterval)
+    expect(w.reviewCards).toBe(2)
+    expect(w.newPerDay).toBe(0)
+    expect(w.points.map((p) => p.retention)).toEqual([0.85, 0.9, 0.95])
+    // Intervals by hand, (R^(1/DECAY) - 1) / FACTOR × S rounded: 16 and 164 days at 0.85, 10 and 100 at 0.90, 5 and 46 at 0.95.
+    const [r85, r90, r95] = w.points.map((p) => p.reviewsPerDay)
+    expect(r85).toBeCloseTo(1 / 16 + 1 / 164, 10)
+    expect(r90).toBeCloseTo(1 / 10 + 1 / 100, 10)
+    expect(r95).toBeCloseTo(1 / 5 + 1 / 46, 10)
+    expect(r85).toBeLessThan(r90)
+    expect(r90).toBeLessThan(r95)
+  })
+
+  it('counts an interval under a day as one day, and adds the new cards a day to every point', () => {
+    const w = workloadEstimate([review(0.1), review(4)], 30, [0.9, 0.8], (_r, s) => (s < 1 ? 0.2 : s * 2))
+    expect(w.points).toEqual([
+      { retention: 0.9, reviewsPerDay: 1 + 1 / 8 + 30 },
+      { retention: 0.8, reviewsPerDay: 1 + 1 / 8 + 30 }
+    ])
+  })
+
+  it('with no Review-state cards the estimate is 0 reviews a day', () => {
+    const w = workloadEstimate([{ state: 0 }, null], 0, [0.85, 0.9, 0.95], fsrsInterval)
+    expect(w).toEqual({ reviewCards: 0, newPerDay: 0, points: [0.85, 0.9, 0.95].map((retention) => ({ retention, reviewsPerDay: 0 })) })
   })
 })

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN, type FsrsSettings } from '@shared/types'
 import { NumberField, parseWholeNumber } from './NumberField'
 import { Panel } from './ui'
+import { WorkloadLine } from './WorkloadEstimate'
 
 /** Desired retention bounds as whole percents (70–97). */
 export const RETENTION_PCT_MIN = Math.round(RETENTION_MIN * 100)
@@ -15,6 +16,9 @@ export const MAX_INTERVAL_ERROR = `Enter a whole number of days from ${MAX_INTER
 /** When scheduling changes take effect, said the same way in Settings and in a deck's Study options. */
 export const FUTURE_ONLY = "Changes apply from each card's next review; due dates already set stay as they are."
 
+/** The workload estimate's selection in Settings: every active deck. */
+const NO_DECKS: string[] = []
+
 /** A stored retention (0.85) as the whole percent the fields show ("85"). */
 export const retentionPct = (r: number) => String(Math.round(r * 100))
 
@@ -26,9 +30,19 @@ export function parseRetentionPct(text: string): number | null {
 
 /**
  * Settings' Scheduling section: desired retention, maximum interval and fuzz, saved with Save settings. `onChange` gets
- * the settings, or null and the reason while a field holds something that can't be saved.
+ * the settings, or null and the reason while a field holds something that can't be saved. Under the retention field, the
+ * workload estimate for every active deck follows a valid typed value; bump `refreshKey` after a save to fetch it again.
  */
-export function SchedulingSettings({ value, onChange }: { value: FsrsSettings; onChange: (s: FsrsSettings | null, problem: string | null) => void }) {
+export function SchedulingSettings({
+  value,
+  onChange,
+  refreshKey
+}: {
+  value: FsrsSettings
+  onChange: (s: FsrsSettings | null, problem: string | null) => void
+  refreshKey?: number
+}) {
+  const estimateId = useId()
   const [text, setText] = useState({ retention: retentionPct(value.desiredRetention), interval: String(value.maximumInterval) })
   const [fuzz, setFuzz] = useState(value.enableFuzz)
   const update = (next: { retention: string; interval: string }, enableFuzz: boolean) => {
@@ -53,12 +67,13 @@ export function SchedulingSettings({ value, onChange }: { value: FsrsSettings; o
             min={RETENTION_PCT_MIN}
             max={RETENTION_PCT_MAX}
             error={badRetention ? RETENTION_RANGE_ERROR : null}
+            describedBy={estimateId}
           />
           <p className="small muted">
             How likely you are to still remember a card when it comes due. Higher means you remember more but review more
             often; lower means fewer reviews but more forgetting. A deck can have its own under Study options in the Library.
           </p>
-          {/* The workload estimate for the chosen retention goes here (T-082). */}
+          <WorkloadLine id={estimateId} deckIds={NO_DECKS} retention={parseRetentionPct(text.retention) ?? value.desiredRetention} refreshKey={refreshKey} />
         </div>
         <div className="scheduling-interval">
           <NumberField

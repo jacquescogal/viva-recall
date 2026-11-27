@@ -55,13 +55,21 @@ export function step(state: StoredFsrs, grade: Grade, at: Date, params: FsrsSett
 }
 
 /**
+ * The desired retention that applies given the nearest deck override (the deck's own or an ancestor's, see
+ * `Repo.deckRetention`): that override, else the global setting. The one place this fallback lives.
+ */
+export function effectiveRetention(override: number | null | undefined, global: FsrsSettings): number {
+  return override ?? global.desiredRetention
+}
+
+/**
  * A card's parameters: retention from its deck's override, else the nearest ancestor's, else the global setting;
  * maximum interval and fuzz are always global.
  */
 export function cardParams(repo: Repo, global: () => FsrsSettings): (cardId: string) => FsrsSettings {
   return (cardId) => {
     const g = global()
-    return { ...g, desiredRetention: repo.deckRetentionForCard(cardId) ?? g.desiredRetention }
+    return { ...g, desiredRetention: effectiveRetention(repo.deckRetentionForCard(cardId), g) }
   }
 }
 

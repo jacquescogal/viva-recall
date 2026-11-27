@@ -108,7 +108,9 @@ const keyboardMount = (start: string | null, decks: Deck[] = DECKS, stats: Recor
       }
       return { value: 0.9, from: null }
     },
-    'decks:create': (name, parent) => deck({ id: 'new', name, parent_id: parent ?? null })
+    'decks:create': (name, parent) => deck({ id: 'new', name, parent_id: parent ?? null }),
+    // Reviews a day = the retention in percent, so the line shows which retentions were asked for.
+    'study:workload': (_ids, rs) => ({ reviewCards: 3, newPerDay: 0, points: rs.map((r) => ({ retention: r, reviewsPerDay: r * 100 })) })
   })
   render(<Host start={start} initial={decks} stats={stats} />)
   return { api, user: userEvent.setup() }
@@ -312,6 +314,26 @@ describe('DeckHeader Study options', () => {
     await screen.findByRole('radiogroup', { name: 'Desired retention' })
     expect(radio('Inherit from “Biology” (80%)', 'Desired retention').checked).toBe(true)
     expect(api.callsTo('decks:inheritedRetention')).toEqual([['cells']])
+  })
+
+  it("shows the deck's rough workload estimate under Desired retention, as the row's description", async () => {
+    const { api, user } = keyboardMount('chem')
+    await user.click(button('Study options'))
+    const group = await screen.findByRole('radiogroup', { name: 'Desired retention' })
+    const line = await screen.findByText('About 90 reviews/day at 90% · 85 at 85% · 95 at 95% (rough estimate)')
+    expect(group.closest('.deck-option')!.contains(line)).toBe(true)
+    expect(group.getAttribute('aria-describedby')).toBe(line.id)
+    expect(api.callsTo('study:workload').at(-1)).toEqual([['chem'], [0.9, 0.85, 0.95]])
+    // At the retention Save would set: a valid custom value, else the inherited one.
+    await user.click(radio('Custom', 'Desired retention'))
+    const field = screen.getByRole('spinbutton', { name: 'Custom desired retention' })
+    expect(field.getAttribute('aria-describedby')).toBe(line.id)
+    await user.clear(field)
+    await user.type(field, '75')
+    expect(await screen.findByText('About 75 reviews/day at 75% · 70 at 70% · 80 at 80% (rough estimate)')).toBe(line)
+    await user.clear(field)
+    expect(field.getAttribute('aria-describedby')!.split(' ')).toContain(line.id)
+    expect(await screen.findByText('About 90 reviews/day at 90% · 85 at 85% · 95 at 95% (rough estimate)')).toBe(line)
   })
 
   it('refuses a custom retention outside 70–97', async () => {

@@ -358,7 +358,7 @@ When an appeal closes during a session, the card's outcome in the session SHALL 
 - **THEN** the session keeps the card's rating from before the appeal and does not count the outcome as changed
 
 ### Requirement: Scheduling settings
-The system SHALL keep global scheduling settings: desired retention (default 0.9, 0.70–0.97), maximum interval in days (default 36500, 1–36500) and fuzz (default on). Fuzz SHALL spread intervals of 3 days or more slightly, seeded from the card's state and review time; shorter ones are never fuzzed. No interval SHALL exceed the maximum. A save without these settings SHALL keep the stored ones. A change SHALL apply from each card's next rating; due dates SHALL stay unchanged.
+The system SHALL keep global scheduling settings: desired retention (default 0.9, 0.70–0.97), maximum interval in days (default 36500, 1–36500) and fuzz (default on). Fuzz SHALL spread intervals of 3 days or more slightly, seeded from the card's state and review time; shorter ones are never fuzzed. No interval SHALL exceed the maximum. A save without these settings SHALL keep the stored ones. A change SHALL apply from each card's next rating; existing due dates SHALL stay unchanged.
 
 #### Scenario: Defaults
 - **WHEN** no scheduling settings were ever saved

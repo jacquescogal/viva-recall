@@ -10181,7 +10181,7 @@
       "branch": "foreman/T-076",
       "head": null,
       "base_synced_at": "d59d59395359ccae592e72fafad7011461c62f79",
-      "merge_commit": "pending",
+      "merge_commit": "82839b43792c8daf020b865fa8c6a21799c149f0",
       "approved": true,
       "approved_head": "3837228793d85f23a2735e7cf0e10663b6835d1d",
       "verify_iterations": 2,
@@ -10868,7 +10868,7 @@
         "Given the Scheduling panel, then the estimate line is shown under Desired retention and is read as the field's description (aria-describedby)",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t082-workload-estimate",
       "followup_changes": [],
@@ -10876,13 +10876,20 @@
       "branch": "foreman/T-082",
       "head": null,
       "base_synced_at": "5902c30d02005a3515c27720a4a67f35797f704d",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "4c358de4d76e221b387de11d1b511fcfc4c9f703",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-082-r1.md",
+          "verdict": "APPROVED",
+          "head": "4c358de4d76e221b387de11d1b511fcfc4c9f703",
+          "at": "2026-11-27T10:03Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -10909,6 +10916,31 @@
           "at": "2026-11-27T09:51Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:55Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:55Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:58Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T10:03Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T10:03Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

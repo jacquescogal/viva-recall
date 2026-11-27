@@ -300,3 +300,61 @@ describe('StudyStatsService.history', () => {
     expect(svc.history([inactive.id], UTC8).decks.map((d) => d.deckId)).toEqual([inactive.id])
   })
 })
+
+describe('StudyStatsService.workload', () => {
+  /** A deck with Review-state cards of the given stabilities and `fresh` new cards; all ready. */
+  function world(stabilities: number[], fresh: number) {
+    const repo = memoryRepo()
+    const s = new Scheduler(repo)
+    const deck = repo.createDeck('Biology')
+    const card = () => {
+      const c = repo.createCard(deck.id, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      s.ensureScheduled(c.id, now)
+      return c.id
+    }
+    const reviews = stabilities.map((stability) => {
+      const id = card()
+      const st = repo.getFsrsState(id)!.state as Record<string, unknown>
+      repo.setFsrsState(id, { ...st, state: 2, stability, reps: 5 }, '2026-12-01T00:00:00Z')
+      return id
+    })
+    for (let k = 0; k < fresh; k++) card()
+    return { repo, deck, reviews, svc: new StudyStatsService(repo, () => now) }
+  }
+
+  it('sums the Review-state cards at each retention and adds new cards at the daily limit', () => {
+    const { svc, deck } = world([10, 100], 50)
+    const w = svc.workload([deck.id], [0.9, 0.85, 0.95])
+    expect(w.reviewCards).toBe(2)
+    expect(w.newPerDay).toBe(30)
+    expect(w.points.map((p) => p.retention)).toEqual([0.9, 0.85, 0.95])
+    expect(w.points[0].reviewsPerDay).toBeCloseTo(30 + 1 / 10 + 1 / 100, 10)
+    expect(w.points[1].reviewsPerDay).toBeCloseTo(30 + 1 / 16 + 1 / 164, 10)
+    expect(w.points[2].reviewsPerDay).toBeCloseTo(30 + 1 / 5 + 1 / 46, 10)
+  })
+
+  it("new cards a day follow the deck's own limit and never exceed the new cards waiting", () => {
+    const { repo, svc, deck } = world([], 5)
+    expect(svc.workload([deck.id], [0.9]).newPerDay).toBe(5)
+    repo.setDeckLimits(deck.id, { newPerDay: 2, reviewsPerDay: null })
+    expect(svc.workload([deck.id], [0.9]).points).toEqual([{ retention: 0.9, reviewsPerDay: 2 }])
+  })
+
+  it('leaves suspended cards out; with no Review-state cards it is 0 reviews a day', () => {
+    const { repo, svc, deck, reviews } = world([10], 0)
+    repo.setSuspended(reviews, 'user')
+    expect(svc.workload([], [0.85, 0.9, 0.95])).toEqual({
+      reviewCards: 0,
+      newPerDay: 0,
+      points: [0.85, 0.9, 0.95].map((retention) => ({ retention, reviewsPerDay: 0 }))
+    })
+    expect(svc.workload([deck.id], [0.9]).reviewCards).toBe(0)
+  })
+
+  it('uses the configured maximum interval', () => {
+    const repo = world([1000], 0).repo
+    const svc = new StudyStatsService(repo, () => now, undefined, () => ({ desiredRetention: 0.9, maximumInterval: 10, enableFuzz: true }))
+    expect(svc.workload([], [0.9]).points[0].reviewsPerDay).toBeCloseTo(1 / 10, 10)
+  })
+})

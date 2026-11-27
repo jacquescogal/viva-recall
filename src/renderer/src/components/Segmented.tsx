@@ -19,6 +19,8 @@ interface Props<T extends string> {
   /** Stack the options vertically, for long labels. */
   stacked?: boolean
   className?: string
+  /** Id of an element that describes the group (read with it). */
+  describedBy?: string
 }
 
 /**
@@ -26,10 +28,10 @@ interface Props<T extends string> {
  * Each option is a native radio (invisible, covering the whole segment), so Tab enters the group once,
  * arrow keys and Space select, disabled options are skipped and assistive tech sees a radio group.
  */
-export function Segmented<T extends string>({ name, label, value, options, onChange, disabled, stacked, className }: Props<T>) {
+export function Segmented<T extends string>({ name, label, value, options, onChange, disabled, stacked, className, describedBy }: Props<T>) {
   const classes = ['segmented', stacked ? 'stacked' : '', className ?? ''].filter(Boolean).join(' ')
   return (
-    <div className={classes} role="radiogroup" aria-label={label}>
+    <div className={classes} role="radiogroup" aria-label={label} aria-describedby={describedBy}>
       {options.map((o) => {
         const checked = o.value === value
         const off = disabled || o.disabled

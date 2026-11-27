@@ -139,6 +139,22 @@ describe('daily limit channels', () => {
     expect(handlers['decks:inheritedRetention'](bio.id)).toEqual({ value: 0.85, from: null })
   })
 
+  it('study:workload takes deck ids and 1–7 retentions from 0.70 to 0.97', () => {
+    const schema = CHANNELS['study:workload']
+    expect(schema.safeParse([[], [0.9]]).success).toBe(true)
+    expect(schema.safeParse([['a'], [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.97]]).success).toBe(true)
+    expect(schema.safeParse([[], []]).success).toBe(false)
+    expect(schema.safeParse([[], [0.5]]).success).toBe(false)
+    expect(schema.safeParse([[], [0.98]]).success).toBe(false)
+    expect(schema.safeParse([[], [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.97, 0.9]]).success).toBe(false)
+    const workload = { reviewCards: 0, newPerDay: 0, points: [{ retention: 0.9, reviewsPerDay: 0 }] }
+    const seen: unknown[] = []
+    const studyStats = { workload: (...a: unknown[]) => (seen.push(a), workload) }
+    const handlers = buildHandlers({ studyStats } as unknown as AppContext, () => undefined)
+    expect(handlers['study:workload'](['d'], [0.9])).toBe(workload)
+    expect(seen).toEqual([[['d'], [0.9]]])
+  })
+
   it('study:due accepts an optional options argument', () => {
     const schema = CHANNELS['study:due']
     expect(schema.safeParse([[], undefined, 0]).success).toBe(true)

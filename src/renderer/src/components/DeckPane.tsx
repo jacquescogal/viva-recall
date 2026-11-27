@@ -11,6 +11,7 @@ import { NumberField } from './NumberField'
 import { FUTURE_ONLY, parseRetentionPct, RETENTION_PCT_MAX, RETENTION_PCT_MIN, RETENTION_RANGE_ERROR, retentionPct } from './SchedulingSettings'
 import { Segmented } from './Segmented'
 import { ConfirmPanel, ErrorNotice, useAction, useAsync } from './ui'
+import { WorkloadLine } from './WorkloadEstimate'
 
 /** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options). */
 export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck' | 'options'
@@ -477,7 +478,9 @@ function OptionRow({
   min,
   max,
   error,
-  note
+  note,
+  describedBy,
+  children
 }: {
   name: string
   label: string
@@ -489,6 +492,10 @@ function OptionRow({
   /** Why the custom value is refused, or null. */
   error: string | null
   note?: string
+  /** Id of an element that describes the row's choice and field (read with them). */
+  describedBy?: string
+  /** Shown after the note, e.g. the element `describedBy` names. */
+  children?: ReactNode
 }) {
   return (
     <div className="deck-option">
@@ -503,6 +510,7 @@ function OptionRow({
             { value: 'custom', label: 'Custom' }
           ]}
           onChange={(choice) => onChange({ ...value, choice })}
+          describedBy={describedBy}
         />
         {value.choice === 'custom' && (
           <NumberField
@@ -514,10 +522,12 @@ function OptionRow({
             min={min}
             max={max}
             error={error}
+            describedBy={describedBy}
           />
         )}
       </div>
       {note && <p className="small muted">{note}</p>}
+      {children}
     </div>
   )
 }
@@ -559,6 +569,8 @@ function StudyOptionsForm({ deck, decks, path, defaults, onDone }: { deck: Deck;
   const badRetention = retention.choice === 'custom' && parseRetentionPct(retention.text) === null
   const blocked = invalid(newCards) || invalid(reviews) || badRetention
   const save = useAction(async () => {
+    // Two calls, not one transaction: if the second fails the limits are already saved, but each call just sets the
+    // values shown, so pressing Save again finishes the job without doubling anything.
     await call('decks:setLimits', deck.id, { newPerDay: pick(newCards), reviewsPerDay: pick(reviews) })
     await call('decks:setRetention', deck.id, retention.choice === 'default' ? null : parseRetentionPct(retention.text))
     onDone()
@@ -608,7 +620,11 @@ function StudyOptionsForm({ deck, decks, path, defaults, onDone }: { deck: Deck;
             max={RETENTION_PCT_MAX}
             error={badRetention ? RETENTION_RANGE_ERROR : null}
             note={`A custom value is a percent from ${RETENTION_PCT_MIN} to ${RETENTION_PCT_MAX}. ${FUTURE_ONLY}`}
-          />
+            describedBy={`${id}-workload`}
+          >
+            {/* The deck with its subdecks, at the retention Save would set (a valid custom value, else the inherited one). */}
+            <WorkloadLine id={`${id}-workload`} deckIds={[deck.id]} retention={(retention.choice === 'custom' && parseRetentionPct(retention.text)) || got.value} />
+          </OptionRow>
         )}
         <ErrorNotice error={inherited.error} />
         <div className="row">

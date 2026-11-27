@@ -570,6 +570,19 @@ export interface StudyHistory {
   decks: { deckId: string; reviews: number; recalled: number; share: number | null }[]
 }
 
+/**
+ * Rough steady-state reviews a day for a deck selection at some desired retentions: one review per card in the Review
+ * state every interval-at-that-retention days, plus the new cards a day the daily limits would admit.
+ */
+export interface WorkloadEstimate {
+  /** Ready, unsuspended cards in the Review state the estimate is based on; 0 means not enough history yet. */
+  reviewCards: number
+  /** New cards a day at the daily new-card limits (included in every point). */
+  newPerDay: number
+  /** One per requested retention, in the order asked. `reviewsPerDay` includes `newPerDay`; not rounded. */
+  points: { retention: number; reviewsPerDay: number }[]
+}
+
 export interface ForecastDay {
   date: string
   count: number

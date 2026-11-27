@@ -1,5 +1,5 @@
 import { addDays, addMonths, monthOf } from '@shared/dates'
-import type { ForecastDay, MaturityStats, PerCardTime, RetentionStats, ReviewLogRow } from '@shared/types'
+import type { ForecastDay, MaturityStats, PerCardTime, RetentionStats, ReviewLogRow, WorkloadEstimate } from '@shared/types'
 
 /** Study statistics as pure functions over rows. `tz` is `Date.getTimezoneOffset()` (minutes; UTC+8 is -480). */
 
@@ -190,4 +190,26 @@ export function deckRetention(
   return [...by.values()]
     .sort((a, b) => b.reviews - a.reviews || a.deckId.localeCompare(b.deckId))
     .map((d) => ({ ...d, share: d.reviews >= MIN_RETENTION_REVIEWS ? d.recalled / d.reviews : null }))
+}
+
+/**
+ * Rough steady-state reviews a day at each retention: every card in the Review state is reviewed once per
+ * `intervalAt(retention, stability)` days (at least 1), plus `newPerDay` new cards. `states` are the cards' FSRS
+ * states; other states are left out. Learning reviews and lapses are not modelled.
+ */
+export function workloadEstimate(
+  states: unknown[],
+  newPerDay: number,
+  retentions: number[],
+  intervalAt: (retention: number, stability: number) => number
+): WorkloadEstimate {
+  const stabilities = states.filter((s) => stateOf(s) === REVIEW_STATE).map(stabilityOf)
+  return {
+    reviewCards: stabilities.length,
+    newPerDay,
+    points: retentions.map((retention) => ({
+      retention,
+      reviewsPerDay: stabilities.reduce((sum, st) => sum + 1 / Math.max(1, intervalAt(retention, st)), 0) + newPerDay
+    }))
+  }
 }

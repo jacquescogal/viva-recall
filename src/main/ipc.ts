@@ -6,6 +6,7 @@ import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@share
 import { validateCheckSet } from '@shared/checkSet'
 import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
+import { effectiveRetention } from './domain/scheduler'
 import { generateMcqOptions } from './services/mcqOptions'
 import { generateCardsFromNotes } from './services/notesCards'
 import { reworkQuestionTurn } from './services/repair'
@@ -108,7 +109,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'decks:setRetention': (deckId, value) => decksChanged(ctx.repo.setDeckRetention(deckId, value)),
     'decks:inheritedRetention': (deckId): { value: number; from: string | null } => {
       const r = ctx.repo.inheritedRetention(deckId)
-      return r ? { value: r.value, from: r.deckId } : { value: ctx.config.get().fsrs!.desiredRetention, from: null }
+      return { value: effectiveRetention(r?.value, ctx.config.get().fsrs!), from: r?.deckId ?? null }
     },
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
@@ -166,6 +167,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'study:forecast': (deckIds, month, tz, after) => ctx.studyStats.forecast(deckIds, month, tz, after),
     'study:dueNext': (deckIds, tz) => ctx.studyStats.dueNext(deckIds, tz),
     'study:history': (deckIds, tz) => ctx.studyStats.history(deckIds, tz),
+    'study:workload': (deckIds, retentions) => ctx.studyStats.workload(deckIds, retentions),
 
     'exam:start': (deckIds, size, timeLimitMs) => ctx.exams.start(deckIds, size, timeLimitMs),
     'exam:answer': (examId, position, answer, thinkMs) => ctx.exams.answer(examId, position, answer, thinkMs),

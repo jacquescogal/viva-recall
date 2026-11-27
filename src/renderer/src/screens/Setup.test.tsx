@@ -389,7 +389,8 @@ describe('SetupScreen scheduling', () => {
     await user.clear(retention())
     if (bad) await user.type(retention(), bad)
     expect(retention().getAttribute('aria-invalid')).toBe('true')
-    const error = document.getElementById(retention().getAttribute('aria-describedby')!)
+    // The error comes first in the field's description, then the workload estimate.
+    const error = document.getElementById(retention().getAttribute('aria-describedby')!.split(' ')[0])
     expect(error?.textContent).toBe('Enter a whole number from 70 to 97.')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(api.callsTo('config:save')).toEqual([])
@@ -413,6 +414,59 @@ describe('SetupScreen scheduling', () => {
     await user.type(interval(), '30')
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(api.callsTo('config:save')[0][0].fsrs).toEqual({ desiredRetention: 0.9, maximumInterval: 30, enableFuzz: true })
+  })
+
+  /** The field's description: the text of every element its aria-describedby names. */
+  const description = (el: HTMLElement) =>
+    (el.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent)
+      .join(' ')
+  const workload = (points: [number, number][], reviewCards = 10, newPerDay = 0) => ({
+    reviewCards,
+    newPerDay,
+    points: points.map(([retention, reviewsPerDay]) => ({ retention, reviewsPerDay }))
+  })
+
+  it('shows a rough workload estimate under Desired retention for every active deck, as the field\'s description', async () => {
+    const api = stubApi({
+      'appearance:setTheme': () => undefined,
+      'study:workload': () => workload([[0.9, 42.4], [0.85, 30.2], [0.95, 69.6]])
+    })
+    mount('settings')
+    const line = await screen.findByText('About 42 reviews/day at 90% · 30 at 85% · 70 at 95% (rough estimate)')
+    expect(line.closest('.scheduling-retention')).toBe(retention().closest('.scheduling-retention'))
+    expect(description(retention())).toBe(line.textContent)
+    expect(api.callsTo('study:workload').at(-1)).toEqual([[], [0.9, 0.85, 0.95]])
+  })
+
+  it('says there is not enough review history yet when no card is in the Review state', async () => {
+    stubApi({ 'appearance:setTheme': () => undefined, 'study:workload': () => workload([[0.9, 0], [0.85, 0], [0.95, 0]], 0) })
+    mount('settings')
+    expect(await screen.findByText("0 reviews/day so far: there isn't enough review history yet for an estimate.")).toBeTruthy()
+  })
+
+  it('follows a valid typed retention, keeps the last valid one while the field is invalid, and refreshes after a save', async () => {
+    const api = stubApi({
+      ...saveEcho,
+      'appearance:setTheme': () => undefined,
+      'study:workload': (_ids, rs) => workload(rs.map((r) => [r, r * 100]))
+    })
+    const user = userEvent.setup()
+    mount('settings')
+    await user.clear(retention())
+    await user.type(retention(), '80')
+    expect(await screen.findByText('About 80 reviews/day at 80% · 75 at 75% · 85 at 85% (rough estimate)')).toBeTruthy()
+    expect(api.callsTo('study:workload').at(-1)).toEqual([[], [0.8, 0.75, 0.85]])
+    await user.clear(retention())
+    await user.type(retention(), '97')
+    expect(await screen.findByText('About 97 reviews/day at 97% · 92 at 92% (rough estimate)')).toBeTruthy()
+    const before = api.callsTo('study:workload').length
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toHaveLength(1)
+    expect(api.callsTo('study:workload').length).toBeGreaterThan(before)
+    expect(api.callsTo('study:workload').at(-1)).toEqual([[], [0.97, 0.92]])
   })
 
   it('is not part of the first-run wizard', async () => {
@@ -468,6 +522,40 @@ describe('SetupScreen saves every section together', () => {
     const panel = button.closest('.panel') as HTMLElement
     expect(within(panel).getByRole('status').textContent).toBe(`Connections not tested: ${problem}`)
     expect(document.activeElement).toBe(button)
+    // Only the status says so: no second error notice repeats it.
+    expect(within(panel).queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Settings not saved/)).toBeNull()
+  })
+
+  it('a repeated refused Test connections empties the status first, so it is announced again', async () => {
+    stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => results() })
+    const user = userEvent.setup()
+    mount('settings')
+    const field = screen.getByRole('spinbutton', { name: 'Reviews per day' })
+    await user.clear(field)
+    await user.type(field, '10000')
+    const button = screen.getByRole('button', { name: 'Test connections' })
+    const status = within(button.closest('.panel') as HTMLElement).getByRole('status')
+    button.focus()
+    await user.keyboard('{Enter}')
+    const refused = 'Connections not tested: Daily limits: Enter a whole number from 0 to 9999.'
+    expect(status.textContent).toBe(refused)
+    // The same text set again would change nothing in the DOM; emptied first, the region's text is removed and re-added.
+    const changes: string[] = []
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.removedNodes) changes.push(`-${n.textContent}`)
+        for (const n of r.addedNodes) changes.push(`+${n.textContent}`)
+        if (r.type === 'characterData') changes.push(`~${r.target.textContent}`)
+      }
+    })
+    watch.observe(status, { childList: true, characterData: true, subtree: true })
+    await user.keyboard('{Enter}')
+    await act(async () => undefined)
+    watch.takeRecords()
+    watch.disconnect()
+    expect(changes.length).toBeGreaterThan(0)
+    expect(status.textContent).toBe(refused)
   })
 })
 

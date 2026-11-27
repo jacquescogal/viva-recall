@@ -857,6 +857,20 @@ async function dailyLimitSettingsChecks(page, theme) {
 }
 
 /**
+ * The workload estimate line a retention field describes itself with: whether the field's aria-describedby names it,
+ * and whether it reads as a rough estimate (or says there isn't enough review history yet).
+ */
+async function workloadLine(page, field) {
+  const line = page.locator('.workload-estimate')
+  await line.filter({ hasNotText: 'Estimating' }).waitFor()
+  const id = await line.getAttribute('id')
+  const described = ((await field.getAttribute('aria-describedby')) ?? '').split(' ').includes(id)
+  const text = (await line.textContent()) ?? ''
+  const ok = /^(About|Under) .+ reviews\/day at \d+%.* \(rough estimate\)$/.test(text) || text.includes("there isn't enough review history yet")
+  return { described, ok, text }
+}
+
+/**
  * Settings' Scheduling section: the defaults, the trade-off and future-only notes; a maximum interval of 0 is refused
  * inline and by Save settings, then put back (nothing saved).
  */
@@ -873,6 +887,8 @@ async function schedulingSettingsChecks(page, theme) {
     await panel.getByText(/Changes apply from each card's next review/).count()
   ]
   check(notes.every((n) => n === 1), `${theme}/settings: Scheduling explains the retention trade-off and that changes are future-only`)
+  const estimate = await workloadLine(page, retention)
+  check(estimate.described && estimate.ok, `${theme}/settings: the workload estimate is under Desired retention, as its description ("${estimate.text}")`)
   await shot(page, theme, 'settings-scheduling')
 
   await interval.fill('0')
@@ -993,6 +1009,11 @@ async function studyOptionsChecks(page, theme) {
   await retention.waitFor()
   const kept = [await retention.getByRole('radio', { name: 'Custom' }).isChecked(), await page.getByRole('spinbutton', { name: 'Custom desired retention' }).inputValue()]
   check(kept[0] && kept[1] === '80', `${theme}/library: the saved retention override reopens as Custom 80 (${kept.join(' ')})`)
+  const estimate = await workloadLine(page, retention)
+  check(
+    estimate.described && estimate.ok && (estimate.text.includes('at 80%') || estimate.text.includes("isn't enough review history")),
+    `${theme}/library: Study options shows the deck's workload estimate at 80% as the retention row's description ("${estimate.text}")`
+  )
   await shot(page, theme, 'library-deck-retention')
   await retention.getByRole('radio', { name: 'Use default (90%)' }).check()
   await header.getByRole('button', { name: 'Save', exact: true }).click()

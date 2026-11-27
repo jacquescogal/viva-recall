@@ -191,6 +191,8 @@ export const CHANNELS = {
   'study:forecast': z.tuple([z.array(id), z.string().regex(/^\d{4}-\d{2}$/), tz, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()]),
   'study:dueNext': z.tuple([z.array(id), tz]),
   'study:history': z.tuple([z.array(id), tz]),
+  // Deck ids, then 1–7 desired retentions (0.70–0.97) to estimate the daily workload at; see WorkloadEstimate.
+  'study:workload': z.tuple([z.array(id), z.array(retention).min(1).max(7)]),
 
   // Deck ids (empty = every active deck), number of questions, then an overall time limit in ms or null.
   'exam:start': z.tuple([z.array(id), z.number().int().min(1).max(1000), z.number().int().min(1000).max(24 * 3_600_000).nullable()]),
