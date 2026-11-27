@@ -353,6 +353,28 @@ export interface AppConfig {
   /** Rows (the answer included) a new multiple-choice draft starts with, 2–4. */
   mcqDefaultOptions: number
   setupComplete: boolean
+  /** Automatic database backups. Always filled in by the main process; optional so older payloads stay valid. */
+  backups?: BackupSettings
+}
+
+// ---------- data backup ----------
+
+/** Why a backup was taken. daily and quit are the automatic kinds. */
+export type BackupKind = 'daily' | 'quit' | 'manual' | 'pre-migration' | 'pre-restore'
+
+export interface BackupSettings {
+  /** How many local days of automatic backups to keep, 1–60. */
+  keepDays: number
+}
+
+/** One file in the backups folder. */
+export interface BackupInfo {
+  /** File name inside the backups folder, e.g. study-20261127-081500-daily.db. */
+  name: string
+  kind: BackupKind
+  /** ISO timestamp of when the backup was taken. */
+  created_at: string
+  bytes: number
 }
 
 // ---------- regression / calibration ----------

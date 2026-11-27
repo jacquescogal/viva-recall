@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AppConfigSchema } from '@shared/ipc'
 import { ConfigStore, DEFAULT_CONFIG, type Cipher } from './config'
 import { memoryRepo } from './testing/helpers'
 
@@ -40,6 +41,32 @@ describe('ConfigStore', () => {
     expect(store.get().mcqDefaultOptions).toBe(2)
     repo.setSetting('config', { ...DEFAULT_CONFIG, mcqDefaultOptions: 9 })
     expect(store.get().mcqDefaultOptions).toBe(4)
+  })
+
+  it('defaults backups.keepDays to 7 and keeps stored values within 1–60', () => {
+    const repo = memoryRepo()
+    const store = new ConfigStore(repo, fakeCipher)
+    expect(store.get().backups).toEqual({ keepDays: 7 })
+    store.save({ ...DEFAULT_CONFIG, backups: { keepDays: 14 } })
+    expect(store.get().backups?.keepDays).toBe(14)
+    const { backups: _, ...older } = DEFAULT_CONFIG
+    repo.setSetting('config', older)
+    expect(store.get().backups?.keepDays).toBe(7)
+    repo.setSetting('config', { ...DEFAULT_CONFIG, backups: { keepDays: 0 } })
+    expect(store.get().backups?.keepDays).toBe(1)
+    repo.setSetting('config', { ...DEFAULT_CONFIG, backups: { keepDays: 90 } })
+    expect(store.get().backups?.keepDays).toBe(60)
+  })
+
+  it('keeps the stored backups setting when a save omits it and rejects keepDays outside 1–60', () => {
+    const { backups: _, ...older } = DEFAULT_CONFIG
+    expect(AppConfigSchema.safeParse(older).success).toBe(true)
+    const store = new ConfigStore(memoryRepo(), fakeCipher)
+    store.save({ ...DEFAULT_CONFIG, backups: { keepDays: 21 } })
+    store.save(older)
+    expect(store.get().backups).toEqual({ keepDays: 21 })
+    expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, backups: { keepDays: 61 } }).success).toBe(false)
+    expect(AppConfigSchema.safeParse({ ...DEFAULT_CONFIG, backups: { keepDays: 0 } }).success).toBe(false)
   })
 
   it('refuses to store keys when OS encryption is unavailable', () => {

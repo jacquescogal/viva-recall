@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path'
 import type { ConnectionTestResult, MarkerProfile } from '@shared/types'
 import { ConfigStore, type Cipher } from './config'
 import { openDatabase } from './db/connection'
@@ -8,6 +9,7 @@ import { JevMarker } from './marker/jev'
 import { LayaMarker } from './marker/laya'
 import type { Marker } from './marker/marker'
 import { AppealService } from './services/appeals'
+import { BackupService } from './services/backup'
 import { CalibrationService } from './services/calibration'
 import { CardService } from './services/cards'
 import { ExamService } from './services/exam'
@@ -33,12 +35,15 @@ export class AppContext {
   readonly calibration: CalibrationService
   readonly repair: RepairService
   readonly templates: TemplateSeeder
+  readonly backups: BackupService
   private markerCache?: { key: string; marker: Marker }
   /** e2e only (src/main/e2e): local stand-ins for the marker and the agents. */
   private stubs?: { marker: Marker; llm: LlmClient }
 
   constructor(opts: {
     dbFile: string
+    /** The backups folder; defaults to `backups` next to the database file. */
+    backupsDir?: string
     fixturesFile: string
     /** The bundled Solar System deck template (resources/templates/solar-system.json). */
     solarSystemTemplateFile: string
@@ -48,8 +53,12 @@ export class AppContext {
     stubs?: { marker: Marker; llm: LlmClient }
   }) {
     this.stubs = opts.stubs
-    this.repo = new Repo(openDatabase(opts.dbFile))
+    const backupsDir = opts.backupsDir ?? join(dirname(opts.dbFile), 'backups')
+    let preMigrationError: unknown
+    this.repo = new Repo(openDatabase(opts.dbFile, { backupsDir, onBackupError: (e) => (preMigrationError = e) }))
     this.config = new ConfigStore(this.repo, opts.cipher)
+    this.backups = new BackupService({ dir: backupsDir, db: this.repo.db, keepDays: () => this.config.get().backups!.keepDays })
+    if (preMigrationError) this.backups.recordFailure('Could not back up before migrating', preMigrationError)
     this.scheduler = new Scheduler(this.repo)
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
     this.queue = new GenerationQueue({
@@ -71,6 +80,8 @@ export class AppContext {
   }
 
   start(): void {
+    // Today's daily backup (if none yet), then hourly re-checks. Async; failures are logged, never thrown.
+    void this.backups.startDaily()
     // Every launch, not just setup, so existing users get the starter deck too. Never blocks startup.
     try {
       this.templates.seedSolarSystem()

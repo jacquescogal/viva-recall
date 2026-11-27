@@ -25,13 +25,23 @@ export const DEFAULT_CONFIG: AppConfig = {
   shareAgentConfig: true,
   generationConcurrency: 2,
   mcqDefaultOptions: 2,
-  setupComplete: false
+  setupComplete: false,
+  backups: { keepDays: 7 }
 }
+
+export const BACKUP_KEEP_DAYS_MIN = 1
+export const BACKUP_KEEP_DAYS_MAX = 60
 
 /** The default-rows setting kept within 2–4; missing or unreadable values fall back to the default. */
 export function clampMcqDefault(v: unknown): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_CONFIG.mcqDefaultOptions
   return Math.max(MCQ_MIN_OPTIONS, Math.min(MCQ_AUTHORING_MAX_OPTIONS, Math.round(v)))
+}
+
+/** Days of automatic backups to keep, within 1–60; missing or unreadable values fall back to the default. */
+export function clampKeepDays(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_CONFIG.backups!.keepDays
+  return Math.max(BACKUP_KEEP_DAYS_MIN, Math.min(BACKUP_KEEP_DAYS_MAX, Math.round(v)))
 }
 
 export function maskKey(key: string | undefined): string | undefined {
@@ -54,7 +64,8 @@ export class ConfigStore {
       ...stored,
       marker: { ...DEFAULT_CONFIG.marker, ...stored?.marker },
       agents: { ...DEFAULT_CONFIG.agents, ...stored?.agents },
-      mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions)
+      mcqDefaultOptions: clampMcqDefault(stored?.mcqDefaultOptions),
+      backups: { keepDays: clampKeepDays(stored?.backups?.keepDays) }
     }
   }
 
@@ -80,7 +91,8 @@ export class ConfigStore {
     const agents = next.shareAgentConfig
       ? { generator: strip(next.agents.generator), appeal: strip(next.agents.generator) }
       : { generator: strip(next.agents.generator), appeal: strip(next.agents.appeal) }
-    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents })
+    const backups = next.backups ?? this.get().backups
+    this.repo.setSetting('config', { ...next, marker: strip(next.marker as MarkerConfig), agents, backups })
   }
 
   /** When agents share config, the appeal agent uses the generator's key. */

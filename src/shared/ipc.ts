@@ -71,7 +71,9 @@ export const AppConfigSchema = z.object({
   generationConcurrency: z.number().int().min(1).max(8),
   // Rows (answer included) a new multiple-choice draft starts with.
   mcqDefaultOptions: z.number().int().min(2).max(4).default(2),
-  setupComplete: z.boolean()
+  setupComplete: z.boolean(),
+  // Optional so older payloads stay valid; the main process keeps the stored value when it's missing.
+  backups: z.object({ keepDays: z.number().int().min(1).max(60) }).optional()
 })
 
 /**

@@ -81,6 +81,7 @@ app.whenReady().then(() => {
   e2e?.guardRenderer(session.defaultSession)
   ctx = new AppContext({
     dbFile: join(app.getPath('userData'), 'study.db'),
+    backupsDir: join(app.getPath('userData'), 'backups'),
     fixturesFile: fixturesFile(),
     solarSystemTemplateFile: solarSystemTemplateFile(),
     cipher,
@@ -98,6 +99,15 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+// One quit backup, then quit for real. backupOnQuit never rejects and gives up after 10 s.
+let quitBackupTaken = false
+app.on('before-quit', (event) => {
+  if (quitBackupTaken || !ctx) return
+  quitBackupTaken = true
+  event.preventDefault()
+  void ctx.backups.backupOnQuit(10_000).finally(() => app.quit())
 })
 
 app.on('window-all-closed', () => {
