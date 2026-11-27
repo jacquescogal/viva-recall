@@ -6,7 +6,7 @@ import { DeckPicker } from '../components/DeckPicker'
 import { ExamMarkingView } from '../components/ExamMarking'
 import { QuestionNavigator } from '../components/QuestionNavigator'
 import { SessionProgress } from '../components/SessionProgress'
-import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
+import { isHeldEnter, Kbd, keyAction, nothingFocused, useInlinePanel, useKey } from '../components/keyboard'
 import { ConfirmPanel, ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import {
   autoFinish,
@@ -34,7 +34,8 @@ type Phase =
   | { name: 'running'; exam: ExamDetail; position: number | null }
   | { name: 'marking'; exam: ExamDetail }
   | { name: 'results'; exam: ExamDetail }
-  | { name: 'review'; exam: ExamDetail; position: number }
+  /** `focusDispute`: back from the appeal chat, so focus goes back to the Dispute button that opened it. */
+  | { name: 'review'; exam: ExamDetail; position: number; focusDispute?: boolean }
   | { name: 'appeal'; exam: ExamDetail; position: number; appealId: string }
 
 /**
@@ -73,10 +74,10 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
     const a = await call('appeals:openExam', exam.id, position)
     setPhase({ name: 'appeal', exam, position, appealId: a.id })
   })
-  /** Back from the appeal chat to the same question, with the exam as the appeal left it. */
+  /** Back from the appeal chat to the same question, with the exam as the appeal left it and focus on Dispute. */
   const closeAppeal = async (exam: ExamDetail, position: number) => {
     const now = await call('exam:get', exam.id).catch(() => exam)
-    setPhase({ name: 'review', exam: now, position })
+    setPhase({ name: 'review', exam: now, position, focusDispute: true })
   }
 
   // Enter starts from setup and leaves the results, when nothing in particular has focus.
@@ -104,9 +105,10 @@ export function ExamScreen({ nav, calibrated }: { nav: Nav; calibrated: boolean 
       <ExamReviewView
         exam={phase.exam}
         position={phase.position}
+        focusDispute={phase.focusDispute}
         onPosition={(position) => {
           dispute.setError(undefined)
-          setPhase({ ...phase, position })
+          setPhase({ ...phase, position, focusDispute: false })
         }}
         onBack={() => setPhase({ name: 'results', exam: phase.exam })}
         dispute={{ run: (position) => void dispute.run(phase.exam, position), busy: dispute.busy, error: dispute.error }}
@@ -211,6 +213,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   const goTo = (p: number) => {
     setPosition(p)
     setView('question')
+    setConfirmSubmit(false)
     setVisit((v) => v + 1)
   }
 
@@ -384,6 +387,9 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
     if (submitConfirmText(unanswered, flaggedCount) === null) void finish()
     else setConfirmSubmit(true)
   }
+  // The confirmation takes focus (its Cancel button, so a second Enter doesn't submit); Esc cancels it and focus
+  // goes back to Submit exam, which therefore stays enabled while it is shown.
+  const confirmRef = useInlinePanel(view === 'review' && confirmSubmit, () => setConfirmSubmit(false))
 
   const header = (
     <>
@@ -449,7 +455,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
             ))}
           </ol>
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn primary" disabled={confirmSubmit} onClick={submitExam}>
+            <button className="btn primary" onClick={submitExam}>
               Submit exam
             </button>
             <button className="btn" onClick={() => goTo(position)}>
@@ -457,13 +463,15 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
             </button>
           </div>
           {confirmSubmit && confirmText && (
-            <ConfirmPanel
-              message={confirmText}
-              confirmLabel="Submit exam"
-              busy={finishing}
-              onCancel={() => setConfirmSubmit(false)}
-              onConfirm={() => void finish()}
-            />
+            <div ref={confirmRef}>
+              <ConfirmPanel
+                message={confirmText}
+                confirmLabel="Submit exam"
+                busy={finishing}
+                onCancel={() => setConfirmSubmit(false)}
+                onConfirm={() => void finish()}
+              />
+            </div>
           )}
         </div>
       </div>

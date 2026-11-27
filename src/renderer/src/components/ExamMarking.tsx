@@ -100,6 +100,15 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
   })
 
   const busy = retryOne.busy || retryAll.busy
+  // A retry disables the buttons, and a Retry whose answer gets marked goes away: when it ends with nothing marking
+  // and focus was lost that way, focus goes to See results. A Retry still shown (it failed again) keeps it.
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    const at = document.activeElement
+    const lost = nothingFocused() || !at?.isConnected || (at instanceof HTMLButtonElement && at.disabled)
+    if (wasBusy.current && !busy && done && lost) resultsButton.current?.focus()
+    wasBusy.current = busy
+  }, [busy, done])
   const tally = (['correct', 'wrong', 'unsure', 'not_answered', 'failed'] as const).filter((s) => s === 'correct' || s === 'wrong' || count(s) > 0)
 
   return (
@@ -108,11 +117,16 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
       <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={answered ? `${marked} of ${answered} answers marked` : 'No answers to mark'} />
       <div className="panel" aria-busy={!done}>
         <p className="exam-tally" aria-live="polite">
-          {tally.map((s) => (
-            <span key={s} className={`exam-tally-item ${MARKS[s].cls}`} role="img" aria-label={`${count(s)} ${s === 'failed' ? 'failed' : MARKS[s].label}`}>
-              {MARKS[s].glyph} {count(s)}
-            </span>
-          ))}
+          {tally.map((s) => {
+            const label = `${count(s)} ${s === 'failed' ? 'failed' : MARKS[s].label}`
+            return (
+              <span key={s} className={`exam-tally-item ${MARKS[s].cls}`} role="img" aria-label={label} title={label}>
+                {MARKS[s].glyph} {count(s)}
+                {/* "– 2" alone could read as minus two. */}
+                {s === 'not_answered' && <span className="exam-tally-word"> not answered</span>}
+              </span>
+            )
+          })}
         </p>
         <ol className="exam-marking">
           {results.map((r, k) => {
@@ -128,7 +142,7 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
                     className={`exam-mark settled ${MARKS[st].cls}`}
                     role="img"
                     aria-label={MARKS[st].label}
-                    title={st === 'failed' ? (r.mark_error ?? undefined) : undefined}
+                    title={st === 'failed' ? (r.mark_error ?? MARKS[st].label) : MARKS[st].label}
                   >
                     {MARKS[st].glyph}
                   </span>

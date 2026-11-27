@@ -597,3 +597,125 @@ describe('Reviewing a finished exam and disputing answers', () => {
     expect(within(screen.getAllByRole('listitem')[0]).getByText('adjusted')).toBeTruthy()
   })
 })
+
+describe('Keyboard use in exams', () => {
+  /** A finished 3-question exam; question 1 is a marked free-text answer that can be disputed. */
+  const three = (): ExamDetail => {
+    const f = finished(exam(3, 3, (q) => (q.position === 0 ? { kind: 'free', choices: null, answer: 'in 1918' } : {})))
+    f.results![0] = { ...f.results![0], learner_answer: 'in 1918', verdict: 'wrong', reason: 'Not the right year.', disputable: true }
+    return f
+  }
+  const openReview = async (detail: ExamDetail, stubs: ApiStubs = {}) => {
+    const user = userEvent.setup()
+    const api = stubApi({ 'exam:list': () => [detail], 'exam:get': () => detail, 'decks:list': () => [deck()], 'decks:stats': () => ({}), ...stubs })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    await user.click(await screen.findByRole('button', { name: 'Open' }))
+    await screen.findByText('Exam results')
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    return { user, api }
+  }
+  const heading = (q: string) => screen.getByRole('heading', { name: q, level: 2 })
+
+  it('setup opens with focus on Start exam; results open on Back, with Review questions before it', async () => {
+    const detail = finished(exam(2, 2))
+    const user = userEvent.setup()
+    stubApi({ 'exam:list': () => [detail], 'exam:get': () => detail, 'decks:list': () => [deck()], 'decks:stats': () => ({}) })
+    render(<ExamScreen nav={() => undefined} calibrated />)
+    expect(document.activeElement).toBe(await screen.findByRole('button', { name: /Start exam/ }))
+    // The past exams' Open buttons are reachable with Tab.
+    const open = await screen.findByRole('button', { name: 'Open' })
+    for (let k = 0; k < 6 && document.activeElement !== open; k++) await user.tab()
+    expect(document.activeElement).toBe(open)
+    await user.keyboard('{Enter}')
+    await screen.findByText('Exam results')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Review questions' }))
+  })
+
+  it('in review, → and ← move between questions with focus on the question heading; Esc goes back to the results', async () => {
+    const { user } = await openReview(three())
+    expect(document.activeElement).toBe(heading('Q1?'))
+    await user.keyboard('{ArrowRight}')
+    expect(trigger().textContent).toMatch(/Question 2 of 3/)
+    expect(document.activeElement).toBe(heading('Q2?'))
+    await user.keyboard('{ArrowRight}')
+    expect(trigger().textContent).toMatch(/Question 3 of 3/)
+    expect(document.activeElement).toBe(heading('Q3?'))
+    await user.keyboard('{ArrowRight}')
+    expect(trigger().textContent).toMatch(/Question 3 of 3/)
+    await user.keyboard('{ArrowLeft}')
+    expect(trigger().textContent).toMatch(/Question 2 of 3/)
+    expect(document.activeElement).toBe(heading('Q2?'))
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText('Exam results')).toBeTruthy()
+  })
+
+  it('in review, Previous, Next and the navigator also put focus on the question heading', async () => {
+    const { user } = await openReview(three())
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(document.activeElement).toBe(heading('Q2?'))
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(document.activeElement).toBe(heading('Q1?'))
+    await user.click(trigger())
+    await user.click(options()[2])
+    expect(document.activeElement).toBe(heading('Q3?'))
+  })
+
+  it('in review, ← and → leave the open question list alone', async () => {
+    const { user } = await openReview(three())
+    await user.click(trigger())
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('listbox', { name: 'Questions' })).toBeTruthy()
+    expect(trigger().textContent).toMatch(/Question 1 of 3/)
+  })
+
+  it('Tab to Dispute, Enter, then Esc in the dispute: the same question with focus on Dispute', async () => {
+    const detail = three()
+    const { user, api } = await openReview(detail, {
+      'appeals:openExam': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: null, closed_at: null }),
+      'appeals:context': () => ({ card: null, mark: null, old: null })
+    })
+    const dispute = screen.getByRole('button', { name: 'Dispute' })
+    for (let k = 0; k < 6 && document.activeElement !== dispute; k++) await user.tab()
+    expect(document.activeElement).toBe(dispute)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Dispute a mark' })).toBeTruthy()
+    expect(api.callsTo('appeals:openExam')).toEqual([['exam-1', 0]])
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('heading', { name: 'Exam review' })).toBeTruthy()
+    expect(trigger().textContent).toMatch(/Question 1 of 3/)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dispute' }))
+    // Moving on puts focus on the question heading again.
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(heading('Q2?'))
+  })
+
+  it('the submit confirmation takes focus; Esc cancels it with focus back on Submit exam', async () => {
+    const { user, api } = await start(exam(3, 1))
+    await screen.findByText('Q2?')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    const submit = screen.getByRole('button', { name: 'Submit exam' })
+    submit.focus()
+    await user.keyboard('{Enter}')
+    const confirm = document.querySelector('.confirm') as HTMLElement
+    expect(confirm.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(within(confirm).getByRole('button', { name: 'Cancel' }))
+    await user.keyboard('{Escape}')
+    expect(document.querySelector('.confirm')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Submit exam' }))
+    expect(api.callsTo('exam:submit')).toEqual([])
+    // Enter, Enter never submits: the second lands on Cancel.
+    await user.keyboard('{Enter}')
+    await user.keyboard('{Enter}')
+    expect(document.querySelector('.confirm')).toBeNull()
+    expect(api.callsTo('exam:submit')).toEqual([])
+    // Tab reaches the confirming button.
+    await user.keyboard('{Enter}')
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('heading', { name: 'Marking' })
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+  })
+})

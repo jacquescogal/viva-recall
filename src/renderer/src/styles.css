@@ -541,6 +541,10 @@ button.exam-review-row:hover { border-color: var(--accent); }
 /* Not answered: never marked, so muted rather than a ✗ (it still scores as wrong). */
 .exam-tally-item.muted, .exam-mark.muted { color: var(--muted); }
 .exam-mark.muted { font-weight: 400; }
+.exam-tally-word { font-weight: 400; }
+/* The results' and review's "not answered" badge: muted text in the plain badge outline, said outright rather than
+   left to the global .muted utility. */
+.exam-results .badge.muted, .exam-reviewed .badge.muted { color: var(--muted); }
 /* Motion is decoration here: none of it plays when the system asks for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .exam-mark.settled { animation: exam-mark-in 0.25s ease-out; }

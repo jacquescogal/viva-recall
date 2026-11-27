@@ -117,7 +117,7 @@ describe('ExamMarkingView', () => {
     expect(screen.getByText('2 of 2 answers marked')).toBeTruthy()
     const tally = screen.getAllByRole('img').filter((el) => el.classList.contains('exam-tally-item'))
     expect(tally.map((el) => el.getAttribute('aria-label'))).toEqual(['2 correct', '0 wrong', '1 not answered'])
-    expect(tally[2].textContent).toBe('– 1')
+    expect(tally[2].textContent).toBe('– 1 not answered')
     await user.click(seeResults())
     expect(onResults).toHaveBeenCalledWith(expect.objectContaining({ score: 2, size: 3 }))
   })
@@ -200,5 +200,48 @@ describe('ExamMarkingView', () => {
     ;(document.activeElement as HTMLElement).blur()
     await user.keyboard('{Enter}')
     expect(onResults).toHaveBeenCalledTimes(2)
+  })
+
+  it('says "not answered" in words in the tally, and every settled mark and tally item has a tooltip', () => {
+    setup([{ verdict: 'correct' }, UNANSWERED, UNANSWERED, { verdict: 'wrong' }, { error: 'Jev is down' }])
+    const na = screen.getByRole('img', { name: '2 not answered' })
+    expect(na.textContent).toBe('– 2 not answered')
+    expect(na.getAttribute('title')).toBe('2 not answered')
+    expect(screen.getByRole('img', { name: '1 wrong' }).getAttribute('title')).toBe('1 wrong')
+    expect(screen.getByRole('img', { name: '1 correct' }).textContent).toBe('✓ 1')
+    const titles = rows().map((li) => li.querySelector('.exam-mark')!.getAttribute('title'))
+    expect(titles).toEqual(['correct', 'not answered', 'not answered', 'wrong', 'Jev is down'])
+  })
+
+  it('reaches Retry and Retry all failed with Tab and runs them with Enter; focus goes to See results after', async () => {
+    const user = userEvent.setup()
+    const { api, set } = setup([{ verdict: 'correct' }, { error: 'Jev is down' }, { error: 'Jev is down' }], {
+      // Retrying question 2 marks it at once (its Retry goes away); retrying all fails question 3 again.
+      'exam:retryMark': () => set([{ verdict: 'correct' }, { verdict: 'correct' }, { error: 'Jev is down' }]),
+      'exam:submit': () => examWith([{ verdict: 'correct' }, { verdict: 'correct' }, { error: 'Jev is down' }])
+    })
+    await act(async () => undefined)
+    expect(document.activeElement).toBe(seeResults())
+    const order: string[] = []
+    ;(document.activeElement as HTMLElement).blur()
+    for (let k = 0; k < 4; k++) {
+      await user.tab()
+      order.push((document.activeElement as HTMLElement).textContent!)
+    }
+    expect(order).toEqual(['Retry', 'Retry', 'Retry all failed', 'See results↵'])
+    await user.tab({ shift: true })
+    await user.tab({ shift: true })
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(within(rows()[1]).getByRole('button', { name: 'Retry' }))
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('exam:retryMark')).toEqual([['exam-1', 1]])
+    expect(document.activeElement).toBe(seeResults())
+    expect(marks()).toEqual(['correct', 'correct', 'not marked'])
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry all failed' }))
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+    // It failed again and is still shown, so it keeps focus for another try.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry all failed' }))
   })
 })

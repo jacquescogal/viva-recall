@@ -218,7 +218,7 @@ With a time limit, the running exam SHALL show the time left, counting down to t
 - **THEN** the exam is submitted and the marking screen is shown
 
 ### Requirement: Keyboard use in exams
-The exam screens SHALL follow the study keyboard conventions. On setup, Enter SHALL start the exam when nothing else has focus. In a free-text question, Enter SHALL submit and Shift+Enter SHALL add a new line. In a multiple-choice question, the number keys SHALL choose the option shown at that position and Enter SHALL submit the choice. A held Enter SHALL never submit. On the results screen, Enter SHALL go back to the setup screen.
+The exam screens SHALL follow the study keyboard conventions. On setup, Enter SHALL start the exam when nothing else has focus. In a free-text question, Enter SHALL submit and Shift+Enter SHALL add a new line. In a multiple-choice question, the number keys SHALL choose the option shown at that position and Enter SHALL submit the choice. A held Enter SHALL never submit. On the results screen, Enter SHALL go back to the setup screen when nothing else has focus.
 
 #### Scenario: Enter submits a free-text exam answer
 - **WHEN** the user types an answer and presses Enter
@@ -228,6 +228,16 @@ The exam screens SHALL follow the study keyboard conventions. On setup, Enter SH
 - **GIVEN** a multiple-choice question with 4 options
 - **WHEN** the user presses 3 and then Enter
 - **THEN** the third option shown is submitted
+
+#### Scenario: Enter with nothing focused on setup
+- **GIVEN** the setup screen with nothing in particular focused
+- **WHEN** the user presses Enter
+- **THEN** the exam starts
+
+#### Scenario: Enter leaves the results
+- **GIVEN** the results screen with nothing in particular focused, or with focus on Back
+- **WHEN** the user presses Enter
+- **THEN** the setup screen is shown
 
 ### Requirement: Exam results screen
 The results screen SHALL show the exam's score out of its size, its date, its decks ("All decks" when none were chosen), and for each question the question, the learner's answer ("not answered" when there is none), the correct answer, the verdict and the reason. An unanswered question SHALL show a muted "not answered" badge in place of the verdict, here and when reviewing the questions, and SHALL still count as wrong in the score. Questions flagged to come back to SHALL be marked as flagged.
@@ -566,7 +576,7 @@ When the draft saved on the way out of a question fails to save, the learner SHA
 - **THEN** nothing is saved and the question is still unanswered on the review step
 
 ### Requirement: Reviewing exam questions after the results
-The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict and reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
+The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" for an unanswered question) and reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
 
 #### Scenario: Step through a finished exam
 - **GIVEN** a finished exam of 3 questions
@@ -577,6 +587,11 @@ The results screen of a finished exam SHALL offer "Review questions", which SHAL
 - **GIVEN** the review mode on question 1 of 5
 - **WHEN** the user selects question 4 in the navigator
 - **THEN** question 4 is shown with its answer, verdict and correct answer
+
+#### Scenario: Unanswered question in review
+- **GIVEN** the review mode on a question the learner left unanswered
+- **WHEN** it is shown
+- **THEN** it shows "not answered" in place of a verdict, and as its answer
 
 ### Requirement: Disputing an exam answer
 In the review mode, a marked free-text answer SHALL offer Dispute, which opens the appeal chat with the exam answer as the disputed answer, with its verdict, reason and check results, judged against the check set that marked it. Closing the chat SHALL return to the same question of the review, showing its current mark.
@@ -648,3 +663,16 @@ When exams are listed or one exam is opened, whether each finished answer can be
 - **GIVEN** 3 finished exams of 5 answers each
 - **WHEN** exams are listed
 - **THEN** the cards are looked up once and the check sets once for the whole list, and each answer's disputable value is what it was before
+
+### Requirement: Marks explained in words
+On the marking screen, the tally's unanswered count SHALL be followed by the words "not answered", so "–" can't read as a minus sign. Every settled mark and every tally item SHALL name its meaning in a tooltip; a failed mark's tooltip SHALL be its marking error when there is one.
+
+#### Scenario: Not-answered tally in words
+- **GIVEN** a submitted exam with 2 questions left unanswered
+- **WHEN** the marking screen shows
+- **THEN** the tally item reads "– 2 not answered" with the tooltip "2 not answered", and each – mark has the tooltip "not answered"
+
+#### Scenario: Tooltips on the other marks
+- **GIVEN** a marking screen with a correct and a wrong answer
+- **WHEN** the user hovers the ✓ mark or the ✗ tally item
+- **THEN** the tooltips read "correct" and "1 wrong"

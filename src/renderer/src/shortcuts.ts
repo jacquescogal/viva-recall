@@ -57,7 +57,10 @@ const EXAM = block('Exam', [
   ['Shift+↵', 'New line in an answer'],
   ['1–8', 'Choose a multiple-choice option'],
   ['↑ ↓ Home End', 'Question list: move'],
-  ['↵', 'Question list: go to the question']
+  ['↵', 'Question list: go to the question'],
+  ['Esc', 'Submit confirmation: cancel'],
+  ['← →', 'Reviewing a finished exam: previous / next question'],
+  ['Esc', 'Reviewing a finished exam: back to the results']
 ])
 
 const DISPUTE = block('Dispute a mark', [

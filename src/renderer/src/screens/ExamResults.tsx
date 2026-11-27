@@ -1,7 +1,8 @@
+import { useEffect, useRef } from 'react'
 import type { ExamDetail, ExamResult, ExamSummary } from '@shared/types'
 import { QuestionNavigator } from '../components/QuestionNavigator'
 import { SessionProgress } from '../components/SessionProgress'
-import { Kbd } from '../components/keyboard'
+import { isTypingTarget, Kbd, keyAction, landOn, useKey } from '../components/keyboard'
 import { ErrorNotice, fmtDate, Panel, VerdictBadge } from '../components/ui'
 import { deckLabel, deckTitle } from '../exam'
 
@@ -153,24 +154,53 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
  * The review mode of a finished exam: its questions again, one at a time, with the tracker and navigator,
  * each with the learner's answer, verdict, reason and correct answer. Nothing is editable; a marked
  * free-text answer offers Dispute.
+ *
+ * Keys: ← / → move to the previous / next question (not in a text field or the question list), Esc goes back to
+ * the results. Each question shown takes focus on its heading (a landing spot, see `landOn`), or on Dispute when
+ * `focusDispute` is set (back from the appeal chat) and the question still offers it.
  */
 export function ExamReviewView({
   exam,
   position,
   onPosition,
   onBack,
-  dispute
+  dispute,
+  focusDispute = false
 }: {
   exam: ExamDetail
   position: number
   onPosition: (position: number) => void
   onBack: () => void
   dispute: { run: (position: number) => void; busy: boolean; error: unknown }
+  focusDispute?: boolean
 }) {
   const results = exam.results ?? []
   const r = results[position]
-  if (!r) return null
   const last = results.length - 1
+  const headingRef = useRef<HTMLDivElement>(null)
+  const disputeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const d = disputeRef.current
+    if (focusDispute && d && !d.disabled) d.focus()
+    else if (headingRef.current) landOn(headingRef.current)
+  }, [position, focusDispute])
+
+  useKey(!!r, (e) => {
+    const at = document.activeElement
+    if (isTypingTarget(at) || at?.closest('[role="listbox"]')) return
+    const a = keyAction(e)
+    if (a === 'escape') {
+      e.preventDefault()
+      onBack()
+    } else if (a === 'left' || a === 'right') {
+      e.preventDefault()
+      const to = position + (a === 'left' ? -1 : 1)
+      if (to >= 0 && to <= last) onPosition(to)
+    }
+  })
+
+  if (!r) return null
   const notMarked = r.verdict === null
   return (
     <div>
@@ -188,7 +218,9 @@ export function ExamReviewView({
       </SessionProgress>
       <div className="panel exam-reviewed">
         <div className="spread">
-          <div className="question">{r.question}</div>
+          <div ref={headingRef} className="question" role="heading" aria-level={2}>
+            {r.question}
+          </div>
           <span className="row" style={{ gap: 6, flex: 'none' }}>
             {r.flagged && <span className="badge warn">⚑ flagged</span>}
             <AdjustedBadge r={r} />
@@ -246,7 +278,7 @@ export function ExamReviewView({
             Next
           </button>
           {r.disputable && (
-            <button className="btn" disabled={dispute.busy} onClick={() => dispute.run(r.position)}>
+            <button ref={disputeRef} className="btn" disabled={dispute.busy} onClick={() => dispute.run(r.position)}>
               {dispute.busy ? 'Opening…' : 'Dispute'}
             </button>
           )}
