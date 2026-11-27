@@ -1,11 +1,35 @@
 {
   "version": 1,
   "counters": {
-    "R": 25,
-    "T": 67,
-    "S": 18
+    "R": 30,
+    "T": 82,
+    "S": 19
   },
-  "sprint": null,
+  "sprint": {
+    "id": "S-019",
+    "status": "running",
+    "goal": "Safety and control: backups, undo, suspend/bury/leeches, daily limits, FSRS settings",
+    "tasks": [
+      "T-068",
+      "T-069",
+      "T-070",
+      "T-071",
+      "T-072",
+      "T-073",
+      "T-074",
+      "T-075",
+      "T-076",
+      "T-077",
+      "T-078",
+      "T-079",
+      "T-080",
+      "T-081",
+      "T-082"
+    ],
+    "created": "2026-11-27T07:46Z",
+    "approved": "2026-11-27T07:46Z",
+    "started": "2026-11-27T07:46Z"
+  },
   "sprints": [
     {
       "id": "S-001",
@@ -783,6 +807,71 @@
         "T-067"
       ],
       "created": "2026-11-26T17:32Z"
+    },
+    {
+      "id": "R-026",
+      "title": "Local database backups and restore",
+      "detail": "Human: 'backups and restore makes sense'. Viva Recall keeps automatic consistent copies of its single SQLite database (userData/study.db) under userData/backups: one per day, refreshed on quit, the last N days kept, plus a snapshot before any pending migration runs. In Settings the user can 'Back up now' and 'Restore from backup\u2026' (from the list or a chosen file), with a confirmation and a safety backup of the current data, after which the app relaunches on the restored data. Non-goals: cloud or remote backups, sync, encryption, scheduled times.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-068",
+        "T-069"
+      ],
+      "created": "2026-11-27T07:46Z"
+    },
+    {
+      "id": "R-027",
+      "title": "Undo the last rating(s) in a study session",
+      "detail": "Human: 'undo last rating'. While studying, Ctrl/\u2318+Z or an Undo control takes back the most recent rating of the current session and shows that card again, unanswered. Repeating it walks back through the session's ratings in reverse order. The review log stays append-only: an undone entry is marked undone, the card's FSRS state returns to its state before that rating, and undone reviews no longer count for stats or daily limits. Non-goals: undo outside Study (card page, exams), redo, undoing ratings from earlier sessions, undoing a rating whose mark was disputed.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-070",
+        "T-071"
+      ],
+      "created": "2026-11-27T07:46Z"
+    },
+    {
+      "id": "R-028",
+      "title": "Suspend, bury and leech detection",
+      "detail": "Human: 'suspend, budy [bury], and leech detection'. A card can be suspended (left out of study and the forecast until unsuspended) or buried (skipped until the next local day), from Study, the card page and the Library (bulk). A card that has lapsed N times (default 8, configurable) is a leech. It is flagged in the Library, card page and Study, may be auto-suspended (optional, off by default), and is offered 'Fix with assistant' (the existing card-repair flow), since leeches are often bad cards. Uses card columns, not tags (tags arrive next sprint). Non-goals: tags, leech re-flag intervals, per-deck leech settings.",
+      "source": "human",
+      "priority": 2,
+      "tasks": [
+        "T-072",
+        "T-073",
+        "T-074",
+        "T-075",
+        "T-076"
+      ],
+      "created": "2026-11-27T07:46Z"
+    },
+    {
+      "id": "R-029",
+      "title": "Configurable daily limits for new cards and reviews",
+      "detail": "Human: daily limits with defaults of 30 NEW cards/day and 300 REVIEWS/day. New cards are due immediately (Scheduler.ensureScheduled -> emptyState(now)), so a 500-card import floods today's queue. 'New' means FSRS state New; reviews are Review-state cards; learning and relearning steps are never held back. Limits are counted per local day across sessions, set globally in Settings with an optional per-deck override, and the Study lobby and forecast show what will be studied today against what is due. Study ahead and exams are never blocked: study-ahead sessions and an explicit 'Study them anyway' ignore limits, and exams don't use the due queue. Non-goals: new-card ordering options, per-preset limit groups.",
+      "source": "human",
+      "priority": 1,
+      "tasks": [
+        "T-077",
+        "T-078",
+        "T-079"
+      ],
+      "created": "2026-11-27T07:46Z"
+    },
+    {
+      "id": "R-030",
+      "title": "Configurable FSRS scheduling settings",
+      "detail": "Human: make ts-fsrs 4.7.1 settings configurable where sensible: desired retention (global default 0.9 plus a per-deck override, showing the workload trade-off if feasible), maximum interval and fuzz on/off. Changes apply to future reviews only; existing due dates are not rescheduled, and replays from appeals or undo use the current settings. A per-deck retention applies to every card in that deck, through the nearest ancestor with an override. Non-goals: editing or optimising w, enable_short_term (in-session retry covers it), per-deck maximum interval or fuzz, bulk reschedule.",
+      "source": "human",
+      "priority": 3,
+      "tasks": [
+        "T-080",
+        "T-081",
+        "T-082"
+      ],
+      "created": "2026-11-27T07:46Z"
     }
   ],
   "tasks": [
@@ -9130,6 +9219,950 @@
           "at": "2026-11-27T04:26Z",
           "from": "merging",
           "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "T-068",
+      "requirement": "R-026",
+      "title": "Automatic SQLite backups: daily, on quit and before migrations",
+      "description": "New BackupService in src/main/services/backup.ts. It takes a backups directory, the Repo's Database and a clock. Its create(kind) writes a consistent snapshot with better-sqlite3's async db.backup(dest) to userData/backups/study-<YYYYMMDD-HHMMSS>-<kind>.db, where kind is daily|quit|manual|pre-migration|pre-restore (write to a .tmp file, then rename). list() returns {name, kind, created_at, bytes}, newest first. prune() keeps one automatic (daily or quit) backup per local day for the last N days (new AppConfig field backups.keepDays, default 7, range 1-60, in src/main/config.ts DEFAULT_CONFIG and AppConfigSchema), keeps the last 3 pre-migration backups and never prunes manual or pre-restore ones. Startup (src/main/context.ts start(), or index.ts after ctx.start()): take a daily backup if none exists for today, and re-check hourly with an unref'd timer. Quit (src/main/index.ts): on before-quit, call preventDefault once, await create('quit') replacing today's automatic slot (10 s timeout, errors only logged), then app.quit(). Pre-migration: in src/main/db/connection.ts openDatabase, if the file already existed and MIGRATIONS has ids not in schema_migrations, run `VACUUM INTO '<backups>/study-\u2026-pre-migration.db'` before migrate() (synchronous, because opening is synchronous). openDatabase takes an optional backupsDir and AppContext passes join(userData,'backups'). Failures never block startup; they are logged. New spec capability data-backup. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "data-backup"
+      ],
+      "paths": [
+        "src/main/services/backup.ts",
+        "src/main/services/backup.test.ts",
+        "src/main/db/connection.ts",
+        "src/main/index.ts",
+        "src/main/context.ts",
+        "src/main/config.ts",
+        "src/main/config.test.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "openspec/specs/data-backup/**"
+      ],
+      "acceptance": [
+        "Given a file-backed database with reviews, when BackupService.create('manual') runs, then the backup file opens with better-sqlite3 and has the same review_log row count and schema_migrations ids as the source",
+        "Given no backup exists for today's local date, when the app context starts, then exactly one daily backup is written; when it starts again the same day, then none is added",
+        "Given automatic backups for 9 different days and keepDays 7, when prune runs, then the 7 newest days remain, and manual and pre-restore backups are untouched",
+        "Given a database at migration 13 and MIGRATIONS containing a higher id, when openDatabase runs with a backups dir, then a pre-migration backup exists whose schema_migrations max id is 13; given no pending migrations, then none is written",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-069",
+      "requirement": "R-026",
+      "title": "Settings Backups panel: Back up now and Restore with confirmation",
+      "description": "Add a 'Backups' Panel to Settings (src/renderer/src/screens/Setup.tsx, in Settings mode only, like Appearance) in a new component src/renderer/src/components/BackupsPanel.tsx. It lists backups (date, kind, size), offers 'Back up now', a 'Keep daily backups for N days' number field (backups.keepDays), and 'Restore\u2026' on each row plus 'Restore from file\u2026'. New IPC in src/shared/ipc.ts and src/main/ipc.ts: 'backup:list', 'backup:create', 'backup:restore' [name], 'backup:restoreFile' (main opens dialog.showOpenDialog filtered to .db, like the export save dialog at src/main/ipc.ts:106). Restore in BackupService.restore(path): (1) validate a copy opened read-only: PRAGMA integrity_check is ok, it has schema_migrations and core tables, and its max migration id is not above the latest known one (otherwise refuse: 'made by a newer version'); (2) create('pre-restore'); (3) close the db, copy the backup over study.db, delete study.db-wal and -shm; (4) app.relaunch() and app.exit(0), injected as a callback so tests use a fake. The confirmation uses components/Dialog.tsx: it names the backup date, warns that changes since then are replaced, says a safety backup is taken first, and has Cancel as default focus. Keyboard: panel controls are in visual Tab order; the dialog keeps focus and Esc cancels (keyboard-navigation 'Dialogs keep keyboard focus', 'Settings actions keep focus while working'). Update e2e settingsKeyboardChecks Tab walk. e2e: Back up now adds a row, Restore opens the dialog, Esc cancels. The actual swap is covered by service tests with temp files. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-068"
+      ],
+      "capabilities": [
+        "data-backup",
+        "setup-wizard"
+      ],
+      "paths": [
+        "src/main/services/backup.ts",
+        "src/main/services/backup.test.ts",
+        "src/main/ipc.ts",
+        "src/main/index.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/components/BackupsPanel.tsx",
+        "src/renderer/src/components/BackupsPanel.test.tsx",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/testing/api.ts",
+        "e2e/run.mjs",
+        "openspec/specs/data-backup/**",
+        "openspec/specs/setup-wizard/**"
+      ],
+      "acceptance": [
+        "Given Settings, when the user activates 'Back up now', then a new 'manual' row appears in the list and the action is announced",
+        "Given a backup row, when the user chooses Restore, then a confirmation dialog names its date with focus on Cancel, and Esc closes it with focus back on that row's Restore button",
+        "Given a valid backup, when restore is confirmed (service test with temp files and a fake relaunch), then a pre-restore backup of the current data exists, study.db holds the backup's data, no -wal/-shm files remain and relaunch was called once",
+        "Given a corrupt file, or one whose schema_migrations max id is above the app's latest, when it is restored, then it is refused with a readable error and study.db is unchanged",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-070",
+      "requirement": "R-027",
+      "title": "Undo a review-log entry: migration 14, Scheduler.undo and study:undo",
+      "description": "Migration 14 'review_log_undone' (src/main/db/migrations.ts): ALTER TABLE review_log ADD COLUMN undone_at TEXT. This can't reuse supersede, because superseded_by = self already means 'retired by reset, still counted'. Repo (src/main/db/repo.ts): listReviewLog (live), findReviewLogByMark, countedReviews, countedReviewDays and recentAnswerDurations exclude undone entries; add markRatingUndone(markId). Scheduler.undo(logId) in src/main/domain/scheduler.ts, in one tx: refuse if the entry is missing, superseded or already undone, or is not the card's latest live entry; set undone_at; set the card's fsrs state and due to the entry's state_before. This is needed because replay() returns early when no live entries remain. StudyService.undo(logId) in src/main/services/study.ts: assertCardStudyable, and refuse if the entry's mark has an appeal (repo.listAppealsForCard / mark_id). AppealService (src/main/services/appeals.ts ~l.224): an appeal on a mark whose rating was undone changes the verdict but applies no FSRS rating, so it no longer falls into the 'no log, apply now' path. IPC 'study:undo' [id] returns the restored {due_at}. CardDetail Review log tab (history:log includes all entries) labels undone entries 'Undone'. review-scheduling spec: amend 'Append-only review log' and add 'Undo a rating'. HUMAN DECISION: undo refuses a rating whose mark was disputed (appealed) in the session \u2014 Undo stops there. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 1,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/stats.test.ts",
+        "src/main/domain/scheduler.ts",
+        "src/main/domain/scheduler.test.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/appeals.ts",
+        "src/main/services/appeals.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "openspec/specs/review-scheduling/**"
+      ],
+      "acceptance": [
+        "Given a card rated Again then Good, when the Good entry is undone, then the card's FSRS state and due date equal those right after the Again rating, and the Good entry still exists with undone_at set",
+        "Given a card whose only review is undone, then its FSRS state equals that review's state_before and countedReviews/retention/heatmap no longer include it",
+        "Given an entry that is not the card's latest live entry, or one already undone, or one whose mark has an appeal, when study:undo is called, then it is refused with a readable error and nothing changes",
+        "Given an Easy upgrade (override) replaced a Good rating, when the replacement is undone, then the card returns to its state before that review",
+        "Given a mark whose rating was undone, when an appeal on it closes as correct, then no review-log entry is added for it",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-071",
+      "requirement": "R-027",
+      "title": "Undo control and Ctrl/\u2318+Z in Study, with a session undo stack",
+      "description": "In src/renderer/src/screens/Study.tsx keep a session undo stack of {logId, cardId, queueIndex, entry snapshot, requeuedAt?}. Push when a rating is recorded (submit with log, rate, Easy upgrade replaces the top's logId); clear it when the session starts. Undo (button 'Undo rating' with <Kbd> hint, shown during a session and on the summary, src/renderer/src/screens/StudySummary.tsx) calls 'study:undo' on the top entry, then: if that card is the current, still-rated one, reset() to the unanswered question; otherwise pop entries.current back to it, remove the retry copy that an Again rating inserted (new unrequeue() in src/renderer/src/studyQueue.ts; reverse order means it hasn't been shown yet), set i back to that card's index and reset the answer timer. The progress total shrinks accordingly. Entries whose mark was disputed are not undoable: the button is disabled with a reason. New key action 'undo' in src/renderer/src/keys.ts (mod+Z, no Shift/Alt). It is ignored while a text field has focus so native text undo still works (keyboard-navigation 'Global shortcuts are ignored while typing'). Add it to src/renderer/src/shortcuts.ts. Verify the default Electron menu's Edit > Undo accelerator doesn't swallow the keydown; if it does, intercept in main via webContents before-input-event or set a menu without the undo role. Add an e2e keyboard walkthrough step: rate a card, press Ctrl/\u2318+Z, the same question shows with focus in the answer box. HUMAN DECISION: Undo stops at a rating whose mark was disputed in the session (control disabled with an explanation). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-070"
+      ],
+      "capabilities": [
+        "review-scheduling",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/studyQueue.ts",
+        "src/renderer/src/studyQueue.test.ts",
+        "src/renderer/src/keys.ts",
+        "src/renderer/src/keys.test.ts",
+        "src/renderer/src/shortcuts.ts",
+        "src/renderer/src/shortcuts.test.ts",
+        "src/main/index.ts",
+        "e2e/run.mjs",
+        "openspec/specs/review-scheduling/**",
+        "openspec/specs/keyboard-navigation/**"
+      ],
+      "acceptance": [
+        "Given a session where card A was rated Good and the user is on card B unanswered, when Ctrl/\u2318+Z is pressed with focus outside a text field, then card A is shown unanswered with focus in its answer box, 'study:undo' was called with A's log id, and the summary later lists A once",
+        "Given card A was rated Again (a retry copy queued 3 later) and then undone, then the retry copy is gone and the progress total is back to the original",
+        "Given focus is in the answer textarea, when Ctrl/\u2318+Z is pressed, then no rating is undone",
+        "Given ratings on A, B and C, when Undo is pressed three times, then they are undone in the order C, B, A; given the summary screen, Undo returns to the last card",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-072",
+      "requirement": "R-028",
+      "title": "Card suspend and bury in the data model, queue and forecast (migration 15)",
+      "description": "Migration 15 'card_suspend_bury': ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech')); ADD COLUMN buried_until TEXT (an ISO instant: start of the next local day). Card type (src/shared/types.ts) gains suspended and buried_until; repo.card() maps them. Repo: dueCards and deckStats due counts exclude suspended cards and cards with buried_until > the cutoff; readySchedules excludes suspended cards and reports due_at as max(due_at, buried_until), so the forecast and maturity agree with the queue (keep the 'same filter' comment true); examCandidates excludes suspended (pending question 2). New repo.setSuspended(ids, value|null) and setBuried(ids, untilIso|null). CardService (src/main/services/cards.ts) suspend(ids, on) and bury(ids, tz), with until = localDayStart(addDays(localDate(now,tz),1),tz) from src/main/domain/stats.ts. StudyService.submit/manualRate/selfRate refuse suspended cards, like archived decks. IPC 'cards:suspend' [ids(1..50000), boolean], 'cards:bury' [ids, tz], 'cards:unbury' [ids]. New capability card-suspension; amend review-scheduling 'Due queue'. HUMAN DECISION: suspended cards are excluded from exams too (repo.examCandidates); buried cards stay in exams. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "card-suspension",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/stats.test.ts",
+        "src/main/services/cards.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/testing/fixtures.ts",
+        "openspec/specs/card-suspension/**",
+        "openspec/specs/review-scheduling/**",
+        "openspec/specs/exam-mode/**"
+      ],
+      "acceptance": [
+        "Given a due ready card that is suspended, when study:due, study:stats and decks:stats run, then it is not queued or counted; when it is unsuspended, then it is queued again",
+        "Given a due card buried at 15:00 local time, then it is not queued for the rest of that local day, is queued from 00:00 the next local day, and the forecast counts it on the next day",
+        "Given a suspended card, when the forecast for its due month is built, then that card is in no day's count",
+        "Given a suspended card, when study:submit or study:manualRate is called for it, then it is refused",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-073",
+      "requirement": "R-028",
+      "title": "Suspend and bury from the card page and the Library (bulk)",
+      "description": "CardDetail (src/renderer/src/screens/CardDetail.tsx header actions, near 'Fix with assistant' ~l.269): 'Suspend' / 'Unsuspend' and 'Bury until tomorrow' / 'Unbury' buttons, plus a 'Suspended' / 'Buried until <date>' badge. Library (src/renderer/src/screens/Library.tsx selection-actions ~l.403, next to 'Move to\u2026'): bulk 'Suspend', 'Unsuspend' and 'Bury' for selected shown cards with a flash ('Suspended 12 cards'); row badges in CardTable. libraryFilter.ts: a 'Suspended only' filter beside the attention filter, persisted with LibraryFilters. All controls are Tab-reachable buttons; focus stays on the trigger or the flash, per the keyboard-navigation Library rules. Extend the e2e keyboard walkthrough: select a row with Space, then bulk Suspend. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [
+        "T-072"
+      ],
+      "capabilities": [
+        "card-suspension",
+        "library"
+      ],
+      "paths": [
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/libraryFilter.test.ts",
+        "src/renderer/src/styles.css",
+        "e2e/run.mjs",
+        "openspec/specs/library/**",
+        "openspec/specs/card-repair/**"
+      ],
+      "acceptance": [
+        "Given a card page for a ready card, when Suspend is activated, then 'cards:suspend' is called with [id], true, a Suspended badge shows and the button reads Unsuspend with focus kept on it",
+        "Given 3 selected cards in the Library, when Bury is activated, then 'cards:bury' is called with those 3 ids and the local tz, and a flash reports 3 cards buried",
+        "Given the 'Suspended only' filter is on, then only suspended cards are listed, and the filter survives navigating to a card and back",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-074",
+      "requirement": "R-028",
+      "title": "Suspend and bury the current card from Study",
+      "description": "In src/renderer/src/screens/Study.tsx add 'Bury' and 'Suspend' buttons to the study card, both before answering and on the result row (Tab-reachable, in the action row's arrow-key set when the result shows). Either one calls the IPC and removes the card from the rest of the session: its later retry copies are dropped, and the progress total shrinks. If it was rated this session, its summary entry is kept; if not, it is skipped. The next card is then shown with focus per keyboard-navigation. That card's entries are dropped from the r2-t2 undo stack; other cards stay undoable. Add a 'Buried' / 'Suspended' count line to StudySummary. Add to shortcuts help only if a key is assigned; buttons are enough. Add an e2e step: Tab to Bury, press Enter, the next card is shown. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [
+        "T-072",
+        "T-071"
+      ],
+      "capabilities": [
+        "card-suspension",
+        "keyboard-navigation"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/screens/StudySummary.tsx",
+        "src/renderer/src/studyQueue.ts",
+        "src/renderer/src/studyQueue.test.ts",
+        "e2e/run.mjs",
+        "openspec/specs/card-suspension/**"
+      ],
+      "acceptance": [
+        "Given a 5-card session on card 2 unanswered, when Bury is activated, then 'cards:bury' is called for it, card 3 is shown, and the total becomes 4",
+        "Given card 1 was rated Again (retry queued) and later card 1's retry is suspended, then the retry is removed and Undo no longer offers card 1's rating",
+        "Given the result row, when the user moves with the arrow keys, then Suspend and Bury are reachable and activate with Enter",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-075",
+      "requirement": "R-028",
+      "title": "Leech detection from lapses, with optional auto-suspend",
+      "description": "No migration. Leech status is derived: a ready card whose live FSRS state has lapses >= leech.threshold. New AppConfig 'leech' {threshold: 8 (2-99), autoSuspend: false} in src/main/config.ts and AppConfigSchema. Repo: Card gains lapses (json_extract(fsrs_cards.state_json,'$.lapses') via LEFT JOIN in the card queries: getCard, listCards, searchCards hits) and leech is computed in the service or renderer from config. Scheduler (src/main/domain/scheduler.ts) gets an optional onLapsesChanged(cardId, before, after) hook called from apply, override, replay and undo. In AppContext, the hook sets cards.suspended='leech' when a change crosses the threshold upward and autoSuspend is on, and clears suspended when it is 'leech' and lapses fall back below (for example after undo or an appeal). It never touches 'user' suspensions. apply returns {log, becameLeech} through StudyService results (SubmitResult and rate responses gain becameLeech?: boolean). resetSchedule clears the leech status naturally (lapses 0) and clears a 'leech' suspension. Changing the threshold never mass-suspends. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 3,
+      "estimate": "S",
+      "depends_on": [
+        "T-072",
+        "T-070"
+      ],
+      "capabilities": [
+        "card-suspension",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/domain/scheduler.ts",
+        "src/main/domain/scheduler.test.ts",
+        "src/main/context.ts",
+        "src/main/config.ts",
+        "src/main/config.test.ts",
+        "src/main/db/repo.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/cards.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "openspec/specs/card-suspension/**"
+      ],
+      "acceptance": [
+        "Given threshold 3 and a review card with 2 lapses, when it is rated Again in Review state, then the rating result has becameLeech true and the card reports lapses 3",
+        "Given autoSuspend on and that crossing, then cards.suspended is 'leech' and the card leaves the due queue; when that rating is undone, then the card is unsuspended",
+        "Given a card suspended by the user that becomes a leech, when the crossing rating is undone, then it stays suspended",
+        "Given a leech card, when its schedule is reset (CardService text edit without keepSchedule), then it is no longer a leech and any 'leech' suspension is cleared",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-076",
+      "requirement": "R-028",
+      "title": "Leech badges, filter, Fix with assistant prompt and leech settings",
+      "description": "Settings: a 'Leeches' panel (src/renderer/src/components/LeechSettings.tsx, placed in Setup.tsx Settings mode) with a threshold number field and a 'Suspend leeches automatically' checkbox, saved through config:save. Library: 'Leech' badge on CardTable rows and a 'Leeches only' filter (libraryFilter.ts). Card page (CardDetail.tsx): a notice 'This card has lapsed N times \u2014 it may be badly worded' with a 'Fix with assistant' button that opens the existing repair flow (same handler as the header button ~l.269, card-repair spec 'Fix with assistant'), plus 'Suspended as a leech' when applicable. Study: when a rating result has becameLeech, show a notice in the result panel with 'Fix with assistant' (navigates to the card page's repair with back = session) and 'Suspended automatically' if so; reachable in the result action row. Update e2e Settings Tab walk, and seed one leech card in src/main/e2e/seed.ts / e2e/fixture.json. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-075",
+        "T-073"
+      ],
+      "capabilities": [
+        "card-suspension",
+        "card-repair"
+      ],
+      "paths": [
+        "src/renderer/src/components/LeechSettings.tsx",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/screens/Library.tsx",
+        "src/renderer/src/screens/Library.test.tsx",
+        "src/renderer/src/libraryFilter.ts",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/CardDetail.test.tsx",
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/main/e2e/seed.ts",
+        "e2e/fixture.json",
+        "e2e/run.mjs",
+        "openspec/specs/card-suspension/**",
+        "openspec/specs/card-repair/**"
+      ],
+      "acceptance": [
+        "Given Settings, when the threshold is set to 5 and saved, then config.leech.threshold is 5 and cards with 5 or more lapses show the Leech badge in the Library",
+        "Given a leech card page, when 'Fix with assistant' in the leech notice is activated, then the repair pane opens for that card, as from the header button",
+        "Given a Study rating returns becameLeech, then the result shows the leech notice and its Fix with assistant button is reachable with the arrow keys or Tab",
+        "Given the 'Leeches only' filter, then only leech cards are listed",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-077",
+      "requirement": "R-029",
+      "title": "Daily limit engine: migration 16, deck overrides, limited due queue and held-back counts",
+      "description": "Migration 16 'deck_daily_limits': ALTER TABLE decks ADD COLUMN new_per_day INTEGER; ADD COLUMN reviews_per_day INTEGER (NULL = no override). AppConfig 'limits' {newPerDay: 30, reviewsPerDay: 300} (0-9999) in config.ts and AppConfigSchema. Pure module src/main/domain/limits.ts: admit(candidates in due order with {cardId, deckId, kind: new|learning|review}, doneToday per deck per kind, deck parent map, overrides, global) returns {admitted, heldBack: {new, review}}. Rule per question 1, default option (a): the global value caps the whole day; each deck with an override caps its subtree; learning/relearning are always admitted and uncounted. doneToday is counted reviews (not superseded or undone) since localDayStart(today, tz), classified by state_before.state (0 = new, 2 = review) and attributed to the card's deck and its ancestors. StudyService.due(selected, aheadTo, tz, {ignoreLimits}) applies limits unless aheadTo or ignoreLimits. StudyStatsService.stats gains {toStudy, heldBack}; forecast gains todayHeldBack. Repo: setDeckLimits(deckId, {newPerDay, reviewsPerDay}) (nulls clear) and Deck gains new_per_day/reviews_per_day. IPC: 'study:due' gains an optional 4th arg {ignoreLimits?: boolean}; 'decks:setLimits' [id, {newPerDay: int|null, reviewsPerDay: int|null}]. New capability daily-limits; amend review-scheduling 'Due queue' and 'Study ahead'. HUMAN DECISIONS: defaults 30 new cards/day and 300 reviews/day. Limits are PER DECK: every deck has its own new/review limits (the Settings values are only the default for decks without an override). A parent deck's limit also caps the combined cards shown from it and its subdecks; studying several selected decks gives each its own allowance (e.g. two decks \u2192 up to 60 new). Exams and study-ahead are not blocked by limits. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 1,
+      "estimate": "L",
+      "depends_on": [],
+      "capabilities": [
+        "daily-limits",
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/domain/limits.ts",
+        "src/main/domain/limits.test.ts",
+        "src/main/services/study.ts",
+        "src/main/services/study.test.ts",
+        "src/main/services/studyStats.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/main/config.ts",
+        "src/main/config.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "openspec/specs/daily-limits/**",
+        "openspec/specs/review-scheduling/**"
+      ],
+      "acceptance": [
+        "Given 500 new cards due now and 0 reviews done today, when study:due runs with default limits, then 30 new cards are queued and stats report heldBack.new 470",
+        "Given 20 new cards already reviewed today, then the next study:due admits 10 new cards; given one of those reviews is undone or superseded, then it admits 11",
+        "Given deck Bio (new_per_day 5) with subdeck Cell, both holding new cards, when All decks is studied, then at most 5 new cards from Bio and Cell together are queued, and the 30 global cap still applies across all decks",
+        "Given limits are reached, when study:due runs with an aheadTo date or {ignoreLimits: true}, then every due card is queued; learning and relearning cards are always queued",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-078",
+      "requirement": "R-029",
+      "title": "Daily limit controls: Settings defaults and per-deck override in the deck pane",
+      "description": "Settings: a 'Daily limits' panel (src/renderer/src/components/LimitSettings.tsx in Setup.tsx Settings mode) with 'New cards per day' (default 30) and 'Reviews per day' (default 300) number fields saved through config:save. Deck pane (src/renderer/src/components/DeckPane.tsx DeckHeader): a 'Study options' inline form (useInlinePanel/InlineForm like Rename/Move), with per-limit 'Use default (30)' / custom value controls, calling 'decks:setLimits'. Design it as the shared deck-options form that r5-t2 adds retention to. The deck header shows a small 'Limits: 10 new / 300 reviews' line when an override is set. Keyboard: the form takes focus on open and Esc cancels, per 'Library inline panels keep keyboard focus'. Update the e2e Settings Tab walk and add an e2e keyboard step opening Study options. HUMAN DECISIONS: defaults 30 new / 300 reviews per day; limits are per deck (Settings = default per deck; deck override in the deck pane). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-077"
+      ],
+      "capabilities": [
+        "daily-limits",
+        "deck-management"
+      ],
+      "paths": [
+        "src/renderer/src/components/LimitSettings.tsx",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/components/DeckPane.test.tsx",
+        "src/renderer/src/deckPane.ts",
+        "src/renderer/src/testing/api.ts",
+        "e2e/run.mjs",
+        "openspec/specs/daily-limits/**",
+        "openspec/specs/deck-management/**"
+      ],
+      "acceptance": [
+        "Given Settings, when New cards per day is set to 20 and saved, then config.limits.newPerDay is 20 and saving is announced",
+        "Given a deck's Study options form, when a custom value of 10 new/day is saved, then 'decks:setLimits' is called with {newPerDay: 10, reviewsPerDay: null}; choosing 'Use default' sends null",
+        "Given the Study options form is open, when Esc is pressed, then it closes with focus back on its trigger",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-079",
+      "requirement": "R-029",
+      "title": "Show limited vs due counts in the Study lobby and forecast, with 'Study them anyway'",
+      "description": "Study lobby (src/renderer/src/screens/Study.tsx ~l.268): replace '{due} due \u00b7 estimate' with '{toStudy} to study today \u00b7 {due} due'. The time estimate uses toStudy. When heldBack > 0, show 'N new and M reviews held back by daily limits' and a 'Study them anyway' button that starts a session with {ignoreLimits: true}; the session header shows a badge like 'Studying ahead'. Forecast (src/renderer/src/components/StudyStats.tsx ForecastCalendar and src/renderer/src/studyStats.ts): today's day detail adds 'N held back by daily limits'. Other days stay raw due counts, and the spec says limits apply day by day. Library and DeckPicker due counts stay raw: note it in the spec as a deliberate choice. study-stats spec: amend 'Time estimate' and 'Forecast calendar'. Add an e2e step: the lobby text and Study them anyway via Tab and Enter. HUMAN DECISION: limits are per deck; held-back counts should say which deck's limit applies when it matters. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 2,
+      "estimate": "M",
+      "depends_on": [
+        "T-077"
+      ],
+      "capabilities": [
+        "daily-limits",
+        "study-stats"
+      ],
+      "paths": [
+        "src/renderer/src/screens/Study.tsx",
+        "src/renderer/src/screens/Study.test.tsx",
+        "src/renderer/src/components/StudyStats.tsx",
+        "src/renderer/src/components/StudyStats.test.tsx",
+        "src/renderer/src/studyStats.ts",
+        "src/renderer/src/studyStats.test.ts",
+        "e2e/run.mjs",
+        "openspec/specs/study-stats/**",
+        "openspec/specs/daily-limits/**"
+      ],
+      "acceptance": [
+        "Given stats {due: 500, toStudy: 30, heldBack: {new: 470, review: 0}}, then the lobby reads '30 to study today \u00b7 500 due' and the estimate is for 30 cards",
+        "Given heldBack > 0, when 'Study them anyway' is activated from the keyboard, then 'study:due' is called with {ignoreLimits: true} and the session shows a 'Beyond daily limits' badge",
+        "Given today's forecast day is selected and 470 are held back, then its detail line says 470 held back by daily limits",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-080",
+      "requirement": "R-030",
+      "title": "Per-card FSRS parameters in Scheduler (migration 17, global and deck retention)",
+      "description": "Migration 17 'deck_desired_retention': ALTER TABLE decks ADD COLUMN desired_retention REAL (NULL = inherit). AppConfig 'fsrs' {desiredRetention: 0.9 (0.70-0.97), maximumInterval: 36500 (1-36500 days), enableFuzz: false} in config.ts and AppConfigSchema. In src/main/domain/scheduler.ts replace the module-level `const f = fsrs()` with fsrsFor(params), cached by key, using generatorParameters({request_retention, maximum_interval, enable_fuzz}) with ts-fsrs defaults for w and enable_short_term. step(state, grade, at, params). The Scheduler constructor takes paramsFor(cardId). AppContext implements it as: the card's deck, then its ancestors, take the nearest desired_retention, else the global value, plus the global max interval and fuzz. apply, override and replay use it. Fuzz in ts-fsrs is seeded from the card and review time, so replays stay deterministic: add a test. Repo.setDeckRetention(deckId, value|null); Deck gains desired_retention. IPC 'decks:setRetention' [id, number(0.70-0.97)|null]. review-scheduling spec: amend 'FSRS scheduling' (no longer 'default parameters') and add 'Scheduling settings'. HUMAN DECISION: fuzz defaults to ON; configurable. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 3,
+      "estimate": "M",
+      "depends_on": [],
+      "capabilities": [
+        "review-scheduling"
+      ],
+      "paths": [
+        "src/main/db/migrations.ts",
+        "src/main/db/repo.ts",
+        "src/main/db/decks.test.ts",
+        "src/main/domain/scheduler.ts",
+        "src/main/domain/scheduler.test.ts",
+        "src/main/context.ts",
+        "src/main/config.ts",
+        "src/main/config.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "openspec/specs/review-scheduling/**"
+      ],
+      "acceptance": [
+        "Given global retention 0.9 and deck Bio set to 0.8, when the same new card state is rated Good twice in Bio and in a deck without override, then Bio's resulting interval is longer",
+        "Given subdeck Cell with no override under Bio (0.8), then Cell's cards are scheduled with 0.8",
+        "Given maximumInterval 30, when a mature card is rated Easy, then its next due is at most 30 days after the review",
+        "Given retention changes from 0.9 to 0.85, then existing due dates are unchanged until the card's next review",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-081",
+      "requirement": "R-030",
+      "title": "Scheduling settings UI: retention, maximum interval, fuzz, and deck retention override",
+      "description": "Settings: a 'Scheduling' panel (src/renderer/src/components/SchedulingSettings.tsx in Setup.tsx Settings mode) with Desired retention (number or slider 70-97%, default 90%, with help text 'higher = more reviews'), Maximum interval (days) and a 'Fuzz due dates' checkbox, saved through config:save. A note says changes apply from each card's next review. Deck pane Study options form (built by r4-t2 in DeckPane.tsx): a 'Desired retention' row with 'Use default (90%)' / custom, calling 'decks:setRetention'. Keyboard order and focus follow 'Settings controls follow the visual Tab order'. Update the e2e Settings Tab walk. HUMAN DECISION: fuzz defaults to ON; configurable in Settings. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 4,
+      "estimate": "M",
+      "depends_on": [
+        "T-080",
+        "T-078"
+      ],
+      "capabilities": [
+        "review-scheduling",
+        "setup-wizard"
+      ],
+      "paths": [
+        "src/renderer/src/components/SchedulingSettings.tsx",
+        "src/renderer/src/screens/Setup.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/components/DeckPane.test.tsx",
+        "src/renderer/src/testing/api.ts",
+        "e2e/run.mjs",
+        "openspec/specs/review-scheduling/**",
+        "openspec/specs/setup-wizard/**"
+      ],
+      "acceptance": [
+        "Given Settings, when Desired retention is set to 85% and saved, then config.fsrs.desiredRetention is 0.85",
+        "Given a value outside 70-97% or a maximum interval of 0, then Save is refused with a readable inline error and nothing is saved",
+        "Given a deck's Study options form, when retention 80% is saved, then 'decks:setRetention' is called with 0.8; 'Use default' sends null",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
+        }
+      ]
+    },
+    {
+      "id": "T-082",
+      "requirement": "R-030",
+      "title": "Workload trade-off estimate for desired retention",
+      "description": "Main: StudyStatsService.workload(selected, retentions[]) in src/main/services/studyStats.ts, with the pure part in src/main/domain/stats.ts. For each ready, non-suspended card in Review state, the steady-state daily rate is 1 / max(1, interval at R for its stability), using the ts-fsrs interval function for an fsrs instance with request_retention R (verify `next_interval` in 4.7.1; otherwise use the FSRS formula with its DECAY and FACTOR constants). The sum is reviews per day, plus new cards per day at the limit. IPC 'study:workload' [ids, retentions (1-7 numbers 0.70-0.97)]. UI: under the retention field in SchedulingSettings, and in the deck Study options form for that deck, a line like 'About 42 reviews/day at 90% \u00b7 30 at 85% \u00b7 70 at 95% (rough estimate)', refreshed after saving. The text says it's rough. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "priority": 5,
+      "estimate": "S",
+      "depends_on": [
+        "T-081"
+      ],
+      "capabilities": [
+        "review-scheduling",
+        "study-stats"
+      ],
+      "paths": [
+        "src/main/services/studyStats.ts",
+        "src/main/services/studyStats.test.ts",
+        "src/main/domain/stats.ts",
+        "src/main/domain/stats.test.ts",
+        "src/main/ipc.ts",
+        "src/shared/ipc.ts",
+        "src/shared/types.ts",
+        "src/renderer/src/components/SchedulingSettings.tsx",
+        "src/renderer/src/components/DeckPane.tsx",
+        "src/renderer/src/screens/Setup.test.tsx",
+        "openspec/specs/study-stats/**"
+      ],
+      "acceptance": [
+        "Given cards with known stabilities, when workload is computed at 0.85, 0.90 and 0.95, then the estimates strictly increase with retention and match a hand-computed value in a domain test",
+        "Given no Review-state cards, then the estimate is 0 reviews/day and the UI says there isn't enough history yet",
+        "Given the Scheduling panel, then the estimate line is shown under Desired retention and is read as the field's description (aria-describedby)",
+        "npm test, typecheck, lint and npm run e2e pass"
+      ],
+      "state": "ready",
+      "sprint": "S-019",
+      "change": null,
+      "followup_changes": [],
+      "worktree": null,
+      "branch": null,
+      "head": null,
+      "base_synced_at": null,
+      "merge_commit": null,
+      "approved": false,
+      "approved_head": null,
+      "verify_iterations": 0,
+      "review_rounds": 0,
+      "resolve_attempts": 0,
+      "reviews": [],
+      "blocked_reason": null,
+      "history": [
+        {
+          "at": "2026-11-27T07:46Z",
+          "to": "backlog"
+        },
+        {
+          "at": "2026-11-27T07:46Z",
+          "from": "backlog",
+          "to": "ready",
+          "note": "approved in S-019"
         }
       ]
     }
