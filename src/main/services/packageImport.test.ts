@@ -10,6 +10,7 @@ import { buildPackagePlan } from '../import/package/plan'
 import { preparePackageImport } from '../import/package/prepare'
 import { readPackage } from '../import/package/readPackage'
 import { PackageSession } from '../import/package/session'
+import { PackageError } from '../import/package/types'
 import { BASIC, writeLegacyPackage, type LegacyPackage } from '../import/package/testing/legacyPackage'
 import { KeywordMarker } from '../testing/fakeMarker'
 import { memoryRepo } from '../testing/helpers'
@@ -190,7 +191,7 @@ describe('PackageImportService', () => {
     const svc = new PackageImportService({
       repo,
       cards,
-      media: { add: () => '' },
+      media: { add: () => '', has: () => false },
       fsrs: () => DEFAULT_FSRS_SETTINGS,
       session: {
         tempDir: temp,
@@ -218,6 +219,112 @@ describe('PackageImportService', () => {
     expect(svc.isOpen).toBe(false)
     await expect(svc.preview({})).rejects.toMatchObject({ code: 'cancelled' })
     expect(count(repo, 'cards')).toBe(0)
+  }, 30_000)
+
+  /** A service whose workers are counted: started minus exited is how many are running. */
+  function counted() {
+    const base = setup()
+    const workers = { started: 0, exited: 0 }
+    const service = new PackageImportService({
+      repo: base.repo,
+      cards: base.cards,
+      media: base.media,
+      fsrs: () => base.fsrs,
+      session: { tempDir: temp, onWorker: { start: () => workers.started++, exit: () => workers.exited++ } }
+    })
+    return { ...base, service, workers, running: () => workers.started - workers.exited }
+  }
+
+  it('stops a superseded open, so two quick opens leave one worker', async () => {
+    const { service, workers, running } = counted()
+    const path = writeLegacyPackage(work, sample())
+    const [first, second] = await Promise.allSettled([service.open(path), service.open(path)])
+    expect(first).toMatchObject({ status: 'rejected', reason: { code: 'cancelled' } })
+    expect(second).toMatchObject({ status: 'fulfilled', value: { plan: { toImport: 3 } } })
+    expect(workers.started).toBe(2)
+    await vi.waitFor(() => expect(running()).toBe(1), { timeout: 5000 })
+    expect(service.isOpen).toBe(true)
+    await expect(service.preview({})).resolves.toMatchObject({ toImport: 3 })
+    service.close()
+    await vi.waitFor(() => expect(running()).toBe(0), { timeout: 5000 })
+  }, 30_000)
+
+  it('stops a superseded open that already reads its plan', async () => {
+    const { service, running } = counted()
+    const path = writeLegacyPackage(work, sample())
+    const first = service.open(path).catch((e: unknown) => e)
+    // Let the first open's session start before the second open supersedes it.
+    await vi.waitFor(() => expect(running()).toBe(1))
+    const second = await service.open(path)
+    expect(await first).toMatchObject({ code: 'cancelled' })
+    expect(second.plan.toImport).toBe(3)
+    await vi.waitFor(() => expect(running()).toBe(1), { timeout: 5000 })
+    service.close()
+  }, 30_000)
+
+  it('closes the package after a successful commit, stopping its worker', async () => {
+    const { service, running } = counted()
+    await service.open(writeLegacyPackage(work, sample()))
+    expect(running()).toBe(1)
+    await service.commit({}, { history: true, mode: 'manual' })
+    expect(service.isOpen).toBe(false)
+    await vi.waitFor(() => expect(running()).toBe(0), { timeout: 5000 })
+    await expect(service.preview({})).rejects.toMatchObject({ code: 'cancelled' })
+  }, 30_000)
+
+  it('keeps the package open after a failed commit', async () => {
+    const { service, repo } = counted()
+    await service.open(writeLegacyPackage(work, sample()))
+    vi.spyOn(repo, 'insertImportedCard').mockImplementation(() => {
+      throw new Error('disk on fire')
+    })
+    await expect(service.commit({}, { history: false, mode: 'manual' })).rejects.toThrow('disk on fire')
+    expect(service.isOpen).toBe(true)
+    service.close()
+  }, 30_000)
+
+  it('gives a sample image from the open package as a data: URL without storing it, or the store URL once stored', async () => {
+    const { service, media, repo } = setup()
+    const opened = await service.open(writeLegacyPackage(work, sample()))
+    const [hash] = mediaRefs(opened.plan.sample.find((s) => s.question === 'What is ATP?')!.answer)
+    expect(await service.image(hash)).toBe(`data:image/png;base64,${Buffer.from(PNG).toString('base64')}`)
+    expect(media.has(hash)).toBe(false)
+    expect(repo.listMedia()).toEqual([])
+    expect(await service.image('0'.repeat(64))).toBeNull()
+    expect(media.add(PNG)).toBe(hash)
+    expect(await service.image(hash)).toBe(`vr-media://m/${hash}`)
+    service.close()
+    expect(await service.image('1'.repeat(64))).toBeNull()
+  }, 30_000)
+
+  it('rejects a sample image read that passes its time limit as cancelled, the package then closed', async () => {
+    const { service, media } = setup()
+    const opened = await service.open(writeLegacyPackage(work, sample()))
+    // A read that passes its limit: the session stops the worker (closed) and rejects as too slow.
+    const spy = vi.spyOn(PackageSession.prototype, 'previewImage').mockImplementation(function (this: PackageSession) {
+      this.close()
+      return Promise.reject(new PackageError('unsupported', 'This deck package (.apkg) takes too long to prepare for import.'))
+    })
+    try {
+      const [hash] = mediaRefs(opened.plan.sample[0].answer)
+      await expect(service.image(hash)).rejects.toMatchObject({ code: 'cancelled', message: expect.stringMatching(/takes too long/) })
+      expect(service.isOpen).toBe(false)
+      expect(media.has(hash)).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+  }, 30_000)
+
+  it('gives no sample image when the package no longer has it as checked', async () => {
+    const { service } = setup()
+    const path = writeLegacyPackage(work, sample())
+    const opened = await service.open(path)
+    const [hash] = mediaRefs(opened.plan.sample[0].answer)
+    const changed = PNG.slice()
+    changed[changed.length - 1] = 8
+    writeFileSync(path, readFileSync(writeLegacyPackage(work, { ...sample(), media: { 'atp.png': changed } }, 'changed.apkg')))
+    expect(await service.image(hash)).toBeNull()
+    service.close()
   }, 30_000)
 })
 

@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MediaImage } from './MediaImage'
+import { MediaImage, MediaSourceContext } from './MediaImage'
 
 const HASH = 'ab'.repeat(32)
 
@@ -46,5 +46,29 @@ describe('MediaImage', () => {
     expect(seen[0]).toBe('cd:image')
     expect(seen).not.toContain('cd:placeholder')
     expect((screen.getByRole('img', { name: 'x' }) as HTMLImageElement).getAttribute('src')).toBe(`vr-media://m/${OTHER}`)
+  })
+
+  it('takes its source from a MediaSourceContext, with loading and not-in-preview placeholders', () => {
+    const sources = new Map<string, string | null>([[HASH, 'data:image/png;base64,AAAA']])
+    const { rerender } = render(
+      <MediaSourceContext.Provider value={(h) => sources.get(h)}>
+        <MediaImage hash={HASH} alt="cell" />
+      </MediaSourceContext.Provider>
+    )
+    expect(screen.getByRole('img', { name: 'cell' }).getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    const OTHER = 'cd'.repeat(32)
+    rerender(
+      <MediaSourceContext.Provider value={(h) => sources.get(h)}>
+        <MediaImage hash={OTHER} alt="cell" />
+      </MediaSourceContext.Provider>
+    )
+    expect(screen.getByRole('img', { name: 'Loading image: cell' }).tagName).toBe('SPAN')
+    sources.set(OTHER, null)
+    rerender(
+      <MediaSourceContext.Provider value={(h) => sources.get(h)}>
+        <MediaImage hash={OTHER} alt="" />
+      </MediaSourceContext.Provider>
+    )
+    expect(screen.getByRole('img', { name: 'Image not shown in the preview' }).textContent).toBe('Image not shown in the preview')
   })
 })

@@ -96,7 +96,9 @@ const EXPECTED_SHOTS = [
   'card-image',
   'card-image-missing',
   'write-image-preview',
-  'study-cloze-image'
+  'study-cloze-image',
+  'library-package-preview',
+  'library-package-error'
 ]
 const THEMES = ['light', 'dark']
 
@@ -2539,6 +2541,11 @@ async function keyboardWalkthrough(page, theme, app) {
   await press('Enter')
   await wait('.deck-nav')
   await step('Back returns to the Library')
+
+  // Deck package import with keys alone (the dialog stubbed to pick E2E_PACKAGE): the preview's counts, mapping and
+  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as manual with history.
+  await k.begin('package import')
+  await packageImportByKeyboard(page, theme, k)
   await k.begin('done')
   // The guard itself is live: a synthetic mousedown is counted (and then dropped).
   const counted = await page.evaluate(() => {
@@ -2546,6 +2553,103 @@ async function keyboardWalkthrough(page, theme, app) {
     return window.__e2eMouseEvents.splice(0).length
   })
   check(counted === 1, `${theme}/keyboard: the mouse guard counts mouse events (${counted})`)
+}
+
+/** The text shown on the page names no other app. */
+const namesOtherApp = (page) => page.evaluate(() => /\banki\b/i.test(document.body.innerText))
+
+/** Waits for the package preview's first sample row to read `question` / `answer` (text only, maths as written). */
+const sampleRow = (page) =>
+  page.evaluate(() => {
+    const cells = [...(document.querySelector('.package-samples tbody tr')?.querySelectorAll('td') ?? [])]
+    return cells.map((c) => c.textContent.trim())
+  })
+
+/** The cards and their review-log sources in the imported Bio / Cells deck (the fixture has its own "Cells"). */
+const importedCells = (page) =>
+  page.evaluate(async () => {
+    const decks = await window.api.invoke('decks:list', [{ includeArchived: true }])
+    const bio = decks.find((d) => d.name === 'Bio' && !d.parent_id)
+    const cells = bio && decks.find((d) => d.name === 'Cells' && d.parent_id === bio.id)
+    const cards = cells ? await window.api.invoke('cards:list', [cells.id]) : []
+    if (!Array.isArray(cards)) return { error: JSON.stringify(cards) }
+    const logs = await Promise.all(cards.map((c) => window.api.invoke('history:log', [c.id])))
+    return { questions: cards.map((c) => c.question), sources: logs.map((l) => (Array.isArray(l) ? l.map((e) => e.source) : l)) }
+  })
+
+/** Checks an opened package preview of E2E_PACKAGE: counts, mapping, skipped reverse card, maths and the image drawn. */
+async function packagePreviewChecks(page, where) {
+  const counts = await page.locator('.package-counts').textContent()
+  check(counts === '2 cards to import · 2 new decks · 1 tag · 1 image · 3 history entries on 1 card', `${where}: the preview counts the package ("${counts}")`)
+  const mapping = await page.evaluate(() => {
+    const nt = document.querySelector('.package-note-type')
+    const sel = (label) => [...nt.querySelectorAll('label')].find((l) => l.textContent.startsWith(label))?.querySelector('select')
+    const name = (s) => s?.selectedOptions[0]?.textContent
+    return `${nt.querySelector('legend').textContent}: ${name(sel('Question'))} → ${name(sel('Answer'))}`
+  })
+  check(mapping === 'Note type “Basic”: 2 notes, 2 to import: Front → Back', `${where}: the note type's field mapping is shown (${mapping})`)
+  const skips = await page.locator('.package-skips').textContent()
+  check(/1 card: Reverse cards aren’t supported/.test(skips), `${where}: the reverse card is listed as not supported ("${skips}")`)
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.package-samples img.media-image')
+    return img?.complete && img.naturalWidth > 0
+  })
+  const drawn = await page.evaluate(() => ({
+    maths: document.querySelectorAll('.package-samples .katex').length,
+    src: document.querySelector('.package-samples img.media-image')?.getAttribute('src')?.slice(0, 22)
+  }))
+  // Not stored before the import, the image comes from the open package.
+  check(drawn.maths === 1 && drawn.src === 'data:image/png;base64,', `${where}: the sample draws its maths and its image from the package (${JSON.stringify(drawn)})`)
+  check(!(await namesOtherApp(page)), `${where}: no shown text names another app`)
+}
+
+/** The keyboard walkthrough's package import step (see keyboardWalkthrough). */
+async function packageImportByKeyboard(page, theme, k) {
+  const { step, tabTo, tabToButton, press } = k
+  const where = `${theme}/keyboard/package import`
+  await tabToButton(/^Import$/, { back: true })
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'File to import')
+  await step('Enter opens the import panel on its file field')
+  await tabToButton(/^Choose deck package…$/)
+  await press('Enter')
+  const heading = page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' })
+  await heading.waitFor()
+  await page.waitForFunction(() => document.activeElement?.matches('h4.package-heading'))
+  await step('Enter on Choose deck package… opens the preview with focus on its heading')
+  const status = await page.locator('.package-progress [role="status"]').textContent()
+  check(status === 'Preview ready: 2 cards to import from e2e-deck.apkg.', `${where}: the ready preview is announced ("${status}")`)
+  await packagePreviewChecks(page, where)
+  await shot(page, theme, 'library-package-preview')
+
+  const before = await sampleRow(page)
+  await tabTo('Tab to the Question field', () => !!document.activeElement?.matches('.package-note-type select') && document.activeElement.closest('label').textContent.startsWith('Question'))
+  await press('ArrowDown')
+  await page.locator('.package-progress [role="status"]', { hasText: 'Preview updated' }).waitFor()
+  await page.waitForFunction((q) => document.querySelector('.package-samples tbody tr td:nth-child(2)')?.textContent.trim() === q, before[0])
+  const after = await sampleRow(page)
+  check(after[0].startsWith('ATP, releasing') && after[1] === before[0], `${where}: ArrowDown on Question asks the Back field and the samples follow (${after.slice(0, 2).join(' / ')})`)
+  check(await page.evaluate(() => !!document.activeElement?.matches('.package-note-type select')), `${where}: focus stays on the Question field after the re-plan`)
+  await step('ArrowDown on Question re-plans the preview')
+  await press('ArrowUp')
+  await page.waitForFunction((q) => document.querySelector('.package-samples tbody tr td')?.textContent.trim() === q, before[0])
+  await page.locator('.package-progress [role="status"]', { hasText: 'Preview updated' }).waitFor()
+
+  await tabTo('Tab to Bring review history', () => document.activeElement?.closest('label')?.textContent.trim() === 'Bring review history')
+  check(await page.evaluate(() => document.activeElement.checked), `${where}: Bring review history is on by default`)
+  await tabToButton(/^Import as manual$/)
+  await press('Enter')
+  const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
+  await flash.waitFor()
+  await page.waitForFunction(() => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.startsWith('Imported 2 cards'))
+  await step('Enter on Import as manual imports, focus on the summary')
+  const summary = await flash.textContent()
+  check(/3 review history entries kept/.test(summary) && /1 image/.test(summary), `${where}: the summary reports the cards and their history ("${summary}")`)
+  check(!(await namesOtherApp(page)), `${where}: no shown text names another app after the import`)
+  const got = await importedCells(page)
+  const atp = got.questions?.indexOf('Which molecule stores energy?') ?? -1
+  const log = { cards: got.questions?.length, entries: atp >= 0 ? got.sources[atp] : got }
+  check(log.cards === 2 && log.entries.length === 3 && log.entries.every((s) => s === 'imported'), `${where}: two cards arrive, one with its three imported history entries (${JSON.stringify(log)})`)
 }
 
 /** The keyboard walkthrough on its own fresh app, so the main run's counts and queue are untouched. */
@@ -2561,33 +2665,64 @@ async function keyboardRun(theme) {
 }
 
 /**
- * A deck package import through the built app's IPC, on its own fresh app (no UI yet): proves the package worker, the
- * collection reader and the media store resolve from out/main. The picked package is written by the e2e switch.
+ * The deck package import in the import panel, on its own fresh app per theme: a package over the size limit and a
+ * file that isn't one are explained inline with nothing imported (the screenshot), the preview of E2E_PACKAGE, then
+ * an import with "Bring review history" unchecked whose cards start new. The picks are written by the e2e switch,
+ * which also proves the package worker, the collection reader and the media store resolve from out/main.
  */
-async function packageImportRun() {
-  console.log('\ndeck package import (IPC)')
+async function packageImportRun(theme) {
+  console.log(`\n${theme} deck package import`)
   const { app, page, userData } = await launch()
+  const where = `${theme}/package import`
   try {
-    const invoke = (channel, ...args) => page.evaluate(([c, a]) => window.api.invoke(c, a), [channel, args])
-    const opened = await invoke('packageImport:open')
-    check(!opened?.__ipcError && opened?.plan?.toImport === 2, `package import: open plans 2 cards (${JSON.stringify(opened?.plan?.toImport ?? opened)})`)
-    check(opened?.fileName === 'e2e-deck.apkg', `package import: open names the picked file (${opened?.fileName})`)
-    check(opened?.plan?.skippedCards?.reverse === 1, 'package import: the reverse card is counted as skipped')
-    const swapped = await invoke('packageImport:preview', { mappings: { 1700000000001: { question: 1, answer: 0 } } })
-    check(swapped?.sample?.[1]?.question === 'DNA', `package import: a re-plan with a swapped mapping asks the Back field (${swapped?.sample?.[1]?.question})`)
-    const result = await invoke('packageImport:commit', {}, { history: true, mode: 'manual' })
-    check(!result?.__ipcError && result?.imported === 2 && result?.reviews === 3 && result?.images === 1, `package import: commit imports 2 cards, 3 reviews, 1 image (${JSON.stringify(result)})`)
-    const cards = await invoke('cards:list', result?.deckIds?.[0])
-    const atp = Array.isArray(cards) ? cards.find((c) => c.question.startsWith('Which molecule stores energy')) : null
-    const log = atp ? await invoke('history:log', atp.id) : []
+    await nav(page, 'Settings')
+    await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+    await nav(page, 'Library')
+    await page.waitForSelector('.deck-nav')
+    const cardCount = () =>
+      page.evaluate(async () => {
+        const all = await window.api.invoke('cards:list', [undefined])
+        return Array.isArray(all) ? all.length : JSON.stringify(all)
+      })
+    const before = await cardCount()
+    await page.getByRole('button', { name: 'Import', exact: true }).click()
+    const choose = page.getByRole('button', { name: 'Choose deck package…' })
+    const alert = page.locator('.package-import [role="alert"]')
+
+    await app.evaluate(() => globalThis.__vivaRecallE2e.nextPackagePick('unreadable'))
+    await choose.click()
+    await alert.filter({ hasText: /isn’t a deck package \(\.apkg\)/ }).waitFor()
+    check(true, `${where}: a file that isn't a deck package is explained inline ("${await alert.textContent()}")`)
+
+    await app.evaluate(() => globalThis.__vivaRecallE2e.nextPackagePick('tooLarge'))
+    await choose.click()
+    await alert.filter({ hasText: /too large to import/ }).waitFor()
+    const tooLarge = await alert.textContent()
+    check(/500 MB/.test(tooLarge), `${where}: a package over 500 MB is explained inline ("${tooLarge}")`)
+    check(await choose.evaluate((el) => el === document.activeElement), `${where}: focus is back on Choose deck package… after the error`)
+    check(typeof before === 'number' && (await cardCount()) === before, `${where}: nothing is imported from the refused files (${before} cards)`)
+    check(!(await namesOtherApp(page)), `${where}: no shown text names another app with an error shown`)
+    await shot(page, theme, 'library-package-error')
+
+    await choose.click()
+    await page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' }).waitFor()
+    await packagePreviewChecks(page, where)
+    await page.getByLabel('Bring review history').uncheck()
+    await page.getByRole('button', { name: 'Import as manual' }).click()
+    const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
+    await flash.waitFor()
+    const summary = await flash.textContent()
+    check(/started new, without review history/.test(summary), `${where}: the summary says the cards started new ("${summary}")`)
+    const got = await importedCells(page)
     check(
-      Array.isArray(log) && log.length === 3 && log.every((l) => l.source === 'imported' && l.mark_id === null),
-      `package import: the history is logged as imported (${JSON.stringify(Array.isArray(cards) ? cards.map((c) => c.question) : cards)}, ${Array.isArray(log) ? log.length : JSON.stringify(log)})`
+      got.questions?.length === 2 && got.sources.every((l) => Array.isArray(l) && l.length === 0),
+      `${where}: with history off two cards arrive with no review log (${JSON.stringify(got)})`
     )
     const picks = await app.evaluate(() => globalThis.__vivaRecallE2e.packagePicks())
-    check(picks === 1, `package import: one file pick (${picks})`)
+    check(picks === 3, `${where}: three file picks (${picks})`)
     const blocked = await app.evaluate(() => globalThis.__vivaRecallE2e.blocked.length)
-    check(blocked === 0, `package import: no outbound request (${blocked})`)
+    check(blocked === 0, `${where}: no outbound request (${blocked})`)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })
@@ -2600,8 +2735,8 @@ try {
   for (const theme of THEMES) {
     await run(theme)
     await keyboardRun(theme)
+    await packageImportRun(theme)
   }
-  await packageImportRun()
 } catch (e) {
   failures.push(`run aborted: ${e.message}`)
   console.error(e)

@@ -5,9 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AppContext } from './context'
 import { CHANNELS } from '@shared/ipc'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
+import { DEFAULT_FSRS_SETTINGS } from '@shared/types'
 import { DEFAULT_CONFIG } from './config'
 import { buildHandlers } from './ipc'
 import { MEDIA_UNSUPPORTED, MediaService } from './services/media'
+import { PackageImportService } from './services/packageImport'
+import { writeLegacyPackage } from './import/package/testing/legacyPackage'
 import { memoryRepo } from './testing/helpers'
 import { LEGACY_WINDOW_THEME_SETTING, WINDOW_THEME_SETTING } from './windowTheme'
 
@@ -293,11 +296,15 @@ describe('packageImport channels', () => {
     expect(commit.safeParse([{}, { history: true, mode: 'manual' }]).success).toBe(true)
     expect(commit.safeParse([{}, { history: 'yes', mode: 'manual' }]).success).toBe(false)
     expect(commit.safeParse([{}, { history: true, mode: 'auto' }]).success).toBe(false)
+    const image = CHANNELS['packageImport:image']
+    expect(image.safeParse(['a'.repeat(64)]).success).toBe(true)
+    expect(image.safeParse(['../etc/passwd']).success).toBe(false)
+    expect(image.safeParse(['A'.repeat(64)]).success).toBe(false)
   })
 
   it('open asks the host for the file and returns null when the dialog is cancelled', async () => {
     const opened: string[] = []
-    const packageImport = { open: async (p: string) => (opened.push(p), { fileName: 'x.apkg', plan: {} }) }
+    const packageImport = { openTicket: () => 0, open: async (p: string) => (opened.push(p), { fileName: 'x.apkg', plan: {} }) }
     let pick: string | null = null
     const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickPackageFile: async () => pick }
     const handlers = buildHandlers({ repo: memoryRepo(), packageImport } as unknown as AppContext, () => undefined, host)
@@ -307,4 +314,38 @@ describe('packageImport channels', () => {
     await expect(handlers['packageImport:open']()).resolves.toMatchObject({ fileName: 'x.apkg' })
     expect(opened).toEqual(['/somewhere/x.apkg'])
   })
+
+  it('refuses the open after a cancel made while the file dialog was showing', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'vr-ipc-pkg-'))
+    try {
+      const started: number[] = []
+      const service = new PackageImportService({
+        repo: memoryRepo(),
+        cards: {} as never,
+        media: { add: () => '', has: () => false },
+        fsrs: () => DEFAULT_FSRS_SETTINGS,
+        session: { tempDir: work, onWorker: { start: (id) => started.push(id) } }
+      })
+      const path = writeLegacyPackage(work, { notes: [{ id: 1, fields: ['Q', 'A'] }], cards: [{ id: 11, noteId: 1 }] })
+      const host = {
+        openPath: async () => '',
+        pickDatabaseFile: async () => null,
+        pickPackageFile: async () => {
+          // The panel's Cancel arrives while the dialog is showing.
+          await handlers['packageImport:cancel']()
+          return path
+        }
+      }
+      const handlers = buildHandlers({ repo: memoryRepo(), packageImport: service } as unknown as AppContext, () => undefined, host)
+      await expect(handlers['packageImport:open']()).rejects.toMatchObject({ code: 'cancelled' })
+      expect(started).toEqual([])
+      expect(service.isOpen).toBe(false)
+      // The next open, with no cancel during its dialog, goes ahead.
+      host.pickPackageFile = async () => path
+      await expect(handlers['packageImport:open']()).resolves.toMatchObject({ fileName: 'deck.apkg' })
+      service.close()
+    } finally {
+      rmSync(work, { recursive: true, force: true })
+    }
+  }, 30_000)
 })

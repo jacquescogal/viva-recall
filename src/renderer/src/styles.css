@@ -784,3 +784,26 @@ td .badge.leech { margin-left: 4px; }
   .image-tools button[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
 /* ---- end Image insertion and preview ---- */
+
+/* ---- Deck package import in the import panel (T-105) ----
+   The deck package (.apkg) part of the import panel (screens/PackageImport.tsx). */
+.package-import { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.package-progress:empty { display: none; }
+.package-progress [role='status']:empty { display: none; }
+.package-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.package-heading { margin: 0; overflow-wrap: anywhere; }
+.package-counts { margin: 0; }
+.package-note-types { display: flex; flex-direction: column; gap: 6px; }
+.package-note-type { margin: 0; padding: 6px 10px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.package-note-type legend { padding: 0 4px; font-weight: 600; }
+.package-note-type .toolbar { margin: 4px 0; }
+.package-skips ul { margin: 2px 0 0; padding-left: 20px; }
+.package-history { font-weight: 600; }
+.package-samples caption { text-align: left; padding-bottom: 4px; }
+.package-samples td { vertical-align: top; overflow-wrap: anywhere; }
+.package-samples .media-image { max-height: 120px; }
+.package-import button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
+@media (forced-colors: active) {
+  .package-note-type { border-color: CanvasText; }
+}
+/* ---- end Deck package import ---- */

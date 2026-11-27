@@ -1,3 +1,4 @@
+import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { App, Session } from 'electron'
 import { writeLegacyPackage } from '../import/package/testing/legacyPackage'
@@ -23,7 +24,12 @@ export interface E2eProbe {
   imagePicks: () => number
   /** How many times a deck package import asked for a file; no native dialog opens and E2E_PACKAGE is picked. */
   packagePicks: () => number
+  /** Makes the next deck package pick (only) a file over the size limit or one that isn't a deck package. */
+  nextPackagePick: (kind: E2ePackagePick) => void
 }
+
+/** What a deck package pick answers with: E2E_PACKAGE, a sparse file over 500 MB, or a text file named .apkg. */
+export type E2ePackagePick = 'fixture' | 'tooLarge' | 'unreadable'
 
 export interface E2eRun {
   stubs: { marker: StubMarker; llm: StubLlm }
@@ -44,12 +50,13 @@ export interface E2eRun {
 }
 
 /**
- * The deck package a package import picks in e2e runs: two notes in Bio::Cells, one with a three-answer history and
- * an image, the other with a reverse card. Written on each pick so the run needs no binary fixture.
+ * The deck package a package import picks in e2e runs: two notes in Bio::Cells, one with a three-answer history,
+ * maths and an image (the fixture PNG beside the fixture file, so it can be drawn), the other with a reverse card.
+ * Written on each pick so the run needs no binary fixture; `media` here is a stand-in replaced by the fixture PNG.
  */
 export const E2E_PACKAGE = {
   notes: [
-    { id: 1, fields: ['Which molecule stores energy?', 'ATP <img src="atp.png">'], tags: 'ch4' },
+    { id: 1, fields: ['Which molecule stores energy?', 'ATP, releasing \\(\\Delta G = -30.5\\) kJ/mol <img src="atp.png">'], tags: 'ch4' },
     { id: 2, fields: ['What carries genes?', 'DNA'] }
   ],
   cards: [
@@ -85,12 +92,14 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   let filePicks = 0
   let imagePicks = 0
   let packagePicks = 0
+  let nextPick: E2ePackagePick = 'fixture'
   host.__vivaRecallE2e = {
     opened,
     relaunches: () => relaunches,
     filePicks: () => filePicks,
     imagePicks: () => imagePicks,
     packagePicks: () => packagePicks,
+    nextPackagePick: (kind) => void (nextPick = kind),
     blocked,
     markerCalls: () => stubs.marker.calls,
     llmCalls: () => stubs.llm.calls,
@@ -117,7 +126,24 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
     },
     async pickPackageFile() {
       packagePicks++
-      return writeLegacyPackage(sw.userDataDir, E2E_PACKAGE, 'e2e-deck.apkg')
+      const kind = nextPick
+      nextPick = 'fixture'
+      if (kind === 'tooLarge') {
+        // Sparse: refused by its size before anything is read.
+        const path = join(sw.userDataDir, 'huge-deck.apkg')
+        writeFileSync(path, '')
+        truncateSync(path, 501 * 1024 * 1024)
+        return path
+      }
+      if (kind === 'unreadable') {
+        const path = join(sw.userDataDir, 'notes.apkg')
+        writeFileSync(path, 'Just some notes, not a deck package.\n')
+        return path
+      }
+      // The fixture PNG with one byte after its end (decoders ignore it): drawable, but a different image from the one
+      // the fixture and Insert image… store, so the preview has to read it from the package.
+      const png = new Uint8Array([...readFileSync(join(dirname(sw.fixtureFile), E2E_PICKED_IMAGE)), 0])
+      return writeLegacyPackage(sw.userDataDir, { ...E2E_PACKAGE, media: { 'atp.png': png } }, 'e2e-deck.apkg')
     },
     stubs,
     guardRenderer(s) {

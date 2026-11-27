@@ -412,3 +412,54 @@ describe('App', () => {
     })
   })
 })
+
+describe('App deck package import summary', () => {
+  const PLAN = {
+    noteTypes: [],
+    toImport: 2,
+    suspended: 0,
+    history: { cards: 1, reviews: 3 },
+    skipped: { cloze: 0, reverseOnly: 0, invalid: 0, duplicate: 0, missingNoteType: 0, noCards: 0 },
+    skippedCards: { reverse: 0, extraTemplates: 0 },
+    skipReasons: [],
+    newDecks: [],
+    needsFallback: false,
+    tags: { distinct: 0, dropped: 0 },
+    media: { images: 0, tooLarge: 0, unsupported: 0, damaged: 0, missing: 0, sounds: 0, formattingDropped: 0 },
+    sample: []
+  }
+
+  it('never navigates when a commit finishes on another screen: it announces, and the next Library visit shows it', async () => {
+    let finish: (v: unknown) => void = () => undefined
+    stubApi(
+      stubs({
+        'cards:list': () => [mcqCard()],
+        'cards:since': () => [],
+        'packageImport:open': () => ({ fileName: 'deck.apkg', plan: PLAN }),
+        'packageImport:commit': () => new Promise((r) => (finish = r)),
+        'packageImport:cancel': () => undefined
+      })
+    )
+    const user = userEvent.setup()
+    mount()
+    await user.click(await screen.findByRole('button', { name: /^Import$/ }))
+    await user.click(screen.getByRole('button', { name: 'Choose deck package…' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    // Leave for Write cards mid-commit and start typing a draft.
+    await user.keyboard('{Control>}2{/Control}')
+    const question = (await screen.findByLabelText('Question')) as HTMLTextAreaElement
+    await waitFor(() => expect(document.activeElement).toBe(question))
+    await user.keyboard('A draft in progress')
+    await act(async () => finish({ imported: 2, deckIds: [], duplicates: 0, suspended: 0, reviews: 3, reviewsDropped: 0, images: 0 }))
+    await settle()
+    expect(screen.getByRole('heading', { name: 'Write cards' })).toBeTruthy()
+    expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('A draft in progress')
+    expect(document.activeElement).toBe(screen.getByLabelText('Question'))
+    expect(screen.getByTestId('app-announcement').textContent).toMatch(/^Deck package import finished\. Imported 2 cards · marked manually · 3 review history entries kept/)
+    expect(screen.queryByText(/^Imported 2 cards/)).toBeNull()
+
+    await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
+    const flash = await screen.findByText(/^Imported 2 cards · marked manually · 3 review history entries kept/)
+    expect(flash.closest('[role="status"]')).toBeTruthy()
+  })
+})

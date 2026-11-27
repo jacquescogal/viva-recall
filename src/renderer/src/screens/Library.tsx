@@ -339,6 +339,8 @@ export function LibraryScreen({
   expanded,
   setExpanded,
   flash,
+  focusFlash: focusFlashOnShow,
+  onImportDone,
   focusCard,
   defaultLimits,
   leechThreshold = DEFAULT_LEECH.threshold
@@ -351,6 +353,14 @@ export function LibraryScreen({
   expanded: string[]
   setExpanded: (ids: string[]) => void
   flash?: string
+  /** Focus the flash once shown (a deck package import's summary). */
+  focusFlash?: boolean
+  /**
+   * Shows an import's summary as the Library's flash (focused when `focus`). The caller (App) shows it now only while
+   * the Library is the current screen, else keeps it for the next visit: an import that finishes after the user left
+   * must never navigate. Without it, the Library navigates to itself.
+   */
+  onImportDone?: (flash: string, opts: { focus: boolean }) => void
   /** The card whose row gets focus once listed (coming Back from its page, see `cardRoute`). */
   focusCard?: string
   /** The Settings daily limits, for the deck header's Study options. */
@@ -508,6 +518,10 @@ export function LibraryScreen({
     focusFlash.current = false
     landOn(flashRef.current)
   })
+  // A summary shown with focusFlash (a deck package import's, see onImportDone) takes focus once it renders.
+  useEffect(() => {
+    if (focusFlashOnShow && flash && flashRef.current) landOn(flashRef.current)
+  }, [flash, focusFlashOnShow])
   const bulk = useAction(async (action: 'suspend' | 'unsuspend' | 'bury') => {
     if (action === 'bury') await call('cards:bury', selectedIds, new Date().getTimezoneOffset())
     else await call('cards:suspend', selectedIds, action === 'suspend')
@@ -530,7 +544,10 @@ export function LibraryScreen({
     if (res.saved) nav({ name: 'library', flash: `Exported ${res.count} card${res.count === 1 ? '' : 's'}` })
   })
 
-  const onImported = async (res: ImportResult, mode: ImportMode) => {
+  // A deck package import committing in the import panel: Close import waits for it (its summary must be shown).
+  const [importBusy, setImportBusy] = useState(false)
+  const onImported = async (res: ImportResult, mode: ImportMode, details: string[] = []) => {
+    setImportBusy(false)
     setPanel('none')
     // The import may have created decks the loaded list doesn't have yet.
     const fresh = await call('decks:list', { includeArchived: true }).catch(() => decks ?? [])
@@ -542,7 +559,13 @@ export function LibraryScreen({
     if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
     const into = importedInto(res.deckIds, fresh)
-    nav({ name: 'library', flash: `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${archivedNote(archived)}` })
+    const extra = details.map((d) => ` · ${d}`).join('')
+    const message = `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${extra}${archivedNote(archived)}`
+    // A deck package import's summary (its details) is the result to read: focus goes to it, not back to Import.
+    // This may run after the user left the Library (a commit outlives the panel): App decides where it shows.
+    const focus = details.length > 0
+    if (onImportDone) onImportDone(message, { focus })
+    else nav({ name: 'library', flash: message, focusFlash: focus })
   }
   const importTitle = current ? `Import cards; those without a deck go into ${deckNames.get(current) ?? 'this deck'}` : undefined
   // Turning it off on an archived current deck moves up to its nearest listed ancestor, or All decks.
@@ -581,7 +604,12 @@ export function LibraryScreen({
           onDeleted={(id, mode) => select(afterDelete(decks ?? [], expanded, id, mode))}
           onNavigate={go}
         >
-          <button className="btn small" onClick={() => setPanel(panel === 'import' ? 'none' : 'import')} title={importTitle}>
+          <button
+            className="btn small"
+            aria-disabled={importBusy || undefined}
+            onClick={() => !importBusy && setPanel(panel === 'import' ? 'none' : 'import')}
+            title={importTitle}
+          >
             {panel === 'import' ? 'Close import' : 'Import'}
           </button>
           <button className="btn small" disabled={!shown.length || exportCards.busy} onClick={() => exportCards.run()}>
@@ -605,6 +633,7 @@ export function LibraryScreen({
             defaults={importDefaults(current, filters.showArchived)}
             onClose={() => setPanel('none')}
             onImported={onImported}
+            onBusy={setImportBusy}
           />
         )}
 

@@ -13791,7 +13791,7 @@
       "branch": "foreman/T-104",
       "head": null,
       "base_synced_at": "83af86125aa79ded83abf576dbecc8c4ac9bac30",
-      "merge_commit": "pending",
+      "merge_commit": "3d3bad0c99fb454d67c029e0cf7f398de0a7ac20",
       "approved": true,
       "approved_head": "6f36d912f3dbf87564df6facd197b86267447df5",
       "verify_iterations": 1,
@@ -13863,7 +13863,7 @@
       "id": "T-105",
       "requirement": "R-038",
       "title": "Deck package import in the import panel",
-      "description": "In ImportPanel, add a 'Deck package (.apkg)' choice next to the delimited file input. Picking goes through a main-side native dialog (IpcHost.pickPackageFile, with an e2e stub); main keeps the path, so the renderer never sends a path or the bytes, following backup:pickFile. Add IPC import:pickPackage, import:packagePreview(options) and import:package(options, mode). The preview shows counts (notes, cards by kind, decks, tags, images, history entries), mappings per note type (question and answer field selects for normal types), a 'Bring review history' checkbox, the import mode, skipped items with their reasons, and sample cards rendered with RichText, images included. Import runs with a busy state and ends with a summary. Errors such as an unsupported format or exceeding limits are shown inline. All text says 'deck package (.apkg)' and names no other app. Every control can be reached by Tab with visible focus, and the e2e keyboard walkthrough adds a stubbed package import done only with the keyboard.",
+      "description": "In ImportPanel, add a 'Deck package (.apkg)' choice next to the delimited file input. Use the IPC T-104 already added (packageImport:open shows the main-side dialog and returns {fileName, plan} or null; packageImport:preview(options); packageImport:commit(options, {history, mode}); packageImport:cancel; packageImport:close). The renderer never sends a path or bytes. The preview shows counts (cards, decks, tags, images, history entries), the per-note-type question/answer field mapping, a 'Bring review history' checkbox, the import mode, skipped items with their reasons (incl. cloze and reverse cards, which aren't supported, R-040), and sample cards rendered with RichText, images included. Opening and re-planning show progress with a Cancel button; a cancel or timeout closes the session and the panel offers to re-open. Import runs with a busy state and ends with a summary (incl. reviewsDropped if the history cap was hit). Errors such as an unsupported format or exceeding limits are shown inline. All text says 'deck package (.apkg)' and names no other app. Every control is reachable by Tab with visible focus; the e2e keyboard walkthrough adds a package import done only with the keyboard. From the T-104 review, fix in src/main/services/packageImport.ts too: overlapping open() calls leak a worker (close a superseded session; disable the trigger while an open is in flight), and close the session after a successful commit (or the panel calls packageImport:close after showing the result) so the worker's package contents are released. Also correct T-104 design wording only if you touch it.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -13881,30 +13881,47 @@
         "src/shared/ipc.ts",
         "src/preload/**",
         "src/main/e2e/**",
-        "e2e/run.mjs"
+        "e2e/run.mjs",
+        "src/main/services/packageImport.ts",
+        "src/main/services/packageImport.test.ts",
+        "src/renderer/src/api.ts"
       ],
       "acceptance": [
         "Given the import panel, when 'Choose deck package\u2026' is activated by keyboard and a fixture is picked (stubbed in e2e), then the preview shows the fixture's counts, per-note-type mapping and samples with maths and an image drawn.",
         "Given the preview, when a note type's question field is changed, then the preview is re-planned and the samples update.",
         "Given 'Bring review history' is unchecked, when Import is confirmed, then the cards arrive as new; when it is checked, then they arrive with their replayed schedule, and the summary reports both counts.",
         "Given a package over the size limit or in an unreadable format, when it is picked, then an inline message explains why and nothing is imported.",
-        "Given the e2e keyboard walkthrough including the package import step, when it runs, then it is green and no UI text mentions other apps."
+        "Given the e2e keyboard walkthrough including the package import step, when it runs, then it is green and no UI text mentions other apps.",
+        "Given Choose deck package is activated twice quickly, when both opens settle, then only one worker remains; after a successful import, no package worker remains"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-021",
-      "change": null,
+      "change": "t105-package-import-panel",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-105",
+      "branch": "foreman/T-105",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
-      "review_rounds": 0,
+      "base_synced_at": "3d3bad0c99fb454d67c029e0cf7f398de0a7ac20",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "9d25255f0476d5b2994a00284b5a7fb53ea9374c",
+      "verify_iterations": 1,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-105-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "8b168be53821ee17fde8657b81f360cf2ba32340",
+          "at": "2026-11-27T17:58Z"
+        },
+        {
+          "path": ".foreman/reviews/T-105-r2.md",
+          "verdict": "APPROVED",
+          "head": "9d25255f0476d5b2994a00284b5a7fb53ea9374c",
+          "at": "2026-11-27T18:11Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -13916,6 +13933,81 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-021"
+        },
+        {
+          "at": "2026-11-27T17:20Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T17:46Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T17:46Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T17:50Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T17:56Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T17:56Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T17:56Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T17:56Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T17:58Z",
+          "from": "in_review",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T18:08Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T18:08Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T18:08Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T18:08Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T18:11Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T18:11Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

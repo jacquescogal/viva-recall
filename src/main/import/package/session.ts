@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads'
 import type { PackageImportOptions, PackageImportPlan } from '@shared/types'
 import type { ExistingCards } from '../plan'
 import type { PackageImage } from './media'
-import type { FromPackageWorker, ToPackageWorker } from './packageWorker'
+import type { FromPackageWorker, PreviewImage, ToPackageWorker } from './packageWorker'
 import type { PackageSchedule, PreparedPackageImport } from './prepare'
 import { cancelled } from './readCollectionInChild'
 import { damaged, PackageError, type PackageErrorCode, type PackageLimits } from './types'
@@ -148,6 +148,14 @@ export class PackageSession {
   /** A planned image's bytes, read again and checked against its size and hash. */
   readImage(image: PackageImage, call: SessionCallOptions & { timeoutMs: number }): Promise<Uint8Array> {
     return this.request({ type: 'readImage', image }, call.signal, call.timeoutMs) as Promise<Uint8Array>
+  }
+
+  /**
+   * The package's checked image with this hash, read again and checked against its size and hash, for a preview;
+   * null when the package has no such image.
+   */
+  previewImage(hash: string, call: SessionCallOptions & { timeoutMs: number }): Promise<PreviewImage | null> {
+    return this.request({ type: 'previewImage', hash }, call.signal, call.timeoutMs) as Promise<PreviewImage | null>
   }
 
   /** Terminates the worker (and any collection reader it runs); pending requests reject. */

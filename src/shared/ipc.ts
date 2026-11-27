@@ -304,7 +304,10 @@ export const CHANNELS = {
   'packageImport:preview': z.tuple([packageImportOptions]),
   'packageImport:commit': z.tuple([packageImportOptions, z.object({ history: z.boolean(), mode: z.enum(['manual', 'generate']) })]),
   'packageImport:cancel': z.tuple([]),
-  'packageImport:close': z.tuple([])
+  'packageImport:close': z.tuple([]),
+  // A preview sample's image by hash: the media store's URL when stored, else a data: URL read from the open package
+  // (nothing stored), or null. The panel draws samples before the commit stores their images.
+  'packageImport:image': z.tuple([z.string().regex(/^[0-9a-f]{64}$/)])
 } as const
 
 export type Channel = keyof typeof CHANNELS

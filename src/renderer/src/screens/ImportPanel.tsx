@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ImportColumn, ImportMapping, ImportMode, ImportPlan, ImportResult } from '@shared/types'
 import { shortPath } from '@shared/deckTree'
 import { toPlainText } from '@shared/richText'
@@ -7,22 +7,30 @@ import { DeckPicker } from '../components/DeckPicker'
 import { useInlinePanel } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { syncFallback, type ImportDefaults } from '../deckPane'
+import { PackageImport } from './PackageImport'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-/** Library panel: pick a CSV or a plain-text note export, check the preview, then import as manual or for generation. */
+/**
+ * Library panel: pick a CSV or a plain-text note export, or a deck package (.apkg) (PackageImport), check the preview,
+ * then import as manual or for generation.
+ */
 export function ImportPanel({
   cardsVersion,
   defaults = { fallbackDeckId: null, includeArchived: false },
   onClose,
+  onBusy,
   onImported
 }: {
   cardsVersion: number
   /** Starting choices (see importDefaults): the deck for cards without one, and whether archived decks are listed. */
   defaults?: ImportDefaults
   onClose: () => void
-  onImported: (result: ImportResult, mode: ImportMode) => void
+  /** Whether a deck package import is being committed (Library ignores its Close import button meanwhile). */
+  onBusy?: (busy: boolean) => void
+  /** `details`: extra summary phrases (a deck package import's history, images, duplicates…). */
+  onImported: (result: ImportResult, mode: ImportMode, details?: string[]) => void
 }) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -44,7 +52,34 @@ export function ImportPanel({
     onImported(result, mode)
   })
 
+  // An open deck package clears the delimited file; using the file field closes the package.
+  const [packageReset, setPackageReset] = useState(0)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const onPackageActive = (active: boolean) => {
+    if (!active) return
+    setFile(null)
+    setFileError(null)
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
+  // While a deck package import commits, Close, Esc and file picks are ignored, so its summary is always shown.
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+  const onPackageBusy = (b: boolean) => {
+    busyRef.current = b
+    setBusy(b)
+    onBusy?.(b)
+  }
+  const close = () => {
+    if (!busyRef.current) onClose()
+  }
+
   const pick = async (f: File | undefined) => {
+    if (busyRef.current) {
+      if (fileInput.current) fileInput.current.value = ''
+      return
+    }
+    setPackageReset((n) => n + 1)
     setFile(null)
     setFileError(null)
     setOverrides({})
@@ -58,14 +93,14 @@ export function ImportPanel({
     plan && setOverrides({ ...overrides, mapping: { ...plan.mapping, [role]: value } })
 
   // Opened from the Import button: focus moves to the file field, Esc closes, and focus goes back to the button.
-  const panel = useInlinePanel(true, onClose)
+  const panel = useInlinePanel(true, close)
 
   return (
     <div ref={panel}>
       <Panel
         title="Import cards"
         actions={
-          <button className="btn small" onClick={onClose}>
+          <button className="btn small" aria-disabled={busy || undefined} onClick={close}>
             Close
           </button>
         }
@@ -73,7 +108,8 @@ export function ImportPanel({
         <p className="small muted">
           A CSV with question and answer columns (and optionally deck, options and tags columns), or a plain-text note export (.txt) whose header lines name its columns.
         </p>
-        <input type="file" accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={fileInput} type="file" accept=".csv,.tsv,.txt" aria-label="File to import" aria-disabled={busy || undefined} onChange={(e) => pick(e.target.files?.[0])} />
+        <PackageImport includeArchived={defaults.includeArchived} reset={packageReset} onActive={onPackageActive} onBusy={onPackageBusy} onImported={(res, mode, details) => onImported(res, mode, details)} />
         {fileError && <div className="notice bad">{fileError}</div>}
         {file && <ErrorNotice error={preview.error} />}
         {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}

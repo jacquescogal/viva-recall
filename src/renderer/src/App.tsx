@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { EVENTS } from '@shared/ipc'
 import { DEFAULT_LEECH } from '@shared/leech'
 import { call, on } from './api'
@@ -18,7 +18,8 @@ import { globalKey, sectionKeyLabel } from './keys'
 import type { SessionRecord } from './studyStats'
 
 export type Route =
-  | { name: 'library'; flash?: string; focusCard?: string }
+  /** `focusFlash`: the flash takes focus once shown (a deck package import's summary). */
+  | { name: 'library'; flash?: string; focusFlash?: boolean; focusCard?: string }
   | { name: 'author' }
   /** `focusMissed`: coming back from a missed card the session summary opened, the index of its link. */
   | { name: 'study'; focusMissed?: number }
@@ -80,6 +81,17 @@ export function App() {
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(EMPTY_FILTERS)
   // Decks expanded in the Library's deck navigation panel, kept alongside the filters.
   const [libraryExpanded, setLibraryExpanded] = useState<string[]>([])
+  // An import summary that finished while another screen showed: the Library's flash on its next visit. The import
+  // never navigates (that would discard a draft or an exam); an app-level status announces it instead.
+  const routeRef = useRef(route)
+  routeRef.current = route
+  const [pendingFlash, setPendingFlash] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const onImportDone = useCallback((flash: string, { focus }: { focus: boolean }) => {
+    if (routeRef.current.name === 'library') return setRoute({ name: 'library', flash, focusFlash: focus })
+    setPendingFlash(flash)
+    setAnnouncement(`${focus ? 'Deck package import' : 'Import'} finished. ${flash}`)
+  }, [])
   // The last finished study session, so its summary survives opening a missed card.
   const [studySession, setStudySession] = useState<SessionRecord | null>(null)
   const config = useAsync(() => call('config:get'), [])
@@ -123,6 +135,15 @@ export function App() {
     stopFocusWatch.current = focusScreen(mainRef.current)
   }, [route, setupComplete])
   useEffect(() => () => stopFocusWatch.current(), [])
+  // The next Library visit shows a pending import summary as its flash (unless it brings its own flash). Runs after
+  // the focus effect, and marks the route as shown, so the screen's focus isn't moved a second time.
+  useEffect(() => {
+    if (route.name !== 'library' || !pendingFlash || route.flash) return
+    const next: Route = { ...route, flash: pendingFlash }
+    shownRoute.current = next
+    setPendingFlash(null)
+    setRoute(next)
+  }, [route, pendingFlash])
 
   if (config.error) return <ErrorNotice error={config.error} />
   if (!config.data) return null
@@ -195,6 +216,8 @@ export function App() {
             expanded={libraryExpanded}
             setExpanded={setLibraryExpanded}
             flash={route.flash}
+            focusFlash={route.focusFlash}
+            onImportDone={onImportDone}
             focusCard={route.focusCard}
             defaultLimits={config.data.limits}
             leechThreshold={leechThreshold}
@@ -221,6 +244,9 @@ export function App() {
         )}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>
+      <div className="visually-hidden" aria-live="polite" aria-atomic="true" data-testid="app-announcement">
+        {announcement}
+      </div>
       {helpOpen && <ShortcutsHelp sections={items.map(([, label]) => label)} onClose={() => setHelpOpen(false)} />}
     </div>
   )

@@ -10,6 +10,7 @@
  * stops any decode); the main thread terminates this worker if it doesn't answer in time.
  */
 import { parentPort } from 'node:worker_threads'
+import type { MediaMime } from '@shared/media'
 import type { PackageImportOptions, PackageImportPlan } from '@shared/types'
 import type { ExistingCards } from '../plan'
 import { inspectPackageMedia, readPlannedImage, type PackageImage, type PackageImages } from './media'
@@ -23,6 +24,7 @@ export type ToPackageWorker =
   | { type: 'plan'; id: number; options: PackageImportOptions; existing: ExistingCards }
   | { type: 'prepare'; id: number; options: PackageImportOptions; existing: ExistingCards; schedule: PackageSchedule }
   | { type: 'readImage'; id: number; image: PackageImage }
+  | { type: 'previewImage'; id: number; hash: string }
   | { type: 'cancel'; id: number }
 
 export type FromPackageWorker =
@@ -30,6 +32,12 @@ export type FromPackageWorker =
   | { type: 'error'; id: number; code: string | null; message: string }
   /** The collection reader process started (pid) or the read that started it has settled (null). */
   | { type: 'reader'; pid: number | null }
+
+/** A checked image's bytes and type, for a preview before anything is stored. */
+export interface PreviewImage {
+  mime: MediaMime
+  bytes: Uint8Array
+}
 
 /** The preview: the plan without its cards and images. */
 export function previewOf(plan: PackageImportPlan & { cards?: unknown; images?: unknown; createdAt?: unknown; schedulerVersion?: unknown }): PackageImportPlan {
@@ -69,9 +77,17 @@ if (parentPort) {
       const prepared: PreparedPackageImport = preparePackageImport(buildPackagePlan(l.contents, m.options, m.existing, l.images), m.schedule)
       return { value: prepared }
     }
-    const bytes = await readPlannedImage(loaded().contents, m.image, { signal })
     // A copy that owns its buffer, so it can be transferred.
-    const own = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice()
+    const owned = (bytes: Uint8Array): Uint8Array => (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice())
+    if (m.type === 'previewImage') {
+      const l = loaded()
+      let image: PackageImage | undefined
+      for (const info of l.images.values()) if (info.ok && info.hash === m.hash) image = info
+      if (!image) return { value: null }
+      const bytes = owned(await readPlannedImage(l.contents, image, { signal }))
+      return { value: { mime: image.mime, bytes } satisfies PreviewImage, transfer: [bytes.buffer as ArrayBuffer] }
+    }
+    const own = owned(await readPlannedImage(loaded().contents, m.image, { signal }))
     return { value: own, transfer: [own.buffer as ArrayBuffer] }
   }
 
