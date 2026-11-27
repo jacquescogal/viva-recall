@@ -1,11 +1,12 @@
 import { StrictMode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
 import { appConfig } from '../testing/fixtures'
 import { THEME_STORAGE_KEY } from '../theme'
-import { SetupScreen } from './Setup'
+import type { ConnectionTestResult } from '@shared/types'
+import { SetupScreen, testSummary } from './Setup'
 
 const mount = (mode: 'wizard' | 'settings') =>
   render(
@@ -61,5 +62,157 @@ describe('SetupScreen marker choice', () => {
     await user.keyboard('{ArrowRight}')
     expect(laya.checked).toBe(true)
     expect(screen.getByLabelText('Laya server URL')).toBeTruthy()
+  })
+})
+
+const results = (fail: ConnectionTestResult['target'][] = []): ConnectionTestResult[] =>
+  (['marker', 'generator', 'appeal'] as const).map((target) => ({ target, ok: !fail.includes(target), message: fail.includes(target) ? 'bad key' : 'ok' }))
+
+/** A promise the test resolves itself, to look at a button while its action is still running. */
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  const promise = new Promise<T>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+const saveEcho = { 'config:save': (c: unknown) => c }
+
+/** The wizard between two outside buttons, so leaving the wizard with Tab would land on one of them. */
+const mountWizardBetween = () =>
+  render(
+    <StrictMode>
+      <button>before</button>
+      <div data-testid="wizard">
+        <SetupScreen mode="wizard" config={appConfig({ setupComplete: false })} onDone={vi.fn()} />
+      </div>
+      <button>after</button>
+    </StrictMode>
+  )
+
+describe('SetupScreen wizard keyboard', () => {
+  it('moves focus to the new step heading after Next or Back with Enter, and Shift+Tab stays in the wizard', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    mountWizardBetween()
+    const wizard = screen.getByTestId('wizard')
+    screen.getByRole('button', { name: 'Next' }).focus()
+    await user.keyboard('{Enter}')
+    const heading = screen.getByRole('heading', { name: 'LLM agents' })
+    expect(document.activeElement).toBe(heading)
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(wizard.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
+
+    screen.getByRole('button', { name: 'Back' }).focus()
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Marker' }))
+  })
+
+  it('wraps Tab from the last control to the first, and Shift+Tab back', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    mountWizardBetween()
+    const next = screen.getByRole('button', { name: 'Next' })
+    next.focus()
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }))
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('marks the current step', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    mount('wizard')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const current = [...document.querySelectorAll('.steps [aria-current="step"]')].map((e) => e.textContent)
+    expect(current).toEqual(['2. Agents'])
+  })
+})
+
+describe('SetupScreen settings keyboard', () => {
+  it('Tabs through every control once, in visual order, from the theme bar to Save', async () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    stubApi({ 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    // A label's text starts with the field's name (some add a "saved: …" note after it).
+    const label = (text: string) => screen.getByLabelText(new RegExp(`^${text}`), { selector: 'input, select' })
+    const expected = [
+      screen.getByRole('radio', { name: 'Dark' }),
+      screen.getByRole('radio', { name: 'Jev (TypeSafe API) · recommended' }),
+      label('TypeSafe API key'),
+      label('Pinned model version'),
+      screen.getByRole('checkbox', { name: 'Use the same settings for all agents' }),
+      label('Preset'),
+      label('API type'),
+      label('Base URL'),
+      label('Model'),
+      label('API key'),
+      label('Concurrent generations'),
+      label('Default multiple-choice options'),
+      screen.getByRole('button', { name: 'Test connections' }),
+      screen.getByRole('button', { name: 'Save settings' })
+    ]
+    expected[0].focus()
+    const reached = [document.activeElement]
+    while (document.activeElement !== expected.at(-1) && reached.length < 30) {
+      await user.tab()
+      reached.push(document.activeElement)
+    }
+    expect(reached).toEqual(expected)
+  })
+
+  it('announces the connection test outcome and keeps focus on Test connections', async () => {
+    const pending = deferred<ConnectionTestResult[]>()
+    stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'config:test': () => pending.promise })
+    const user = userEvent.setup()
+    mount('settings')
+    const button = screen.getByRole('button', { name: 'Test connections' })
+    const panel = button.closest('.panel') as HTMLElement
+    button.focus()
+    await user.keyboard('{Enter}')
+    const busy = screen.getByRole('button', { name: 'Testing…' })
+    expect(busy).toBe(button)
+    expect(busy.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(button)
+    expect(within(panel).getByRole('status').textContent).toBe('Testing connections…')
+    // A second press while testing is ignored.
+    await user.keyboard('{Enter}')
+    await act(async () => pending.resolve(results(['appeal'])))
+    expect(within(panel).getByRole('status').textContent).toBe('1 of 3 connections failed: appeal.')
+    expect(document.activeElement).toBe(button)
+    expect(button.hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('announces a failed connection test', async () => {
+    stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const button = screen.getByRole('button', { name: 'Test connections' })
+    button.focus()
+    await user.keyboard('{Enter}')
+    const panel = button.closest('.panel') as HTMLElement
+    expect(within(panel).getByRole('status').textContent).toBe('Connection test failed: No window.api stub for config:test')
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('announces "Settings saved." and keeps focus on Save settings', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const save = screen.getByRole('button', { name: 'Save settings' })
+    save.focus()
+    await user.keyboard('{Enter}')
+    expect(api.callsTo('config:save')).toHaveLength(1)
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
+    expect(document.activeElement).toBe(save)
+  })
+})
+
+describe('testSummary', () => {
+  it('says all passed or which failed', () => {
+    expect(testSummary(results())).toBe('All connections passed.')
+    expect(testSummary(results(['marker', 'appeal']))).toBe('2 of 3 connections failed: marker, appeal.')
   })
 })

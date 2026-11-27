@@ -23,7 +23,7 @@ describe('shortcut registry', () => {
 
   it('groups every screen once, in registry order', () => {
     const groups = helpGroups([], false)
-    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Library', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
+    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Library', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark', 'Settings'])
     expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(SHORTCUTS.length)
   })
 
@@ -45,7 +45,12 @@ describe('shortcut registry', () => {
       ['Exam', 'ac'],
       ['Library', 'b']
     ])
-    // The Card page and Settings blocks are still empty, so the help doesn't list them yet.
-    expect(helpGroups([], false).map((g) => g.where)).not.toContain('Settings')
+    // Groups come only from shortcuts, so a screen whose block is empty gets none.
+    expect(helpGroups([], false).slice(1).every((g) => g.items.length > 0)).toBe(true)
+  })
+
+  it('lists the Settings bar keys', () => {
+    const settings = helpGroups([], false).find((g) => g.where === 'Settings')!
+    expect(settings.items).toEqual([{ keys: '← → ↑ ↓', label: 'Theme or marker bar: choose an option' }])
   })
 })

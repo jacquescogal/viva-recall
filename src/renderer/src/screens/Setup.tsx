@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AgentConfig, AgentName, AppConfig, ConnectionTestResult, MarkerKind } from '@shared/types'
 import { call } from '../api'
 import { ThemeControl } from '../components/ThemeControl'
 import { Segmented } from '../components/Segmented'
+import { focusableIn, landOn } from '../components/keyboard'
 import { ErrorNotice, Panel, useAction } from '../components/ui'
 
 const MARKER_KINDS: readonly { value: MarkerKind; label: string }[] = [
@@ -19,6 +20,52 @@ const PRESETS: { label: string; provider: AgentConfig['provider']; baseUrl: stri
 ]
 
 type Keys = { marker: string; generator: string; appeal: string }
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** The one-line connection test outcome announced to assistive technology. */
+export function testSummary(results: readonly ConnectionTestResult[]): string {
+  const failed = results.filter((t) => !t.ok)
+  if (!failed.length) return 'All connections passed.'
+  return `${failed.length} of ${results.length} connections failed: ${failed.map((t) => t.target).join(', ')}.`
+}
+
+/** Radios sharing a name are one Tab stop. */
+const sameStop = (a: Element | null, b: Element) =>
+  a === b || (a instanceof HTMLInputElement && b instanceof HTMLInputElement && a.type === 'radio' && b.type === 'radio' && !!a.name && a.name === b.name)
+
+/** Focus a Tab stop: a radio group's checked radio, else the control itself. */
+const focusStop = (root: Element, el: HTMLElement) => {
+  const checked =
+    el instanceof HTMLInputElement && el.type === 'radio' && el.name
+      ? [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]:checked')].find((r) => r.name === el.name)
+      : undefined
+  ;(checked ?? el).focus()
+}
+
+/**
+ * Tab and Shift+Tab wrap inside the wizard (it is the whole window): Shift+Tab on the first control, or from before
+ * it (the landed step heading), goes to the last control; Tab on the last control goes to the first.
+ */
+function wrapTab(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return
+  const root = e.currentTarget
+  const all = focusableIn(root)
+  if (!all.length) return
+  const at = document.activeElement
+  const first = all[0]
+  const last = all[all.length - 1]
+  if (e.shiftKey) {
+    const beforeFirst = !!at && !all.includes(at as HTMLElement) && !!(first.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_PRECEDING)
+    if (sameStop(at, first) || beforeFirst) {
+      e.preventDefault()
+      focusStop(root, last)
+    }
+  } else if (sameStop(at, last)) {
+    e.preventDefault()
+    focusStop(root, first)
+  }
+}
 
 function AgentForm({
   name,
@@ -81,6 +128,18 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   const [keys, setKeys] = useState<Keys>({ marker: '', generator: '', appeal: '' })
   const [step, setStep] = useState(0)
   const [tests, setTests] = useState<ConnectionTestResult[] | null>(null)
+  // Announced through status regions; cleared when an action starts so a repeated message is announced again.
+  const [testStatus, setTestStatus] = useState('')
+  const [saveStatus, setSaveStatus] = useState('')
+  const stepRef = useRef<HTMLDivElement>(null)
+  const shownStep = useRef(step)
+  // After Back / Next, focus lands on the new step's heading (its panel title), not the first render.
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    const heading = stepRef.current?.querySelector<HTMLElement>('h3')
+    if (heading) landOn(heading)
+  }, [step])
   // Only Laya is calibrated; Jev uses fixed thresholds for every model version.
   const needsRecalibration =
     cfg.marker.kind === 'laya' &&
@@ -97,14 +156,32 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   }
 
   const test = useAction(async () => {
-    await persist(config.setupComplete)
-    const r = await call('config:test')
-    setTests(r)
-    return r
+    setTestStatus('Testing connections…')
+    try {
+      await persist(config.setupComplete)
+      const r = await call('config:test')
+      setTests(r)
+      setTestStatus(testSummary(r))
+      return r
+    } catch (e) {
+      setTestStatus(`Connection test failed: ${errorText(e)}`)
+      throw e
+    }
   })
   const finish = useAction(async () => {
-    onDone(await persist(true))
+    setSaveStatus('')
+    try {
+      const saved = await persist(true)
+      if (mode === 'settings') setSaveStatus('Settings saved.')
+      onDone(saved)
+    } catch (e) {
+      setSaveStatus(`Settings not saved: ${errorText(e)}`)
+      throw e
+    }
   })
+  // Busy buttons stay focusable (a disabled button drops keyboard focus): marked unavailable, presses ignored.
+  const runTest = () => void (test.busy || test.run())
+  const runFinish = () => void (finish.busy || finish.run())
 
   const setAgent = (a: AgentName) => (c: AgentConfig) => setCfg({ ...cfg, agents: { ...cfg.agents, [a]: c } })
   const allPassed = !!tests && tests.every((t) => t.ok)
@@ -206,7 +283,17 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   )
 
   const testStep = (
-    <Panel title="Connection test" actions={<button className="btn" disabled={test.busy} onClick={() => test.run()}>{test.busy ? 'Testing…' : 'Test connections'}</button>}>
+    <Panel
+      title="Connection test"
+      actions={
+        <button className="btn" aria-disabled={test.busy || undefined} onClick={runTest}>
+          {test.busy ? 'Testing…' : 'Test connections'}
+        </button>
+      }
+    >
+      <p className="settings-status" role="status">
+        {testStatus}
+      </p>
       <ErrorNotice error={test.error} />
       {!tests && <p className="muted">Sends one tiny request to the marker and to each agent.</p>}
       {tests && (
@@ -261,25 +348,30 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         {testStep}
         {disclosureStep}
         <ErrorNotice error={finish.error} />
-        <button className="btn primary" disabled={finish.busy} onClick={() => finish.run()}>
+        <button className="btn primary" aria-disabled={finish.busy || undefined} onClick={runFinish}>
           Save settings
         </button>
+        <p className="settings-status" role="status">
+          {saveStatus}
+        </p>
       </div>
     )
   }
 
   const steps = ['Marker', 'Agents', 'Test', 'Finish']
   return (
-    <div>
+    <div onKeyDown={wrapTab}>
       <h1>Set up Viva Recall</h1>
       <div className="steps">
         {steps.map((s, i) => (
-          <span key={s} className={i === step ? 'on' : ''}>
+          <span key={s} className={i === step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>
             {i + 1}. {s}
           </span>
         ))}
       </div>
-      {[markerStep, agentsStep, testStep, disclosureStep][step]}
+      <div className="setup-step" ref={stepRef}>
+        {[markerStep, agentsStep, testStep, disclosureStep][step]}
+      </div>
       <ErrorNotice error={finish.error} />
       <div className="row">
         {step > 0 && (
@@ -293,7 +385,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           </button>
         )}
         {step === 3 && (
-          <button className="btn primary" disabled={finish.busy || !allPassed} onClick={() => finish.run()}>
+          <button className="btn primary" disabled={!allPassed} aria-disabled={finish.busy || undefined} onClick={runFinish}>
             {cfg.marker.kind === 'laya' ? 'Finish and calibrate' : 'Finish'}
           </button>
         )}

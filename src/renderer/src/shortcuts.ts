@@ -80,7 +80,9 @@ const DISPUTE = block('Dispute a mark', [
   ['Esc', 'Close the dispute']
 ])
 
-const SETTINGS = block('Settings', [])
+const SETTINGS = block('Settings', [
+  ['← → ↑ ↓', 'Theme or marker bar: choose an option']
+])
 
 /** Every shortcut, block by block in display order. */
 export const SHORTCUTS: readonly Shortcut[] = [

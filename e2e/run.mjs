@@ -647,6 +647,36 @@ async function keyboardChecks(page, theme) {
   await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor()
 }
 
+/**
+ * Settings from the keyboard: Tab from the theme bar to Save settings reaches each control once, the radio bars as
+ * one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment).
+ */
+async function settingsKeyboardChecks(page, theme) {
+  // Shift+Tab then Tab: the theme bar gets focus from the keyboard (the theme was picked with the mouse above).
+  await page.locator('.theme-control input[type="radio"]:checked').focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  const walk = []
+  for (let k = 0; k < 30; k++) {
+    const r = await page.evaluate(() => {
+      const el = document.activeElement
+      const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
+      const s = getComputedStyle(ringed)
+      const name = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
+      return { name, ring: s.outlineStyle === 'solid' && s.outlineWidth === '2px' }
+    })
+    walk.push(r)
+    if (r.name === 'Save settings') break
+    await page.keyboard.press('Tab')
+  }
+  const names = walk.map((w) => w.name)
+  check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
+  check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
+  check(names[0] === 'radio:theme' && names[1] === 'radio:marker-kind', `${theme}/settings: the theme bar then the marker bar come first, one stop each`)
+  const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
+  check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
+}
+
 async function run(theme) {
   console.log(`\n${theme}`)
   const { app, page, userData } = await launch()
@@ -698,6 +728,7 @@ async function run(theme) {
       `${theme}/forced-colors: the checked segment stays distinguishable and selects use native drawing (${JSON.stringify(forced)})`
     )
 
+    await settingsKeyboardChecks(page, theme)
     await keyboardChecks(page, theme)
 
     await nav(page, 'Library')

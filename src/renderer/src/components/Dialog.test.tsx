@@ -85,7 +85,7 @@ describe('ShortcutsHelp', () => {
     render(<ShortcutsHelp sections={['Library', 'Write cards', 'Study', 'Exam', 'Settings']} onClose={() => undefined} mac={false} />)
     const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
     const groups = [...dialog.querySelectorAll('section')].map((s) => s.getAttribute('aria-label'))
-    expect(groups).toEqual(['Everywhere', 'Library', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
+    expect(groups).toEqual(['Everywhere', 'Library', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark', 'Settings'])
     const everywhere = screen.getByRole('region', { name: 'Everywhere' })
     expect(everywhere.textContent).toContain('Ctrl+3Go to Study')
     expect(everywhere.textContent).toContain('?Show keyboard shortcuts')

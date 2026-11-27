@@ -567,3 +567,15 @@ button.exam-review-row:hover { border-color: var(--accent); }
 }
 @keyframes exam-mark-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 @keyframes exam-mark-pulse { 50% { opacity: 0.45; } }
+
+/* ---- Settings keyboard ----
+   Settings, the setup wizard and Calibration. Busy buttons stay focusable (aria-disabled) and look disabled; a
+   wizard step heading or calibration result heading focused as a landing spot is not a control, so it has no ring
+   (like a screen's h1); status lines are announced, not shown. */
+button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.setup-step h3[tabindex='-1']:focus, .panel h3[data-focus-landing]:focus { outline: none; }
+.settings-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+/* ---- end Settings keyboard ---- */
