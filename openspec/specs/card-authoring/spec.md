@@ -298,63 +298,8 @@ Removing an option row of a multiple-choice card being written SHALL remove only
 - **WHEN** the user removes the second row
 - **THEN** three rows are left with the first, third and fourth rows' text in that order
 
-### Requirement: Write cloze cards
-The Write cards card type bar SHALL offer Free text, Multiple choice and Cloze. Cloze mode SHALL show a Passage field and an optional Extra field. A hint beside Submit SHALL say "Makes N card" or "Makes N cards" for a valid passage, or name every problem with it (and "Choose a deck" when no deck is chosen). Submit SHALL save one cloze note with one card per gap number, clear Passage and Extra, and put focus in Passage. An invalid passage SHALL save nothing.
-
-#### Scenario: One gap makes one card
-- **GIVEN** Cloze mode with the passage "The powerhouse of the cell is the {{c1::mitochondria}}"
-- **THEN** the hint says "Makes 1 card" and Submit is enabled
-
-#### Scenario: Submit a cloze passage
-- **WHEN** the user submits a valid cloze passage
-- **THEN** one card per gap number is saved in the chosen deck, Passage and Extra are cleared and Passage has focus
-
-#### Scenario: A passage with no gaps
-- **GIVEN** Cloze mode with a passage that has no gaps
-- **WHEN** the user tries to submit it
-- **THEN** nothing is saved and the hint says the passage has no gaps
-
-#### Scenario: Several gap numbers
-- **GIVEN** a passage using gaps c1, c2 and c2 again
-- **THEN** the hint says "Makes 2 cards"
-
-### Requirement: Also make the reverse card
-In Free text mode, Write cards SHALL show an "Also make the reverse card" checkbox, unchecked at first. When it is checked, Submit SHALL save a reverse note with two linked cards: one asking the question, one asking the answer. The checkbox SHALL keep its state for the next card and across switching card type.
-
-#### Scenario: Both ways
-- **GIVEN** Free text with "Also make the reverse card" checked
-- **WHEN** the user submits a question and an answer
-- **THEN** two linked cards are created, the Question and Answer are cleared, and the checkbox is still checked
-
-#### Scenario: One way
-- **GIVEN** Free text with the checkbox unchecked
-- **WHEN** the user submits a question and an answer
-- **THEN** one standalone card is created
-
-### Requirement: Write cards tags
-Write cards SHALL have a Tags field taking space-separated tags. Every card Submit creates (free text, both ways, multiple choice or cloze) SHALL get those tags, saved together with the card. The field SHALL stay filled after Submit and across switching card type until the user changes it. A tag list breaking the tag rules SHALL show its problem under the field and disable Submit.
-
-#### Scenario: Tags stay for the next cards
-- **GIVEN** Tags "bio ch-4"
-- **WHEN** three cards are written in a row
-- **THEN** all three cards have both tags and the Tags field still shows "bio ch-4"
-
-#### Scenario: Tags on both cards of a both-ways card
-- **GIVEN** Tags "bio" and "Also make the reverse card" checked
-- **WHEN** the card is submitted
-- **THEN** both linked cards have the tag bio
-
-#### Scenario: Tags on cloze cards
-- **GIVEN** Tags "bio" and a cloze passage with two gap numbers
-- **WHEN** the passage is submitted
-- **THEN** both cards have the tag bio
-
-#### Scenario: An invalid tag
-- **GIVEN** Tags with a tag longer than 40 characters
-- **THEN** the field shows the problem, Submit is disabled and nothing is saved
-
 ### Requirement: Add images while writing a card
-The question and answer fields of Write cards (Question, Answer, Passage, Extra) and of the card page edit forms SHALL accept a pasted image and a dropped image file; multiple-choice option rows SHALL NOT. Each image SHALL be stored and its reference `![](media:<hash>)` inserted at the field's caret as it is once stored, replacing any selection; text typed meanwhile is kept. Images SHALL be allowed in questions and answers alike. A paste without files stays a text paste.
+The question and answer fields of Write cards (Question, Answer) and of the card page edit forms SHALL accept a pasted image and a dropped image file; multiple-choice option rows SHALL NOT. Each image SHALL be stored and its reference `![](media:<hash>)` inserted at the field's caret as it is once stored, replacing any selection; text typed meanwhile is kept. Images SHALL be allowed in questions and answers alike. A paste without files stays a text paste.
 
 #### Scenario: Paste a PNG into the question
 - **GIVEN** Write cards with the caret in the Question
@@ -402,7 +347,7 @@ A pasted, dropped or chosen file that is not a PNG, JPEG, GIF or WebP image, tha
 - **THEN** the Answer is unchanged and an alert says "Image is larger than 5 MB"
 
 ### Requirement: Preview the card draft
-Each editor with image fields SHALL have a Preview toggle that, while on, shows the draft of each field drawn as the card will show it (formatting, maths and images) and follows edits as they are typed. The cloze editors SHALL show the passage with every gap filled in, then the extra. Turning the preview off SHALL hide it; the draft text is unchanged either way.
+Each editor with image fields SHALL have a Preview toggle that, while on, shows the draft of each field drawn as the card will show it (formatting, maths and images) and follows edits as they are typed. Turning the preview off SHALL hide it; the draft text is unchanged either way.
 
 #### Scenario: Preview shows the pasted image
 - **GIVEN** Write cards with an image pasted into the Question
@@ -410,13 +355,47 @@ Each editor with image fields SHALL have a Preview toggle that, while on, shows 
 - **THEN** the preview shows the image loaded from the store, and maths in the Answer drawn as maths
 
 #### Scenario: Cloze preview
-- **WHEN** Preview is on in a cloze editor with a passage holding `{{c1::Paris}}` and an extra holding an image
-- **THEN** the preview shows the passage with "Paris" filled in and the extra's image
+- **WHEN** Preview is on in Write cards with a Question holding `{{c1::Paris}}`
+- **THEN** the preview shows the text as written, with no gap filled in or highlighted
 
-### Requirement: Images added on the card page reach Study
-An image added to an existing card on the card page and saved SHALL be part of the saved text, so the card shows it wherever its text is shown.
+### Requirement: Write cards card types
+The Write cards card type bar SHALL offer exactly two card types, Free text and Multiple choice, as one segmented
+control. Write cards SHALL offer no cloze type, no Passage or Extra field and no option to also make a reverse card;
+every Submit in Free text mode SHALL save one standalone card.
 
-#### Scenario: Image in a cloze extra
-- **GIVEN** an existing cloze card's Edit card tab
-- **WHEN** an image is added to the Extra and the passage is saved
-- **THEN** Study shows the image with the extra when that card is revealed
+#### Scenario: Tabbing through the card types
+- **WHEN** the user Tabs to the card type bar and moves through it with the arrow keys
+- **THEN** it offers Free text and Multiple choice only, and no Cloze type
+
+#### Scenario: No reverse checkbox
+- **WHEN** the user Tabs through the Free text form
+- **THEN** no "Also make the reverse card" checkbox is reached or shown
+
+#### Scenario: One card per Submit
+- **WHEN** the user submits a free-text question and answer
+- **THEN** one standalone card is created
+
+### Requirement: Tags on written cards
+Write cards SHALL have a Tags field taking space-separated tags. Every card Submit creates (free text or multiple choice) SHALL get those tags, saved together with the card. The field SHALL stay filled after Submit and across switching card type until the user changes it. A tag list breaking the tag rules SHALL show its problem under the field and disable Submit.
+
+#### Scenario: Tags stay for the next cards
+- **GIVEN** Tags "bio ch-4"
+- **WHEN** three cards are written in a row
+- **THEN** all three cards have both tags and the Tags field still shows "bio ch-4"
+
+#### Scenario: Tags on a multiple-choice card
+- **GIVEN** Tags "bio" and a valid multiple-choice card
+- **WHEN** the card is submitted
+- **THEN** the card has the tag bio
+
+#### Scenario: An invalid tag
+- **GIVEN** Tags with a tag longer than 40 characters
+- **THEN** the field shows the problem, Submit is disabled and nothing is saved
+
+### Requirement: Card page images reach Study
+An image added to an existing free-text card's Answer on the card page and saved SHALL be part of the saved text, so the card shows it wherever its text is shown.
+
+#### Scenario: Image in a free-text answer
+- **GIVEN** an existing free-text card's Edit card tab
+- **WHEN** an image is added to the Answer with Insert image… and the card is saved
+- **THEN** Study shows the image in the answer when that card's result is shown

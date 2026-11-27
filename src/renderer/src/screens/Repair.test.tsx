@@ -170,18 +170,18 @@ describe('repair chats from the keyboard', () => {
   })
 })
 
-describe('cloze passage fixes', () => {
-  it('shows the proposed passage and names the passage in the hint', async () => {
+describe('options carrying a new passage', () => {
+  it('shows such an option like any option of its action: no passage line, the action’s own hint', async () => {
     const passage = 'The price I recorded for one apple at FairPrice was {{c1::$5}}'
     stubApi({
       'repair:open': () =>
         session({ options: [{ label: 'Clarify the passage', explanation: 'Says whose price it is.', action: 'rewrite_question', new_passage: passage }] })
     })
     render(<RepairChat cardId="card-1" onApplied={vi.fn()} onClose={vi.fn()} />)
-    expect(await screen.findByText(passage)).toBeTruthy()
-    expect(screen.getByText('New passage:')).toBeTruthy()
-    expect(screen.queryByText('New question:')).toBeNull()
-    expect(screen.getByText('Changes the passage, then regenerates the checks for its gaps')).toBeTruthy()
-    expect(screen.queryByText('Changes the question, then regenerates the checks')).toBeNull()
+    expect(await screen.findByText('Clarify the passage')).toBeTruthy()
+    expect(screen.queryByText(passage)).toBeNull()
+    expect(screen.queryByText(/New passage/)).toBeNull()
+    expect(screen.queryByText(/Changes the passage/)).toBeNull()
+    expect(screen.getByText('Changes the question, then regenerates the checks')).toBeTruthy()
   })
 })

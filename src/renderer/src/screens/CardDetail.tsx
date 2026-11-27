@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { deriveNoteCards } from '@shared/cardNotes'
 import type { CheckSet } from '@shared/checkSet'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { DEFAULT_LEECH, isLeech } from '@shared/leech'
-import { toPlainText } from '@shared/richText'
-import type { CardStatus, CheckSetRow, NoteDetail, QuestionReworkContext, RegressionResult } from '@shared/types'
+import type { CardStatus, CheckSetRow, QuestionReworkContext, RegressionResult } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav, Route } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { landOn, nothingFocused, useInlinePanel } from '../components/keyboard'
-import { ClozeText } from '../components/ClozeText'
+import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
-import { CardTags, ClozeEditCard, EditCard, McqEditCard, sameTagSet } from './cardEdit'
+import { CardTags, EditCard, McqEditCard } from './cardEdit'
 import { QuestionReworkChat, RepairChat } from './Repair'
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
@@ -91,23 +88,6 @@ export function CardDetail({
   leechThreshold?: number
 }) {
   const card = useAsync(() => call('cards:get', id), [id, cardsVersion])
-  // The card's note (siblings, their tags and the fields), when it has one: Related cards, the tags' cards, the cloze
-  // passage and the note edit forms.
-  const noteId = card.data?.note?.id ?? null
-  const noteQuery = useAsync(() => (noteId ? call('cards:getNote', noteId) : Promise.resolve(null)), [noteId, cardsVersion])
-  const note = noteId && noteQuery.data?.id === noteId ? noteQuery.data : null
-  // The related cards and their tags (from the note), to say when saving this card's tags would change theirs.
-  const siblings = note ? note.cards.filter((s) => s.id !== id) : []
-  const siblingIds = siblings.map((s) => s.id)
-  // After Add reverse card: the new card, whose related card link takes focus once it is shown.
-  const focusRelated = useRef<string | null>(null)
-  // Opened from a related card link (which this page's links replace): focus lands on the new card's heading.
-  const landOnOpen = useRef<string | null>(null)
-  // A cloze edit deleted this card's gap: the landing on the remaining card's heading also takes focus from the tab
-  // panel (where the closed deletion dialog put it back), as that panel now belongs to another card.
-  const landOverPanel = useRef(false)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const versions = useAsync(() => call('checks:versions', id), [id, cardsVersion])
   const [tab, setTab] = useState<Tab>((initialTab as Tab) ?? 'checks')
   const [draft, setDraft] = useState<CheckSet | null>(null)
@@ -197,28 +177,6 @@ export function CardDetail({
     card.reload()
     setAnnounce(on ? 'Card buried until tomorrow' : 'Card unburied')
   })
-  useEffect(() => {
-    if (!landOnOpen.current || card.data?.id !== landOnOpen.current) return
-    landOnOpen.current = null
-    const overPanel = landOverPanel.current && !!panelRef.current?.contains(document.activeElement)
-    landOverPanel.current = false
-    if (headingRef.current && (nothingFocused() || !document.activeElement?.isConnected || overPanel)) landOn(headingRef.current)
-  }, [card.data, note])
-  const addReverse = useAction(async () => {
-    const [, reverse] = await call('cards:addReverse', id)
-    focusRelated.current = reverse.id
-    card.reload()
-    setAnnounce('Reverse card added')
-  })
-  // Add reverse card goes once the card is in a note, so focus moves to the new card's link when it appears.
-  useEffect(() => {
-    const want = focusRelated.current
-    if (!want || !note) return
-    const link = [...document.querySelectorAll<HTMLElement>('[data-related-card]')].find((el) => el.dataset.relatedCard === want)
-    if (!link) return
-    focusRelated.current = null
-    link.focus()
-  }, [note])
   const duplicate = useAction(async (deckId: string) => {
     const copy = await call('cards:duplicate', id, deckId)
     nav({ name: 'card', id: copy.id, back })
@@ -254,14 +212,8 @@ export function CardDetail({
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
-  const reverse = c.note?.kind === 'reverse'
-  const cloze = c.note?.kind === 'cloze'
-  // A repair fix to a reverse card's text goes through its note (see the card-notes spec), so say what else changes.
-  const reverseRepairNote = reverse && (
-    <span className="small" style={{ display: 'block', marginTop: 4 }}>
-      A fix to the question or answer also updates the reverse card and regenerates its checks; only this card shows as being fixed.
-    </span>
-  )
+  // A card left in a note by a card type that is no longer supported: shown as a plain card, its text not editable.
+  const unsupported = !!c.note
 
   return (
     <div className={repairing || reworking ? 'with-pane' : undefined}>
@@ -269,7 +221,7 @@ export function CardDetail({
       <button className="btn small" onClick={() => nav(back ?? { name: 'library' })}>
         ← {back?.name === 'study' ? 'Session summary' : 'Library'}
       </button>
-      <h1 ref={headingRef} style={{ marginTop: 12 }}>
+      <h1 style={{ marginTop: 12 }}>
         <RichText inline text={c.question} />
       </h1>
       <div className="row" style={{ marginBottom: 12 }}>
@@ -298,11 +250,6 @@ export function CardDetail({
         <button className="btn small" onClick={() => !bury.busy && bury.run(!buried)}>
           {buried ? 'Unbury' : 'Bury until tomorrow'}
         </button>
-        {!isMcq && !c.note && (
-          <button className="btn small" onClick={() => !addReverse.busy && addReverse.run()}>
-            Add reverse card
-          </button>
-        )}
         <button className="btn small" onClick={togglePanel('move')} aria-expanded={panel === 'move'}>
           Move to…
         </button>
@@ -356,38 +303,21 @@ export function CardDetail({
           />
         </div>
       )}
-      {cloze && note && <ClozeText className="card-cloze" text={note.fields.text ?? ''} extra={note.fields.extra} n={c.note!.ord} />}
-      {!cloze && !isMcq && (
+      {!isMcq && (
         <div className="card-answer">
           <span className="small muted">Answer</span>
           <RichText className="answer-text" text={c.answer} />
         </div>
       )}
       <div className="card-meta">
-        {(!c.note || note) && (
-          <CardTags
-            cardId={c.id}
-            tags={c.tags}
-            siblings={siblingIds}
-            siblingsDiffer={siblings.some((s) => !sameTagSet(s.tags, c.tags))}
-            onSaved={() => {
-              card.reload()
-              noteQuery.reload()
-              setAnnounce('Tags saved')
-            }}
-          />
-        )}
-        {note && (
-          <RelatedCards
-            note={note}
-            cardId={c.id}
-            onOpen={(sibling) => {
-              landOnOpen.current = sibling
-              landOverPanel.current = false
-              nav({ name: 'card', id: sibling, back })
-            }}
-          />
-        )}
+        <CardTags
+          cardId={c.id}
+          tags={c.tags}
+          onSaved={() => {
+            card.reload()
+            setAnnounce('Tags saved')
+          }}
+        />
       </div>
       {!isMcq && c.status === 'ready' && c.manual_marking && c.status_reason && <div className="notice info">{c.status_reason}</div>}
       {!isMcq && flagged(c) && (
@@ -397,7 +327,6 @@ export function CardDetail({
             <span className="small" style={{ display: 'block', marginTop: 4 }}>
               This card stays out of study until it&apos;s fixed.
             </span>
-            {reverseRepairNote}
           </span>
           <button className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
             {repairing ? 'Assistant open' : 'Fix with assistant'}
@@ -413,7 +342,6 @@ export function CardDetail({
                 Suspended as a leech: it stays out of study until you unsuspend it.
               </span>
             )}
-            {!isMcq && reverseRepairNote}
           </span>
           {isMcq ? (
             <button className="btn" onClick={() => setTab('options')}>
@@ -426,7 +354,7 @@ export function CardDetail({
           )}
         </div>
       )}
-      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error || addReverse.error} />
+      <ErrorNotice error={toggleManual.error || regenerate.error || del.error || move.error || duplicate.error || suspend.error || bury.error} />
 
       {/* An ARIA tab list: one Tab stop (the selected tab); ← / → / Home / End select and focus, like the segmented bars. */}
       <div
@@ -466,7 +394,7 @@ export function CardDetail({
         ))}
       </div>
 
-      <div ref={panelRef} role="tabpanel" id="card-tabpanel" aria-labelledby={`card-tab-${shown}`}>
+      <div role="tabpanel" id="card-tabpanel" aria-labelledby={`card-tab-${shown}`}>
         {shown === 'options' && (
           <McqEditCard
             key={c.updated_at}
@@ -504,42 +432,11 @@ export function CardDetail({
         {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
         {shown === 'bank' && <Bank cardId={id} />}
         {shown === 'edit' &&
-          (cloze ? (
-            note && (
-              <ClozeEditCard
-                key={note.id}
-                card={c}
-                note={note}
-                hasSchedule={!!active}
-                onSaved={(r) => {
-                  // This card's gap was removed: show a card of the note that remains.
-                  if (!r.note.cards.some((s) => s.id === c.id)) {
-                    const first = r.note.cards[0]
-                    if (first) {
-                      landOnOpen.current = first.id
-                      landOverPanel.current = true
-                      nav({ name: 'card', id: first.id, back, tab: 'edit' })
-                    } else nav(back ?? { name: 'library' })
-                    return
-                  }
-                  card.reload()
-                  noteQuery.reload()
-                }}
-              />
-            )
-          ) : reverse ? (
-            note && (
-              <EditCard
-                key={c.id}
-                card={c}
-                note={note}
-                hasSchedule={!!active}
-                onSaved={() => {
-                  card.reload()
-                  noteQuery.reload()
-                }}
-              />
-            )
+          (unsupported ? (
+            <p className="muted unsupported-card-note">
+              This card was made with a card type that is no longer supported, so its text can’t be edited here. It can
+              still be studied, moved or deleted.
+            </p>
           ) : (
             <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />
           ))}
@@ -971,48 +868,6 @@ function Bank({ cardId }: { cardId: string }) {
         </div>
         <ErrorNotice error={add.error || del.error} />
       </Panel>
-    </div>
-  )
-}
-
-// ---------------- related cards ----------------
-
-/** How a related card is named: a reverse card by its question, a cloze card by its gap number. */
-export function relatedLabel(note: Pick<NoteDetail, 'kind' | 'fields'>, ord: number): string {
-  if (note.kind === 'cloze') return `gap ${ord}`
-  const question = deriveNoteCards(note.kind, note.fields).find((d) => d.ord === ord)?.question
-  return question ? `Reverse: ${toPlainText(question)}` : 'Reverse card'
-}
-
-/**
- * The other cards of `cardId`'s note, as links that open their pages (`onOpen`). Shared by every note kind; nothing
- * is shown when the note has no other card. A cloze note lists every gap in order, this card's unlinked as "(this
- * card)", so the list names all the note's cards.
- */
-export function RelatedCards({ note, cardId, onOpen }: { note: NoteDetail; cardId: string; onOpen: (id: string) => void }) {
-  const others = note.cards.filter((c) => c.id !== cardId)
-  if (!others.length) return null
-  const listed = note.kind === 'cloze' ? note.cards : others
-  return (
-    <div className="related-cards">
-      <span className="small muted" id="related-cards-label">
-        Related cards
-      </span>
-      <ul aria-labelledby="related-cards-label">
-        {listed.map((c) => (
-          <li key={c.id}>
-            {c.id === cardId ? (
-              <span className="related-self" aria-current="page">
-                {relatedLabel(note, c.ord)} (this card)
-              </span>
-            ) : (
-              <button type="button" className="link" data-related-card={c.id} onClick={() => onOpen(c.id)}>
-                {relatedLabel(note, c.ord)}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

@@ -18,7 +18,7 @@ export function RichText({ text, inline = false, className }: { text: string; in
   return inline ? <span className={cls}>{blocks}</span> : <div className={cls}>{blocks}</div>
 }
 
-/** How one run of inline nodes is drawn; ClozeText passes its own to put gaps back. */
+/** How one run of inline nodes is drawn. */
 export type InlineRenderer = (nodes: RichInline[]) => ReactNode[]
 
 /** Blocks as elements (or block-styled spans when `inline`), each run of inlines drawn by `inlines`. */
@@ -64,7 +64,7 @@ export function renderInlines(nodes: RichInline[]): ReactNode[] {
   return nodes.map((n, k) => renderInline(n, k, renderInlines))
 }
 
-/** One inline node; `children` draws nested bold/italic content (so ClozeText can keep its gap handling inside). */
+/** One inline node; `children` draws nested bold/italic content. */
 export function renderInline(n: RichInline, key: number, children: InlineRenderer): ReactNode {
   switch (n.type) {
     case 'text':

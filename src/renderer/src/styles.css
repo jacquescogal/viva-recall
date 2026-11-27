@@ -670,49 +670,22 @@ td .badge.leech { margin-left: 4px; }
 .tag-error { color: var(--bad); flex-basis: 100%; text-align: right; }
 /* ---- end Library tags ---- */
 
-/* ---- Card page tags and related cards (T-088) ---- */
+/* ---- Card page tags (T-088) ---- */
 .card-meta { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .card-tags { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; }
 .card-tags > label { flex-direction: row; color: var(--ink); }
 .card-tags > .small, .card-tags > .notice { grid-column: 2; }
 .card-tags .bad-text { color: var(--bad); }
-.related-cards { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.related-cards ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
-/* ---- end Card page tags and related cards ---- */
+/* ---- end Card page tags ---- */
 
-/* ---- Write cards cloze, reverse and tags (T-091) ----
-   The cloze Passage and Extra fields, the reverse card checkbox and the sticky Tags field on Write cards. */
-.cloze-passage { min-height: 110px; }
-.cloze-extra { min-height: 48px; }
-.write-reverse { align-self: flex-start; }
+/* ---- Write cards tags (T-091) ----
+   The sticky Tags field on Write cards. */
 .write-tags input[type='text'] { max-width: 32em; }
 .write-tags-error { color: var(--bad); }
-/* ---- end Write cards cloze, reverse and tags ---- */
-
-/* ---- Cloze card page and Study (T-092) ----
-   A cloze note's filled passage with this card's gaps marked (components/ClozeText.tsx), the card page's passage
-   editor and its preview line, and the related card that is this card. */
-.cloze-text { margin: 0 0 12px; }
-.cloze-passage-filled { white-space: pre-wrap; margin: 0; line-height: 1.6; }
-.cloze-extra-text { white-space: pre-wrap; margin: 6px 0 0; }
-.cloze-gap {
-  background: var(--info-bg);
-  color: var(--ink);
-  border-bottom: 2px solid var(--accent);
-  border-radius: 3px;
-  padding: 0 2px;
-  font-weight: 600;
-}
-.card-cloze { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.related-cards .related-self { color: var(--muted); }
-.cloze-delete-dialog p { margin: 0 0 12px; }
-@media (forced-colors: active) {
-  .cloze-gap { background: Mark; color: MarkText; border-bottom-color: CanvasText; }
-}
-/* ---- end Cloze card page and Study ---- */
+/* ---- end Write cards tags ---- */
 
 /* ---- Formatted card text (T-096) ----
-   components/RichText.tsx and ClozeText: paragraphs, lists, code, KaTeX maths and maths errors (images are drawn
+   components/RichText.tsx: paragraphs, lists, code, KaTeX maths and maths errors (images are drawn
    by MediaImage, styled under Card images). KaTeX's own stylesheet (katex.min.css) is imported in main.tsx. */
 .rich-text .rt-p { margin: 0; }
 .rich-text .rt-p + .rt-p, .rich-text .rt-p + .rt-list, .rich-text .rt-list + .rt-p,
@@ -740,8 +713,7 @@ td .badge.leech { margin-left: 4px; }
   border-bottom: 1px dotted var(--bad);
   white-space: pre-wrap;
 }
-.cloze-passage-filled .rt-p + .rt-p { margin-top: 0.6em; }
-/* The card page's read-only answer, under the action row (where a cloze card shows its passage). */
+/* The card page's read-only answer, under the action row. */
 .card-answer { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .card-answer > .small { display: block; margin-bottom: 2px; }
 @media (forced-colors: active) {

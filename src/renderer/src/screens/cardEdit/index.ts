@@ -1,5 +1,4 @@
-/** The card page's edit forms: free and reverse text, cloze passage, multiple-choice options, and tags. */
-export { CardTags, sameTagSet } from './CardTags'
-export { ClozeEditCard, clozeSavedMessage } from './ClozeEditCard'
+/** The card page's edit forms: free text, multiple-choice options, and tags. */
+export { CardTags } from './CardTags'
 export { EditCard } from './EditCard'
 export { McqEditCard } from './McqEditCard'

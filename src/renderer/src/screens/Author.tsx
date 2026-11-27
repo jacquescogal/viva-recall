@@ -4,16 +4,13 @@ import { readTagText } from '@shared/tags'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
-import { ClozePreview, ImageTools, useImageInsert, type ImageField } from '../components/ImageInsert'
-import { isHeldEnter, Kbd, keyAction, MAC, nothingFocused, useKey } from '../components/keyboard'
+import { ImageTools, useImageInsert, type ImageField } from '../components/ImageInsert'
+import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../components/keyboard'
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
-import { clozeSummary } from '../clozeDraft'
-import { GAP_NEXT_KEYS, shortcutKeys } from '../shortcuts'
-import { useGapShortcut } from '../useGapShortcut'
 import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
@@ -25,12 +22,9 @@ const SOURCES = [
 ] as const
 const CARD_MODES = [
   { value: 'free', label: 'Free text' },
-  { value: 'mcq', label: 'Multiple choice' },
-  { value: 'cloze', label: 'Cloze' }
+  { value: 'mcq', label: 'Multiple choice' }
 ] as const
 type CardMode = (typeof CARD_MODES)[number]['value']
-/** The gap shortcut, as the Passage placeholder writes it (the same form as the shortcuts help). */
-const GAP_KEY = shortcutKeys(GAP_NEXT_KEYS, MAC)
 
 /** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
 const inProgress = (c: Card) => !!c.fixing || c.status === 'queued' || c.status === 'generating'
@@ -49,11 +43,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [mode, setMode] = useState<CardMode>('free')
-  // Cloze mode's fields.
-  const [passage, setPassage] = useState('')
-  const [extra, setExtra] = useState('')
-  // Kept across cards and card types until the user changes them.
-  const [reverse, setReverse] = useState(false)
+  // Kept across cards and card types until the user changes it.
   const [tagsText, setTagsText] = useState('')
   // Write one card at a time, or draft cards from pasted notes.
   const [source, setSource] = useState<'write' | 'notes'>('write')
@@ -66,8 +56,6 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const pane = (e: ReworkPaneEvent<QuestionReworkContext>) => setRework((r) => reworkPane(r, e))
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
-  const pRef = useRef<HTMLTextAreaElement>(null)
-  const xRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const optionsRef = useRef<McqOptionsEditorHandle>(null)
   // "Fix with assistant" disables itself while the chat is open, so the chat can't find it as the focused element:
@@ -80,32 +68,20 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   }, [decks, deckId])
 
   const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
-  const cloze = mode === 'cloze' ? clozeSummary(passage) : null
   // One read of the Tags text gives both the inline problem and the tags Submit saves.
   const tagRead = readTagText(tagsText)
   const tagIssue = tagRead.problem
-  const cardReady = mode === 'mcq' ? mcqErrors.length === 0 : mode === 'cloze' ? !!cloze?.ok : !!question.trim() && !!answer.trim()
+  const cardReady = mode === 'mcq' ? mcqErrors.length === 0 : !!question.trim() && !!answer.trim()
   const canSubmit = !generating && !!deckId && !tagIssue && cardReady
-  /** The card's first field: where writing starts and where focus returns after Submit. */
-  const firstField = () => (mode === 'cloze' ? pRef.current : qRef.current)
 
   const submit = useAction(async () => {
     const tags = tagRead.tags ?? []
-    if (mode === 'cloze') {
-      await call('cards:createCloze', deckId!, passage, extra, tags)
-      setPassage('')
-      setExtra('')
-      pRef.current?.focus()
-      session.reload()
-      return
-    }
     if (mode === 'mcq') {
       await call('cards:createMcq', deckId!, question, toInputs(mcq), tags)
       setMcq(newDraft(mcqRows))
       pane({ type: 'submit' })
     } else {
-      if (reverse) await call('cards:createReverse', deckId!, question, answer, tags)
-      else await call('cards:create', deckId!, question, answer, tags)
+      await call('cards:create', deckId!, question, answer, tags)
       setAnswer('')
     }
     setQuestion('')
@@ -122,12 +98,9 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
 
   // Back on the form (first load or after the session review): start in the Question.
   useEffect(() => {
-    if (!ended) firstField()?.focus()
     // Only on returning to the form: switching card type leaves focus on the card type bar.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!ended) qRef.current?.focus()
   }, [ended])
-
-  const gapKey = useGapShortcut(pRef, passage, setPassage)
 
   // Esc ends the session once a card exists; on the review, Esc (or Enter with nothing focused) goes back.
   useKey(!ended && cards.length > 0, (e) => {
@@ -158,28 +131,13 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     else formRef.current?.requestSubmit()
   }
 
-  const onPassageKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (gapKey(e)) return
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (passage.trim()) xRef.current?.focus()
-  }
-  // Extra is optional: Enter in it submits a valid passage, even with Extra empty.
-  const onExtraKey = (e: React.KeyboardEvent) => {
-    if (isHeldEnter(e)) return e.preventDefault()
-    if (keyAction(e) !== 'enter') return
-    e.preventDefault()
-    if (!cloze?.ok) pRef.current?.focus()
-    else formRef.current?.requestSubmit()
-  }
   const onTagsKey = (e: React.KeyboardEvent) => {
     if (isHeldEnter(e)) return e.preventDefault()
     if (keyAction(e) !== 'enter') return
     // Always handled here, so the form's own Enter submission can't bypass these rules.
     e.preventDefault()
     if (canSubmit) formRef.current?.requestSubmit()
-    else if (!tagIssue) firstField()?.focus()
+    else if (!tagIssue) qRef.current?.focus()
   }
 
   const reworking = source === 'write' && mode === 'mcq' && !ended && rework !== null
@@ -198,16 +156,10 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
     pane({ type: 'questionEdit' })
   }
   // The card type's text fields take pasted, dropped and picked images.
-  const imageFields: ImageField[] =
-    mode === 'cloze'
-      ? [
-          { key: 'passage', label: 'Passage', ref: pRef, value: passage, set: setPassage },
-          { key: 'extra', label: 'Extra', ref: xRef, value: extra, set: setExtra }
-        ]
-      : [
-          { key: 'question', label: 'Question', ref: qRef, value: question, set: editQuestion },
-          ...(mode === 'free' ? [{ key: 'answer', label: 'Answer', ref: aRef, value: answer, set: setAnswer }] : [])
-        ]
+  const imageFields: ImageField[] = [
+    { key: 'question', label: 'Question', ref: qRef, value: question, set: editQuestion },
+    ...(mode === 'free' ? [{ key: 'answer', label: 'Answer', ref: aRef, value: answer, set: setAnswer }] : [])
+  ]
   const images = useImageInsert(imageFields)
 
   return (
@@ -251,43 +203,15 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
               <div>
                 <Segmented name="card-mode" label="Card type" value={mode} options={CARD_MODES} disabled={generating} onChange={switchMode} />
               </div>
-              {mode === 'cloze' ? (
-                <>
-                  <label>
-                    Passage
-                    <textarea
-                      ref={pRef}
-                      className="cloze-passage"
-                      value={passage}
-                      onChange={(e) => setPassage(e.target.value)}
-                      onKeyDown={onPassageKey}
-                      {...images.bind('passage')}
-                      aria-describedby="write-cloze-hint"
-                      placeholder={`Write a passage, select the words to hide and press ${GAP_KEY}: they become a gap like {{c1::text}}. Each gap number makes one card.`}
-                    />
-                  </label>
-                  <label>
-                    Extra (optional)
-                    <textarea ref={xRef} className="cloze-extra" value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={onExtraKey} {...images.bind('extra')} placeholder="Background or a source, kept with the passage." />
-                  </label>
-                </>
-              ) : (
+              <label>
+                Question
+                <textarea ref={qRef} value={question} disabled={generating} onChange={(e) => editQuestion(e.target.value)} onKeyDown={onQuestionKey} {...images.bind('question')} placeholder="Ask one thing, in words that make sense weeks from now." />
+              </label>
+              {mode === 'free' ? (
                 <label>
-                  Question
-                  <textarea ref={qRef} value={question} disabled={generating} onChange={(e) => editQuestion(e.target.value)} onKeyDown={onQuestionKey} {...images.bind('question')} placeholder="Ask one thing, in words that make sense weeks from now." />
+                  Answer (the authority for marking)
+                  <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} {...images.bind('answer')} placeholder="Write the complete answer you expect, in 2–4 points." />
                 </label>
-              )}
-              {mode === 'cloze' ? null : mode === 'free' ? (
-                <>
-                  <label>
-                    Answer (the authority for marking)
-                    <textarea ref={aRef} value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onAnswerKey} {...images.bind('answer')} placeholder="Write the complete answer you expect, in 2–4 points." />
-                  </label>
-                  <label className="inline write-reverse">
-                    <input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} />
-                    Also make the reverse card
-                  </label>
-                </>
               ) : (
                 <McqOptionsEditor
                   ref={optionsRef}
@@ -304,7 +228,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   fixing={reworking}
                 />
               )}
-              <ImageTools images={images} preview={mode === 'cloze' ? <ClozePreview passage={passage} extra={extra} /> : undefined} />
+              <ImageTools images={images} />
               <div className="field write-tags">
                 <label>
                   Tags
@@ -336,15 +260,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     End session<Kbd>Esc</Kbd>
                   </button>
                 )}
-                {cloze ? (
-                  <span id="write-cloze-hint" aria-live="polite">
-                    {!deckId || !cloze.ok ? (
-                      <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...(cloze.ok ? [] : cloze.errors)]} />
-                    ) : (
-                      <span className="muted small">{cloze.message}</span>
-                    )}
-                  </span>
-                ) : mode === 'mcq' ? (
+                {mode === 'mcq' ? (
                   !deckId || mcqErrors.length ? (
                     <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...mcqErrors]} />
                   ) : (

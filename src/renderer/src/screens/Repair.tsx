@@ -17,12 +17,6 @@ const ACTION_HINT: Record<RepairOption['action'], string> = {
   manual_marking: 'You rate your own answers for this card'
 }
 
-/** A cloze card's question or answer fix: it changes the note's passage, which all of the note's cards share. */
-const PASSAGE_HINT = 'Changes the passage, then regenerates the checks for its gaps'
-
-/** The hint under an option: a passage fix names the passage instead of the question or answer. */
-const actionHint = (o: RepairOption) => (o.new_passage ? PASSAGE_HINT : ACTION_HINT[o.action])
-
 /** A focused button that a busy state disabled: keyboard focus is effectively lost there. */
 const disabledFocus = (el: Element | null) => el instanceof HTMLButtonElement && el.disabled
 
@@ -173,11 +167,6 @@ export function RepairChat({
               <p className="small">
                 <Formatted text={o.explanation} />
               </p>
-              {o.new_passage && (
-                <p className="small">
-                  <b>New passage:</b> {o.new_passage}
-                </p>
-              )}
               {o.new_question && (
                 <p className="small">
                   <b>New question:</b> {o.new_question}
@@ -194,7 +183,7 @@ export function RepairChat({
                   <CheckDiff before={currentChecks} after={o.check_set} />
                 </details>
               )}
-              <p className="small muted">{actionHint(o)}</p>
+              <p className="small muted">{ACTION_HINT[o.action]}</p>
               {blocked?.index === i && (
                 <>
                   <div className="notice bad small">This would change the verdict on answers you&apos;ve already settled:</div>

@@ -159,21 +159,9 @@ function ColumnSelect({ label, value, columns, optional, onChange }: { label: st
   )
 }
 
-/** "4 cards", or with cloze rows "1 card and 2 cloze notes making 3 cards" (or just the cloze part). */
+/** "4 cards": every card the import will create. */
 function ImportCount({ plan }: { plan: ImportPlan }) {
-  if (!plan.clozeNotes) return <strong>{plural(plan.toImport, 'card')}</strong>
-  const basic = plan.toImport - plan.clozeCards
-  const cloze = (
-    <strong>
-      {plural(plan.clozeNotes, 'cloze note')} making {plural(plan.clozeCards, 'card')}
-    </strong>
-  )
-  if (!basic) return cloze
-  return (
-    <>
-      <strong>{plural(basic, 'card')}</strong> and {cloze}
-    </>
-  )
+  return <strong>{plural(plan.toImport, 'card')}</strong>
 }
 
 function Preview({
@@ -239,7 +227,7 @@ function Preview({
       )}
       {plan.invalidLines.length > 0 && (
         <p className="small muted">
-          Invalid rows have an empty question or answer, multiple-choice options that break the option rules or don’t include the answer, or a cloze passage that breaks the gap rules: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
+          Invalid rows have an empty question or answer, multiple-choice options that break the option rules or don’t include the answer: line{plan.invalidLines.length > 1 ? 's' : ''} {plan.invalidLines.join(', ')}
           {skipped.invalid > plan.invalidLines.length ? ', …' : ''}
         </p>
       )}
@@ -281,12 +269,7 @@ function Preview({
               <tr key={c.line}>
                 <td style={{ whiteSpace: 'pre-wrap' }}>{toPlainText(c.question)}</td>
                 <td style={{ whiteSpace: 'pre-wrap' }}>
-                  {c.clozeCards !== undefined ? (
-                    <>
-                      <span className="small muted">Cloze note, {plural(c.clozeCards, 'card')}</span>
-                      {c.answer && <>{'\n'}{toPlainText(c.answer)}</>}
-                    </>
-                  ) : c.options ? (
+                  {c.options ? (
                     <>
                       <span className="small muted">Multiple choice: </span>
                       {c.options.map((o, i) => (

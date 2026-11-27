@@ -7,7 +7,7 @@
   },
   "sprint": {
     "id": "S-022",
-    "status": "approved",
+    "status": "running",
     "goal": "Remove cloze and reverse cards; card-level question variants; exam-date planner; cards from PDF, Word, slides, text and Markdown files; manual marking in Write cards; S-021 polish and hardening",
     "tasks": [
       "T-108",
@@ -27,7 +27,8 @@
       "T-122"
     ],
     "created": "2026-11-27T18:12Z",
-    "approved": "2026-11-27T18:12Z"
+    "approved": "2026-11-27T18:12Z",
+    "started": "2026-11-27T18:12Z"
   },
   "sprints": [
     {
@@ -14311,21 +14312,28 @@
         "Given the e2e keyboard walkthrough without the cloze and reverse steps, when npm run e2e runs, then it is green and EXPECTED_SHOTS holds no cloze or reverse screenshots",
         "npm test, typecheck and lint pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-022",
-      "change": null,
+      "change": "t109-remove-cloze-reverse-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-109",
+      "branch": "foreman/T-109",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "2d2bd43dad14b984e41650812ec9b1fead72b290",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "ec57ae386fde00a7cca6f923b208f7c58ff1202c",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-109-r1.md",
+          "verdict": "APPROVED",
+          "head": "ec57ae386fde00a7cca6f923b208f7c58ff1202c",
+          "at": "2026-11-27T18:41Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14337,6 +14345,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-27T18:12Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T18:34Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T18:34Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T18:38Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T18:38Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T18:38Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T18:41Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T18:41Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

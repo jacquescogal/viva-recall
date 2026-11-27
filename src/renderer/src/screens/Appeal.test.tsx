@@ -35,10 +35,12 @@ const mount = (card: Partial<Card>) => {
 const LINE = /its answer becomes the new question too/
 
 describe('AppealScreen ambiguous-question proposal', () => {
-  it('says a reverse card’s answer changes too', async () => {
+  it('says nothing about a reverse card, even for a card still in a reverse note', async () => {
     mount({ note: { id: 'n', kind: 'reverse', ord: 0 } })
-    expect(await screen.findByText(LINE)).toBeTruthy()
+    await screen.findByText('Energy currency')
     expect(screen.getByText('What is ATP?')).toBeTruthy()
+    expect(screen.queryByText(LINE)).toBeNull()
+    expect(screen.queryByText(/reverse card/i)).toBeNull()
   })
 
   it('says nothing more for a standalone card', async () => {

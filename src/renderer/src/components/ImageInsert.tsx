@@ -1,9 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { parseCloze } from '@shared/cloze'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { MEDIA_MAX_BYTES, MEDIA_MIME_TYPES, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED } from '@shared/media'
 import { mediaRef } from '@shared/richText'
 import { call } from '../api'
-import { ClozeText } from './ClozeText'
 import { RichText } from './RichText'
 
 /** One text field of an editor that takes images: its textarea, its text and how to change it. */
@@ -175,9 +173,9 @@ export function useImageInsert(fields: ImageField[]): ImageInsert {
 
 /**
  * An editor's image controls: Insert image…, the Preview toggle, a live status line, the refusal message and, while
- * Preview is on, the draft drawn as the card shows it (`preview`, else each field under its label).
+ * Preview is on, the draft drawn as the card shows it (each field under its label).
  */
-export function ImageTools({ images, preview }: { images: ImageInsert; preview?: ReactNode }) {
+export function ImageTools({ images }: { images: ImageInsert }) {
   return (
     <div className="image-tools">
       <div className="row image-tools-row">
@@ -198,7 +196,7 @@ export function ImageTools({ images, preview }: { images: ImageInsert; preview?:
       )}
       {images.preview && (
         <div className="image-preview" role="region" aria-label="Preview">
-          {preview ?? images.fields.map((f) => <PreviewField key={f.key} label={f.label} text={f.value} />)}
+          {images.fields.map((f) => <PreviewField key={f.key} label={f.label} text={f.value} />)}
         </div>
       )}
     </div>
@@ -206,26 +204,11 @@ export function ImageTools({ images, preview }: { images: ImageInsert; preview?:
 }
 
 /** One field of the preview: its label, then its text drawn formatted. */
-export function PreviewField({ label, text, children }: { label: string; text: string; children?: ReactNode }) {
+export function PreviewField({ label, text }: { label: string; text: string }) {
   return (
     <div className="image-preview-field">
       <span className="image-preview-label small muted">{label}</span>
-      {!text.trim() ? <span className="small muted">Nothing written yet.</span> : (children ?? <RichText text={text} />)}
+      {!text.trim() ? <span className="small muted">Nothing written yet.</span> : <RichText text={text} />}
     </div>
-  )
-}
-
-/**
- * A cloze editor's preview: the passage with every gap filled in (none highlighted, so it doesn't depend on which gap
- * makes which card), then the extra. A passage that doesn't parse yet is drawn as plain formatted text.
- */
-export function ClozePreview({ passage, extra }: { passage: string; extra: string }) {
-  return (
-    <>
-      <PreviewField label="Passage" text={passage}>
-        {parseCloze(passage).ok ? <ClozeText text={passage} n={0} /> : <RichText text={passage} />}
-      </PreviewField>
-      <PreviewField label="Extra" text={extra} />
-    </>
   )
 }

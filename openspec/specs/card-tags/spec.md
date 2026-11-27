@@ -144,36 +144,6 @@ When an import maps a tags column, each imported card SHALL get the tags in its 
 - **WHEN** a row's tags cell is blank
 - **THEN** the card is imported with no tags
 
-### Requirement: Tags on the card page
-The card page SHALL show a Tags field holding the card's tags separated by spaces. Pressing Enter in it, or leaving it after a change, SHALL save the typed tags under the tag rules on the card and on every other card of its note, then show the saved tags and announce that they were saved. Text that breaks a tag rule SHALL show the problem by the field and save nothing. The field SHALL work from the keyboard alone.
-
-#### Scenario: Tags on a reverse card reach its sibling
-- **GIVEN** a card in a reverse note
-- **WHEN** the user types "bio ch-4" in Tags and presses Enter
-- **THEN** both cards in the note have the tags `bio` and `ch-4`, and the field shows "bio ch-4"
-
-#### Scenario: Saved on leaving the field
-- **GIVEN** a standalone card's page
-- **WHEN** the user types "formula" in Tags and Tabs away
-- **THEN** the card is tagged `formula`
-
-#### Scenario: A broken rule saves nothing
-- **WHEN** the user enters a tag longer than the tag limit and presses Enter
-- **THEN** the field shows the problem and the card's tags are unchanged
-
-### Requirement: Card page tag saves across a note
-When a related card of the note has other tags than this card, the Tags field SHALL say that saving gives every card in the note this card's tags. Tags saved while an earlier save is still in progress SHALL be saved after it, and the field SHALL keep showing them.
-
-#### Scenario: Related cards with other tags
-- **GIVEN** a reverse card with no tags whose reverse card is tagged `other`
-- **WHEN** its page is shown
-- **THEN** the Tags field says saving gives every card in the note this card's tags
-
-#### Scenario: A second save during the first
-- **GIVEN** a card page where saving the tag `bio` is still in progress
-- **WHEN** the user changes the tags to "bio ch-4" and presses Enter
-- **THEN** once the first save finishes the card is tagged `bio` and `ch-4` and the field shows "bio ch-4"
-
 ### Requirement: Tag fields read tag text alike
 Write cards' Tags field, the card page's Tags field and the Library's bulk Add tag and Remove tag panels SHALL read typed tag text the same way under the tag rules, so text breaking a rule gets the same message in each. The bulk Add tag panel SHALL apply the per-card tag limit; the bulk Remove tag panel SHALL accept any number of tags. A bulk panel with no tag typed SHALL ask for one.
 
@@ -190,3 +160,33 @@ Write cards' Tags field, the card page's Tags field and the Library's bulk Add t
 #### Scenario: Nothing typed
 - **WHEN** the learner presses Enter in a bulk tag panel with no tag typed
 - **THEN** the panel asks for a tag and no card changes
+
+### Requirement: Card page Tags field
+The card page SHALL show a Tags field holding the card's tags separated by spaces. Pressing Enter in it, or leaving it after a change, SHALL save the typed tags under the tag rules on that card only, then show the saved tags and announce that they were saved. Text that breaks a tag rule SHALL show the problem by the field and save nothing. The field SHALL work from the keyboard alone.
+
+#### Scenario: Tags saved with Enter
+- **GIVEN** a standalone card's page
+- **WHEN** the user types "bio ch-4" in Tags and presses Enter
+- **THEN** the card has the tags `bio` and `ch-4`, the field shows "bio ch-4" and "Tags saved" is announced
+
+#### Scenario: A card in a note keeps its tags to itself
+- **GIVEN** a card of a reverse note whose other card has no tags
+- **WHEN** the user types "bio" in Tags on its page and presses Enter
+- **THEN** that card is tagged `bio` and the other card of the note is unchanged
+
+#### Scenario: Saved on leaving the field
+- **GIVEN** a standalone card's page
+- **WHEN** the user types "formula" in Tags and Tabs away
+- **THEN** the card is tagged `formula`
+
+#### Scenario: A broken rule saves nothing
+- **WHEN** the user enters a tag longer than the tag limit and presses Enter
+- **THEN** the field shows the problem and the card's tags are unchanged
+
+### Requirement: Card page tag saves in order
+Tags saved on the card page while an earlier save is still in progress SHALL be saved after it, and the field SHALL keep showing them.
+
+#### Scenario: A second save during the first
+- **GIVEN** a card page where saving the tag `bio` is still in progress
+- **WHEN** the user changes the tags to "bio ch-4" and presses Enter
+- **THEN** once the first save finishes the card is tagged `bio` and `ch-4` and the field shows "bio ch-4"

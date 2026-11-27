@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ClozeText } from './ClozeText'
 import { mathHtml, MATH_MAX_SOURCE, RichText } from './RichText'
 
 const HASH = 'a'.repeat(64)
@@ -105,67 +104,5 @@ describe('RichText', () => {
       [`vr-media://m/${HASH}`, 'heart diagram'],
       [`vr-media://m/${HASH}`, '']
     ])
-  })
-})
-
-describe('ClozeText', () => {
-  const passage = (text: string, n: number, extra?: string) =>
-    render(<ClozeText text={text} n={n} extra={extra} />).container.querySelector('.cloze-text') as HTMLElement
-
-  it('draws maths inside a gap, highlighted', () => {
-    const el = passage('{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}', 1)
-    const marks = el.querySelectorAll('mark.cloze-gap')
-    expect(marks).toHaveLength(1)
-    expect(marks[0].querySelector('.katex')).toBeTruthy()
-    expect(el.querySelector('.cloze-passage-filled')?.textContent).toContain(' was proposed by Einstein')
-  })
-
-  it('keeps formatting that spans a gap', () => {
-    const el = passage('**The {{c1::nucleus}} holds DNA**', 1)
-    const strong = el.querySelector('strong')!
-    expect(strong.textContent).toBe('The nucleus holds DNA')
-    expect(strong.querySelector('mark')?.textContent).toBe('nucleus')
-  })
-
-  it('formats the text inside a gap and between gaps', () => {
-    const el = passage('A {{c1::**bold** word}} and *soft* {{c2::$x$}}', 2, 'See **page 4**')
-    expect(el.querySelector('mark strong')).toBeNull()
-    expect(el.querySelector('strong')?.textContent).toBe('bold')
-    expect(el.querySelector('em')?.textContent).toBe('soft')
-    expect(el.querySelector('mark .katex')).toBeTruthy()
-    expect(el.querySelector('.cloze-extra-text strong')?.textContent).toBe('page 4')
-  })
-
-  it('shows maths that crosses a gap boundary as its source', () => {
-    const el = passage('$E={{c1::mc^2}}$', 1)
-    expect(el.querySelector('.katex')).toBeNull()
-    expect(el.querySelector('.cloze-passage-filled')?.textContent).toBe('$E=mc^2$')
-    expect(el.querySelector('mark')?.textContent).toBe('mc^2')
-  })
-
-  it('puts a gap back literally inside code', () => {
-    const el = passage('Run `ls {{c1::-la}}` now', 1)
-    const code = el.querySelector('code.rt-code')!
-    expect(code.textContent).toBe('ls -la')
-    expect(code.querySelector('mark')?.textContent).toBe('-la')
-  })
-
-  it('keeps plain passages as before', () => {
-    const el = passage('The {{c1::mitochondria}} makes {{c2::ATP}}.\nNew line', 1)
-    expect(el.querySelector('.cloze-passage-filled')?.textContent).toBe('The mitochondria makes ATP.New line')
-    expect(el.querySelectorAll('br')).toHaveLength(1)
-    expect([...el.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['mitochondria'])
-  })
-
-  it('falls back to formatting each fragment when the passage holds a placeholder character', () => {
-    const el = passage('\uE000 **a** {{c1::*b*}}', 1)
-    expect(el.querySelector('.cloze-passage-filled')?.textContent).toBe('\uE000 a b')
-    expect(el.querySelector('mark em')?.textContent).toBe('b')
-  })
-
-  it('never creates elements from HTML in a passage', () => {
-    const el = passage('<img src=x onerror=alert(1)> {{c1::<b>x</b>}}', 1)
-    expect(el.querySelectorAll('img, b')).toHaveLength(0)
-    expect(el.textContent).toBe('<img src=x onerror=alert(1)> <b>x</b>')
   })
 })

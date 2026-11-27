@@ -234,25 +234,6 @@ An image reference in formatted card text SHALL be drawn in its place as the car
 - **WHEN** a card text holding "![heart diagram](media:<64-hex hash>)" is shown
 - **THEN** an image loaded from `vr-media://m/<64-hex hash>` with the alternative text "heart diagram" is drawn in its place
 
-### Requirement: Formatted cloze passages
-A cloze passage shown with its gaps filled in SHALL be formatted like other card text, including formatting inside a gap's text and formatting that spans gaps, and the gaps of the card being studied SHALL stay highlighted. A cloze card's question SHALL be formatted with its hidden gaps shown as their placeholder. Maths that crosses a gap boundary SHALL show as its source.
-
-#### Scenario: Maths inside a gap
-- **WHEN** card 1 of the passage "{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}" is studied and its answer revealed
-- **THEN** the passage shows the gap as the formula drawn as maths inside the highlight
-
-#### Scenario: Maths in another card's gap
-- **WHEN** card 2 of the passage "{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}" is studied
-- **THEN** its question shows the formula drawn as maths, not hidden, and "Einstein" hidden
-
-#### Scenario: Bold around a gap
-- **WHEN** the passage "**The {{c1::nucleus}} holds DNA**" is shown filled in for card 1
-- **THEN** the whole sentence is bold and "nucleus" is highlighted inside it
-
-#### Scenario: Maths across a gap boundary
-- **WHEN** the passage "$E={{c1::mc^2}}$" is shown filled in for card 1
-- **THEN** it shows the source "$E=mc^2$" as text with "mc^2" highlighted, and no drawn maths
-
 ### Requirement: Plain text in lists and snippets
 Library rows, deck search snippets, the Study summary's missed list, the import preview and the exam question lists SHALL show a card's text as its plain-text view, with no formatting markers and no drawn maths.
 

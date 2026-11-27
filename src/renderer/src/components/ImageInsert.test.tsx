@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED } from '@shared/media'
 import { ipcError, stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
-import { ClozePreview, ImageTools, useImageInsert } from './ImageInsert'
+import { ImageTools, useImageInsert } from './ImageInsert'
 
 const HASH = 'ab'.repeat(32)
 const OTHER = 'cd'.repeat(32)
@@ -14,7 +14,7 @@ const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]
 const png = (name = 'image.png') => new File([new Uint8Array(PNG)], name, { type: 'image/png' })
 
 /** Two fields, as an editor wires them: Question and Answer. */
-function Editor({ cloze = false }: { cloze?: boolean }) {
+function Editor() {
   const [q, setQ] = useState('')
   const [a, setA] = useState('')
   const qRef = useRef<HTMLTextAreaElement>(null)
@@ -33,15 +33,15 @@ function Editor({ cloze = false }: { cloze?: boolean }) {
         Answer
         <textarea ref={aRef} value={a} onChange={(e) => setA(e.target.value)} {...images.bind('a')} />
       </label>
-      <ImageTools images={images} preview={cloze ? <ClozePreview passage={q} extra={a} /> : undefined} />
+      <ImageTools images={images} />
     </div>
   )
 }
 
 const field = (name: string) => screen.getByLabelText(name) as HTMLTextAreaElement
-const mount = (stubs: Parameters<typeof stubApi>[0] = {}, cloze = false) => {
+const mount = (stubs: Parameters<typeof stubApi>[0] = {}) => {
   const api = stubApi({ 'media:add': () => HASH, 'media:pickImage': () => OTHER, ...stubs })
-  render(<Editor cloze={cloze} />)
+  render(<Editor />)
   return { api, user: userEvent.setup() }
 }
 const paste = (el: HTMLElement, files: File[]) => fireEvent.paste(el, { clipboardData: { files, types: files.length ? ['Files'] : ['text/plain'] } })
@@ -182,17 +182,14 @@ describe('Preview', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
-  it('a cloze preview fills every gap in, highlights none, and shows the extra', async () => {
-    const { user } = mount({}, true)
+  it('draws gap markup as written: no gap is filled in or highlighted', async () => {
+    const { user } = mount()
     await user.click(field('Question'))
     await user.paste('The capital is {{c1::Paris}}.')
-    paste(field('Answer'), [png()])
-    await vi.waitFor(() => expect(field('Answer').value).toBe(REF))
     await user.click(screen.getByRole('button', { name: 'Preview' }))
     const region = screen.getByRole('region', { name: 'Preview' })
-    expect(region.textContent).toContain('The capital is Paris.')
+    expect(region.textContent).toContain('The capital is {{c1::Paris}}.')
     expect(region.querySelector('mark')).toBeNull()
-    expect(region.querySelector('img.media-image')).toBeTruthy()
   })
 })
 

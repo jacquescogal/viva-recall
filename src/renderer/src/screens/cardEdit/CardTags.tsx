@@ -1,27 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { readTagText, tagKey } from '@shared/tags'
+import { readTagText } from '@shared/tags'
 import { call } from '../../api'
 import { isHeldEnter, keyAction } from '../../components/keyboard'
 import { ErrorNotice, useAction } from '../../components/ui'
 
 /**
  * The card's tags as space-separated text. Enter, or leaving the field after a change, saves them (tag rules in
- * src/shared/tags.ts) on the card and its `siblings`; a broken rule is shown by the field and saves nothing.
+ * src/shared/tags.ts) on the card; a broken rule is shown by the field and saves nothing.
  */
-export function CardTags({
-  cardId,
-  tags,
-  siblings,
-  siblingsDiffer = false,
-  onSaved
-}: {
-  cardId: string
-  tags: string[]
-  siblings: string[]
-  /** Some related card has other tags than this one: saving gives them all this card's tags. */
-  siblingsDiffer?: boolean
-  onSaved: () => void
-}) {
+export function CardTags({ cardId, tags, onSaved }: { cardId: string; tags: string[]; onSaved: () => void }) {
   const saved = tags.join(' ')
   const [text, setText] = useState(saved)
   const [problem, setProblem] = useState<string | null>(null)
@@ -47,7 +34,7 @@ export function CardTags({
     last.current = saved
   }, [cardId, saved])
   const save = useAction(async (list: string[]) => {
-    await call('cards:setTags', [cardId, ...siblings], list)
+    await call('cards:setTags', [cardId], list)
     onSaved()
     return true
   })
@@ -79,11 +66,7 @@ export function CardTags({
     queued.current = list
     if (!saving.current) void drain()
   }
-  const hint = siblingsDiffer
-    ? 'The related cards have other tags: saving gives every card in the note this card’s tags.'
-    : siblings.length
-      ? 'Separate tags with spaces; Enter saves them on this card and its related cards.'
-      : 'Separate tags with spaces; Enter saves them.'
+  const hint = 'Separate tags with spaces; Enter saves them.'
   return (
     <div className="card-tags">
       <label htmlFor="card-tags-input">Tags</label>
@@ -111,10 +94,4 @@ export function CardTags({
       <ErrorNotice error={save.error} />
     </div>
   )
-}
-
-/** Whether two tag lists hold the same tags (case-insensitively, as the tag rules compare them). */
-export function sameTagSet(a: readonly string[], b: readonly string[]): boolean {
-  const key = (t: readonly string[]) => [...new Set(t.map(tagKey))].sort().join(' ')
-  return key(a) === key(b)
 }

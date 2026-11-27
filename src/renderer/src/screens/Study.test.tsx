@@ -1340,8 +1340,7 @@ describe('Study leech notice', () => {
   })
 })
 
-describe('Study cloze result', () => {
-  const PASSAGE = 'The {{c1::mitochondria}} makes {{c2::ATP}}'
+describe('Study result of a card still in a note', () => {
   const clozeCard = mcqCard({ id: 'card-c1', kind: 'free', mcq: null, question: 'The […] makes ATP', answer: 'mitochondria', note: { id: 'note-1', kind: 'cloze', ord: 1 } })
   const reverseCard = mcqCard({ id: 'card-r', kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse', note: { id: 'note-2', kind: 'reverse', ord: 0 } })
   const start = (card: Card) => {
@@ -1353,10 +1352,6 @@ describe('Study cloze result', () => {
       'study:history': () => undefined,
       'study:dueNext': () => null,
       'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z' }],
-      'cards:getNote': (id) =>
-        id === 'note-1'
-          ? { id, kind: 'cloze', fields: { text: PASSAGE, extra: 'Chapter 4' }, created_at: '', updated_at: '', cards: [] }
-          : { id, kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse' }, created_at: '', updated_at: '', cards: [] },
       'study:submit': (cardId) => ({
         kind: 'marked',
         mark: { id: `mark-${cardId}`, results: {} },
@@ -1369,23 +1364,17 @@ describe('Study cloze result', () => {
     return api
   }
 
-  it('shows the whole passage with the hidden span highlighted and the note’s extra once marked', async () => {
+  it('draws a cloze card plainly: its question, then its answer once marked, with no passage and no note fetch', async () => {
     const user = userEvent.setup()
-    start(clozeCard)
+    const api = start(clozeCard)
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     await screen.findByText('The […] makes ATP')
-    expect(document.querySelector('.study-cloze')).toBeNull()
     await user.type(screen.getByPlaceholderText(/Answer from memory/), 'mitochondria')
     await user.click(screen.getByRole('button', { name: /Submit/ }))
     await screen.findByRole('button', { name: /Next/ })
-    const passage = await waitFor(() => {
-      const p = document.querySelector('.study-cloze .cloze-passage-filled')
-      expect(p).toBeTruthy()
-      return p!
-    })
-    expect(passage.textContent).toBe('The mitochondria makes ATP')
-    expect([...passage.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['mitochondria'])
-    expect(screen.getByText('Chapter 4')).toBeTruthy()
+    await waitFor(() => expect(document.querySelector('.answer-text')?.textContent).toBe('mitochondria'))
+    expect(document.querySelector('.study-cloze, .cloze-text, mark')).toBeNull()
+    expect(api.callsTo('cards:getNote')).toEqual([])
   })
 
   it('shows no passage for a reverse card', async () => {
@@ -1395,15 +1384,12 @@ describe('Study cloze result', () => {
     await user.type(await screen.findByPlaceholderText(/Answer from memory/), 'Powerhouse')
     await user.click(screen.getByRole('button', { name: /Submit/ }))
     await screen.findByRole('button', { name: /Next/ })
-    expect(document.querySelector('.study-cloze')).toBeNull()
+    expect(document.querySelector('.study-cloze, .cloze-text')).toBeNull()
     expect(api.callsTo('cards:getNote')).toEqual([])
   })
 })
 
 describe('Study formatted card text', () => {
-  const PASSAGE = '{{c1::$E=mc^2$}} was proposed by {{c2::Einstein}}'
-  const cloze1 = mcqCard({ id: 'card-c1', kind: 'free', mcq: null, question: '[…] was proposed by Einstein', answer: '$E=mc^2$', note: { id: 'note-1', kind: 'cloze', ord: 1 } })
-  const cloze2 = mcqCard({ id: 'card-c2', kind: 'free', mcq: null, question: '$E=mc^2$ was proposed by […]', answer: 'Einstein', note: { id: 'note-1', kind: 'cloze', ord: 2 } })
   const start = (card: Card) => {
     stubApi({
       'decks:list': () => [deck()],
@@ -1413,7 +1399,6 @@ describe('Study formatted card text', () => {
       'study:history': () => undefined,
       'study:dueNext': () => null,
       'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z' }],
-      'cards:getNote': (id) => ({ id, kind: 'cloze', fields: { text: PASSAGE, extra: '' }, created_at: '', updated_at: '', cards: [] }),
       'study:submit': (cardId) => ({
         kind: 'marked',
         mark: { id: `mark-${cardId}`, results: {} },
@@ -1440,32 +1425,5 @@ describe('Study formatted card text', () => {
     await user.click(screen.getByRole('button', { name: /Submit/ }))
     await screen.findByRole('button', { name: /Next/ })
     expect([...document.querySelectorAll('.answer-text li')].map((li) => li.textContent)).toEqual(['one', 'two'])
-  })
-
-  it('card 1 of a maths cloze: revealed, its gap shows the formula drawn and highlighted', async () => {
-    const user = userEvent.setup()
-    start(cloze1)
-    await user.click(await screen.findByRole('button', { name: /Start session/ }))
-    await waitFor(() => expect(question()?.textContent).toBe('[…] was proposed by Einstein'))
-    expect(question().querySelector('.katex')).toBeNull()
-    await user.type(screen.getByPlaceholderText(/Answer from memory/), 'E equals m c squared')
-    await user.click(screen.getByRole('button', { name: /Submit/ }))
-    await screen.findByRole('button', { name: /Next/ })
-    const mark = await waitFor(() => {
-      const m = document.querySelector('.study-cloze mark.cloze-gap')
-      expect(m).toBeTruthy()
-      return m!
-    })
-    expect(mark.querySelector('.katex')).toBeTruthy()
-    expect(mark.textContent).not.toContain('$')
-  })
-
-  it('card 2 of a maths cloze: its question shows the formula drawn, not hidden', async () => {
-    const user = userEvent.setup()
-    start(cloze2)
-    await user.click(await screen.findByRole('button', { name: /Start session/ }))
-    await waitFor(() => expect(question()?.querySelector('.katex')).toBeTruthy())
-    expect(question().textContent).toContain(' was proposed by […]')
-    expect(question().textContent).not.toContain('Einstein')
   })
 })

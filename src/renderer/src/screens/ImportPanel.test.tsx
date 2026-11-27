@@ -87,7 +87,7 @@ describe('ImportPanel tags column', () => {
   })
 })
 
-describe('ImportPanel cloze rows', () => {
+describe('ImportPanel rows main plans as cloze notes', () => {
   /** FILE's card plus two cloze notes making three cards; short answers exclude the cloze cards. */
   const clozePlan = (opts: ImportOptions): ImportPlan => {
     const base = planFor(opts)
@@ -103,16 +103,13 @@ describe('ImportPanel cloze rows', () => {
     }
   }
 
-  it('counts the cloze notes and their cards apart from the other cards, and marks cloze rows in the sample', async () => {
-    await openWithFile(clozePlan, /cloze notes/)
-    expect(screen.getByText(/cloze notes making/).closest('p')!.textContent).toBe('1 card and 2 cloze notes making 3 cards to import')
+  it('counts every card the import makes, names no cloze notes and draws a cloze row like any row', async () => {
+    await openWithFile(clozePlan, /4 cards/)
+    expect(screen.getByText('4 cards').closest('p')!.textContent).toBe('4 cards to import')
+    expect(screen.queryByText(/cloze/i)).toBeNull()
     expect(screen.queryByText(/Skipped/)).toBeNull()
-    const cell = screen.getByText('Cloze note, 2 cards').closest('td')!
-    expect(cell.textContent).toBe('Cloze note, 2 cards\nSee chapter 2')
-  })
-
-  it('shows only the cloze part when every row is a cloze note', async () => {
-    await openWithFile((opts) => ({ ...clozePlan(opts), toImport: 3 }), /cloze notes/)
-    expect(screen.getByText(/cloze notes making/).closest('p')!.textContent).toBe('2 cloze notes making 3 cards to import')
+    const cell = screen.getByText('See chapter 2').closest('td')!
+    expect(cell.textContent).toBe('See chapter 2')
+    expect(screen.getByText('The {{c1::nucleus}} holds {{c2::DNA}}')).toBeTruthy()
   })
 })

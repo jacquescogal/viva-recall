@@ -1,13 +1,12 @@
 import { StrictMode, useState } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppealRow, Card, NoteDetail, ReviewLogRow } from '@shared/types'
+import type { AppealRow, Card, ReviewLogRow } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
-import { clozeCards, clozePassage } from '@shared/cloze'
 import { CardDetail } from './CardDetail'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
@@ -636,80 +635,58 @@ describe('CardDetail leech notice', () => {
 describe('CardDetail notes and tags', () => {
   const free = (over: Partial<Card> = {}) => mcqCard({ kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse of the cell', ...over })
 
-  /** A fake main process for one card that may become, or already is, ord 0 of a reverse note with card-2. */
+  /**
+   * A fake main process for one card, standalone or still in a note (reverse: ord 0 of note-1 with card-2; cloze: gap
+   * 1 of note-1). The page must draw such a card as a plain card and never read its note.
+   */
   function fakeMain(opts: { reverse?: boolean; cloze?: boolean; kind?: 'mcq' } = {}) {
-    const fields = { front: 'Mitochondria', back: 'Powerhouse of the cell' }
     const tags = new Map<string, string[]>([
       ['card-1', []],
       ['card-2', []]
     ])
-    let inNote = !!opts.reverse
-    const note = (): NoteDetail => ({
-      id: 'note-1',
-      kind: opts.cloze ? 'cloze' : 'reverse',
-      fields: opts.cloze ? { text: '{{c1::A}} {{c2::B}} {{c3::C}}', extra: '' } : { ...fields },
-      created_at: '',
-      updated_at: '',
-      cards: (opts.cloze
-        ? [
-            { id: 'card-1', ord: 1 },
-            { id: 'card-2', ord: 2 },
-            { id: 'card-3', ord: 3 }
-          ]
-        : [
-            { id: 'card-1', ord: 0 },
-            { id: 'card-2', ord: 1 }
-          ]
-      ).map((c) => ({ ...c, tags: tags.get(c.id) ?? [] }))
-    })
+    const note = opts.cloze ? ({ id: 'note-1', kind: 'cloze', ord: 1 } as const) : opts.reverse ? ({ id: 'note-1', kind: 'reverse', ord: 0 } as const) : null
     const card = (id: string): Card => {
       if (opts.kind === 'mcq') return mcqCard()
-      const ord = id === 'card-1' ? 0 : 1
-      if (!inNote && !opts.cloze) return free({ id, tags: tags.get(id) ?? [] })
-      const [q, a] = ord === 0 ? [fields.front, fields.back] : [fields.back, fields.front]
-      return free({ id, question: q, answer: a, tags: tags.get(id) ?? [], note: { id: 'note-1', kind: opts.cloze ? 'cloze' : 'reverse', ord: opts.cloze ? Number(id.slice(-1)) : ord } })
+      if (opts.cloze) return free({ id, question: 'The […] makes ATP', answer: 'mitochondria', tags: tags.get(id) ?? [], note })
+      return free({ id, tags: tags.get(id) ?? [], note })
     }
     const api = stubApi({
       'cards:get': (id) => card(id),
       'checks:versions': () => [],
       'decks:list': () => [deck()],
       'decks:stats': () => ({}),
-      'cards:getNote': () => note(),
-      'cards:setTags': (ids, list) => ids.forEach((id) => tags.set(id, [...list].sort())),
-      'cards:addReverse': () => {
-        inNote = true
-        return [card('card-1'), card('card-2')]
-      },
-      'cards:editNote': (_id, f) => {
-        Object.assign(fields, f)
-        return note()
-      }
+      'cards:setTags': (ids, list) => ids.forEach((id) => tags.set(id, [...list].sort()))
     })
-    return { api, tags, fields }
+    return { api, tags }
   }
 
-  /** Renders the card page inside a tiny router, so related links and Back really navigate. */
+  /** Renders the card page inside a tiny router, so Back really navigates. */
   function Router({ initial }: { initial: Route }) {
     const [route, setRoute] = useState<Route>(initial)
     if (route.name !== 'card') return <p>At {route.name}</p>
     return <CardDetail id={route.id} back={route.back} nav={setRoute} cardsVersion={0} initialTab={route.tab} />
   }
 
-  const tabUntil = async (user: ReturnType<typeof userEvent.setup>, pred: (el: Element | null) => boolean) => {
-    for (let n = 0; n < 40 && !pred(document.activeElement); n++) await user.tab()
-    expect(pred(document.activeElement)).toBe(true)
+  /** No note line, link, action or editor, and the note was never asked for. */
+  const expectPlain = (api: ReturnType<typeof stubApi>) => {
+    expect(screen.queryByText('Related cards')).toBeNull()
+    expect(document.querySelector('[data-related-card], .related-cards, .cloze-text, .card-cloze')).toBeNull()
+    expect(screen.queryByRole('button', { name: /reverse/i })).toBeNull()
+    expect(screen.queryByText(/reverse card/i)).toBeNull()
+    expect(api.callsTo('cards:getNote')).toEqual([])
   }
 
-  it('saves typed tags on Enter on the card and its reverse, and shows them', async () => {
+  it('saves typed tags on Enter on this card only, even when it is in a note, and shows them', async () => {
     const { api, tags } = fakeMain({ reverse: true })
     const user = userEvent.setup()
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
     const field = (await screen.findByLabelText('Tags')) as HTMLInputElement
+    expect(screen.getByText('Separate tags with spaces; Enter saves them.')).toBeTruthy()
     await user.click(field)
     await user.keyboard('bio ch-4{Enter}')
-    await waitFor(() => expect(api.callsTo('cards:setTags')).toEqual([[['card-1', 'card-2'], ['bio', 'ch-4']]]))
+    await waitFor(() => expect(api.callsTo('cards:setTags')).toEqual([[['card-1'], ['bio', 'ch-4']]]))
     expect(tags.get('card-1')).toEqual(['bio', 'ch-4'])
-    expect(tags.get('card-2')).toEqual(['bio', 'ch-4'])
+    expect(tags.get('card-2')).toEqual([])
     await waitFor(() => expect(screen.getByRole('status', { name: '' }).textContent).toContain('Tags saved'))
     expect(field.value).toBe('bio ch-4')
     expect(document.activeElement).toBe(field)
@@ -766,380 +743,88 @@ describe('CardDetail notes and tags', () => {
     expect(field.value).toBe('bio ch-4')
   })
 
-  it('says when the related cards have other tags', async () => {
-    const { tags } = fakeMain({ reverse: true })
-    tags.set('card-2', ['other'])
-    const user = userEvent.setup()
+  it('draws a reverse card as a plain card: its question and answer, no related cards and no Add reverse card', async () => {
+    const { api } = fakeMain({ reverse: true })
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    const note = /The related cards have other tags: saving gives every card in the note this card’s tags/
-    expect(await screen.findByText(note)).toBeTruthy()
-    await user.click(screen.getByLabelText('Tags'))
-    await user.keyboard('bio{Enter}')
-    await waitFor(() => expect(screen.queryByText(note)).toBeNull())
-    expect(screen.getByText(/Enter saves them on this card and its related cards/)).toBeTruthy()
-  })
-
-  it('opens the reverse card from its link with the keyboard, keeping Back', async () => {
-    fakeMain({ reverse: true })
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', back: { name: 'study' } }} />)
     await screen.findByRole('heading', { name: 'Mitochondria' })
-    const link = await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
-    expect(screen.getByText('Related cards')).toBeTruthy()
-    await tabUntil(user, (el) => el === link)
-    await user.keyboard('{Enter}')
-    const heading = await screen.findByRole('heading', { name: 'Powerhouse of the cell' })
-    expect(await screen.findByRole('button', { name: 'Reverse: Mitochondria' })).toBeTruthy()
-    // The link pressed is gone with the page it was on: focus lands on the new card's heading.
-    await waitFor(() => expect(document.activeElement).toBe(heading))
-    await user.click(screen.getByRole('button', { name: '← Session summary' }))
-    expect(screen.getByText('At study')).toBeTruthy()
+    expect(document.querySelector('.card-answer .answer-text')?.textContent).toBe('Powerhouse of the cell')
+    await settle()
+    expectPlain(api)
   })
 
-  it('labels cloze siblings by gap', async () => {
-    fakeMain({ cloze: true })
+  it('draws a cloze card as a plain card: its question and answer, no passage and no related cards', async () => {
+    const { api } = fakeMain({ cloze: true })
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    expect(await screen.findByRole('button', { name: 'gap 2' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'gap 3' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'gap 1' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
+    await screen.findByRole('heading', { name: 'The […] makes ATP' })
+    expect(document.querySelector('.card-answer .answer-text')?.textContent).toBe('mitochondria')
+    await settle()
+    expectPlain(api)
   })
 
-  it('adds a reverse card from the keyboard: announced, focus on the new link', async () => {
+  it('offers no Add reverse card for a standalone free-text or a multiple-choice card', async () => {
     const { api } = fakeMain()
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    const add = await screen.findByRole('button', { name: 'Add reverse card' })
-    expect(screen.queryByText('Related cards')).toBeNull()
-    await tabUntil(user, (el) => el === add)
-    await user.keyboard('{Enter}')
-    const link = await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
-    await waitFor(() => expect(document.activeElement).toBe(link))
-    expect(api.callsTo('cards:addReverse')).toEqual([['card-1']])
-    expect(screen.getByText('Reverse card added')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
-  })
-
-  it('offers no Add reverse card for a multiple-choice or reverse card', async () => {
-    fakeMain({ kind: 'mcq' })
     const { unmount } = render(<Router initial={{ name: 'card', id: 'card-1' }} />)
+    await screen.findByRole('heading', { name: 'Mitochondria' })
+    await settle()
+    expectPlain(api)
+    unmount()
+    fakeMain({ kind: 'mcq' })
+    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
     await screen.findByText('multiple choice')
     expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
-    unmount()
-    fakeMain({ reverse: true })
-    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    await screen.findByRole('button', { name: 'Reverse: Powerhouse of the cell' })
-    expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
   })
 
-  it('edits a reverse note’s front and back with the writing keys and says both cards were updated', async () => {
-    const { api } = fakeMain({ reverse: true })
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    const front = (await screen.findByLabelText('Front')) as HTMLTextAreaElement
-    expect(front.value).toBe('Mitochondria')
-    expect(screen.getByText(/saving updates both cards and regenerates their checks/)).toBeTruthy()
-    await user.clear(front)
-    await user.type(front, 'The mitochondrion{Enter}')
-    expect(document.activeElement).toBe(screen.getByLabelText('Back'))
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(api.callsTo('cards:editNote')).toEqual([['note-1', { front: 'The mitochondrion', back: 'Powerhouse of the cell' }, true]]))
-    expect(await screen.findByText('Both cards were updated.')).toBeTruthy()
-    expect(await screen.findByRole('heading', { name: 'The mitochondrion' })).toBeTruthy()
-    // The reverse card shows the new text too.
-    await user.click(screen.getByRole('button', { name: 'Reverse: Powerhouse of the cell' }))
-    expect(await screen.findByRole('heading', { name: 'Powerhouse of the cell' })).toBeTruthy()
-    expect((screen.getByLabelText('Back') as HTMLTextAreaElement).value).toBe('Powerhouse of the cell')
-    expect((screen.getByLabelText('Front') as HTMLTextAreaElement).value).toBe('The mitochondrion')
+  it('says on the Edit card tab of a card in a note that its type is no longer supported, with no editor', async () => {
+    for (const opts of [{ reverse: true }, { cloze: true }]) {
+      const { api } = fakeMain(opts)
+      const { unmount } = render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
+      expect(await screen.findByText(/card type that is no longer supported/)).toBeTruthy()
+      const panel = screen.getByRole('tabpanel')
+      expect(within(panel).queryByRole('textbox')).toBeNull()
+      expect(within(panel).queryByRole('button')).toBeNull()
+      expect(api.callsTo('cards:getNote')).toEqual([])
+      unmount()
+    }
   })
 
-  it('names both cards in the schedule choice and the repair copy', async () => {
-    // Only the version's id matters here: the Edit card tab offers the schedule choice once the card has checks.
-    const versions = [{ id: 'cs-1', version: 1, json: {} }]
-    stubApi({
-      'cards:get': () =>
-        free({ status: 'needs_attention', status_reason: 'Hard to mark', active_check_set_id: 'cs-1', note: { id: 'note-1', kind: 'reverse', ord: 0 } }),
-      'checks:versions': () => versions,
+  it('shows no reverse-card copy on a flagged card in a note', async () => {
+    const api = stubApi({
+      'cards:get': () => free({ status: 'needs_attention', status_reason: 'Hard to mark', note: { id: 'note-1', kind: 'reverse', ord: 0 } }),
+      'checks:versions': () => [],
       'decks:list': () => [deck()],
-      'decks:stats': () => ({}),
-      'cards:getNote': () => ({ id: 'note-1', kind: 'reverse', fields: { front: 'Mitochondria', back: 'Powerhouse of the cell' }, created_at: '', updated_at: '', cards: [{ id: 'card-1', ord: 0, tags: [] }, { id: 'card-2', ord: 1, tags: [] }] })
+      'decks:stats': () => ({})
     })
-    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
-    expect(await screen.findByText(/also updates the reverse card and regenerates its checks/)).toBeTruthy()
-    expect(await screen.findByText('Reset both schedules')).toBeTruthy()
-    expect(screen.getByText('Keep both schedules')).toBeTruthy()
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
+    expect(await screen.findByText('Hard to mark')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Fix with assistant' })).toBeTruthy()
+    expectPlain(api)
   })
 })
 
-describe('CardDetail cloze cards', () => {
-  const TWO = 'The {{c1::mitochondria}} makes {{c2::ATP}}'
-  const THREE = 'The {{c1::mitochondria}} makes {{c2::ATP}} from {{c3::glucose}}'
-
-  /** A fake main process holding one cloze note; its cards are made and deleted as editCloze would. */
-  function fakeCloze(text: string, extra = 'Chapter 4') {
-    // `hold`, while set, keeps every passage preview waiting until it settles.
-    const state = { text, extra, updated: 0, ids: new Map<number, string>(), hold: null as Promise<void> | null }
-    for (const n of clozeCards(text).map((c) => c.ord)) state.ids.set(n, `card-${n}`)
-    const numbers = (t: string) => clozeCards(t).map((c) => c.ord)
-    const note = (): NoteDetail => ({
-      id: 'note-1',
-      kind: 'cloze',
-      fields: { text: state.text, extra: state.extra },
-      created_at: '',
-      updated_at: String(state.updated),
-      cards: [...state.ids].sort(([a], [b]) => a - b).map(([ord, id]) => ({ id, ord, tags: [] }))
-    })
-    const changes = (t: string) => {
-      const now = numbers(t)
-      const had = [...state.ids.keys()]
-      const old = clozeCards(state.text)
-      const next = clozeCards(t)
-      const same = (n: number) => old.find((c) => c.ord === n)?.answer === next.find((c) => c.ord === n)?.answer
-      return {
-        added: now.filter((n) => !had.includes(n)),
-        changed: now.filter((n) => had.includes(n) && !same(n)),
-        unchanged: now.filter((n) => had.includes(n) && same(n)),
-        removed: had.filter((n) => !now.includes(n)).sort((a, b) => a - b)
-      }
-    }
+describe('CardDetail free-text edit with an image', () => {
+  it('an image inserted into the Answer from the keyboard is saved with the card', async () => {
+    const hash = 'ab'.repeat(32)
+    const ref = `![](media:${hash})`
     const api = stubApi({
-      'cards:get': (id) => {
-        const ord = [...state.ids].find(([, c]) => c === id)?.[0]
-        if (ord === undefined) return null
-        const card = clozeCards(state.text).find((c) => c.ord === ord)!
-        return mcqCard({ kind: 'free', mcq: null, id, question: card.question, answer: card.answer, note: { id: 'note-1', kind: 'cloze', ord } })
-      },
+      'cards:get': () => mcqCard({ kind: 'free', mcq: null, question: 'Which shape?', answer: 'The circle.' }),
       'checks:versions': () => [],
       'decks:list': () => [deck()],
       'decks:stats': () => ({}),
-      'cards:getNote': () => note(),
-      'cards:previewCloze': async (t) => {
-        await state.hold
-        return { cards: clozeCards(t), passage: clozePassage(t), ...changes(t) }
-      },
-      'cards:editCloze': (_id, t, x) => {
-        const c = changes(t)
-        for (const n of c.removed) state.ids.delete(n)
-        for (const n of c.added) state.ids.set(n, `card-${n}`)
-        state.text = t.trim()
-        state.extra = x.trim()
-        state.updated++
-        return { note: note(), ...c }
-      },
-      'media:pickImage': () => 'ab'.repeat(32)
+      'cards:editText': () => undefined,
+      'media:pickImage': () => hash
     })
-    return { api, state }
-  }
-
-  function Router({ initial }: { initial: Route }) {
-    const [route, setRoute] = useState<Route>(initial)
-    if (route.name !== 'card') return <p>At {route.name}</p>
-    return <CardDetail id={route.id} back={route.back} nav={setRoute} cardsVersion={0} initialTab={route.tab} />
-  }
-  const passage = () => screen.getByLabelText('Passage') as HTMLTextAreaElement
-  const relatedNames = () => [...document.querySelectorAll('.related-cards li')].map((li) => li.textContent)
-
-  it('shows the filled passage with this card’s gap highlighted and the extra, and lists every gap', async () => {
-    fakeCloze(TWO)
-    render(<Router initial={{ name: 'card', id: 'card-2' }} />)
-    const marks = await waitFor(() => {
-      const m = [...document.querySelectorAll('.card-cloze mark')]
-      expect(m).toHaveLength(1)
-      return m
-    })
-    expect(marks[0].textContent).toBe('ATP')
-    expect(document.querySelector('.card-cloze .cloze-passage-filled')?.textContent).toBe('The mitochondria makes ATP')
-    expect(screen.getByText('Chapter 4')).toBeTruthy()
-    expect(relatedNames()).toEqual(['gap 1', 'gap 2 (this card)'])
-    expect(screen.getByRole('button', { name: 'gap 1' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /gap 2/ })).toBeNull()
-  })
-
-  it('edits the passage with the gap key and the writing keys: a third gap makes a card and the list names three', async () => {
-    const { api } = fakeCloze(TWO)
     const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(TWO))
-    // No call to the card text edit main refuses for a note's card.
-    expect(screen.queryByLabelText('Question')).toBeNull()
-    await user.click(passage())
-    await user.keyboard('{End} from glucose')
-    passage().setSelectionRange(passage().value.length - 'glucose'.length, passage().value.length)
-    await user.keyboard('{Control>}{Shift>}C{/Shift}{/Control}')
-    expect(passage().value).toBe(THREE)
-    await waitFor(() => expect(screen.getByText('Makes 3 cards')).toBeTruthy())
-    await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(screen.getByLabelText('Extra (optional)'))
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', THREE, 'Chapter 4', true]]))
-    expect(await screen.findByText('Saved: 1 card added.')).toBeTruthy()
-    await waitFor(() => expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 2', 'gap 3']))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByLabelText('Extra (optional)'))
-  })
-
-  it('asks before deleting a removed gap’s card; Esc cancels with nothing saved, confirming deletes it', async () => {
-    const { api } = fakeCloze(THREE)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(THREE))
-    const edited = 'The {{c1::mitochondria}} makes ATP from {{c3::glucose}}'
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste(edited)
-    expect(await screen.findByText(/saving deletes 1 card \(gap 2\)/)).toBeTruthy()
-    const save = screen.getByRole('button', { name: 'Save passage' })
-    await user.click(save)
-    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
-    expect(within(dialog).getByText(/no longer has gap 2/)).toBeTruthy()
-    expect(within(dialog).queryByText(/This card is one of them/)).toBeNull()
-    expect(dialog.contains(document.activeElement)).toBe(true)
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(api.callsTo('cards:editCloze')).toEqual([])
-    expect(passage().value).toBe(edited)
-    expect(document.activeElement).toBe(save)
-    expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 2', 'gap 3'])
-
-    await user.click(save)
-    const again = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
-    await user.click(within(again).getByRole('button', { name: 'Delete 1 card and save' }))
-    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', edited, 'Chapter 4', true]]))
-    await waitFor(() => expect(relatedNames()).toEqual(['gap 1 (this card)', 'gap 3']))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByText('Saved: 1 card deleted.')).toBeTruthy()
-  })
-
-  it('removing this card’s own gap says so and then shows a card that remains', async () => {
-    fakeCloze(TWO)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-2', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(TWO))
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste('The {{c1::mitochondria}} makes ATP')
-    await user.click(screen.getByRole('button', { name: 'Save passage' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
-    expect(within(dialog).getByText(/This card is one of them/)).toBeTruthy()
-    await user.click(within(dialog).getByRole('button', { name: 'Delete 1 card and save' }))
-    await waitFor(() => expect(document.querySelector('.card-cloze mark')?.textContent).toBe('mitochondria'))
-    expect(await screen.findByRole('heading', { name: 'The […] makes ATP' })).toBeTruthy()
-  })
-
-  it('focuses the heading of the card it moves to after deleting this card’s own gap', async () => {
-    fakeCloze(TWO)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-2', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(TWO))
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste('The {{c1::mitochondria}} makes ATP')
-    await user.click(screen.getByRole('button', { name: 'Save passage' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 card?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete 1 card and save' }))
-    const heading = await screen.findByRole('heading', { name: 'The […] makes ATP' })
-    await waitFor(() => expect(document.activeElement).toBe(heading))
-  })
-
-  it('drops the confirmation when the passage changes behind it, and saves only what it previewed', async () => {
-    const { api } = fakeCloze(THREE)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(THREE))
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste('The {{c1::mitochondria}} makes ATP from {{c3::glucose}}')
-    const save = screen.getByRole('button', { name: 'Save passage' })
-    await user.click(save)
-    expect(await screen.findByRole('dialog', { name: 'Delete 1 card?' })).toBeTruthy()
-
-    const other = 'The {{c1::mitochondria}} makes ATP from glucose'
-    fireEvent.change(passage(), { target: { value: other } })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(api.callsTo('cards:editCloze')).toEqual([])
-    expect(passage().value).toBe(other)
-
-    // Saving again previews the changed passage, and Confirm saves exactly that one.
-    await user.click(save)
-    const again = await screen.findByRole('dialog', { name: 'Delete 2 cards?' })
-    await user.click(within(again).getByRole('button', { name: 'Delete 2 cards and save' }))
-    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', other, 'Chapter 4', true]]))
-  })
-
-  it('saves nothing when the passage changes while the save’s preview loads', async () => {
-    const { api, state } = fakeCloze(THREE)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(THREE))
-    const edited = 'The {{c1::mitochondria}} makes ATP from {{c3::glucose}}'
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste(edited)
-    expect(await screen.findByText(/saving deletes 1 card \(gap 2\)/)).toBeTruthy()
-
-    let release!: () => void
-    state.hold = new Promise((r) => (release = r))
-    const previews = api.callsTo('cards:previewCloze').length
-    await user.click(screen.getByRole('button', { name: 'Save passage' }))
-    await waitFor(() => expect(api.callsTo('cards:previewCloze').length).toBe(previews + 1))
-    await user.type(passage(), ' today')
-    state.hold = null
-    release()
-    await settle()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(api.callsTo('cards:editCloze')).toEqual([])
-    expect(passage().value).toBe(`${edited} today`)
-
-    // A save with no gap removed sends the text it previewed too, and nothing when the form changed meanwhile.
-    await user.clear(passage())
-    await user.click(passage())
-    await user.paste(`${THREE} again`)
-    state.hold = new Promise((r) => (release = r))
-    await user.click(screen.getByRole('button', { name: 'Save passage' }))
-    await user.type(passage(), '!')
-    state.hold = null
-    release()
-    await settle()
-    expect(api.callsTo('cards:editCloze')).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save passage' }))
-    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', `${THREE} again!`, 'Chapter 4', true]]))
-  })
-
-  it('names an invalid passage’s problem and saves nothing, Enter in Extra going back to Passage', async () => {
-    const { api } = fakeCloze(TWO)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(TWO))
-    await user.click(passage())
-    await user.keyboard('{End} and {{{{c3::sugar')
-    expect(await screen.findByText(/A gap is not closed/)).toBeTruthy()
-    const save = screen.getByRole('button', { name: 'Save passage' })
-    expect(save.getAttribute('aria-disabled')).toBe('true')
-    await user.click(save)
-    await user.click(screen.getByLabelText('Extra (optional)'))
-    await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(passage())
-    expect(api.callsTo('cards:previewCloze').every(([t]) => !t.includes('sugar'))).toBe(true)
-    expect(api.callsTo('cards:editCloze')).toEqual([])
-  })
-
-  it('an image inserted into Extra from the keyboard is saved with the passage and shown with the card', async () => {
-    const ref = `![](media:${'ab'.repeat(32)})`
-    const { api } = fakeCloze(TWO)
-    const user = userEvent.setup()
-    render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-    await waitFor(() => expect(passage().value).toBe(TWO))
-    const extra = screen.getByLabelText('Extra (optional)') as HTMLTextAreaElement
-    await user.click(extra)
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
+    const answer = (await screen.findByLabelText('Answer')) as HTMLTextAreaElement
+    await user.click(answer)
     await user.keyboard('{End} ')
     await user.tab()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Insert image…' }))
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(extra.value).toBe(`Chapter 4 ${ref}`))
-    expect(document.activeElement).toBe(extra)
+    await waitFor(() => expect(answer.value).toBe(`The circle. ${ref}`))
+    expect(document.activeElement).toBe(answer)
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(api.callsTo('cards:editCloze')).toEqual([['note-1', TWO, `Chapter 4 ${ref}`, true]]))
-    await waitFor(() => expect(document.querySelector('.card-cloze img.media-image')?.getAttribute('src')).toBe(`vr-media://m/${'ab'.repeat(32)}`))
+    await waitFor(() => expect(api.callsTo('cards:editText')).toEqual([['card-1', 'Which shape?', `The circle. ${ref}`, true]]))
   })
 })
 

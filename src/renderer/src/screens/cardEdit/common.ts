@@ -7,8 +7,3 @@ export const SCHEDULE_CHOICES = [
   { value: 'keep', label: 'Keep schedule' },
   { value: 'reset', label: 'Reset schedule' }
 ] as const
-/** A reverse card's edit resets (or keeps) both cards' schedules. */
-export const REVERSE_SCHEDULE_CHOICES = [
-  { value: 'keep', label: 'Keep both schedules' },
-  { value: 'reset', label: 'Reset both schedules' }
-] as const
