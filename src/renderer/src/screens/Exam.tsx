@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ExamAnswerReply, ExamDetail, ExamQuestion } from '@shared/types'
 import { call } from '../api'
 import type { Nav } from '../App'
@@ -390,6 +390,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
   // The confirmation takes focus (its Cancel button, so a second Enter doesn't submit); Esc cancels it and focus
   // goes back to Submit exam, which therefore stays enabled while it is shown.
   const confirmRef = useInlinePanel(view === 'review' && confirmSubmit, () => setConfirmSubmit(false))
+  const confirmId = useId()
 
   const header = (
     <>
@@ -455,7 +456,12 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
             ))}
           </ol>
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn primary" onClick={submitExam}>
+            <button
+              className="btn primary"
+              onClick={submitExam}
+              aria-expanded={confirmText ? confirmSubmit : undefined}
+              aria-controls={confirmSubmit && confirmText ? confirmId : undefined}
+            >
               Submit exam
             </button>
             <button className="btn" onClick={() => goTo(position)}>
@@ -463,7 +469,7 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
             </button>
           </div>
           {confirmSubmit && confirmText && (
-            <div ref={confirmRef}>
+            <div ref={confirmRef} id={confirmId}>
               <ConfirmPanel
                 message={confirmText}
                 confirmLabel="Submit exam"

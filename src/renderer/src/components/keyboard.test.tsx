@@ -81,6 +81,18 @@ describe('useInlinePanel', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }))
   })
 
+  it('closes on Esc with focus back on the trigger, and focus stays on the trigger', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<Panel onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    screen.getByRole('button', { name: 'Rename' }).focus()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('New name')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }))
+  })
+
   it('ignores Esc while focus is elsewhere on the page', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()

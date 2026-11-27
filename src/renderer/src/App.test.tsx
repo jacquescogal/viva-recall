@@ -147,6 +147,25 @@ describe('App', () => {
       expect((await navButton('Study')).getAttribute('aria-current')).toBe('page')
     })
 
+    it('opens Exam from the sidebar with Enter and with Ctrl+4, with Start exam focused', async () => {
+      stubApi(screens({ 'exam:list': () => [] }))
+      const user = userEvent.setup()
+      mount()
+      const exam = await navButton('Exam')
+      exam.focus()
+      await user.keyboard('{Enter}')
+      expect(await screen.findByRole('heading', { name: 'Exam', level: 1 })).toBeTruthy()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Start exam/ })))
+      expect(exam.getAttribute('aria-current')).toBe('page')
+      // From another section, the shortcut lands on Start exam too.
+      await user.keyboard('{Control>}1{/Control}')
+      await waitFor(async () => expect((await navButton('Library')).getAttribute('aria-current')).toBe('page'))
+      await settle()
+      await user.keyboard('{Control>}4{/Control}')
+      expect(await screen.findByRole('heading', { name: 'Exam', level: 1 })).toBeTruthy()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Start exam/ })))
+    })
+
     it('numbers sections in sidebar order: Ctrl+5 is Settings without Calibration, Ctrl+9 is nothing', async () => {
       stubApi(screens())
       const user = userEvent.setup()

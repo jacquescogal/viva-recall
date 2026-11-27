@@ -382,6 +382,9 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 
 /* Study: multiple-choice options */
 .mcq-choices { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; outline: none; }
+/* The option list takes focus so the number keys choose; from the keyboard, ring it so focus is never invisible. */
+.mcq-choices:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius); }
+@media (forced-colors: active) { .mcq-choices:focus-visible { outline-color: Highlight; } }
 button.btn.mcq-choice { text-align: left; justify-content: flex-start; display: flex; gap: 8px; align-items: center; }
 button.btn.mcq-choice.chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 button.btn.mcq-choice:disabled { opacity: 1; }

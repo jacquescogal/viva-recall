@@ -718,4 +718,45 @@ describe('Keyboard use in exams', () => {
     await screen.findByRole('heading', { name: 'Marking' })
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
   })
+
+  it('Submit exam reports the confirmation it opens, and Esc on it cancels with focus staying there', async () => {
+    const { user, api } = await start(exam(3, 1))
+    await screen.findByText('Q2?')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    const submit = screen.getByRole('button', { name: 'Submit exam' })
+    expect(submit.getAttribute('aria-expanded')).toBe('false')
+    expect(submit.hasAttribute('aria-controls')).toBe(false)
+    submit.focus()
+    await user.keyboard('{Enter}')
+    const confirm = document.querySelector('.confirm') as HTMLElement
+    expect(submit.getAttribute('aria-expanded')).toBe('true')
+    const controlled = document.getElementById(submit.getAttribute('aria-controls')!)
+    expect(controlled?.contains(confirm)).toBe(true)
+    // Back on the trigger, Esc still cancels.
+    submit.focus()
+    await user.keyboard('{Escape}')
+    expect(document.querySelector('.confirm')).toBeNull()
+    expect(document.activeElement).toBe(submit)
+    expect(submit.getAttribute('aria-expanded')).toBe('false')
+    expect(api.callsTo('exam:submit')).toEqual([])
+  })
+
+  it('Submit exam has no expanded state when there is nothing to confirm', async () => {
+    await start(exam(2, 2))
+    const submit = await screen.findByRole('button', { name: 'Submit exam' })
+    expect(submit.hasAttribute('aria-expanded')).toBe(false)
+  })
+
+  it('time running out with the confirmation open submits exactly once', async () => {
+    const detail = { ...exam(3, 1), deadline: new Date(Date.now() + 1200).toISOString(), time_limit_ms: 60_000 }
+    const { user, api } = await start(detail)
+    await screen.findByText('Q2?')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await user.click(screen.getByRole('button', { name: 'Submit exam' }))
+    expect(document.querySelector('.confirm')).not.toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Marking' }, { timeout: 3000 })).toBeTruthy()
+    // Give any second submit (the confirmation's, a second timer tick) the chance to happen.
+    await act(() => new Promise((r) => setTimeout(r, 600)))
+    expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+  })
 })

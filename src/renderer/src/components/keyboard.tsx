@@ -193,8 +193,8 @@ export function useActionRow({
  * - when it opens, the element that had focus (the trigger) is remembered and focus moves to the panel's
  *   first field (input, textarea, select), else its first control. If the panel (or its fields) renders a
  *   little after `open` turns true, focusing is retried on the next animation frames (for up to ~1 s);
- * - Esc with focus inside the panel (or on nothing) calls `onClose`, unless another handler (a deck picker,
- *   say) already claimed it.
+ * - Esc with focus inside the panel, on its trigger, or on nothing calls `onClose`, unless another handler (a deck
+ *   picker, say) already claimed it. Esc on the trigger leaves focus there.
  * When it closes and focus was inside it (or fell to the page as the panel unmounted), focus goes back to the
  * trigger if it is still on the page and enabled. Keep the trigger enabled while the panel is open, or move
  * focus yourself before disabling it.
@@ -205,10 +205,13 @@ export function useInlinePanel<T extends HTMLElement = HTMLDivElement>(open: boo
   const ref = useRef<T>(null)
   const close = useRef(onClose)
   close.current = onClose
+  /** The element that had focus when the panel opened (its trigger), while it is open. */
+  const triggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!open) return
     const trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    triggerRef.current = trigger
     let panel: T | null = null
     let frame = 0
     let tries = 0
@@ -224,6 +227,7 @@ export function useInlinePanel<T extends HTMLElement = HTMLDivElement>(open: boo
     tryFocus()
     return () => {
       cancelAnimationFrame(frame)
+      triggerRef.current = null
       const at = document.activeElement
       const lost = !at || at === document.body || (!!panel && panel.contains(at))
       if (lost && trigger?.isConnected && !(trigger as HTMLButtonElement).disabled) trigger.focus()
@@ -233,7 +237,9 @@ export function useInlinePanel<T extends HTMLElement = HTMLDivElement>(open: boo
   useKey(open, (e) => {
     if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
     const panel = ref.current
-    if (!nothingFocused() && !(panel && panel.contains(document.activeElement))) return
+    const at = document.activeElement
+    const onTrigger = !!at && at === triggerRef.current
+    if (!nothingFocused() && !onTrigger && !(panel && panel.contains(at))) return
     e.preventDefault()
     close.current()
   })

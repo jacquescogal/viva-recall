@@ -11,7 +11,7 @@
  * (no context.tracing.start() call), which is the library-API equivalent of `--trace off`.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -65,7 +65,9 @@ const EXPECTED_SHOTS = [
   'exam-marking',
   'exam-marked',
   'exam-review-dispute',
-  'exam-not-answered'
+  'exam-not-answered',
+  'keyboard-help',
+  'keyboard-focus-ring'
 ]
 const THEMES = ['light', 'dark']
 
@@ -868,10 +870,405 @@ async function run(theme) {
   }
 }
 
+/** The walkthrough's written card, as question → answer. */
+const WRITTEN = ['What does a ribosome build?', 'Proteins.']
+
+/** Each fixture card's right answer by question: a free-text card's answer, a multiple-choice card's right option. */
+const ANSWERS = (() => {
+  const map = new Map([WRITTEN])
+  const walk = (decks) => {
+    for (const d of decks) {
+      for (const c of d.cards ?? []) map.set(c.question, c.options ? c.options[c.correct] : c.answer)
+      walk(d.children ?? [])
+    }
+  }
+  walk(JSON.parse(readFileSync(join(root, 'e2e', 'fixture.json'), 'utf8')).decks)
+  return map
+})()
+
+/** Most Tab presses any walkthrough step may need to reach its control; more means focus is trapped or lost. */
+const TAB_BUDGET = 60
+
+/**
+ * Counts mouse and pointer events reaching the window (capturing, so nothing can hide them). The browser's own
+ * click for Enter/Space on a button (detail 0, no pointer type) is keyboard activation, not a mouse event.
+ */
+const installMouseGuard = (page) =>
+  page.evaluate(() => {
+    const seen = []
+    window.__e2eMouseEvents = seen
+    for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel']) {
+      window.addEventListener(
+        type,
+        (e) => {
+          if ((type === 'click' || type === 'contextmenu') && e.detail === 0 && !e.pointerType) return
+          const t = e.target
+          seen.push(`${type} on ${t?.tagName?.toLowerCase() ?? '?'}${t?.className ? '.' + String(t.className).split(' ')[0] : ''}`)
+        },
+        { capture: true }
+      )
+    }
+  })
+
+/**
+ * Keyboard-only walkthrough helpers for one theme: every action is a page.keyboard press or typed text; reads go
+ * through evaluate/waitFor. `step` checks focus after an action; `tabTo` Tabs to a control within TAB_BUDGET.
+ */
+function keyboardKit(page, theme) {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  let flow = ''
+  /**
+   * What has focus, and whether it shows a ring (a segmented radio draws its ring on the segment): its outline or
+   * box-shadow must be visible and differ from the same element unfocused, so a permanent decorative shadow (a chosen
+   * option, a popup list) doesn't pass for a ring. The unfocused style is read from a copy placed beside it for the
+   * moment of the read (names and ids stripped, so a copied radio can't join or change its group); focus never moves.
+   */
+  const focusInfo = () =>
+    page.evaluate(() => {
+      const el = document.activeElement
+      if (!el || el === document.body || el === document.documentElement) return { body: true, desc: el?.tagName ?? 'none' }
+      const text = (el.getAttribute('aria-label') || el.textContent || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+      const desc = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''} "${text}"`
+      // Landing spots: the heading or main area focus lands on after a screen change, and script-focused headings.
+      const landing = el.hasAttribute('data-focus-landing') || el.tagName === 'MAIN' || (/^H[1-6]$/.test(el.tagName) && el.getAttribute('tabindex') === '-1')
+      const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
+      const look = (node) => {
+        const c = getComputedStyle(node)
+        return { outline: `${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`, outlineOn: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0, shadow: c.boxShadow }
+      }
+      const focused = look(ringed)
+      const copy = ringed.cloneNode(true)
+      for (const n of [copy, ...copy.querySelectorAll('*')]) {
+        n.removeAttribute('id')
+        n.removeAttribute('name')
+        n.removeAttribute('autofocus')
+      }
+      ringed.after(copy)
+      const unfocused = look(copy)
+      copy.remove()
+      const outline = focused.outlineOn && focused.outline !== unfocused.outline
+      const shadow = focused.shadow !== 'none' && focused.shadow !== unfocused.shadow
+      return {
+        body: false,
+        desc,
+        landing,
+        ring: outline || shadow,
+        outline: `${focused.outline}, unfocused ${unfocused.outline}`,
+        shadow: `${focused.shadow}, unfocused ${unfocused.shadow}`
+      }
+    })
+  const step = async (name) => {
+    const f = await focusInfo()
+    const where = `${theme}/keyboard/${flow}: ${name}`
+    if (f.body) return check(false, `${where}: focus is on the page body (${f.desc})`), f
+    check(f.landing || f.ring, `${where}: focus on ${f.desc}${f.landing ? ' (landing spot)' : ` with a ring (outline ${f.outline}, shadow ${f.shadow})`}`)
+    return f
+  }
+  /** Tabs (Shift+Tab with back) until `pred(activeElement)` holds; fails the step when the budget runs out. */
+  const tabTo = async (name, pred, arg, { back = false } = {}) => {
+    for (let k = 0; k <= TAB_BUDGET; k++) {
+      if (await page.evaluate(pred, arg)) return step(`${name} (${k} Tab${k === 1 ? '' : 's'})`)
+      if (k < TAB_BUDGET) await page.keyboard.press(back ? 'Shift+Tab' : 'Tab')
+    }
+    check(false, `${theme}/keyboard/${flow}: ${name} not reached within ${TAB_BUDGET} Tabs (focus on ${(await focusInfo()).desc})`)
+    throw new Error(`keyboard walkthrough: Tab trap before ${name}`)
+  }
+  /** Tabs to the button whose text (or label) matches `re`, optionally inside `within`. */
+  const tabToButton = (re, opts = {}) =>
+    tabTo(
+      `Tab to "${re.source}"`,
+      ([src, within]) => {
+        const el = document.activeElement
+        if (!(el instanceof HTMLButtonElement)) return false
+        if (within && !el.closest(within)) return false
+        return new RegExp(src).test((el.getAttribute('aria-label') || el.textContent || '').trim())
+      },
+      [re.source, opts.within ?? null],
+      opts
+    )
+  const mouseEvents = () => page.evaluate(() => window.__e2eMouseEvents.splice(0))
+  const begin = async (name) => {
+    if (flow) {
+      const seen = await mouseEvents()
+      check(seen.length === 0, `${theme}/keyboard/${flow}: no mouse or pointer event reached the window${seen.length ? ` (${seen.join(', ')})` : ''}`)
+    }
+    flow = name
+  }
+  const press = (key) => page.keyboard.press(key)
+  const section = (n) => press(`${mod}+${n}`)
+  const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
+  return { step, tabTo, tabToButton, begin, press, section, focusedText, focusInfo, mod }
+}
+
+/**
+ * The main flows with the keyboard alone (see the code-linting spec's keyboard walkthrough), on a fresh app: no
+ * .click(), .fill(), .check() or page.mouse here, and the mouse guard fails the run if anything else sends one.
+ */
+async function keyboardWalkthrough(app, page, theme) {
+  await installMouseGuard(page)
+  const k = keyboardKit(page, theme)
+  const { step, tabTo, tabToButton, press, section } = k
+  const wait = (sel, opts) => page.waitForSelector(sel, opts)
+  const heading = (name, level = 1) => page.getByRole('heading', { name, level }).waitFor()
+
+  // Settings: the theme bar, Tabbed to from the heading and changed with the arrow keys.
+  await k.begin('settings')
+  await section(5)
+  await heading('Settings')
+  await step('Ctrl+5 opens Settings')
+  await tabTo('Tab to the theme bar', () => document.activeElement?.matches('input[type="radio"][name="theme"]'))
+  const want = theme === 'light' ? 'Light' : 'Dark'
+  const checkedTheme = () => page.evaluate(() => document.querySelector('input[name="theme"]:checked')?.closest('label')?.textContent.trim())
+  const from = await checkedTheme()
+  for (let n = 0; n < 4 && (await checkedTheme()) !== want; n++) await press('ArrowRight')
+  await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+  const to = await checkedTheme()
+  check(from !== want && to === want, `${theme}/keyboard/settings: arrow keys on the theme bar move from ${from} to ${to}`)
+  await step('arrow keys change the theme')
+
+  // '?' opens the shortcuts help over Settings; Esc closes it with focus back on the theme bar.
+  await k.begin('help')
+  await press('Shift+Slash')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await dialog.waitFor()
+  check(await dialog.evaluate((d) => d.contains(document.activeElement)), `${theme}/keyboard/help: focus is inside the shortcuts help`)
+  await step("'?' opens the shortcuts help")
+  await shot(page, theme, 'keyboard-help')
+  await press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  const backOn = await page.evaluate(() => document.activeElement?.getAttribute('name'))
+  check(backOn === 'theme', `${theme}/keyboard/help: Esc closes the help with focus back on the theme bar (${backOn})`)
+  await step('Esc closes the help')
+
+  // Library: a card's page from its row, the tabs, the Move panel, and Back to the row.
+  await k.begin('library')
+  await section(1)
+  await wait('.deck-nav')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  await step('Ctrl+1 opens the Library')
+  await tabTo('Tab to a card', () => !!document.activeElement?.matches('button.card-link'))
+  const cardId = await page.evaluate(() => document.activeElement.getAttribute('data-card-link'))
+  await press('Enter')
+  await wait('[role="tablist"] [role="tab"]')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  await step('Enter opens the card page')
+  await tabTo('Tab to the selected tab', () => !!document.activeElement?.matches('[role="tab"][aria-selected="true"]'))
+  await page.waitForTimeout(150)
+  await shot(page, theme, 'keyboard-focus-ring')
+  const tabs = []
+  for (const key of ['ArrowRight', 'ArrowRight', 'End', 'Home']) {
+    await press(key)
+    const t = await page.evaluate(() => {
+      const el = document.activeElement
+      return { tab: el?.getAttribute('role') === 'tab', selected: el?.getAttribute('aria-selected') === 'true', name: el?.textContent }
+    })
+    tabs.push(t.name)
+    check(t.tab && t.selected, `${theme}/keyboard/library: ${key} on the tab list selects and focuses "${t.name}"`)
+    await step(`${key} on the tabs`)
+  }
+  check(new Set(tabs).size >= 3, `${theme}/keyboard/library: the arrow keys moved through the tabs (${tabs.join(' > ')})`)
+  await tabToButton(/^Move to/, { back: true })
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.card-action-panel'))
+  await step('Enter opens the Move panel')
+  await press('Escape')
+  await page.waitForFunction(() => /^Move to/.test(document.activeElement?.textContent ?? ''))
+  const expanded = await page.evaluate(() => document.activeElement.getAttribute('aria-expanded'))
+  check(expanded === 'false', `${theme}/keyboard/library: Esc closes the Move panel with focus back on Move to… (aria-expanded ${expanded})`)
+  await step('Esc closes the Move panel')
+  await tabToButton(/^← Library/, { back: true })
+  await press('Enter')
+  await wait('.deck-nav')
+  await page.waitForFunction((id) => document.activeElement?.getAttribute('data-card-link') === id, cardId)
+  await step("Back returns to the card's row")
+
+  // Write cards: a free-text card with Enter, Enter; Esc shows the session review, Enter goes back to writing.
+  await k.begin('write cards')
+  await section(2)
+  await heading('Write cards')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA')
+  await step('Ctrl+2 opens Write cards in the Question field')
+  await page.keyboard.type(WRITTEN[0])
+  await press('Enter')
+  await step('Enter moves to the Answer')
+  await page.keyboard.type(WRITTEN[1])
+  await press('Enter')
+  await page.getByRole('button', { name: /^End session/ }).waitFor()
+  await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value === '')
+  await step('Enter submits the card, focus back in Question')
+  await press('Escape')
+  await page.getByText(/^Session review: 1 card/).waitFor()
+  await step('Esc shows the session review')
+  await press('Enter')
+  await page.getByText(/^Session review/).waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA')
+  await step('Enter returns to writing')
+
+  // Section shortcuts leave text fields alone: Shift+Tab out of the Question first.
+  await tabTo('Shift+Tab out of the Question', () => document.activeElement instanceof HTMLButtonElement, undefined, { back: true })
+
+  // Study: Enter starts, each card answered and Next with Enter, Back with Enter at the end.
+  await k.begin('study')
+  await section(3)
+  await page.waitForFunction(() => /^Start session/.test(document.activeElement?.textContent ?? ''))
+  await step('Ctrl+3 opens Study on Start session')
+  await press('Enter')
+  await wait('.session-progress')
+  let answered = 0
+  for (; answered < 12; answered++) {
+    const state = await page.evaluate(() =>
+      document.body.textContent.includes('Session complete') ? 'done' : document.querySelector('.mcq-choices') ? 'mcq' : document.querySelector('.panel textarea') ? 'free' : 'other'
+    )
+    if (state === 'done') break
+    await step(`card ${answered + 1} shown`)
+    // The right answer, from the fixture (the stub marker passes an answer that names the key point).
+    const question = (await page.locator('.question').first().textContent()).trim()
+    const right = ANSWERS.get(question)
+    check(right !== undefined, `${theme}/keyboard/study: card ${answered + 1} is a known card ("${question}")`)
+    if (state === 'mcq') {
+      const n = await page.evaluate((r) => [...document.querySelectorAll('.mcq-choice')].findIndex((b) => b.textContent.trim().endsWith(r)), right)
+      await press(String(Math.max(0, n) + 1))
+    } else await page.keyboard.type(right ?? 'I do not know.')
+    await press('Enter')
+    await page.getByRole('button', { name: /^Next/ }).waitFor()
+    // Past the result guard, so Enter means Next.
+    await page.waitForTimeout(400)
+    await step(`card ${answered + 1} result`)
+    const shown = await page.evaluate(() => `${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}`)
+    await press('Enter')
+    // The next card (its tracker or question changed) or the summary.
+    await page.waitForFunction(
+      (before) =>
+        document.body.textContent.includes('Session complete') ||
+        (!!document.querySelector('.question') &&
+          `${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}` !== before),
+      shown
+    )
+  }
+  await page.getByText('Session complete').waitFor()
+  check(answered > 0, `${theme}/keyboard/study: the session answered ${answered} cards`)
+  await page.waitForFunction(() => /^Back/.test(document.activeElement?.textContent ?? ''))
+  await step('session complete on Back')
+  await press('Enter')
+  await page.waitForFunction(() => /^Start session/.test(document.activeElement?.textContent ?? ''))
+  await step('Back returns to the lobby')
+
+  // Exam on the "Exam practice" deck: answered with keys, the navigator, a flag, submit and confirm, results, review.
+  await k.begin('exam')
+  await section(4)
+  await page.waitForFunction(() => /^Start exam/.test(document.activeElement?.textContent ?? ''))
+  await step('Ctrl+4 opens Exam on Start exam')
+  await tabTo('Tab to the deck picker', () => !!document.activeElement?.matches('.picker-button'), undefined, { back: true })
+  await press('ArrowDown')
+  await wait('.picker-pop')
+  await step('↓ opens the deck picker')
+  const rows = await page.locator('.picker-pop [role="option"]').count()
+  for (let n = 0; n < rows; n++) {
+    if (n > 0) await press('ArrowDown')
+    const row = await page.evaluate(() => {
+      const hi = document.querySelector('.picker-pop .picker-row.hi')
+      return hi ? { name: hi.getAttribute('aria-label') ?? hi.textContent, selected: hi.getAttribute('aria-selected') === 'true' } : null
+    })
+    if (row && (row.name === 'Exam practice') !== row.selected) await press('Space')
+  }
+  await press('Escape')
+  await wait('.picker-pop', { state: 'detached' })
+  const chosen = await page.locator('.picker-button .chip').allTextContents()
+  check(chosen.length === 1 && chosen[0].includes('Exam practice'), `${theme}/keyboard/exam: the picker chose only "Exam practice" (${chosen.join(', ') || 'none'})`)
+  await step('Esc closes the deck picker')
+  await tabTo('Tab to Questions', () => document.activeElement?.closest('label')?.textContent.includes('Questions') && document.activeElement.tagName === 'INPUT')
+  await press(`${k.mod}+A`)
+  await page.keyboard.type('3')
+  await tabToButton(/^Start exam/)
+  await press('Enter')
+  await page.getByRole('progressbar', { name: 'Exam progress' }).waitFor()
+  /** Answers the question shown with keys: the number of the "Na" option, or typed text; Enter saves. */
+  const answerExam = async (label) => {
+    await page.waitForFunction(() => !!document.querySelector('.mcq-choices, .panel textarea'))
+    await step(`${label} shown`)
+    // Focus elsewhere (the flag button, say): Shift+Tab back to the answer box or an option.
+    const inAnswer = () => !!document.activeElement?.matches('.panel textarea, .mcq-choices, .mcq-choice')
+    if (!(await page.evaluate(inAnswer))) await tabTo(`Shift+Tab back to the ${label} answer`, inAnswer, undefined, { back: true })
+    const na = await page.evaluate(() => [...document.querySelectorAll('.mcq-choice')].findIndex((b) => /Na$/.test(b.textContent.trim())))
+    if (na >= 0) await press(String(na + 1))
+    else await page.keyboard.type('The nucleus.')
+    const shown = await page.locator('.session-progress-text').textContent()
+    await press('Enter')
+    await page.waitForFunction((s) => document.querySelector('.session-progress-text')?.textContent !== s, shown)
+  }
+  await answerExam('question 1')
+  await page.locator('.session-progress-text', { hasText: 'Question 2 of 3' }).waitFor()
+  await tabTo('Tab to the question navigator', () => !!document.activeElement?.matches('.session-progress-text'), undefined, { back: true })
+  await press('Enter')
+  await page.getByRole('listbox', { name: 'Questions' }).waitFor()
+  await step('Enter opens the question navigator')
+  await press('End')
+  await press('Enter')
+  await page.locator('.session-progress-text', { hasText: 'Question 3 of 3' }).waitFor()
+  await step('End, Enter jumps to question 3')
+  await tabToButton(/Come back to this/)
+  await press('Enter')
+  await page.waitForSelector('.flag-toggle[aria-pressed="true"]')
+  await step('Enter flags the question')
+  await answerExam('question 3')
+  await answerExam('question 2')
+  await heading('Review', 3)
+  await step('review step')
+  await tabToButton(/^Submit exam$/)
+  await press('Enter')
+  await wait('.confirm')
+  await step('Enter opens the submit confirmation')
+  await tabToButton(/^Submit exam$/, { within: '.confirm' })
+  await press('Enter')
+  await heading('Marking')
+  await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
+  await step('marking finished')
+  await tabToButton(/See results/)
+  await press('Enter')
+  await heading('Exam results')
+  await page.waitForFunction(() => /^Back/.test(document.activeElement?.textContent ?? ''))
+  await step('results open on Back')
+  await press('Shift+Tab')
+  check(/^Review questions/.test(await k.focusedText()), `${theme}/keyboard/exam: Shift+Tab from Back is Review questions ("${await k.focusedText()}")`)
+  await step('Shift+Tab to Review questions')
+  await press('Enter')
+  await heading('Exam review')
+  await step('Enter opens the review')
+  const first = await page.locator('.session-progress-text').textContent()
+  await press('ArrowRight')
+  await page.waitForFunction((s) => document.querySelector('.session-progress-text')?.textContent !== s, first)
+  await step('→ shows the next question')
+  await press('Escape')
+  await heading('Exam results')
+  await step('Esc returns to the results')
+  await k.begin('done')
+  // The guard itself is live: a synthetic mousedown is counted (and then dropped).
+  const counted = await page.evaluate(() => {
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1 }))
+    return window.__e2eMouseEvents.splice(0).length
+  })
+  check(counted === 1, `${theme}/keyboard: the mouse guard counts mouse events (${counted})`)
+}
+
+/** The keyboard walkthrough on its own fresh app, so the main run's counts and queue are untouched. */
+async function keyboardRun(theme) {
+  console.log(`\n${theme} (keyboard only)`)
+  const { app, page, userData } = await launch()
+  try {
+    await keyboardWalkthrough(app, page, theme)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 try {
-  for (const theme of THEMES) await run(theme)
+  for (const theme of THEMES) {
+    await run(theme)
+    await keyboardRun(theme)
+  }
 } catch (e) {
   failures.push(`run aborted: ${e.message}`)
   console.error(e)
