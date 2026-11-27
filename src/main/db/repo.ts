@@ -13,6 +13,7 @@ import type {
   CardSearchResults,
   CardStatus,
   FixingKind,
+  SuspendReason,
   ChatMessage,
   CheckResult,
   CheckSetRow,
@@ -56,6 +57,14 @@ const asciiLower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase
 /** Deck states by strictness: index 0 (active) < 1 (inactive) < 2 (archived). */
 const STATE_RANKS: readonly DeckState[] = ['active', 'inactive', 'archived']
 const ARCHIVED_RANK = 2
+/**
+ * The due-card filter, in one place so every due query agrees (cards `c` joined to their schedule `f`). A card can
+ * be studied when it is ready and not suspended; it is due at its schedule's due date or when its burial ends,
+ * whichever is later (a NULL burial compares NULL, so the schedule wins). `DUE_BY` takes the cutoff as a parameter.
+ */
+const STUDYABLE = `c.status = 'ready' AND c.suspended IS NULL`
+const EFFECTIVE_DUE = `(CASE WHEN c.buried_until > f.due_at THEN c.buried_until ELSE f.due_at END)`
+const DUE_BY = `${STUDYABLE} AND ${EFFECTIVE_DUE} <= ?`
 const rank = (col: string) => `CASE ${col} WHEN 'archived' THEN 2 WHEN 'inactive' THEN 1 ELSE 0 END`
 /**
  * CTEs (for a `WITH RECURSIVE` clause) defining `eff(id, rank)`: each deck's effective state rank, the strictest
@@ -346,7 +355,7 @@ export class Repo {
            (SELECT COUNT(*) FROM tree t JOIN cards c ON c.deck_id = t.id JOIN fsrs_cards f ON f.card_id = c.id
              JOIN eff te ON te.id = t.id JOIN eff re ON re.id = t.root
              WHERE t.root = d.id AND te.rank = re.rank AND re.rank < ${ARCHIVED_RANK}
-               AND c.status = 'ready' AND f.due_at <= ?) AS due
+               AND ${DUE_BY}) AS due
          FROM decks d`
       )
       .all(at) as { id: string; cards: number; due: number }[]
@@ -556,6 +565,21 @@ export class Repo {
       const t = now()
       // An update that touches no row names a missing card; throwing rolls back the ones already moved.
       for (const c of new Set(cardIds)) if (upd.run(deckId, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
+    })
+  }
+  /** Suspends cards with `reason`, or unsuspends them (null); throws, changing nothing, if an id names no card. */
+  setSuspended(cardIds: string[], reason: SuspendReason | null): void {
+    this.updateEach(cardIds, 'UPDATE cards SET suspended = ?, updated_at = ? WHERE id = ?', reason)
+  }
+  /** Buries cards until `untilIso`, or unburies them (null); throws, changing nothing, if an id names no card. */
+  setBuried(cardIds: string[], untilIso: string | null): void {
+    this.updateEach(cardIds, 'UPDATE cards SET buried_until = ?, updated_at = ? WHERE id = ?', untilIso)
+  }
+  private updateEach(cardIds: string[], sql: string, value: string | null): void {
+    this.tx(() => {
+      const upd = this.db.prepare(sql)
+      const t = now()
+      for (const c of new Set(cardIds)) if (upd.run(value, t, c).changes === 0) throw new Error('Some of these cards no longer exist')
     })
   }
   /**
@@ -860,31 +884,55 @@ export class Repo {
       .prepare('UPDATE review_log SET state_before_json = ?, state_after_json = ? WHERE id = ?')
       .run(JSON.stringify(before), JSON.stringify(after), logId)
   }
-  /** Due ready cards of every kind. Same filter as `deckStats` due counts and `readySchedules`, so they agree. */
+  /**
+   * Due cards of every kind (ready, not suspended, due and any burial over by `at`), with their effective due date.
+   * Same filter (`DUE_BY`) as `deckStats` due counts, `dueCardStates` and `readySchedules`, so they agree.
+   */
   dueCards(deckIds: string[], at: string): { card: Card; due_at: string }[] {
     if (!deckIds.length) return []
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
-        `SELECT c.*, f.due_at AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-         WHERE c.status = 'ready' AND f.due_at <= ? AND c.deck_id IN (${placeholders})
-         ORDER BY f.due_at`
+        `SELECT c.*, ${EFFECTIVE_DUE} AS f_due FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE ${DUE_BY} AND c.deck_id IN (${placeholders})
+         ORDER BY f_due`
       )
       .all(at, ...deckIds) as any[]
     return rows.map(({ f_due, ...r }) => ({ card: this.card(r), due_at: f_due }))
   }
 
-  /** Ready cards in the decks with their FSRS state (for maturity and the forecast). */
+  /**
+   * Ready, unsuspended cards in the decks with their FSRS state and effective due date (later of the schedule's
+   * and the burial's end), for the forecast and due counts: `due_at <= at` here matches `dueCards`. Maturity uses
+   * `maturitySchedules`, which keeps suspended cards.
+   */
   readySchedules(deckIds: string[]): { card_id: string; deck_id: string; state: unknown; due_at: string }[] {
     if (!deckIds.length) return []
     const placeholders = deckIds.map(() => '?').join(',')
     const rows = this.db
       .prepare(
-        `SELECT c.id AS card_id, c.deck_id, f.state_json, f.due_at FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-         WHERE c.status = 'ready' AND c.deck_id IN (${placeholders}) ORDER BY f.due_at`
+        `SELECT c.id AS card_id, c.deck_id, f.state_json, ${EFFECTIVE_DUE} AS due_at FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE ${STUDYABLE} AND c.deck_id IN (${placeholders}) ORDER BY due_at`
       )
       .all(...deckIds) as any[]
     return rows.map(({ state_json, ...r }) => ({ ...r, state: JSON.parse(state_json) }))
+  }
+
+  /**
+   * Every ready card in the decks with its FSRS state, suspended or not (burial is irrelevant), for maturity:
+   * suspending a card pauses its study but doesn't change how well it is known, so the mature count and its
+   * history keep it. The queue, forecast and due counts use `readySchedules` instead.
+   */
+  maturitySchedules(deckIds: string[]): { card_id: string; state: unknown }[] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    const rows = this.db
+      .prepare(
+        `SELECT c.id AS card_id, f.state_json FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE c.status = 'ready' AND c.deck_id IN (${placeholders})`
+      )
+      .all(...deckIds) as { card_id: string; state_json: string }[]
+    return rows.map((r) => ({ card_id: r.card_id, state: JSON.parse(r.state_json) }))
   }
 
   /**
@@ -920,8 +968,8 @@ export class Repo {
   }
 
   /**
-   * FSRS state numbers (0 New, 1 Learning, 2 Review, 3 Relearning) of the ready cards in these decks due by `at`, in
-   * one query (same filter as `dueCards`), for daily limits.
+   * FSRS state numbers (0 New, 1 Learning, 2 Review, 3 Relearning) of the cards in these decks due by `at`, in
+   * one query (same `DUE_BY` filter as `dueCards`), for daily limits.
    */
   dueCardStates(deckIds: string[], at: string): Map<string, unknown> {
     if (!deckIds.length) return new Map()
@@ -929,7 +977,7 @@ export class Repo {
     const rows = this.db
       .prepare(
         `SELECT f.card_id, json_extract(f.state_json, '$.state') AS state FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
-         WHERE c.status = 'ready' AND f.due_at <= ? AND c.deck_id IN (${placeholders})`
+         WHERE ${DUE_BY} AND c.deck_id IN (${placeholders})`
       )
       .all(at, ...deckIds) as { card_id: string; state: unknown }[]
     return new Map(rows.map((r) => [r.card_id, r.state]))
@@ -1072,15 +1120,15 @@ export class Repo {
 
   // ---------- exams ----------
   /**
-   * Cards an exam may ask, due or not: ready, and either multiple choice or free text that is marked
-   * automatically and has an active check set.
+   * Cards an exam may ask, due or not: ready, not suspended (buried cards stay eligible), and either multiple
+   * choice or free text that is marked automatically and has an active check set.
    */
   examCandidates(deckIds: string[]): Card[] {
     if (!deckIds.length) return []
     const placeholders = deckIds.map(() => '?').join(',')
     return this.db
       .prepare(
-        `SELECT * FROM cards WHERE status = 'ready' AND deck_id IN (${placeholders})
+        `SELECT * FROM cards WHERE status = 'ready' AND suspended IS NULL AND deck_id IN (${placeholders})
            AND (kind = 'mcq' OR (manual_marking = 0 AND active_check_set_id IS NOT NULL))
          ORDER BY created_at, id`
       )

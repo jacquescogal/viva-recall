@@ -77,7 +77,7 @@ export class StudyService {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     if (card.status !== 'ready') throw new Error('card is not ready for study')
-    this.assertStudyable(card.deck_id)
+    this.assertStudyable(card)
     if (card.kind === 'mcq') return this.submitChoice(card.id, card.mcq!, answer, thinkMs)
     if (card.manual_marking) return { kind: 'manual', answerKey: card.answer }
     try {
@@ -113,14 +113,18 @@ export class StudyService {
     return { kind: 'choice', mark, verdict: m.verdict, log, chosen: mcq.options[m.chosen], correct: mcq.options[m.correct] }
   }
 
-  /** Cards in an effectively archived deck can't be rated in any way (their deck may be archived mid-session). */
-  private assertStudyable(deckId: string): void {
-    if (this.repo.getDeck(deckId)?.effective_state === 'archived') throw new Error('this card’s deck is archived')
+  /**
+   * Suspended cards, and cards in an effectively archived deck, can't be rated in any way (the card may be
+   * suspended or its deck archived mid-session). Buried cards can.
+   */
+  private assertStudyable(card: { deck_id: string; suspended: string | null }, opts: { allowSuspended?: boolean } = {}): void {
+    if (card.suspended && !opts.allowSuspended) throw new Error('this card is suspended')
+    if (this.repo.getDeck(card.deck_id)?.effective_state === 'archived') throw new Error('this card’s deck is archived')
   }
-  private assertCardStudyable(cardId: string): void {
+  private assertCardStudyable(cardId: string, opts: { allowSuspended?: boolean } = {}): void {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
-    this.assertStudyable(card.deck_id)
+    this.assertStudyable(card, opts)
   }
 
   /** One-tap Easy after a correct verdict: replaces the Good rating. */
@@ -132,12 +136,13 @@ export class StudyService {
 
   /**
    * Undo the card's latest rating (see `Scheduler.undo`). Also refused when the card's deck is archived, or when
-   * the rating's mark was disputed: an appeal decides that mark's rating, so undo stops there.
+   * the rating's mark was disputed: an appeal decides that mark's rating, so undo stops there. A suspended card's
+   * rating can be undone (undo never queues it, and a rating that led to an automatic suspension must be undoable).
    */
   undo(logId: string): { due_at: string } {
     const log = this.repo.getReviewLog(logId)
     if (!log) throw new Error('This rating no longer exists, so it can’t be undone')
-    this.assertCardStudyable(log.card_id)
+    this.assertCardStudyable(log.card_id, { allowSuspended: true })
     if (log.mark_id && this.repo.listAppealsForCard(log.card_id).some((a) => a.mark_id === log.mark_id)) {
       throw new Error('This rating can’t be undone because its answer was disputed')
     }

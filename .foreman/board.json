@@ -9375,7 +9375,7 @@
       "branch": "foreman/T-069",
       "head": "68a5418d1b2b6ccefa1b1aa0d8da2c24b6a2462a",
       "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
-      "merge_commit": "pending",
+      "merge_commit": "3720791fbef8221f89aa99e8f99dae890e643df9",
       "approved": true,
       "approved_head": "7cee92440bbcf0bb2979f3c336c4489bfc545978",
       "verify_iterations": 2,
@@ -9718,21 +9718,28 @@
         "Given a suspended card, when study:submit or study:manualRate is called for it, then it is refused",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t072-suspend-bury",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-072",
       "branch": "foreman/T-072",
-      "head": "f395e7b46fe84fdffb05e1e1570b50bcee8d8053",
+      "head": "711df2e23369da18a1d4538f2b424b76ca121332",
       "base_synced_at": "6b8b9393017e5d63e4eec9476f5352880a9d3591",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "711df2e23369da18a1d4538f2b424b76ca121332",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-072-r1.md",
+          "verdict": "APPROVED",
+          "head": "711df2e23369da18a1d4538f2b424b76ca121332",
+          "at": "2026-11-27T08:37Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9769,6 +9776,31 @@
           "at": "2026-11-27T08:30Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:33Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T08:33Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T08:34Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:37Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:37Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10247,14 +10279,14 @@
         "Given today's forecast day is selected and 470 are held back, then its detail line says 470 held back by daily limits",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t079-limited-counts",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-079",
+      "branch": "foreman/T-079",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "3720791fbef8221f89aa99e8f99dae890e643df9",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -10273,6 +10305,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:32Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },

@@ -77,6 +77,20 @@ describe('AppealService', () => {
     expect(repo.getMark(r.mark.id)!.overridden).toBe(true)
   })
 
+  it('an appeal on a suspended card’s mark still corrects its schedule, and the card stays suspended', async () => {
+    const { repo, card, appeals, study, cards } = setup(rules, [proposal({ fix_type: 'marker_misjudged', final_verdict: 'correct', explanation: 'Misread.' })])
+    const r = await study.submit(card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    const dueAfterAgain = repo.getFsrsState(card.id)!.due_at
+    cards.suspend([card.id], true)
+    const a = appeals.open(r.mark.id)
+    await appeals.send(a.id, 'This is wrong')
+    await appeals.confirm(a.id)
+    expect(repo.listReviewLog(card.id).map((l) => l.rating)).toEqual([3])
+    expect(repo.getFsrsState(card.id)!.due_at).not.toBe(dueAfterAgain)
+    expect(repo.getCard(card.id)!.suspended).toBe('user')
+  })
+
   it('a loosening edit that lets a settled wrong answer through is gated and fed back', async () => {
     const loose = sampleCheckSet()
     loose.rule.min_groups = 1 // "any 1 of 2" would accept the seeded incomplete answer

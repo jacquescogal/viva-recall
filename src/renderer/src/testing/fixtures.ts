@@ -31,6 +31,8 @@ export const mcqCard = (over: Partial<Card> = {}): Card => ({
   mcq: { options: ['1945', '1918'], correct: 0 },
   fixing: null,
   fixing_since: null,
+  suspended: null,
+  buried_until: null,
   ...over
 })
 

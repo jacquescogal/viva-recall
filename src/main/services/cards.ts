@@ -3,6 +3,8 @@ import { validateMcq } from '@shared/mcq'
 import type { Card, CardSearchResults, CheckSetRow, McqOptionInput, ImportMode, ImportOptions, ImportPlan, ImportResult, RegressionResult } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
+import { localDate, localDayStart } from '../domain/stats'
+import { addDays } from '@shared/dates'
 import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
 import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, type FullPlan } from '../import/plan'
@@ -24,7 +26,8 @@ export class CardService {
     private marking: MarkingService,
     private scheduler: Scheduler,
     /** Tells the renderer a card changed outside the generation queue. */
-    private onChange: (cardId: string | null) => void = () => {}
+    private onChange: (cardId: string | null) => void = () => {},
+    private now: () => Date = () => new Date()
   ) {}
 
   create(deckId: string, question: string, answer: string): Card {
@@ -46,6 +49,28 @@ export class CardService {
   /** Moves cards to another deck, keeping all their history and schedules. */
   move(cardIds: string[], deckId: string): void {
     this.repo.moveCards(cardIds, deckId)
+    this.onChange(null)
+  }
+
+  /**
+   * Suspends cards (`on`, recorded as suspended by the learner, also over a leech suspension) or unsuspends them,
+   * whatever the reason. Schedules and history are kept, so an unsuspended card is due by the schedule it had.
+   */
+  suspend(cardIds: string[], on: boolean): void {
+    this.repo.setSuspended(cardIds, on ? 'user' : null)
+    this.onChange(null)
+  }
+
+  /** Buries cards until the start of the next local day; `tz` is the renderer's `getTimezoneOffset()`. */
+  bury(cardIds: string[], tz: number): void {
+    const until = new Date(localDayStart(addDays(localDate(this.now(), tz), 1), tz)).toISOString()
+    this.repo.setBuried(cardIds, until)
+    this.onChange(null)
+  }
+
+  /** Ends the cards' burial now, so they are due again by their schedules. */
+  unbury(cardIds: string[]): void {
+    this.repo.setBuried(cardIds, null)
     this.onChange(null)
   }
 

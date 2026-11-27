@@ -3,6 +3,8 @@ import type { CheckSet } from './checkSet'
 export type CardStatus = 'queued' | 'generating' | 'ready' | 'needs_attention' | 'failed'
 /** A repair assistant fix being processed: 'regenerating' for a regenerate option, 'fixing' otherwise. */
 export type FixingKind = 'fixing' | 'regenerating'
+/** Why a card is suspended: by the learner, or automatically for a card it keeps failing. */
+export type SuspendReason = 'user' | 'leech'
 /** The reason a card needs attention again when its fix failed or expired. */
 export const FIX_UNFINISHED_REASON = "Fix didn't finish"
 export type Verdict = 'correct' | 'wrong' | 'unsure'
@@ -174,6 +176,10 @@ export interface Card {
   fixing: FixingKind | null
   /** When the fix was applied; it expires FIX_TIMEOUT_MS later. */
   fixing_since: string | null
+  /** Why the card is suspended (out of study, exams and counts until unsuspended), or null. */
+  suspended: SuspendReason | null
+  /** When the card's burial ends (ISO instant); it is not due before then. May be in the past (burial over). */
+  buried_until: string | null
 }
 
 /** One card the Library's panel search matched (see `cards:search`). */

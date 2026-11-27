@@ -135,6 +135,11 @@ export const CHANNELS = {
   'cards:delete': z.tuple([id]),
   // Card ids, then the target deck id.
   'cards:move': z.tuple([z.array(id).min(1).max(50_000), id]),
+  // Card ids, then true to suspend (as the learner's choice) or false to unsuspend. Unknown ids refuse the whole request.
+  'cards:suspend': z.tuple([z.array(id).min(1).max(50_000), z.boolean()]),
+  // Card ids, then tz (the renderer's getTimezoneOffset()): buried until the start of the next local day.
+  'cards:bury': z.tuple([z.array(id).min(1).max(50_000), tz]),
+  'cards:unbury': z.tuple([z.array(id).min(1).max(50_000)]),
   // Source card id, then the deck the copy goes into.
   'cards:duplicate': z.tuple([id, id]),
   'cards:since': z.tuple([z.string()]),

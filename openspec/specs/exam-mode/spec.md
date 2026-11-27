@@ -29,7 +29,7 @@ The user SHALL be able to start an exam of N questions from a deck selection, wi
 - **THEN** no question comes from the archived subdeck or the generating card
 
 ### Requirement: Which cards an exam can use
-An exam SHALL use only ready cards. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not manual marking) and have an active check set. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
+An exam SHALL use only ready cards that are not suspended; buried cards SHALL stay eligible. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not manual marking) and have an active check set. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
 
 #### Scenario: Manual-marking cards are skipped
 - **GIVEN** the chosen deck has a manual-marking free-text card and a multiple-choice card with manual marking set
@@ -40,6 +40,11 @@ An exam SHALL use only ready cards. Multiple-choice cards SHALL always be eligib
 - **GIVEN** the active marker is not calibrated and the chosen deck has free-text cards
 - **WHEN** an exam starts
 - **THEN** starting fails with a message to run calibration first, and no exam is saved
+
+#### Scenario: Suspended card skipped, buried card kept
+- **GIVEN** the chosen deck has two multiple-choice cards, one suspended and one buried
+- **WHEN** an exam of two questions starts
+- **THEN** only the buried card is in the exam
 
 ### Requirement: Exam progress
 While an exam is running, the system SHALL give each question its position, the question text and, for multiple choice, the options in a random order fixed for that exam. It SHALL also give the exam size, how many questions are answered and, with a time limit, the deadline, so the UI can show "question N of M" and a countdown. Verdicts (or whether an answer is marked), reasons, answer keys and the score SHALL NOT be revealed before the exam is finished.

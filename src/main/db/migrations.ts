@@ -404,6 +404,17 @@ ALTER TABLE review_log ADD COLUMN undone_at TEXT;
 `
   },
   {
+    id: 15,
+    name: 'card_suspend_bury',
+    // suspended = why the card is out of study until unsuspended ('user' by the learner, 'leech' automatically;
+    // NULL = not suspended). buried_until = the instant a burial ends (start of the next local day; NULL = never
+    // buried). Both leave the schedule in fsrs_cards untouched.
+    sql: `
+ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech'));
+ALTER TABLE cards ADD COLUMN buried_until TEXT;
+`
+  },
+  {
     // Ids are fixed per change, not by arrival: 15 may be added after this one. The runner applies every id not yet
     // recorded, in id order, so gaps are fine.
     id: 16,

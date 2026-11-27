@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { Scheduler } from '../domain/scheduler'
 import { StudyStatsService } from '../services/studyStats'
 import { memoryRepo } from '../testing/helpers'
+import Database from 'better-sqlite3'
+import { migrate } from './connection'
+import { MIGRATIONS } from './migrations'
 
 const t0 = new Date('2026-01-01T09:00:00Z')
 const days = (n: number) => new Date(t0.getTime() + n * 86_400_000)
@@ -99,5 +102,62 @@ describe('undone reviews', () => {
     s.undo(log.id)
     expect(repo.countedReviews([bio.id])).toEqual([])
     expect({ stats: stats.stats([bio.id], 0), history: stats.history([bio.id], 0) }).toEqual(before)
+  })
+})
+
+describe('due-card queries agree', () => {
+  it('dueCards, dueCardStates, readySchedules and deckStats apply the same suspended/buried rule', () => {
+    const { repo, bio, card } = setup()
+    const at = days(1).toISOString()
+    const plain = card(bio.id)
+    const suspended = card(bio.id)
+    const buriedNow = card(bio.id)
+    const buriedOver = card(bio.id)
+    const leech = card(bio.id)
+    const notDue = card(bio.id)
+    const notReady = card(bio.id)
+    repo.setSuspended([suspended.id], 'user')
+    repo.setSuspended([leech.id], 'leech')
+    repo.setBuried([buriedNow.id], days(2).toISOString())
+    repo.setBuried([buriedOver.id], days(0.5).toISOString())
+    repo.setFsrsState(notDue.id, repo.getFsrsState(notDue.id)!.state, days(3).toISOString())
+    repo.setCardStatus(notReady.id, 'needs_attention')
+
+    const due = repo.dueCards([bio.id], at)
+    const ids = due.map((d) => d.card.id).sort()
+    expect(ids).toEqual([plain.id, buriedOver.id].sort())
+    expect([...repo.dueCardStates([bio.id], at).keys()].sort()).toEqual(ids)
+    const schedules = repo.readySchedules([bio.id])
+    expect(schedules.filter((s) => s.due_at <= at).map((s) => s.card_id).sort()).toEqual(ids)
+    expect(repo.deckStats(at)[bio.id].due).toBe(ids.length)
+    // Unsuspended cards are scheduled at the later of their due date and burial end, in both queries.
+    expect(schedules.map((s) => s.card_id).sort()).toEqual([plain.id, buriedNow.id, buriedOver.id, notDue.id].sort())
+    expect(schedules.find((s) => s.card_id === buriedNow.id)!.due_at).toBe(days(2).toISOString())
+    expect(schedules.find((s) => s.card_id === buriedOver.id)!.due_at).toBe(days(0.5).toISOString())
+    expect(schedules.find((s) => s.card_id === plain.id)!.due_at).toBe(repo.getFsrsState(plain.id)!.due_at)
+    for (const d of due) expect(schedules.find((s) => s.card_id === d.card.id)!.due_at).toBe(d.due_at)
+    expect(repo.dueCards([bio.id], days(2).toISOString()).map((d) => d.card.id)).toContain(buriedNow.id)
+  })
+
+  it('migration 15 adds the columns and only accepts known suspension reasons', () => {
+    const { repo, bio, card } = setup()
+    const c = card(bio.id)
+    expect(repo.getCard(c.id)).toMatchObject({ suspended: null, buried_until: null })
+    expect(() => repo.db.prepare("UPDATE cards SET suspended = 'other' WHERE id = ?").run(c.id)).toThrow(/CHECK/)
+    expect(repo.db.prepare('SELECT 1 FROM schema_migrations WHERE id = 15').get()).toBeTruthy()
+  })
+
+  it('migration 15 applies to a database that already has 16', () => {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    migrate(db, MIGRATIONS.filter((m) => m.id <= 14 || m.id === 16))
+    const cols = () => (db.prepare('PRAGMA table_info(cards)').all() as { name: string }[]).map((c) => c.name)
+    expect(cols()).not.toContain('suspended')
+    migrate(db)
+    const applied = (db.prepare('SELECT id FROM schema_migrations ORDER BY id').all() as { id: number }[]).map((r) => r.id)
+    expect(applied).toContain(15)
+    expect(applied).toEqual(MIGRATIONS.map((m) => m.id).sort((a, b) => a - b))
+    expect(cols()).toEqual(expect.arrayContaining(['suspended', 'buried_until']))
+    expect((db.prepare('PRAGMA table_info(decks)').all() as { name: string }[]).map((c) => c.name)).toContain('new_per_day')
   })
 })

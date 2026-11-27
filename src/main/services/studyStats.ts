@@ -50,7 +50,7 @@ export class StudyStatsService {
       heldBack: today.heldBack,
       perCard: perCardTime(this.repo.recentAnswerDurations(TIMED_WINDOW)),
       retention: retention(recent, now, tz),
-      maturity: maturity(schedules, live, now, tz)
+      maturity: maturity(this.repo.maturitySchedules(deckIds), live, now, tz)
     }
   }
 

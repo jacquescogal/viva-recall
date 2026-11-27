@@ -14,7 +14,7 @@ The system SHALL schedule every `ready` card with FSRS, using the `ts-fsrs` libr
 - **THEN** it gets a new FSRS card state with its due date set to now
 
 ### Requirement: Due queue
-A study session SHALL include only cards that are `ready` and due (due date ≤ now) in the selected deck(s), ordered by due date, within the daily limits. The Study screen SHALL choose decks with the multi-select deck picker, showing each deck's due count, without creation. An empty selection SHALL mean all effectively active decks. A study-ahead session SHALL instead use the end of a chosen local date as its cutoff, as defined in **Study ahead**.
+A study session SHALL include only cards that are `ready`, not suspended, and due (due date ≤ now, and any burial ended) in the selected deck(s), ordered by due date, within the daily limits. The Study screen SHALL choose decks with the multi-select deck picker, showing each deck's due count, without creation. An empty selection SHALL mean all effectively active decks. A study-ahead session SHALL instead use the end of a chosen local date as its cutoff, as defined in **Study ahead**.
 
 #### Scenario: Mixed statuses
 - **WHEN** a deck has due cards that are `ready`, `needs_attention`, and `generating`
@@ -43,6 +43,10 @@ A study session SHALL include only cards that are `ready` and due (due date ≤ 
 #### Scenario: Daily limit applied
 - **WHEN** a deck has 500 due new cards, nothing was reviewed today and the limits are the defaults
 - **THEN** the session queues 30 of them, the earliest due first
+
+#### Scenario: Suspended and buried cards left out
+- **WHEN** a deck has three due ready cards, one suspended and one buried today
+- **THEN** only the third card is queued, and the deck's due count is 1
 
 ### Requirement: Verdict to rating mapping
 For auto-marked cards, the system SHALL map verdicts to FSRS ratings as follows:
