@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mcqCard } from './testing/fixtures'
-import { requeue, type QueueItem } from './studyQueue'
+import { requeue, unrequeue, type QueueItem } from './studyQueue'
 
 const q = (n: number): QueueItem[] =>
   Array.from({ length: n }, (_, k) => ({ card: mcqCard({ id: `c${k + 1}` }), due_at: '2026-01-01T00:00:00.000Z', choices: ['1918', '1945'] }))
@@ -37,5 +37,24 @@ describe('requeue', () => {
     const queue = q(3)
     requeue(queue, 0)
     expect(ids(queue)).toEqual(['c1', 'c2', 'c3'])
+  })
+})
+
+describe('unrequeue', () => {
+  it('takes back the retry a requeue put in', () => {
+    const queue = q(5)
+    expect(ids(unrequeue(requeue(queue, 0), 0))).toEqual(ids(queue))
+    expect(ids(unrequeue(requeue(queue, 4), 4))).toEqual(ids(queue))
+  })
+  it('removes only the copy with one more retry, after the card', () => {
+    const twice = requeue(requeue(q(2), 0), 2)
+    expect(ids(twice)).toEqual(['c1', 'c2', 'c1r1', 'c1r2'])
+    expect(ids(unrequeue(twice, 2))).toEqual(['c1', 'c2', 'c1r1'])
+    expect(ids(unrequeue(twice, 0))).toEqual(['c1', 'c2', 'c1r2'])
+  })
+  it('leaves a queue without that copy unchanged', () => {
+    const queue = q(3)
+    expect(unrequeue(queue, 1)).toBe(queue)
+    expect(unrequeue(queue, 9)).toBe(queue)
   })
 })

@@ -34,6 +34,12 @@ describe('shortcut registry', () => {
     expect(dispute.items.map((i) => i.keys)).toEqual(['Ctrl+↵', 'Esc'])
   })
 
+  it('lists the study undo key', () => {
+    const study = (mac: boolean) => helpGroups([], mac).find((g) => g.where === 'Study')!
+    expect(study(false).items).toContainEqual({ keys: 'Ctrl+Z', label: expect.stringMatching(/^Undo the last rating/) })
+    expect(study(true).items.map((i) => i.keys)).toContain('⌘+Z')
+  })
+
   it('orders screens by first appearance and leaves out screens with no shortcuts', () => {
     const groups = helpGroups([], false, [
       { keys: 'a', label: 'A', where: 'Exam' },

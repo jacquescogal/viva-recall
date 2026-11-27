@@ -96,15 +96,16 @@ export interface SessionRecord {
 }
 
 /**
- * The final rating after an appeal closes: the live log entry for the mark, if any. The outcome
+ * The final rating after an appeal closes: the live (neither superseded nor undone) log entry for the mark, if any. The outcome
  * changed only if a rating existed before and the card moved between recalled and missed.
  */
 export function appealOutcome(
   before: Grade | null,
-  log: { mark_id: string | null; superseded_by: string | null; rating: Grade }[],
+  log: { mark_id: string | null; superseded_by: string | null; undone_at?: string | null; rating: Grade }[],
   markId: string
 ): { grade: Grade | null; changed: boolean } {
-  const live = log.find((e) => e.mark_id === markId && e.superseded_by === null)
+  // Live: neither replaced nor undone.
+  const live = log.find((e) => e.mark_id === markId && e.superseded_by === null && !e.undone_at)
   if (!live) return { grade: before, changed: false }
   return { grade: live.rating, changed: before !== null && before >= 2 !== live.rating >= 2 }
 }

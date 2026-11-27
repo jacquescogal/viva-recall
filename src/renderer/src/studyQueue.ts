@@ -20,3 +20,15 @@ export function requeue(queue: QueueItem[], index: number, gap = RETRY_GAP, rand
   if (item.choices) copy.choices = shuffleOptions(item.choices, random)
   return [...queue.slice(0, at), copy, ...queue.slice(at)]
 }
+
+/**
+ * The queue without the retry copy that `requeue(queue, index)` put back: the first later entry for the same card
+ * with one more retry. Unchanged when there is none. The input is not changed.
+ */
+export function unrequeue(queue: QueueItem[], index: number): QueueItem[] {
+  const item = queue[index]
+  if (!item) return queue
+  const want = (item.retry ?? 0) + 1
+  const at = queue.findIndex((q, k) => k > index && q.card.id === item.card.id && (q.retry ?? 0) === want)
+  return at < 0 ? queue : [...queue.slice(0, at), ...queue.slice(at + 1)]
+}

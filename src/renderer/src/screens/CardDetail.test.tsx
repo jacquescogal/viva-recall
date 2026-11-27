@@ -147,6 +147,10 @@ describe('CardDetail review log', () => {
     const undone = (await screen.findByText('Easy')).closest('tr')!
     expect(within(undone).getByText('Undone')).toBeTruthy()
     expect(within(screen.getByText('Again').closest('tr')!).queryByText('Undone')).toBeNull()
+    // Set apart from the rating, and no due date for an undone entry.
+    expect((within(undone).getByText('Undone') as HTMLElement).style.marginLeft).toBe('6px')
+    expect(undone.querySelectorAll('td')[3].textContent).toBe('—')
+    expect(screen.getByText('Again').closest('tr')!.querySelectorAll('td')[3].textContent).not.toBe('—')
   })
 })
 

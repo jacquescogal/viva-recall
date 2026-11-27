@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { call } from '../api'
 import type { Nav } from '../App'
 import { Kbd } from '../components/keyboard'
@@ -13,11 +13,14 @@ export function SessionSummaryView({
   session,
   nav,
   onBack,
+  actions,
   focusMissed
 }: {
   session: SessionRecord
   nav: Nav
   onBack: () => void
+  /** More controls beside Back (the Study screen's Undo rating). */
+  actions?: ReactNode
   /** The index of the missed card link to focus when shown (coming back from that card's page). */
   focusMissed?: number
 }) {
@@ -107,9 +110,12 @@ export function SessionSummaryView({
             Next due: {next.data.tomorrow} tomorrow · {next.data.week} in the next 7 days
           </p>
         )}
-        <button className="btn" autoFocus onClick={onBack}>
-          Back<Kbd>↵</Kbd>
-        </button>
+        <div className="row">
+          <button className="btn" autoFocus onClick={onBack}>
+            Back<Kbd>↵</Kbd>
+          </button>
+          {actions}
+        </div>
       </Panel>
     </div>
   )

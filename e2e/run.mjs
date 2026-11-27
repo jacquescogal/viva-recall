@@ -1008,7 +1008,7 @@ function keyboardKit(page, theme) {
  * The main flows with the keyboard alone (see the code-linting spec's keyboard walkthrough), on a fresh app: no
  * .click(), .fill(), .check() or page.mouse here, and the mouse guard fails the run if anything else sends one.
  */
-async function keyboardWalkthrough(page, theme) {
+async function keyboardWalkthrough(page, theme, app) {
   await installMouseGuard(page)
   const k = keyboardKit(page, theme)
   const { step, tabTo, tabToButton, press, section } = k
@@ -1121,6 +1121,24 @@ async function keyboardWalkthrough(page, theme) {
   // More cards than the fixture's study queue holds: hitting the cap means the session never ended.
   const STUDY_CAP = 12
   let answered = 0
+  // The app keeps Electron's default menu, whose Edit > Undo has CmdOrCtrl+Z: the undo steps below show the page
+  // still gets the key (it handles it first and claims it only when it undoes a rating).
+  const menuUndo = await app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.items ?? []).flatMap((i) => i.submenu?.items ?? []).some((i) => i.role?.toLowerCase() === 'undo')
+  )
+  check(menuUndo, `${theme}/keyboard/study: the default application menu has Edit > Undo`)
+  let undoneOnce = false
+  let typingChecked = false
+  const progressAndQuestion = () =>
+    page.evaluate(() => `${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}`)
+  const answerWithKeys = async (state, right) => {
+    if (state === 'mcq') {
+      const n = await page.evaluate((r) => [...document.querySelectorAll('.mcq-choice')].findIndex((b) => b.textContent.trim().endsWith(r)), right)
+      await press(String(Math.max(0, n) + 1))
+    } else await page.keyboard.type(right ?? 'I do not know.')
+    await press('Enter')
+    await page.getByRole('button', { name: /^Next/ }).waitFor()
+  }
   for (; answered < STUDY_CAP; answered++) {
     const state = await page.evaluate(() =>
       document.body.textContent.includes('Session complete') ? 'done' : document.querySelector('.mcq-choices') ? 'mcq' : document.querySelector('.panel textarea') ? 'free' : 'other'
@@ -1131,14 +1149,37 @@ async function keyboardWalkthrough(page, theme) {
     const question = (await page.locator('.question').first().textContent()).trim()
     const right = ANSWERS.get(question)
     check(right !== undefined, `${theme}/keyboard/study: card ${answered + 1} is a known card ("${question}")`)
-    if (state === 'mcq') {
-      const n = await page.evaluate((r) => [...document.querySelectorAll('.mcq-choice')].findIndex((b) => b.textContent.trim().endsWith(r)), right)
-      await press(String(Math.max(0, n) + 1))
-    } else await page.keyboard.type(right ?? 'I do not know.')
-    await press('Enter')
-    await page.getByRole('button', { name: /^Next/ }).waitFor()
+    // Ctrl/⌘+Z in the answer box (an earlier card is undoable) is text undo: no rating is undone.
+    if (state === 'free' && answered > 0 && !typingChecked) {
+      typingChecked = true
+      const before = await progressAndQuestion()
+      const undoable = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /^Undo rating/.test(b.textContent ?? '') && !b.disabled))
+      await press(`${k.mod}+z`)
+      await page.waitForTimeout(200)
+      const after = await progressAndQuestion()
+      const inBox = await page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA')
+      check(undoable && after === before && inBox, `${theme}/keyboard/study: Ctrl/⌘+Z in the answer box undoes no rating (undoable ${undoable}; ${before} → ${after}; in the box ${inBox})`)
+      await step('Ctrl/⌘+Z in the answer box leaves the ratings alone')
+    }
+    await answerWithKeys(state, right)
     await step(`card ${answered + 1} result`)
-    const shown = await page.evaluate(() => `${document.querySelector('.session-progress-text')?.textContent}|${document.querySelector('.question')?.textContent}`)
+    // Ctrl/⌘+Z on the result: the same question again, unanswered, with focus in its answer box; then answer it again.
+    if (!undoneOnce) {
+      undoneOnce = true
+      const before = await progressAndQuestion()
+      await press(`${k.mod}+z`)
+      await page.waitForFunction(
+        () =>
+          ![...document.querySelectorAll('button')].some((b) => /^Next/.test(b.textContent ?? '')) &&
+          (document.activeElement?.tagName === 'TEXTAREA' || !!document.activeElement?.matches('.mcq-choices'))
+      )
+      const after = await progressAndQuestion()
+      check(after === before, `${theme}/keyboard/study: Ctrl/⌘+Z on the result shows the same question again (${before} → ${after})`)
+      await step('Ctrl/⌘+Z undoes the rating: the question is back with focus in its answer box')
+      await answerWithKeys(state, right)
+      await step(`card ${answered + 1} result, answered again`)
+    }
+    const shown = await progressAndQuestion()
     // Enter means Next once the result guard is over; inside it Enter is swallowed. So press until the result (its
     // Next button) is gone, never again after that: a further Enter could act on the next card.
     let pressed = false
@@ -1270,7 +1311,7 @@ async function keyboardRun(theme) {
   console.log(`\n${theme} (keyboard only)`)
   const { app, page, userData } = await launch()
   try {
-    await keyboardWalkthrough(page, theme)
+    await keyboardWalkthrough(page, theme, app)
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })

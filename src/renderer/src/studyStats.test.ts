@@ -104,6 +104,10 @@ describe('appealOutcome', () => {
   it('a closed appeal with no rating keeps what there was', () => {
     expect(appealOutcome(null, [log(3, 'other')], 'm')).toEqual({ grade: null, changed: false })
   })
+  it('an undone entry is not live', () => {
+    const undone = { ...log(3), undone_at: '2026-11-27T10:00:00.000Z' }
+    expect(appealOutcome(1, [undone], 'm')).toEqual({ grade: 1, changed: false })
+  })
 })
 
 describe('summarize', () => {

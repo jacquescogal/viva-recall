@@ -9367,18 +9367,18 @@
         "Given a corrupt file, or one whose schema_migrations max id is above the app's latest, when it is restored, then it is refused with a readable error and study.db is unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-019",
       "change": "t069-backups-panel",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-069",
       "branch": "foreman/T-069",
-      "head": null,
-      "base_synced_at": "cb4270b55baf3f295de68d4f7f107e92eed1998c",
+      "head": "d976698bd7b0717b41ed9aa3007632b3339e3b7b",
+      "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -9398,6 +9398,21 @@
           "at": "2026-11-27T08:02Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T08:18Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:21Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -9554,21 +9569,28 @@
         "Given ratings on A, B and C, when Undo is pressed three times, then they are undone in the order C, B, A; given the summary screen, Undo returns to the last card",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-019",
       "change": "t071-undo-control",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-071",
       "branch": "foreman/T-071",
-      "head": null,
-      "base_synced_at": "fd2869c0b4ef6c675b44dfd2ff1fbf50bb5e8155",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "head": "eec8bd8baedcc6a236a06c4f30c2f536ac9014a0",
+      "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "eec8bd8baedcc6a236a06c4f30c2f536ac9014a0",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-071-r1.md",
+          "verdict": "APPROVED",
+          "head": "eec8bd8baedcc6a236a06c4f30c2f536ac9014a0",
+          "at": "2026-11-27T08:24Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9585,6 +9607,41 @@
           "at": "2026-11-27T08:04Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T08:18Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T08:21Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T08:21Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T08:21Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:24Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:24Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -9592,7 +9649,7 @@
       "id": "T-072",
       "requirement": "R-028",
       "title": "Card suspend and bury in the data model, queue and forecast (migration 15)",
-      "description": "Migration 15 'card_suspend_bury': ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech')); ADD COLUMN buried_until TEXT (an ISO instant: start of the next local day). Card type (src/shared/types.ts) gains suspended and buried_until; repo.card() maps them. Repo: dueCards and deckStats due counts exclude suspended cards and cards with buried_until > the cutoff; readySchedules excludes suspended cards and reports due_at as max(due_at, buried_until), so the forecast and maturity agree with the queue (keep the 'same filter' comment true); examCandidates excludes suspended (pending question 2). New repo.setSuspended(ids, value|null) and setBuried(ids, untilIso|null). CardService (src/main/services/cards.ts) suspend(ids, on) and bury(ids, tz), with until = localDayStart(addDays(localDate(now,tz),1),tz) from src/main/domain/stats.ts. StudyService.submit/manualRate/selfRate refuse suspended cards, like archived decks. IPC 'cards:suspend' [ids(1..50000), boolean], 'cards:bury' [ids, tz], 'cards:unbury' [ids]. New capability card-suspension; amend review-scheduling 'Due queue'. HUMAN DECISION: suspended cards are excluded from exams too (repo.examCandidates); buried cards stay in exams. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-over from T-077: Repo.dueCardStates(deckIds, at) (used by the daily-limit queue) duplicates dueCards' filter \u2014 when you exclude suspended/buried cards in dueCards, apply the SAME exclusion in dueCardStates (and any forecast/limit query), and add a test that they agree.",
+      "description": "Migration 15 'card_suspend_bury': ALTER TABLE cards ADD COLUMN suspended TEXT CHECK (suspended IN ('user','leech')); ADD COLUMN buried_until TEXT (an ISO instant: start of the next local day). Card type (src/shared/types.ts) gains suspended and buried_until; repo.card() maps them. Repo: dueCards and deckStats due counts exclude suspended cards and cards with buried_until > the cutoff; readySchedules excludes suspended cards and reports due_at as max(due_at, buried_until), so the forecast and maturity agree with the queue (keep the 'same filter' comment true); examCandidates excludes suspended (pending question 2). New repo.setSuspended(ids, value|null) and setBuried(ids, untilIso|null). CardService (src/main/services/cards.ts) suspend(ids, on) and bury(ids, tz), with until = localDayStart(addDays(localDate(now,tz),1),tz) from src/main/domain/stats.ts. StudyService.submit/manualRate/selfRate refuse suspended cards, like archived decks. IPC 'cards:suspend' [ids(1..50000), boolean], 'cards:bury' [ids, tz], 'cards:unbury' [ids]. New capability card-suspension; amend review-scheduling 'Due queue'. HUMAN DECISION: suspended cards are excluded from exams too (repo.examCandidates); buried cards stay in exams. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-over from T-077: Repo.dueCardStates(deckIds, at) (used by the daily-limit queue) duplicates dueCards' filter \u2014 when you exclude suspended/buried cards in dueCards, apply the SAME exclusion in dueCardStates (and any forecast/limit query), and add a test that they agree. From T-077 review: build the due-card WHERE clause in ONE shared helper used by both Repo.dueCards and Repo.dueCardStates (and any forecast query), so the suspended/buried exclusion can't drift between them; test that they agree.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [],
@@ -9624,18 +9681,18 @@
         "Given a suspended card, when study:submit or study:manualRate is called for it, then it is refused",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-019",
-      "change": null,
+      "change": "t072-suspend-bury",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
-      "head": null,
-      "base_synced_at": null,
+      "worktree": ".foreman/worktrees/T-072",
+      "branch": "foreman/T-072",
+      "head": "2009ec7f5fb503ca97a75e38a784d2c7a7c1af63",
+      "base_synced_at": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -9650,6 +9707,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:14Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T08:23Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T08:23Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -9657,7 +9729,7 @@
       "id": "T-073",
       "requirement": "R-028",
       "title": "Suspend and bury from the card page and the Library (bulk)",
-      "description": "CardDetail (src/renderer/src/screens/CardDetail.tsx header actions, near 'Fix with assistant' ~l.269): 'Suspend' / 'Unsuspend' and 'Bury until tomorrow' / 'Unbury' buttons, plus a 'Suspended' / 'Buried until <date>' badge. Library (src/renderer/src/screens/Library.tsx selection-actions ~l.403, next to 'Move to\u2026'): bulk 'Suspend', 'Unsuspend' and 'Bury' for selected shown cards with a flash ('Suspended 12 cards'); row badges in CardTable. libraryFilter.ts: a 'Suspended only' filter beside the attention filter, persisted with LibraryFilters. All controls are Tab-reachable buttons; focus stays on the trigger or the flash, per the keyboard-navigation Library rules. Extend the e2e keyboard walkthrough: select a row with Space, then bulk Suspend. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "CardDetail (src/renderer/src/screens/CardDetail.tsx header actions, near 'Fix with assistant' ~l.269): 'Suspend' / 'Unsuspend' and 'Bury until tomorrow' / 'Unbury' buttons, plus a 'Suspended' / 'Buried until <date>' badge. Library (src/renderer/src/screens/Library.tsx selection-actions ~l.403, next to 'Move to\u2026'): bulk 'Suspend', 'Unsuspend' and 'Bury' for selected shown cards with a flash ('Suspended 12 cards'); row badges in CardTable. libraryFilter.ts: a 'Suspended only' filter beside the attention filter, persisted with LibraryFilters. All controls are Tab-reachable buttons; focus stays on the trigger or the flash, per the keyboard-navigation Library rules. Extend the e2e keyboard walkthrough: select a row with Space, then bulk Suspend. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. From T-072: Card.suspended is 'user' | 'leech' | null; Card.buried_until can be in the PAST (expired burials are never cleared) \u2014 compare with now before showing 'Buried'. IPC: cards:suspend [ids, boolean], cards:bury [ids, tz], cards:unbury [ids]; StudyService refuses rating suspended cards but allows undo; buried cards can still be rated.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -9718,7 +9790,7 @@
       "id": "T-074",
       "requirement": "R-028",
       "title": "Suspend and bury the current card from Study",
-      "description": "In src/renderer/src/screens/Study.tsx add 'Bury' and 'Suspend' buttons to the study card, both before answering and on the result row (Tab-reachable, in the action row's arrow-key set when the result shows). Either one calls the IPC and removes the card from the rest of the session: its later retry copies are dropped, and the progress total shrinks. If it was rated this session, its summary entry is kept; if not, it is skipped. The next card is then shown with focus per keyboard-navigation. That card's entries are dropped from the r2-t2 undo stack; other cards stay undoable. Add a 'Buried' / 'Suspended' count line to StudySummary. Add to shortcuts help only if a key is assigned; buttons are enough. Add an e2e step: Tab to Bury, press Enter, the next card is shown. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "In src/renderer/src/screens/Study.tsx add 'Bury' and 'Suspend' buttons to the study card, both before answering and on the result row (Tab-reachable, in the action row's arrow-key set when the result shows). Either one calls the IPC and removes the card from the rest of the session: its later retry copies are dropped, and the progress total shrinks. If it was rated this session, its summary entry is kept; if not, it is skipped. The next card is then shown with focus per keyboard-navigation. That card's entries are dropped from the r2-t2 undo stack; other cards stay undoable. Add a 'Buried' / 'Suspended' count line to StudySummary. Add to shortcuts help only if a key is assigned; buttons are enough. Add an e2e step: Tab to Bury, press Enter, the next card is shown. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-071 verify (Study.tsx): (1) link the disputed-stop reason to the disabled Undo button with aria-describedby, and announce a refused-undo error (role=alert or aria-live); (2) block Next/Enter/the result action row while an undo request is in flight (or read queue/i from refs after the await) so the session can't get out of step. Extend the .study-session-tools row (under the progress bar) for Suspend/Bury. From T-072: Card.suspended is 'user' | 'leech' | null; Card.buried_until can be in the PAST (expired burials are never cleared) \u2014 compare with now before showing 'Buried'. IPC: cards:suspend [ids, boolean], cards:bury [ids, tz], cards:unbury [ids]; StudyService refuses rating suspended cards but allows undo; buried cards can still be rated.",
       "priority": 3,
       "estimate": "S",
       "depends_on": [
@@ -9951,7 +10023,7 @@
       "branch": "foreman/T-077",
       "head": "49e809237f22f87d9d86a9e23cbd81b1324307ab",
       "base_synced_at": "d0a76ff9affff0b4ffa11c5fe08c7f507c87dda3",
-      "merge_commit": "pending",
+      "merge_commit": "676b6285e5f9928b06e17feef6ccca17dd414ba5",
       "approved": true,
       "approved_head": "49e809237f22f87d9d86a9e23cbd81b1324307ab",
       "verify_iterations": 2,
@@ -10033,7 +10105,7 @@
       "id": "T-078",
       "requirement": "R-029",
       "title": "Daily limit controls: Settings defaults and per-deck override in the deck pane",
-      "description": "Settings: a 'Daily limits' panel (src/renderer/src/components/LimitSettings.tsx in Setup.tsx Settings mode) with 'New cards per day' (default 30) and 'Reviews per day' (default 300) number fields saved through config:save. Deck pane (src/renderer/src/components/DeckPane.tsx DeckHeader): a 'Study options' inline form (useInlinePanel/InlineForm like Rename/Move), with per-limit 'Use default (30)' / custom value controls, calling 'decks:setLimits'. Design it as the shared deck-options form that r5-t2 adds retention to. The deck header shows a small 'Limits: 10 new / 300 reviews' line when an override is set. Keyboard: the form takes focus on open and Esc cancels, per 'Library inline panels keep keyboard focus'. Update the e2e Settings Tab walk and add an e2e keyboard step opening Study options. HUMAN DECISIONS: defaults 30 new / 300 reviews per day; limits are per deck (Settings = default per deck; deck override in the deck pane). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "Settings: a 'Daily limits' panel (src/renderer/src/components/LimitSettings.tsx in Setup.tsx Settings mode) with 'New cards per day' (default 30) and 'Reviews per day' (default 300) number fields saved through config:save. Deck pane (src/renderer/src/components/DeckPane.tsx DeckHeader): a 'Study options' inline form (useInlinePanel/InlineForm like Rename/Move), with per-limit 'Use default (30)' / custom value controls, calling 'decks:setLimits'. Design it as the shared deck-options form that r5-t2 adds retention to. The deck header shows a small 'Limits: 10 new / 300 reviews' line when an override is set. Keyboard: the form takes focus on open and Esc cancels, per 'Library inline panels keep keyboard focus'. Update the e2e Settings Tab walk and add an e2e keyboard step opening Study options. HUMAN DECISIONS: defaults 30 new / 300 reviews per day; limits are per deck (Settings = default per deck; deck override in the deck pane). NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. From T-077 review: define the 30/300 defaults once (DEFAULT_LIMITS in src/main/domain/limits.ts vs DEFAULT_CONFIG.limits in src/main/config.ts \u2014 have one import the other); the Settings and deck-override UI must explain that a parent deck's limit applies when you study the parent (and covers its subdecks), but a subdeck studied on its own uses its own limit.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -10053,7 +10125,9 @@
         "src/renderer/src/testing/api.ts",
         "e2e/run.mjs",
         "openspec/specs/daily-limits/**",
-        "openspec/specs/deck-management/**"
+        "openspec/specs/deck-management/**",
+        "src/main/domain/limits.ts",
+        "src/main/config.ts"
       ],
       "acceptance": [
         "Given Settings, when New cards per day is set to 20 and saved, then config.limits.newPerDay is 20 and saving is announced",
@@ -10094,7 +10168,7 @@
       "id": "T-079",
       "requirement": "R-029",
       "title": "Show limited vs due counts in the Study lobby and forecast, with 'Study them anyway'",
-      "description": "Study lobby (src/renderer/src/screens/Study.tsx ~l.268): replace '{due} due \u00b7 estimate' with '{toStudy} to study today \u00b7 {due} due'. The time estimate uses toStudy. When heldBack > 0, show 'N new and M reviews held back by daily limits' and a 'Study them anyway' button that starts a session with {ignoreLimits: true}; the session header shows a badge like 'Studying ahead'. Forecast (src/renderer/src/components/StudyStats.tsx ForecastCalendar and src/renderer/src/studyStats.ts): today's day detail adds 'N held back by daily limits'. Other days stay raw due counts, and the spec says limits apply day by day. Library and DeckPicker due counts stay raw: note it in the spec as a deliberate choice. study-stats spec: amend 'Time estimate' and 'Forecast calendar'. Add an e2e step: the lobby text and Study them anyway via Tab and Enter. HUMAN DECISION: limits are per deck; held-back counts should say which deck's limit applies when it matters. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms.",
+      "description": "Study lobby (src/renderer/src/screens/Study.tsx ~l.268): replace '{due} due \u00b7 estimate' with '{toStudy} to study today \u00b7 {due} due'. The time estimate uses toStudy. When heldBack > 0, show 'N new and M reviews held back by daily limits' and a 'Study them anyway' button that starts a session with {ignoreLimits: true}; the session header shows a badge like 'Studying ahead'. Forecast (src/renderer/src/components/StudyStats.tsx ForecastCalendar and src/renderer/src/studyStats.ts): today's day detail adds 'N held back by daily limits'. Other days stay raw due counts, and the spec says limits apply day by day. Library and DeckPicker due counts stay raw: note it in the spec as a deliberate choice. study-stats spec: amend 'Time estimate' and 'Forecast calendar'. Add an e2e step: the lobby text and Study them anyway via Tab and Enter. HUMAN DECISION: limits are per deck; held-back counts should say which deck's limit applies when it matters. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. From T-077 review: stats.toStudy / stats.heldBack / forecast.todayHeldBack come from the same todayQueue and agree with the real queue; when showing held-back counts, say which limit applies, and note that a subdeck studied alone uses its own limit.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [

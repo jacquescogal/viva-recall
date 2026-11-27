@@ -9,9 +9,9 @@ import { SessionProgress } from '../components/SessionProgress'
 import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
-import { isHeldEnter, Kbd, keyAction, nothingFocused, useActionRow, useKey } from '../components/keyboard'
+import { isHeldEnter, isTypingTarget, Kbd, keyAction, MAC, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { choiceKey, RESULT_GUARD_MS } from '../keys'
-import { requeue, type QueueItem } from '../studyQueue'
+import { requeue, unrequeue, type QueueItem } from '../studyQueue'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -36,6 +36,15 @@ function RateButtons({ onRate, busy }: { onRate: (g: Grade) => void; busy: boole
 const KeyHelp = () => <span className="small muted key-help">Press 1–4 to rate, or ← → then ↵</span>
 
 type Result = Returns<'study:submit'>
+
+/**
+ * A rating recorded in this session, newest last, so it can be undone. `index` is the card's place in the queue,
+ * `entries` the number of summary entries before its own, `requeued` whether moving on put a retry of it in the
+ * queue. A disputed item (its mark was disputed; `logId` is null when the card had no rating yet) stops undo.
+ */
+type Undoable = { logId: string | null; cardId: string; index: number; entries: number; requeued: boolean; disputed: boolean }
+
+const UNDO_HINT = MAC ? '⌘Z' : 'Ctrl+Z'
 
 const tz = () => new Date().getTimezoneOffset()
 
@@ -90,11 +99,17 @@ export function StudyScreen({
   const entries = useRef<SessionEntry[]>([])
   const startedAt = useRef(0)
   const cur = useRef<{ grade: Grade | null; disputed: boolean; changed: boolean }>({ grade: null, disputed: false, changed: false })
+  // The session's undo stack (see `Undoable`); `undoVersion` re-renders the control when it changes.
+  const undoStack = useRef<Undoable[]>([])
+  const [, setUndoVersion] = useState(0)
+  const bumpUndo = () => setUndoVersion((v) => v + 1)
 
   const start = useAction(async (ahead: string | null = null) => {
     const q = await call('study:due', deckIds, ahead ?? undefined, tz())
     setSession(null)
     entries.current = []
+    undoStack.current = []
+    bumpUndo()
     startedAt.current = Date.now()
     setAheadTo(ahead)
     setQueue(q)
@@ -125,6 +140,8 @@ export function StudyScreen({
       // A card that ends on Again comes back a few cards later, as a normal review; the total grows by one.
       const q = cur.current.grade === 1 ? requeue(queue, i) : queue
       if (q !== queue) setQueue(q)
+      const top = undoStack.current.at(-1)
+      if (top?.index === i && q !== queue) top.requeued = true
       if (i + 1 >= q.length) {
         setSession({ entries: entries.current, startedAt: startedAt.current, endedAt: Date.now(), aheadTo, deckIds })
       }
@@ -147,18 +164,80 @@ export function StudyScreen({
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated((r.kind === 'marked' && !!r.log) || r.kind === 'choice')
-    if ((r.kind === 'marked' || r.kind === 'choice') && r.log) cur.current.grade = r.log.rating
+    if ((r.kind === 'marked' || r.kind === 'choice') && r.log) {
+      cur.current.grade = r.log.rating
+      recordRating(r.log.id)
+    }
   })
-  const rate = useAction(async (fn: () => Promise<{ rating: Grade }>) => {
+  /** The current card's item on the undo stack, if it has one. */
+  const currentUndoable = () => {
+    const top = undoStack.current.at(-1)
+    return top && top.index === i && top.entries === entries.current.length ? top : undefined
+  }
+  /** A rating for the current card: a replacement (the Easy upgrade) takes the place of the card's earlier one. */
+  const recordRating = (logId: string) => {
+    const own = currentUndoable()
+    if (own) own.logId = logId
+    else undoStack.current.push({ logId, cardId: item!.card.id, index: i, entries: entries.current.length, requeued: false, disputed: false })
+    bumpUndo()
+  }
+  const rate = useAction(async (fn: () => Promise<{ id: string; rating: Grade }>) => {
     const log = await fn()
     cur.current.grade = log.rating
+    recordRating(log.id)
     setRated(true)
   })
   const dispute = useAction(async (markId: string) => {
     const a = await call('appeals:open', markId)
     cur.current.disputed = true
+    // An appeal decides this mark's rating, so undo stops at this card.
+    const own = currentUndoable()
+    if (own) own.disputed = true
+    else undoStack.current.push({ logId: null, cardId: item!.card.id, index: i, entries: entries.current.length, requeued: false, disputed: true })
+    bumpUndo()
     setAppealId(a.id)
   })
+
+  const undoTop = undoStack.current.at(-1)
+  const canUndo = !!queue && !!undoTop?.logId && !undoTop.disputed
+  /**
+   * Undo the session's newest rating, then show that card unanswered again: on its result, back to the question;
+   * a card already left (or the summary), back to its place, dropping its summary entry and any retry it caused.
+   */
+  const undo = useAction(async () => {
+    const top = undoStack.current.at(-1)
+    if (!queue || !top?.logId || top.disputed) return
+    await call('study:undo', top.logId)
+    undoStack.current.pop()
+    bumpUndo()
+    if (top.index !== i || !item) {
+      entries.current = entries.current.slice(0, top.entries)
+      if (top.requeued) setQueue(unrequeue(queue, top.index))
+      setI(top.index)
+      setSession(null)
+    }
+    reset()
+    shownAt.current = performance.now()
+  })
+  const undoBusy = undo.busy || submit.busy || rate.busy || dispute.busy
+  const runUndo = () => {
+    if (canUndo && !undoBusy) undo.run()
+  }
+  // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing.
+  useKey(!!queue && !appealId, (e) => {
+    if (keyAction(e) !== 'undo' || isTypingTarget(document.activeElement)) return
+    e.preventDefault()
+    runUndo()
+  })
+  const undoControl = queue && (
+    <UndoControl
+      canUndo={canUndo}
+      busy={undoBusy}
+      stopped={!!undoTop?.disputed}
+      error={undo.error}
+      onUndo={runUndo}
+    />
+  )
   /** After an appeal closes, the card's live log entry for the mark holds the final rating. */
   const afterAppeal = async (cardId: string, markId: string) => {
     const o = appealOutcome(cur.current.grade, await call('history:log', cardId), markId)
@@ -252,6 +331,7 @@ export function StudyScreen({
         session={session!}
         nav={nav}
         onBack={backToLobby}
+        actions={undoControl}
         focusMissed={missedReturn.current?.session === session ? missedReturn.current.index : undefined}
       />
     )
@@ -323,6 +403,8 @@ export function StudyScreen({
       </h1>
       {/* A card is finished once its outcome is recorded (rated), so the last card fills the bar before the summary. */}
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
+      {/* Session-level actions, outside the result's action row (its arrow keys and default focus). */}
+      <div className="row study-session-tools">{undoControl}</div>
       <div className="panel" ref={cardPanelRef}>
         {!!item.retry && (
           <div style={{ marginBottom: 6 }}>
@@ -508,6 +590,31 @@ export function StudyScreen({
         </Panel>
       )}
     </div>
+  )
+}
+
+function UndoControl({
+  canUndo,
+  busy,
+  stopped,
+  error,
+  onUndo
+}: {
+  canUndo: boolean
+  busy: boolean
+  /** The newest answer was disputed: undo stops there. */
+  stopped: boolean
+  error: unknown
+  onUndo: () => void
+}) {
+  return (
+    <>
+      <button className="btn small" disabled={!canUndo} aria-disabled={busy || undefined} onClick={onUndo}>
+        Undo rating<Kbd>{UNDO_HINT}</Kbd>
+      </button>
+      {stopped && <span className="small muted">Undo stops at a disputed answer.</span>}
+      <ErrorNotice error={error} />
+    </>
   )
 }
 

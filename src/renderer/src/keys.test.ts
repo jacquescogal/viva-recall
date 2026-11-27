@@ -57,6 +57,23 @@ describe('classifyKey', () => {
     expect(classifyKey({ key: 'Enter', altKey: true }, pc)).toBeNull()
   })
 
+  it('undo is ⌘Z on macOS and Ctrl+Z elsewhere, without Shift or Alt', () => {
+    expect(classifyKey({ key: 'z', metaKey: true }, mac)).toBe('undo')
+    expect(classifyKey({ key: 'z', ctrlKey: true }, mac)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true }, pc)).toBe('undo')
+    expect(classifyKey({ key: 'Z', ctrlKey: true }, pc)).toBe('undo')
+    // Another layout: the physical Z key.
+    expect(classifyKey({ key: 'y', code: 'KeyZ', ctrlKey: true }, pc)).toBe('undo')
+    expect(classifyKey({ key: 'z', metaKey: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true, metaKey: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'Z', ctrlKey: true, shiftKey: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true, altKey: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z' }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true, repeat: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true, isComposing: true }, pc)).toBeNull()
+    expect(classifyKey({ key: 'z', ctrlKey: true }, { mac: false, guardUntil: 500, now: 0 })).toBe('undo')
+  })
+
   it('confirm is not blocked by the result guard', () => {
     expect(classifyKey({ key: 'Enter', ctrlKey: true }, { mac: false, guardUntil: 500, now: 0 })).toBe('confirm')
   })

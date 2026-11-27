@@ -20,7 +20,7 @@ export type KeyLike = {
   code?: string
 }
 
-export type KeyAction = 'enter' | 'newline' | 'escape' | 'confirm' | 'left' | 'right' | { rate: 1 | 2 | 3 | 4 } | null
+export type KeyAction = 'enter' | 'newline' | 'escape' | 'confirm' | 'left' | 'right' | 'undo' | { rate: 1 | 2 | 3 | 4 } | null
 
 export type KeyOptions = {
   /** macOS uses ⌘ for confirm; other platforms use Ctrl. */
@@ -45,6 +45,10 @@ export function classifyKey(e: KeyLike, { mac, guardUntil = 0, now = 0 }: KeyOpt
     if (anyMod) return null
     if (e.shiftKey) return 'newline'
     return guarded ? null : 'enter'
+  }
+  // Undo: ⌘Z on macOS, Ctrl+Z elsewhere (not both), no Shift or Alt. Callers leave it to text fields.
+  if ((e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ') && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) {
+    return e.shiftKey || e.altKey ? null : 'undo'
   }
   if (anyMod || e.shiftKey) return null
   if (e.key === 'ArrowLeft') return 'left'

@@ -561,3 +561,186 @@ describe('Study keyboard: lobby deck picker and summary', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
   })
 })
+
+describe('Study undo rating', () => {
+  const undoStub = { 'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' }) }
+  const undoButton = () => screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement
+  const freeSetup = (verdict: 'correct' | 'wrong', extra: ApiStubs = {}) => {
+    const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
+    let n = 0
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => free.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z' })),
+      'study:submit': (cardId) => {
+        n++
+        return {
+          kind: 'marked',
+          mark: { id: `mark-${cardId}-${n}`, results: {} },
+          decision: verdict === 'correct' ? { verdict, subtype: null, reason: '' } : { verdict, subtype: null, reason: 'Not the right year.' },
+          log: { id: `log-${cardId}-${n}`, rating: verdict === 'correct' ? 3 : 1 },
+          answerKey: '1945'
+        }
+      },
+      ...undoStub,
+      ...extra
+    })
+    render(<Harness />)
+    return api
+  }
+  const submitFree = async (user: ReturnType<typeof userEvent.setup>, question: string) => {
+    await screen.findByText(question)
+    await user.type(screen.getByRole('textbox'), 'in 1945')
+    await user.click(screen.getByRole('button', { name: /Submit/ }))
+    await screen.findByRole('button', { name: /Next/ })
+  }
+
+  it('Ctrl+Z on another card brings the rated card back unanswered, and the summary lists it once', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(3, () => false, undoStub)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    expect(undoButton().disabled).toBe(true)
+    expect(undoButton().textContent).toContain('Ctrl+Z')
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    expect(undoButton().disabled).toBe(false)
+    // Focus outside a text field: the option list.
+    expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
+    await user.keyboard('{Control>}z{/Control}')
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:undo')).toEqual([['log-card-1-1']])
+    expect(screen.queryByRole('button', { name: /Next/ })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 3')
+    expect(bar().getAttribute('aria-valuenow')).toBe('0')
+
+    await answerAndNext(user, 'Question 1?')
+    await answerAndNext(user, 'Question 2?')
+    await answerAndNext(user, 'Question 3?')
+    await screen.findByText(/Session complete · 3 cards/)
+    expect(screen.getByText(/recalled ·/).textContent).toBe('3 recalled · 0 missed')
+    expect(submitted(api)).toEqual(['card-1', 'card-1', 'card-2', 'card-3'])
+  })
+
+  it('takes back the retry an undone Again put in, so the total returns to the original', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(5, (id, attempt) => id === 'card-1' && attempt === 1, undoStub)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    expect(bar().getAttribute('aria-valuemax')).toBe('6')
+    await user.click(undoButton())
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:undo')).toEqual([['log-card-1-1']])
+    expect(bar().getAttribute('aria-valuemax')).toBe('5')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 5')
+    for (const q of ['Question 1?', 'Question 2?', 'Question 3?', 'Question 4?', 'Question 5?']) await answerAndNext(user, q)
+    await screen.findByText(/Session complete · 5 cards/)
+    expect(screen.queryByText(/retr(y|ies) of missed cards/)).toBeNull()
+    expect(submitted(api)).toEqual(['card-1', 'card-1', 'card-2', 'card-3', 'card-4', 'card-5'])
+  })
+
+  it('undoes newest first, and from the summary returns to the last card', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(3, () => false, undoStub)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    for (const q of ['Question 1?', 'Question 2?', 'Question 3?']) await answerAndNext(user, q)
+    await screen.findByText(/Session complete · 3 cards/)
+    // Back keeps the summary's first focus; Undo rating sits beside it.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
+    await user.click(undoButton())
+    await screen.findByText('Question 3?')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 3 of 3')
+    await user.click(undoButton())
+    await screen.findByText('Question 2?')
+    await user.click(undoButton())
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:undo')).toEqual([['log-card-3-1'], ['log-card-2-1'], ['log-card-1-1']])
+    expect(undoButton().disabled).toBe(true)
+  })
+
+  it('undoes the card on screen back to its question; Ctrl+Z in the answer box undoes no rating', async () => {
+    const user = userEvent.setup()
+    const api = freeSetup('correct')
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await submitFree(user, 'Question 1?')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Next/ }))
+    await user.keyboard('{Control>}z{/Control}')
+    await screen.findByRole('button', { name: /Submit/ })
+    expect(api.callsTo('study:undo')).toEqual([['log-card-1-1']])
+    expect(screen.getByText('Question 1?')).toBeTruthy()
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(box.value).toBe('')
+    expect(box.disabled).toBe(false)
+    expect(document.activeElement).toBe(box)
+    expect(bar().getAttribute('aria-valuenow')).toBe('0')
+
+    await submitFree(user, 'Question 1?')
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByText('Question 2?')
+    expect(document.activeElement).toBe(screen.getByRole('textbox'))
+    await user.keyboard('{Control>}z{/Control}')
+    // Shift and Alt variants never undo a rating either.
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
+    expect(api.callsTo('study:undo')).toHaveLength(1)
+    expect(screen.getByText('Question 2?')).toBeTruthy()
+  })
+
+  it('undoes the Easy rating that replaced Good', async () => {
+    const user = userEvent.setup()
+    const api = setupRetry(2, () => false, { ...undoStub, 'study:easy': () => ({ id: 'log-easy', rating: 4 }) })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.click(screen.getByRole('button', { name: /That was easy/ }))
+    await screen.findByText('Question 2?')
+    await user.click(undoButton())
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:easy')).toEqual([['log-card-1-1']])
+    expect(api.callsTo('study:undo')).toEqual([['log-easy']])
+  })
+
+  it('stops at a disputed answer, with the reason shown', async () => {
+    const user = userEvent.setup()
+    const api = freeSetup('wrong', {
+      'appeals:open': () => ({ id: 'appeal-1' }),
+      'appeals:get': () => ({ id: 'appeal-1', transcript: [], proposal: null, closed_at: '2026-01-01T00:00:00.000Z' }),
+      'appeals:context': () => ({ card: null, mark: null }),
+      'history:log': () => []
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await submitFree(user, 'Question 1?')
+    expect(undoButton().disabled).toBe(false)
+    await user.click(screen.getByRole('button', { name: /Dispute/ }))
+    await user.click(await screen.findByRole('button', { name: /Done/ }))
+    await screen.findByRole('button', { name: /Next/ })
+    expect(undoButton().disabled).toBe(true)
+    expect(screen.getByText('Undo stops at a disputed answer.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByText('Question 2?')
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Control>}z{/Control}')
+    expect(undoButton().disabled).toBe(true)
+    expect(api.callsTo('study:undo')).toEqual([])
+  })
+
+  it('shows a refused undo and leaves the session as it was', async () => {
+    const user = userEvent.setup()
+    setupRetry(2, () => false, {
+      'study:undo': () => {
+        throw new Error('this card’s deck is archived')
+      }
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Question 1?')
+    await screen.findByText('Question 2?')
+    await user.click(undoButton())
+    await screen.findByText('this card’s deck is archived')
+    expect(screen.getByText('Question 2?')).toBeTruthy()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 2 of 2')
+  })
+})

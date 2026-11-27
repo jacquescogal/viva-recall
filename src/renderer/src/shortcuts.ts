@@ -68,7 +68,8 @@ const STUDY = block('Study', [
   ['↑ ↓ Home End', 'Deck picker list: move'],
   ['Space', 'Deck picker list: add or remove the deck'],
   ['Esc', 'Deck picker list: close'],
-  ['Tab', 'Deck picker list: Clear, Select shown, then close and move on']
+  ['Tab', 'Deck picker list: Clear, Select shown, then close and move on'],
+  [`${MOD}+Z`, 'Undo the last rating (outside the answer box)']
 ])
 
 const EXAM = block('Exam', [

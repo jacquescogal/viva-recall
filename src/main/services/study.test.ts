@@ -113,6 +113,15 @@ describe('StudyService.undo', () => {
     study.selfRate(card.id, r.mark.id, 3)
     expect(repo.listReviewLog(card.id).map((l) => l.rating)).toEqual([3])
   })
+
+  it('a marked (not unsure) answer cannot be self-rated, even after its rating is undone', async () => {
+    const { repo, card, study } = setup()
+    const r = await study.submit(card.id, 'loans cost more so people buy less', 1_000)
+    if (r.kind !== 'marked' || !r.log) throw new Error()
+    study.undo(r.log.id)
+    expect(() => study.selfRate(card.id, r.mark.id, 3)).toThrow('only an unsure answer')
+    expect(repo.listReviewLog(card.id)).toEqual([])
+  })
 })
 
 describe('StudyService study ahead', () => {

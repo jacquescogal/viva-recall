@@ -152,14 +152,19 @@ export class StudyService {
   /**
    * Self-rating an unsure mark, or an answer the marker could not mark. A mark already holds the
    * answer's duration (time spent choosing the rating is not counted); otherwise `thinkMs` is used.
+   * Refused for a mark that isn't unsure (an undone correct or wrong mark has no live rating, but its verdict
+   * decides it) or that already has a live rating.
    */
   selfRate(cardId: string, markId: string | null, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
     this.assertCardStudyable(cardId)
     let answerMs = thinkMs
     if (markId) {
+      const mark = this.repo.getMark(markId)
+      if (!mark) throw new Error('mark not found')
+      if (mark.verdict !== 'unsure') throw new Error('only an unsure answer can be self-rated')
       const existing = this.repo.findReviewLogByMark(markId)
       if (existing) throw new Error('this mark already has a rating')
-      answerMs = this.repo.getMark(markId)?.answer_ms ?? null
+      answerMs = mark.answer_ms ?? null
     }
     return this.scheduler.apply(cardId, grade, 'self_rated_unsure', markId, new Date(), answerMs)
   }

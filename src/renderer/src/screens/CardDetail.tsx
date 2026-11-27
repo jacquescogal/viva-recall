@@ -1011,10 +1011,15 @@ function History({ cardId, versions, nav, back, returnRow }: TabProps & { versio
                 <td className="small">{fmtDate(l.reviewed_at)}</td>
                 <td>
                   {['', 'Again', 'Hard', 'Good', 'Easy'][l.rating]}
-                  {l.undone_at && <span className="badge">Undone</span>}
+                  {l.undone_at && (
+                    <span className="badge" style={{ marginLeft: 6 }}>
+                      Undone
+                    </span>
+                  )}
                 </td>
                 <td className="small">{l.source}</td>
-                <td className="small">{fmtDate((l.state_after as { due: string }).due)}</td>
+                {/* An undone rating set no due date. */}
+                <td className="small">{l.undone_at ? '—' : fmtDate((l.state_after as { due: string }).due)}</td>
               </tr>
             ))}
           </tbody>
