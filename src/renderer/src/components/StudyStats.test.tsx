@@ -291,6 +291,34 @@ describe('ForecastCalendar', () => {
     await waitFor(() => expect(document.activeElement).toBe(day))
   })
 
+  it("says today's held-back cards in its cell label and day detail; other days keep their due counts", async () => {
+    const user = userEvent.setup()
+    stubApi({
+      'study:forecast': (_ids, month, _tz, step) => ({
+        ...forecastFor({ [TODAY]: 500, '2026-11-24': 400 }, month, step),
+        todayHeldBack: { new: 470, review: 0 }
+      })
+    })
+    render(<ForecastCalendar deckIds={[]} decks={[deck()]} version={0} onStudyAhead={vi.fn()} />)
+    const nov = await calendar('2026-11')
+    const today = within(nov).getByRole('button', { name: /today/ })
+    expect(today.getAttribute('aria-label')).toBe(`${fmtDay(TODAY)}, today: 500 due, 470 held back by daily limits`)
+    expect(today.title).toBe('500 due, 470 held back by daily limits')
+    expect(today.querySelector('.cal-count')?.textContent).toBe('500')
+    const tomorrow = within(nov).getByRole('button', { name: `${fmtDay('2026-11-24')}: 400 due` })
+    expect(tomorrow.hasAttribute('title')).toBe(false)
+
+    const lines = () => [...screen.getByTestId('cal-detail').children].map((c) => c.className)
+    const empty = lines()
+    await user.click(today)
+    const detail = screen.getByTestId('cal-detail')
+    expect(detail.textContent).toContain('500 cards')
+    expect(detail.textContent).toContain('470 held back by daily limits.')
+    expect(lines()).toEqual(empty)
+    await user.click(tomorrow)
+    expect(screen.getByTestId('cal-detail').textContent).not.toContain('held back')
+  })
+
   it('is disabled from the current month when only today has cards', async () => {
     mount({ [TODAY]: 2 })
     await calendar('2026-11')

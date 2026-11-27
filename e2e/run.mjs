@@ -56,6 +56,7 @@ const EXPECTED_SHOTS = [
   'study-lobby-forecast-selected',
   'study-lobby',
   'study-history',
+  'study-lobby-limits',
   'study-card',
   'study-correct',
   'study-wrong',
@@ -341,6 +342,61 @@ async function historyChecks(page, theme) {
   const b = shotBytes.get(`${theme}-study-history`)
   check(!!a && !!b && !a.equals(b), `${theme}: study history shot differs from the lobby shot`)
   await page.evaluate(() => window.scrollTo(0, 0))
+}
+
+/**
+ * Daily limits: a temporary top-level deck of 5 new multiple-choice cards with a new-card limit of 2 stands in for an
+ * import, so 3 new cards are held back. The lobby says so, today's forecast cell names them, and "Study them anyway"
+ * (Tab from Start session, then Enter) starts a session of every due card with the "Beyond daily limits" badge. The
+ * deck is deleted afterwards, so the rest of the flow sees the fixture as before. (The fixture's own due cards are
+ * all being learned, which limits never hold back.)
+ */
+async function limitsChecks(page, theme) {
+  const deckId = await page.evaluate(async () => {
+    const deck = await window.api.invoke('decks:create', ['Imported', null])
+    if (!deck?.id) throw new Error(`decks:create: ${JSON.stringify(deck)}`)
+    for (let n = 1; n <= 5; n++) {
+      const options = ['A', 'B', 'C', 'D'].map((x, k) => ({ text: `${x}${n}`, correct: k === 0 }))
+      const card = await window.api.invoke('cards:createMcq', [deck.id, `Imported question ${n}?`, options])
+      if (!card?.id) throw new Error(`cards:createMcq: ${JSON.stringify(card)}`)
+    }
+    await window.api.invoke('decks:setLimits', [deck.id, { newPerDay: 2, reviewsPerDay: null }])
+    return deck.id
+  })
+  const held = page.getByTestId('held-back')
+  await held.waitFor()
+  await page.waitForSelector('.cal:not([aria-busy])')
+  const counts = (await page.getByTestId('lobby-counts').textContent()) ?? ''
+  const m = /^(\d+) to study today · (\d+) due/.exec(counts)
+  const due = m ? Number(m[2]) : 0
+  check(!!m && Number(m[1]) === due - 3, `${theme}/study-lobby-limits: lobby reads "N to study today · M due", 3 fewer to study ("${counts}")`)
+  const heldText = (await held.textContent()) ?? ''
+  check(
+    heldText.startsWith('3 new cards held back by daily limits. Each deck has its own daily limit'),
+    `${theme}/study-lobby-limits: held-back line says what and which limit ("${heldText}")`
+  )
+  const todayLabel = (await page.locator('.cal-day.today').getAttribute('aria-label')) ?? ''
+  check(todayLabel.endsWith(', 3 held back by daily limits'), `${theme}/study-lobby-limits: today's forecast cell names the held-back cards ("${todayLabel}")`)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.getByRole('button', { name: /^Start session/ }).focus()
+  await shot(page, theme, 'study-lobby-limits')
+
+  await page.keyboard.press('Tab')
+  const tabbed = await page.evaluate(() => document.activeElement?.textContent ?? '')
+  check(tabbed === 'Study them anyway', `${theme}/study-lobby-limits: Tab from Start session reaches Study them anyway ("${tabbed}")`)
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.session-progress')
+  const badge = await page.getByText('Beyond daily limits').count()
+  const tracker = (await page.locator('.session-progress-text').textContent()) ?? ''
+  check(badge === 1 && tracker === `Question 1 of ${due}`, `${theme}/study-lobby-limits: Study them anyway queues all ${due} due cards with the badge ("${tracker}", badge ${badge})`)
+
+  // Back to the fixture's own lobby for the rest of the flow.
+  await page.evaluate((id) => window.api.invoke('decks:delete', [id, { mode: 'delete_cards' }]), deckId)
+  await nav(page, 'Library')
+  await nav(page, 'Study')
+  await page.waitForSelector('.cal:not([aria-busy])')
+  await page.getByTestId('lobby-counts').waitFor()
+  check((await held.count()) === 0, `${theme}: nothing is held back once the stand-in import is deleted`)
 }
 
 async function answerFree(page, text) {
@@ -919,6 +975,7 @@ async function run(theme) {
     await forecastChecks(page, theme)
     await shot(page, theme, 'study-lobby')
     await historyChecks(page, theme)
+    await limitsChecks(page, theme)
 
     await page.getByRole('button', { name: /^Start session/ }).click()
     await page.waitForSelector('.session-progress')

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Grade } from '@shared/types'
+import type { Deck, Grade } from '@shared/types'
 import { call, type Returns } from '../api'
 import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { ForecastCalendar, ProgressPanel, StudyHistoryPanel } from '../components/StudyStats'
 import { SessionProgress } from '../components/SessionProgress'
-import { appealOutcome, estimateText, fmtDay, type SessionEntry, type SessionRecord } from '../studyStats'
+import { appealOutcome, estimateText, fmtDay, heldBackText, heldBackTotal, limitScopeText, type SessionEntry, type SessionRecord } from '../studyStats'
 import { AppealScreen } from './Appeal'
 import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, isTypingTarget, Kbd, keyAction, MAC, nothingFocused, useActionRow, useKey } from '../components/keyboard'
@@ -80,6 +80,8 @@ export function StudyScreen({
   )
   const [queue, setQueue] = useState<QueueItem[] | null>(null)
   const [aheadTo, setAheadTo] = useState<string | null>(null)
+  /** The session was started with "Study them anyway": every due card, the daily limits ignored. */
+  const [beyondLimits, setBeyondLimits] = useState(false)
   const [i, setI] = useState(0)
   const [answer, setAnswer] = useState('')
   /** Multiple choice: index into the item's displayed `choices`. */
@@ -104,14 +106,17 @@ export function StudyScreen({
   const [, setUndoVersion] = useState(0)
   const bumpUndo = () => setUndoVersion((v) => v + 1)
 
-  const start = useAction(async (ahead: string | null = null) => {
-    const q = await call('study:due', deckIds, ahead ?? undefined, tz())
+  const start = useAction(async (ahead: string | null = null, opts: { ignoreLimits?: boolean } = {}) => {
+    const q = opts.ignoreLimits
+      ? await call('study:due', deckIds, ahead ?? undefined, tz(), { ignoreLimits: true })
+      : await call('study:due', deckIds, ahead ?? undefined, tz())
     setSession(null)
     entries.current = []
     undoStack.current = []
     bumpUndo()
     startedAt.current = Date.now()
     setAheadTo(ahead)
+    setBeyondLimits(!!opts.ignoreLimits)
     setQueue(q)
     setI(0)
     reset()
@@ -338,6 +343,7 @@ export function StudyScreen({
 
   if (!queue) {
     const st = lobbyStats.data
+    const held = st?.heldBack ? heldBackTotal(st.heldBack) : 0
     return (
       <div>
         <h1>Study</h1>
@@ -353,12 +359,12 @@ export function StudyScreen({
           <div className="row">
             <DeckPicker mode="multi" value={selected} onChange={setSelected} showDue />
             {st && (
-              <span className="muted small">
-                {st.due} due
-                {st.due > 0 && (
+              <span className="muted small" data-testid="lobby-counts">
+                {st.toStudy} to study today · {st.due} due
+                {st.toStudy > 0 && (
                   <>
                     {' · '}
-                    {estimateText(st.due, st.perCard)}
+                    <span title={`Time for the ${st.toStudy} card${st.toStudy === 1 ? '' : 's'} to study today`}>{estimateText(st.toStudy, st.perCard)}</span>
                     {st.perCard.estimated && (
                       <span title="Based on 45 seconds per card until 20 answers have been timed"> (estimate)</span>
                     )}
@@ -367,11 +373,23 @@ export function StudyScreen({
               </span>
             )}
           </div>
+          {st && held > 0 && decks && <HeldBackNote heldBack={st.heldBack} selected={deckIds} decks={decks} />}
           <p className="small muted">Leave it on “All decks” to study every deck.</p>
           <ErrorNotice error={start.error} />
-          <button className="btn primary" autoFocus onClick={() => start.run()}>
-            Start session<Kbd>↵</Kbd>
-          </button>
+          <div className="row">
+            <button className="btn primary" autoFocus onClick={() => start.run()}>
+              Start session<Kbd>↵</Kbd>
+            </button>
+            {st && held > 0 && (
+              <button
+                className="btn"
+                onClick={() => start.run(null, { ignoreLimits: true })}
+                title={`Start a session with all ${st.due} due cards, beyond today's daily limits`}
+              >
+                Study them anyway
+              </button>
+            )}
+          </div>
         </Panel>
         <ErrorNotice error={lobbyStats.error} />
         {st && <ProgressPanel stats={st} />}
@@ -400,6 +418,11 @@ export function StudyScreen({
       <h1 style={{ margin: 0 }}>
         Study
         {aheadTo && <span className="badge info" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Studying ahead to {fmtDay(aheadTo)}</span>}
+        {beyondLimits && (
+          <span className="badge info" style={{ marginLeft: 10, verticalAlign: 'middle' }} title="Every due card, today's daily limits ignored">
+            Beyond daily limits
+          </span>
+        )}
       </h1>
       {/* A card is finished once its outcome is recorded (rated), so the last card fills the bar before the summary. */}
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
@@ -590,6 +613,25 @@ export function StudyScreen({
         </Panel>
       )}
     </div>
+  )
+}
+
+/**
+ * How many due cards today's daily limits hold back, and which limit applies. The Settings defaults (for a deck
+ * without its own limit) are read only when this is shown; without them the figures are left out.
+ */
+function HeldBackNote({ heldBack, selected, decks }: { heldBack: { new: number; review: number }; selected: string[]; decks: Deck[] }) {
+  const config = useAsync(() => call('config:get'), [])
+  const deck = selected.length === 1 ? decks.find((d) => d.id === selected[0]) : undefined
+  const defaults = config.data?.limits
+  const limits =
+    deck && defaults
+      ? { newPerDay: deck.new_per_day ?? defaults.newPerDay, reviewsPerDay: deck.reviews_per_day ?? defaults.reviewsPerDay }
+      : undefined
+  return (
+    <p className="small" data-testid="held-back">
+      {heldBackText(heldBack)} held back by daily limits. <span className="muted">{limitScopeText(selected, decks, limits)}</span>
+    </p>
   )
 }
 

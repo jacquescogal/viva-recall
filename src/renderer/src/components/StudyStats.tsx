@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Deck, StudyStats } from '@shared/types'
 import { call } from '../api'
 import { addDays, addMonths, monthDays, monthOf } from '@shared/dates'
-import { CALENDAR_ROWS, estimateText, fmtDay, fmtMonth, paddedWeeks, pct, rollingRetention, shade } from '../studyStats'
+import { CALENDAR_ROWS, estimateText, fmtDay, fmtMonth, heldBackTotal, paddedWeeks, pct, rollingRetention, shade } from '../studyStats'
 import { deckPaths, shortPath } from '@shared/deckTree'
 import { ErrorNotice, Panel, useAsync } from './ui'
 
@@ -284,6 +284,9 @@ export function ForecastCalendar({
   const paths = deckPaths(decks)
   const deckName = (id: string) => paths.get(id) ?? 'Deleted deck'
   const nextDue = f.nextDue
+  // Today's due cards the daily limits hold back; limits apply day by day, so later days keep their due counts.
+  const heldToday = f.todayHeldBack ? heldBackTotal(f.todayHeldBack) : 0
+  const heldNote = heldToday ? `${heldToday} held back by daily limits` : ''
 
   const jump = () => {
     if (!nextDue) return
@@ -352,14 +355,16 @@ export function ForecastCalendar({
                 <CellBody day={day} />
               </div>
             )
+          const held = date === today && heldNote ? `, ${heldNote}` : ''
           return (
             <button
               key={date}
               data-date={date}
+              title={held ? `${count} due${held}` : undefined}
               className={`cal-day s${shade(count, max)}${date === today ? ' today' : ''}${date === selected ? ' sel' : ''}`}
               tabIndex={date === tabStop ? 0 : -1}
               aria-pressed={date === selected}
-              aria-label={`${fmtDay(date)}${date === today ? ', today' : ''}: ${count} due`}
+              aria-label={`${fmtDay(date)}${date === today ? ', today' : ''}: ${count} due${held}`}
               onClick={() => choose(date)}
               onKeyDown={(e) => onKey(e, date)}
             >
@@ -398,7 +403,13 @@ export function ForecastCalendar({
           action={
             selected === today ? (
               sel?.count ? (
-                <DetailNote text="Today's cards, overdue included. Cards due later today join once their time comes; Start session studies the ones due now." />
+                <DetailNote
+                  text={
+                    heldNote
+                      ? `${heldNote}. Start session studies the rest of the cards due now; Study them anyway takes every card due now.`
+                      : "Today's cards, overdue included. Cards due later today join once their time comes; Start session studies the ones due now."
+                  }
+                />
               ) : null
             ) : ahead ? (
               <>

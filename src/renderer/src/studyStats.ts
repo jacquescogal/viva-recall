@@ -1,4 +1,4 @@
-import type { Grade, PerCardTime, Verdict, VerdictSubtype } from '@shared/types'
+import type { DailyLimits, Deck, Grade, HeldBack, PerCardTime, Verdict, VerdictSubtype } from '@shared/types'
 import { addDays } from '@shared/dates'
 
 /** Whole minutes, or "under a minute". */
@@ -11,6 +11,47 @@ export function fmtDuration(ms: number): string {
 export const estimateText = (count: number, perCard: PerCardTime) => {
   const t = fmtDuration(count * perCard.ms)
   return t.startsWith('under') ? t : `~${t}`
+}
+
+// ---------- daily limits ----------
+
+/** Due cards the daily limits hold back today, new and reviews together. */
+export const heldBackTotal = (h: HeldBack) => h.new + h.review
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** "470 new cards", "12 reviews" or "470 new cards and 12 reviews"; empty when nothing is held back. */
+export function heldBackText(h: HeldBack): string {
+  const parts = [h.new ? plural(h.new, 'new card', 'new cards') : '', h.review ? plural(h.review, 'review', 'reviews') : '']
+  return parts.filter(Boolean).join(' and ')
+}
+
+/**
+ * Which daily limits apply to a selection, in plain words, matching how the queue limits a card: by its own deck and
+ * each deck above it up to the highest selected one (every deck above it when nothing is selected).
+ * - One deck: its own limit (`limits`, its override else the Settings default; figures left out when unknown). A
+ *   subdeck studied alone uses its own. With subdecks, its limit covers them combined and each keeps its own too.
+ * - Several decks: each has its own, which also covers its subdecks, and each subdeck's own applies too.
+ * - None (all decks): each deck has its own, and a parent's also covers its subdecks.
+ */
+export function limitScopeText(
+  selected: string[],
+  decks: Pick<Deck, 'id' | 'name' | 'parent_id'>[],
+  limits?: DailyLimits
+): string {
+  if (selected.length > 1) {
+    // True for every multi-selection: a card is limited by its own deck and each deck above it up to the selected one.
+    return "Each selected deck has its own daily limit, which also covers its subdecks; each subdeck's own limit applies too."
+  }
+  const deck = selected.length === 1 ? decks.find((d) => d.id === selected[0]) : undefined
+  if (!deck) return "Each deck has its own daily limit, and a parent deck's limit also covers its subdecks."
+  const figures = limits
+    ? ` (${plural(limits.newPerDay, 'new card', 'new cards')} and ${plural(limits.reviewsPerDay, 'review', 'reviews')} a day)`
+    : ''
+  const lead = deck.parent_id ? `${deck.name}, studied on its own, uses its own daily limit${figures}` : `${deck.name}'s daily limit${figures}`
+  const hasSubdecks = decks.some((d) => d.parent_id === deck.id)
+  if (!hasSubdecks) return deck.parent_id ? `${lead}.` : `${lead} applies.`
+  return `${lead}${deck.parent_id ? ',' : ' is'} shared with its subdecks; each subdeck's own limit also applies to its cards.`
 }
 
 /** 0 for an empty day, otherwise 1–4 relative to the busiest day shown. */

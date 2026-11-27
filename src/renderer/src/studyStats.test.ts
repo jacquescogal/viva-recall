@@ -5,6 +5,9 @@ import {
   calendarWeeks,
   estimateText,
   fmtDuration,
+  heldBackText,
+  heldBackTotal,
+  limitScopeText,
   paddedWeeks,
   rollingRetention,
   shade,
@@ -184,5 +187,52 @@ describe('summarize', () => {
     })
     expect(s).toMatchObject({ reviewed: 3, recalled: 2, missed: 1, retries: 2, verdicts: { correct: 2, wrong: 2, unsure: 0 } })
     expect(s.missedList).toEqual([{ cardId: 'a', question: 'a?', retries: 2 }])
+  })
+})
+
+describe('daily limit texts', () => {
+  const decks = [
+    { id: 'bio', name: 'Bio', parent_id: null },
+    { id: 'cell', name: 'Cell', parent_id: 'bio' },
+    { id: 'chem', name: 'Chem', parent_id: null }
+  ]
+  const limits = { newPerDay: 30, reviewsPerDay: 300 }
+
+  it('totals and words the held-back cards', () => {
+    expect(heldBackTotal({ new: 470, review: 12 })).toBe(482)
+    expect(heldBackText({ new: 470, review: 0 })).toBe('470 new cards')
+    expect(heldBackText({ new: 0, review: 1 })).toBe('1 review')
+    expect(heldBackText({ new: 1, review: 12 })).toBe('1 new card and 12 reviews')
+    expect(heldBackText({ new: 0, review: 0 })).toBe('')
+  })
+
+  it('names the limits that apply to the selection, as the queue applies them', () => {
+    const deep = [...decks, { id: 'organelle', name: 'Organelle', parent_id: 'cell' }]
+    // All decks: every deck above a card applies.
+    expect(limitScopeText([], decks, limits)).toBe("Each deck has its own daily limit, and a parent deck's limit also covers its subdecks.")
+    // Several unrelated decks.
+    expect(limitScopeText(['bio', 'chem'], decks, limits)).toBe("Each selected deck has its own daily limit, which also covers its subdecks; each subdeck's own limit applies too.")
+    // Several decks, one inside another: the selected parent's limit also covers the selected subdeck.
+    expect(limitScopeText(['bio', 'cell'], decks, limits)).toBe(
+      "Each selected deck has its own daily limit, which also covers its subdecks; each subdeck's own limit applies too."
+    )
+    expect(limitScopeText(['organelle', 'chem', 'bio'], deep, limits)).toBe(
+      "Each selected deck has its own daily limit, which also covers its subdecks; each subdeck's own limit applies too."
+    )
+    // One parent deck: its limit is shared with its subdecks, and each subdeck's own limit applies too.
+    expect(limitScopeText(['bio'], decks, limits)).toBe(
+      "Bio's daily limit (30 new cards and 300 reviews a day) is shared with its subdecks; each subdeck's own limit also applies to its cards."
+    )
+    // One deck without subdecks.
+    expect(limitScopeText(['chem'], decks, { newPerDay: 1, reviewsPerDay: 300 })).toBe("Chem's daily limit (1 new card and 300 reviews a day) applies.")
+    // A subdeck studied alone uses its own limit; with subdecks of its own, it is shared with them too.
+    expect(limitScopeText(['cell'], decks, { newPerDay: 2, reviewsPerDay: 300 })).toBe(
+      'Cell, studied on its own, uses its own daily limit (2 new cards and 300 reviews a day).'
+    )
+    expect(limitScopeText(['cell'], deep, { newPerDay: 2, reviewsPerDay: 300 })).toBe(
+      "Cell, studied on its own, uses its own daily limit (2 new cards and 300 reviews a day), shared with its subdecks; each subdeck's own limit also applies to its cards."
+    )
+    // Without the figures (the settings not loaded), the scope is still said.
+    expect(limitScopeText(['bio'], decks)).toBe("Bio's daily limit is shared with its subdecks; each subdeck's own limit also applies to its cards.")
   })
 })

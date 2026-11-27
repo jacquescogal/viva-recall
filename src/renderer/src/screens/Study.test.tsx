@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Card } from '@shared/types'
 import type { Route } from '../App'
 import type { SessionRecord } from '../studyStats'
 import { stubApi, type ApiStubs } from '../testing/api'
-import { deck, mcqCard } from '../testing/fixtures'
+import { appConfig, deck, mcqCard } from '../testing/fixtures'
 import { StudyScreen } from './Study'
 import { SessionSummaryView } from './StudySummary'
 
@@ -742,5 +742,115 @@ describe('Study undo rating', () => {
     await screen.findByText('this card’s deck is archived')
     expect(screen.getByText('Question 2?')).toBeTruthy()
     expect(bar().getAttribute('aria-valuetext')).toBe('Question 2 of 2')
+  })
+})
+
+describe('Study lobby: daily limits', () => {
+  const lobbyStats = (over: Record<string, unknown> = {}) => ({
+    due: 500,
+    toStudy: 30,
+    heldBack: { new: 470, review: 0 },
+    perCard: { ms: 45_000, estimated: false },
+    retention: { reviews: 0, share: null, autoShare: null, daily: [] },
+    maturity: { mature: 0, daily: [] },
+    ...over
+  })
+  const setupLimits = (stats = lobbyStats(), decks = [deck()]) => {
+    const api = stubApi({
+      'decks:list': () => decks,
+      'decks:stats': () => ({}),
+      'config:get': () => appConfig(),
+      'study:stats': () => stats,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:due': () => cards.map((card) => ({ card, due_at: '2026-01-01T00:00:00.000Z', choices: ['1945', '1918'] })),
+      'study:submit': (cardId) => ({
+        kind: 'choice',
+        verdict: 'correct',
+        mark: { id: `mark-${cardId}` },
+        log: { id: `log-${cardId}`, rating: 3 },
+        chosen: '1945',
+        correct: '1945'
+      }),
+      'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' })
+    })
+    render(<Harness />)
+    return api
+  }
+
+  it('reads "30 to study today · 500 due", estimates for the 30, and says what is held back and why', async () => {
+    setupLimits()
+    const counts = await screen.findByTestId('lobby-counts')
+    expect(counts.textContent).toBe('30 to study today · 500 due · ~23 min')
+    expect(screen.getByTestId('held-back').textContent).toBe(
+      "470 new cards held back by daily limits. Each deck has its own daily limit, and a parent deck's limit also covers its subdecks."
+    )
+  })
+
+  it('"Study them anyway" from the keyboard asks for every due card and shows the Beyond daily limits badge', async () => {
+    const user = userEvent.setup()
+    const api = setupLimits()
+    await screen.findByTestId('held-back')
+    // Start session keeps its default focus; Tab moves on to Study them anyway, and Enter activates it.
+    const start = screen.getByRole('button', { name: /Start session/ })
+    expect(document.activeElement).toBe(start)
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Study them anyway' }))
+    await user.keyboard('{Enter}')
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:due')).toEqual([[[], undefined, expect.any(Number), { ignoreLimits: true }]])
+    expect(screen.getByText('Beyond daily limits')).toBeTruthy()
+
+    // Undo works in a session beyond the limits: Ctrl+Z on the next card brings the rated one back unanswered.
+    await answer(user)
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByText('Question 2?')
+    screen.getByRole('radiogroup').focus()
+    await user.keyboard('{Control>}z{/Control}')
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:undo')).toEqual([['log-card-1']])
+    expect(screen.queryByRole('button', { name: /Next/ })).toBeNull()
+    expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 3')
+    // Still the same session: the badge stays, and no new queue was asked for.
+    expect(screen.getByText('Beyond daily limits')).toBeTruthy()
+    expect(api.callsTo('study:due')).toHaveLength(1)
+  })
+
+  it('Start session stays limited, without the badge', async () => {
+    const user = userEvent.setup()
+    const api = setupLimits()
+    await screen.findByTestId('held-back')
+    await user.keyboard('{Enter}')
+    await screen.findByText('Question 1?')
+    expect(api.callsTo('study:due')).toEqual([[[], undefined, expect.any(Number)]])
+    expect(screen.queryByText('Beyond daily limits')).toBeNull()
+  })
+
+  it('offers nothing beyond the limits when nothing is held back', async () => {
+    setupLimits(lobbyStats({ due: 12, toStudy: 12, heldBack: { new: 0, review: 0 } }))
+    expect((await screen.findByTestId('lobby-counts')).textContent).toBe('12 to study today · 12 due · ~9 min')
+    expect(screen.queryByTestId('held-back')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Study them anyway' })).toBeNull()
+  })
+
+  it('shows no estimate when the limits leave nothing to study today', async () => {
+    setupLimits(lobbyStats({ due: 40, toStudy: 0, heldBack: { new: 0, review: 40 } }))
+    expect((await screen.findByTestId('lobby-counts')).textContent).toBe('0 to study today · 40 due')
+    expect(screen.getByTestId('held-back').textContent).toMatch(/^40 reviews held back by daily limits\./)
+  })
+
+  it("names the selected deck's own limit, its override or the Settings default", async () => {
+    const user = userEvent.setup()
+    setupLimits(lobbyStats(), [deck({ new_per_day: 5 })])
+    await screen.findByTestId('held-back')
+    const picker = document.querySelector<HTMLButtonElement>('.picker-button')!
+    picker.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('option', { name: 'History' })
+    await user.keyboard(' ')
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.getByTestId('held-back').textContent).toContain("History's daily limit (5 new cards and 300 reviews a day) applies.")
+    )
   })
 })

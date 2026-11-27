@@ -9836,18 +9836,18 @@
         "Given the 'Suspended only' filter is on, then only suspended cards are listed, and the filter survives navigating to a card and back",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "proposing",
+      "state": "in_review",
       "sprint": "S-019",
       "change": "t073-suspend-bury-library",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-073",
       "branch": "foreman/T-073",
-      "head": "f1c02cb987b4b5ac55d330beb30c7f78f38628a3",
-      "base_synced_at": "5dccd30406286f1939745b40b6a94696129c508a",
+      "head": "72b7b81429e57d5693524ad043f6d0ef282ad4a0",
+      "base_synced_at": "e50e01bf5f109805dc026e6d21a7bda14361a9e1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -9867,6 +9867,31 @@
           "at": "2026-11-27T08:37Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T09:01Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T09:01Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:04Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:04Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:04Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -9965,14 +9990,14 @@
         "Given a leech card, when its schedule is reset (CardService text edit without keepSchedule), then it is no longer a leech and any 'leech' suspension is cleared",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t075-leech-detection",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-075",
+      "branch": "foreman/T-075",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "e50e01bf5f109805dc026e6d21a7bda14361a9e1",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -9991,6 +10016,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:59Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -10326,21 +10356,28 @@
         "Given today's forecast day is selected and 470 are held back, then its detail line says 470 held back by daily limits",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-019",
       "change": "t079-limited-counts",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-079",
       "branch": "foreman/T-079",
-      "head": "4ff82f14de9be771898f86a30bbd9d870ca8bc95",
+      "head": "30d52c723ac72d1e8d763855fbc78bfe1c7baf44",
       "base_synced_at": "648945f63429ab5e9314c5f40cc50b1fc58a4a13",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "fb92edd03776573edb444134374533254c40d2fa",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-079-r1.md",
+          "verdict": "APPROVED",
+          "head": "fb92edd03776573edb444134374533254c40d2fa",
+          "at": "2026-11-27T09:06Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -10377,6 +10414,31 @@
           "at": "2026-11-27T08:58Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T09:03Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T09:03Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T09:04Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T09:06Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T09:06Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -10420,7 +10482,7 @@
       "branch": "foreman/T-080",
       "head": "4826dbe4daf0f289f095c914b857a6c826aef2ef",
       "base_synced_at": "648945f63429ab5e9314c5f40cc50b1fc58a4a13",
-      "merge_commit": "pending",
+      "merge_commit": "e50e01bf5f109805dc026e6d21a7bda14361a9e1",
       "approved": true,
       "approved_head": "4826dbe4daf0f289f095c914b857a6c826aef2ef",
       "verify_iterations": 1,
@@ -10492,7 +10554,7 @@
       "id": "T-081",
       "requirement": "R-030",
       "title": "Scheduling settings UI: retention, maximum interval, fuzz, and deck retention override",
-      "description": "Settings: a 'Scheduling' panel (src/renderer/src/components/SchedulingSettings.tsx in Setup.tsx Settings mode) with Desired retention (number or slider 70-97%, default 90%, with help text 'higher = more reviews'), Maximum interval (days) and a 'Fuzz due dates' checkbox, saved through config:save. A note says changes apply from each card's next review. Deck pane Study options form (built by r4-t2 in DeckPane.tsx): a 'Desired retention' row with 'Use default (90%)' / custom, calling 'decks:setRetention'. Keyboard order and focus follow 'Settings controls follow the visual Tab order'. Update the e2e Settings Tab walk. HUMAN DECISION: fuzz defaults to ON; configurable in Settings. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-078 (Settings + deck Study options form, which you extend with retention/max interval/fuzz rows): (1) Setup.tsx Test connections saves settings even when a daily-limit field is invalid \u2014 block (or validate) consistently with Save settings, and the same for your new scheduling fields; (2) add a Setup test that edits limits + keep-days (+ your fields) and checks ONE config:save carries all of them; (3) test that the deck form's 'Use default (N)' reflects a new default after Settings are saved; (4) add a MODIFIED deck-management 'Manage the current deck' requirement listing Study options. The deck Study options form (DeckPane.tsx StudyOptionsForm) is row-per-option \u2014 add your retention override as a row. From T-078 review: (5) reword deck-management 'Study options from the keyboard' \u2014 focus lands on the current choice of its first limit, not 'its first control'; (6) LimitRow (DeckPane.tsx) and LimitField (LimitSettings.tsx) duplicate the number-input markup \u2014 reuse one component (hidden label where needed) as you add rows; (7) e2e studyOptionsChecks: replace check(true) after waitFor detached with an assertion that the .deck-limits count is 0.",
+      "description": "Settings: a 'Scheduling' panel (src/renderer/src/components/SchedulingSettings.tsx in Setup.tsx Settings mode) with Desired retention (number or slider 70-97%, default 90%, with help text 'higher = more reviews'), Maximum interval (days) and a 'Fuzz due dates' checkbox, saved through config:save. A note says changes apply from each card's next review. Deck pane Study options form (built by r4-t2 in DeckPane.tsx): a 'Desired retention' row with 'Use default (90%)' / custom, calling 'decks:setRetention'. Keyboard order and focus follow 'Settings controls follow the visual Tab order'. Update the e2e Settings Tab walk. HUMAN DECISION: fuzz defaults to ON; configurable in Settings. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-078 (Settings + deck Study options form, which you extend with retention/max interval/fuzz rows): (1) Setup.tsx Test connections saves settings even when a daily-limit field is invalid \u2014 block (or validate) consistently with Save settings, and the same for your new scheduling fields; (2) add a Setup test that edits limits + keep-days (+ your fields) and checks ONE config:save carries all of them; (3) test that the deck form's 'Use default (N)' reflects a new default after Settings are saved; (4) add a MODIFIED deck-management 'Manage the current deck' requirement listing Study options. The deck Study options form (DeckPane.tsx StudyOptionsForm) is row-per-option \u2014 add your retention override as a row. From T-078 review: (5) reword deck-management 'Study options from the keyboard' \u2014 focus lands on the current choice of its first limit, not 'its first control'; (6) LimitRow (DeckPane.tsx) and LimitField (LimitSettings.tsx) duplicate the number-input markup \u2014 reuse one component (hidden label where needed) as you add rows; (7) e2e studyOptionsChecks: replace check(true) after waitFor detached with an assertion that the .deck-limits count is 0. Engine (T-080, merged): config.fsrs {desiredRetention 0.9, maximumInterval 36500, enableFuzz true} (retention 0.70\u20130.97, RETENTION_MIN/MAX and MAX_INTERVAL_MIN/MAX in @shared/types; optional in schema, save keeps stored); decks.desired_retention (NULL inherits from the nearest ancestor override, else global); IPC decks:setRetention [id, number|null]; changes are future-only. From T-080 review: (8) add a deck-level effective-retention resolver (reuse the repo CTE from a deck id) so the deck form can show 'inherited from Bio, 80%' without duplicating the rule in the renderer; (9) a one-line doc note on scheduler.ts step() that default params mean fuzz ON; (10) state the fuzz threshold (intervals of 3 days or more) in the review-scheduling 'Scheduling settings' requirement.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
@@ -10514,7 +10576,9 @@
         "openspec/specs/review-scheduling/**",
         "openspec/specs/setup-wizard/**",
         "src/renderer/src/components/LimitSettings.tsx",
-        "openspec/specs/deck-management/**"
+        "openspec/specs/deck-management/**",
+        "src/main/db/repo.ts",
+        "src/main/domain/scheduler.ts"
       ],
       "acceptance": [
         "Given Settings, when Desired retention is set to 85% and saved, then config.fsrs.desiredRetention is 0.85",
