@@ -5,17 +5,7 @@
     "T": 67,
     "S": 18
   },
-  "sprint": {
-    "id": "S-018",
-    "status": "running",
-    "goal": "Finish keyboard polish: screen-reader labels, focus after appeals and setup, panel triggers",
-    "tasks": [
-      "T-067"
-    ],
-    "created": "2026-11-27T04:02Z",
-    "approved": "2026-11-27T04:02Z",
-    "started": "2026-11-27T04:02Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -449,6 +439,26 @@
           "T-064",
           "T-065",
           "T-066"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-018",
+      "status": "done",
+      "goal": "Finish keyboard polish: screen-reader labels, focus after appeals and setup, panel triggers",
+      "tasks": [
+        "T-067"
+      ],
+      "created": "2026-11-27T04:02Z",
+      "approved": "2026-11-27T04:02Z",
+      "started": "2026-11-27T04:02Z",
+      "closed": "2026-11-27T04:26Z",
+      "summary": {
+        "done": [
+          "T-067"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -9045,7 +9055,7 @@
       "branch": "foreman/T-067",
       "head": "3c34fa8217e271d5b622d51bf45efbf9b1465f0b",
       "base_synced_at": "6488beacc9ade040b7bd0d77b1e803bc47acb5cf",
-      "merge_commit": "pending",
+      "merge_commit": "ede9a3577557a990e8ab11c0c67b4e80a9498f0b",
       "approved": true,
       "approved_head": "3c34fa8217e271d5b622d51bf45efbf9b1465f0b",
       "verify_iterations": 2,
