@@ -2,7 +2,7 @@ import { StrictMode, useState } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppealRow, Card } from '@shared/types'
+import type { AppealRow, Card, ReviewLogRow } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
@@ -112,6 +112,41 @@ describe('CardDetail appeals tab', () => {
     expect(await screen.findByText('From study')).toBeTruthy()
     expect(within(row('From study')).getByText('Study')).toBeTruthy()
     expect(within(row('From an exam')).getByText('Exam')).toBeTruthy()
+  })
+})
+
+describe('CardDetail review log', () => {
+  const entry = (over: Partial<ReviewLogRow>): ReviewLogRow => ({
+    id: 'l',
+    card_id: 'card-1',
+    mark_id: null,
+    rating: 3,
+    source: 'manual',
+    state_before: { due: '2026-11-26T10:00:00.000Z' },
+    state_after: { due: '2026-11-29T10:00:00.000Z' },
+    reviewed_at: '2026-11-26T10:00:00.000Z',
+    superseded_by: null,
+    answer_ms: null,
+    undone_at: null,
+    ...over
+  })
+
+  it('labels undone entries Undone', async () => {
+    stubApi({
+      'cards:get': () => mcqCard({ kind: 'free', mcq: null }),
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:marks': () => [],
+      'history:log': () => [
+        entry({ id: 'kept', rating: 1 }),
+        entry({ id: 'undone', rating: 4, reviewed_at: '2026-11-27T10:00:00.000Z', undone_at: '2026-11-27T10:01:00.000Z' })
+      ]
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="history" />)
+    const undone = (await screen.findByText('Easy')).closest('tr')!
+    expect(within(undone).getByText('Undone')).toBeTruthy()
+    expect(within(screen.getByText('Again').closest('tr')!).queryByText('Undone')).toBeNull()
   })
 })
 

@@ -39,7 +39,8 @@ function entry(o: {
     state_after: { state: 2, stability: o.stabilityAfter ?? 5 },
     reviewed_at: o.at,
     superseded_by: null,
-    answer_ms: null
+    answer_ms: null,
+    undone_at: null
   }
 }
 

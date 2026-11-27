@@ -95,6 +95,20 @@ export class StudyService {
     return this.scheduler.override(logId, 4, 'auto')
   }
 
+  /**
+   * Undo the card's latest rating (see `Scheduler.undo`). Also refused when the card's deck is archived, or when
+   * the rating's mark was disputed: an appeal decides that mark's rating, so undo stops there.
+   */
+  undo(logId: string): { due_at: string } {
+    const log = this.repo.getReviewLog(logId)
+    if (!log) throw new Error('This rating no longer exists, so it can’t be undone')
+    this.assertCardStudyable(log.card_id)
+    if (log.mark_id && this.repo.listAppealsForCard(log.card_id).some((a) => a.mark_id === log.mark_id)) {
+      throw new Error('This rating can’t be undone because its answer was disputed')
+    }
+    return this.scheduler.undo(logId, this.now())
+  }
+
   manualRate(cardId: string, grade: Grade, thinkMs: number | null = null): ReviewLogRow {
     this.assertCardStudyable(cardId)
     return this.scheduler.apply(cardId, grade, 'manual', null, new Date(), thinkMs)

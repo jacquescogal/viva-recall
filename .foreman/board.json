@@ -9260,7 +9260,7 @@
       "branch": "foreman/T-068",
       "head": "acc0570a1df8d4b0fd123ebec01d58e92fde4fa6",
       "base_synced_at": "d0a76ff9affff0b4ffa11c5fe08c7f507c87dda3",
-      "merge_commit": "pending",
+      "merge_commit": "cb4270b55baf3f295de68d4f7f107e92eed1998c",
       "approved": true,
       "approved_head": "acc0570a1df8d4b0fd123ebec01d58e92fde4fa6",
       "verify_iterations": 1,
@@ -9332,7 +9332,7 @@
       "id": "T-069",
       "requirement": "R-026",
       "title": "Settings Backups panel: Back up now and Restore with confirmation",
-      "description": "Add a 'Backups' Panel to Settings (src/renderer/src/screens/Setup.tsx, in Settings mode only, like Appearance) in a new component src/renderer/src/components/BackupsPanel.tsx. It lists backups (date, kind, size), offers 'Back up now', a 'Keep daily backups for N days' number field (backups.keepDays), and 'Restore\u2026' on each row plus 'Restore from file\u2026'. New IPC in src/shared/ipc.ts and src/main/ipc.ts: 'backup:list', 'backup:create', 'backup:restore' [name], 'backup:restoreFile' (main opens dialog.showOpenDialog filtered to .db, like the export save dialog at src/main/ipc.ts:106). Restore in BackupService.restore(path): (1) validate a copy opened read-only: PRAGMA integrity_check is ok, it has schema_migrations and core tables, and its max migration id is not above the latest known one (otherwise refuse: 'made by a newer version'); (2) create('pre-restore'); (3) close the db, copy the backup over study.db, delete study.db-wal and -shm; (4) app.relaunch() and app.exit(0), injected as a callback so tests use a fake. The confirmation uses components/Dialog.tsx: it names the backup date, warns that changes since then are replaced, says a safety backup is taken first, and has Cancel as default focus. Keyboard: panel controls are in visual Tab order; the dialog keeps focus and Esc cancels (keyboard-navigation 'Dialogs keep keyboard focus', 'Settings actions keep focus while working'). Update e2e settingsKeyboardChecks Tab walk. e2e: Back up now adds a row, Restore opens the dialog, Esc cancels. The actual swap is covered by service tests with temp files. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-068 (engine in src/main/services/backup.ts, ctx.backups: list(), create(kind), pathOf(name), whenIdle(), stop(), lastFailure, pendingMigrations(db) in connection.ts; shared types BackupKind/BackupInfo/BackupSettings; no IPC yet \u2014 you add it): (1) delete stale study-*.db.tmp files at startup (startDaily/prune) \u2014 a timed-out quit backup or a crash leaves them and they're never listed or pruned; add a test; (2) show backups.lastFailure in the Backups panel (when + message, role=status), since a failed pre-migration backup lets migrations proceed; (3) index.ts quitBackupTaken is set before the quit is known to go through \u2014 reset it if the app is still running after app.quit() (or document); (4) add a backupOnQuit test with an unwritable backups path.",
+      "description": "Add a 'Backups' Panel to Settings (src/renderer/src/screens/Setup.tsx, in Settings mode only, like Appearance) in a new component src/renderer/src/components/BackupsPanel.tsx. It lists backups (date, kind, size), offers 'Back up now', a 'Keep daily backups for N days' number field (backups.keepDays), and 'Restore\u2026' on each row plus 'Restore from file\u2026'. New IPC in src/shared/ipc.ts and src/main/ipc.ts: 'backup:list', 'backup:create', 'backup:restore' [name], 'backup:restoreFile' (main opens dialog.showOpenDialog filtered to .db, like the export save dialog at src/main/ipc.ts:106). Restore in BackupService.restore(path): (1) validate a copy opened read-only: PRAGMA integrity_check is ok, it has schema_migrations and core tables, and its max migration id is not above the latest known one (otherwise refuse: 'made by a newer version'); (2) create('pre-restore'); (3) close the db, copy the backup over study.db, delete study.db-wal and -shm; (4) app.relaunch() and app.exit(0), injected as a callback so tests use a fake. The confirmation uses components/Dialog.tsx: it names the backup date, warns that changes since then are replaced, says a safety backup is taken first, and has Cancel as default focus. Keyboard: panel controls are in visual Tab order; the dialog keeps focus and Esc cancels (keyboard-navigation 'Dialogs keep keyboard focus', 'Settings actions keep focus while working'). Update e2e settingsKeyboardChecks Tab walk. e2e: Back up now adds a row, Restore opens the dialog, Esc cancels. The actual swap is covered by service tests with temp files. NOTE: do not mention Anki (or compare to other apps) in OpenSpec specs, proposals or UI text \u2014 describe the behaviour on its own terms. Carry-overs from T-068 (engine in src/main/services/backup.ts, ctx.backups: list(), create(kind), pathOf(name), whenIdle(), stop(), lastFailure, pendingMigrations(db) in connection.ts; shared types BackupKind/BackupInfo/BackupSettings; no IPC yet \u2014 you add it): (1) delete stale study-*.db.tmp files at startup (startDaily/prune) \u2014 a timed-out quit backup or a crash leaves them and they're never listed or pruned; add a test; (2) show backups.lastFailure in the Backups panel (when + message, role=status), since a failed pre-migration backup lets migrations proceed; (3) index.ts quitBackupTaken is set before the quit is known to go through \u2014 reset it if the app is still running after app.quit() (or document); (4) add a backupOnQuit test with an unwritable backups path. From T-068 review: (5) move backup naming helpers (backupFileName, freshBackupPath, parseBackupName, localDay) out of services/backup.ts into a db-level module (e.g. src/main/db/backup-names.ts) so connection.ts doesn't import from services; (6) db.backup copies carry the WAL header \u2014 restore must copy/replace the live DB without leaving an open connection on the backup, and clean up any -wal/-shm side files; list() keeps ignoring them; (7) drop the stray blank line at backup.test.ts:299.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -9356,7 +9356,9 @@
         "src/renderer/src/testing/api.ts",
         "e2e/run.mjs",
         "openspec/specs/data-backup/**",
-        "openspec/specs/setup-wizard/**"
+        "openspec/specs/setup-wizard/**",
+        "src/main/db/connection.ts",
+        "src/main/db/backup-names.ts"
       ],
       "acceptance": [
         "Given Settings, when the user activates 'Back up now', then a new 'manual' row appears in the list and the action is announced",
@@ -9365,14 +9367,14 @@
         "Given a corrupt file, or one whose schema_migrations max id is above the app's latest, when it is restored, then it is refused with a readable error and study.db is unchanged",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-019",
-      "change": null,
+      "change": "t069-backups-panel",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-069",
+      "branch": "foreman/T-069",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "cb4270b55baf3f295de68d4f7f107e92eed1998c",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -9391,6 +9393,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-019"
+        },
+        {
+          "at": "2026-11-27T08:02Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -9430,21 +9437,28 @@
         "Given a mark whose rating was undone, when an appeal on it closes as correct, then no review-log entry is added for it",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-019",
       "change": "t070-undo-engine",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-070",
       "branch": "foreman/T-070",
-      "head": "716cac36cc0631fcc6c7e4aecc929c1342884489",
+      "head": "a9a47df7a0e7cd8dd21377c13a854df12395fc20",
       "base_synced_at": "d0a76ff9affff0b4ffa11c5fe08c7f507c87dda3",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "716cac36cc0631fcc6c7e4aecc929c1342884489",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-070-r1.md",
+          "verdict": "APPROVED",
+          "head": "716cac36cc0631fcc6c7e4aecc929c1342884489",
+          "at": "2026-11-27T08:04Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -9486,6 +9500,16 @@
           "at": "2026-11-27T08:00Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T08:04Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T08:04Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

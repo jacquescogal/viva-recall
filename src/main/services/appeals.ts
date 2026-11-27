@@ -218,10 +218,17 @@ export class AppealService {
     return { appeal: this.repo.getAppeal(appealId)! }
   }
 
-  /** Unsure marks get their first rating; changed verdicts supersede the old rating and replay. */
+  /**
+   * Unsure marks get their first rating; changed verdicts supersede the old rating and replay. A mark whose
+   * rating the learner undid gets no rating: only the verdict change is recorded.
+   */
   private applyVerdict(markId: string, cardId: string, original: string, final: 'correct' | 'wrong') {
     const grade = ratingForVerdict(final)!
     const log = this.repo.findReviewLogByMark(markId)
+    if (!log && this.repo.markRatingUndone(markId)) {
+      if (original !== 'unsure' && original !== final) this.repo.setMarkOverridden(markId)
+      return
+    }
     if (!log) {
       this.scheduler.apply(cardId, grade, 'appeal_override', markId, new Date(), this.repo.getMark(markId)?.answer_ms ?? null)
       if (original !== 'unsure') this.repo.setMarkOverridden(markId)

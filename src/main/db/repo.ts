@@ -823,17 +823,28 @@ export class Repo {
     return r ? this.log(r) : undefined
   }
   findReviewLogByMark(markId: string): ReviewLogRow | undefined {
-    const r = this.db.prepare('SELECT * FROM review_log WHERE mark_id = ? AND superseded_by IS NULL').get(markId)
+    const r = this.db
+      .prepare('SELECT * FROM review_log WHERE mark_id = ? AND superseded_by IS NULL AND undone_at IS NULL')
+      .get(markId)
     return r ? this.log(r) : undefined
   }
+  /** True when the mark's rating was undone and it has no live rating now. */
+  markRatingUndone(markId: string): boolean {
+    if (this.findReviewLogByMark(markId)) return false
+    return !!this.db.prepare('SELECT 1 FROM review_log WHERE mark_id = ? AND undone_at IS NOT NULL').get(markId)
+  }
+  /** Live entries (neither replaced nor undone) in time order; with `includeSuperseded`, every entry. */
   listReviewLog(cardId: string, includeSuperseded = false): ReviewLogRow[] {
     const sql = includeSuperseded
       ? 'SELECT * FROM review_log WHERE card_id = ? ORDER BY reviewed_at, rowid'
-      : 'SELECT * FROM review_log WHERE card_id = ? AND superseded_by IS NULL ORDER BY reviewed_at, rowid'
+      : 'SELECT * FROM review_log WHERE card_id = ? AND superseded_by IS NULL AND undone_at IS NULL ORDER BY reviewed_at, rowid'
     return this.db.prepare(sql).all(cardId).map((r) => this.log(r))
   }
   supersede(logId: string, replacementId: string): void {
     this.db.prepare('UPDATE review_log SET superseded_by = ? WHERE id = ?').run(replacementId, logId)
+  }
+  markReviewLogUndone(logId: string, at: string): void {
+    this.db.prepare('UPDATE review_log SET undone_at = ? WHERE id = ?').run(at, logId)
   }
   updateLogStates(logId: string, before: unknown, after: unknown): void {
     this.db
@@ -870,6 +881,7 @@ export class Repo {
   /**
    * Reviews that count for statistics, once each with their current rating: entries replaced by another
    * entry are left out, but entries retired by a schedule reset (superseded by themselves) still happened.
+   * Undone entries are left out.
    */
   countedReviews(deckIds: string[], sinceIso?: string): ReviewLogRow[] {
     if (!deckIds.length) return []
@@ -877,7 +889,7 @@ export class Repo {
     return this.db
       .prepare(
         `SELECT l.* FROM review_log l JOIN cards c ON c.id = l.card_id
-         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id)
+         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id) AND l.undone_at IS NULL
            AND c.deck_id IN (${placeholders}) AND l.reviewed_at >= ?
          ORDER BY l.reviewed_at, l.rowid`
       )
@@ -892,7 +904,8 @@ export class Repo {
     return this.db
       .prepare(
         `SELECT l.reviewed_at, l.rating, c.deck_id FROM review_log l JOIN cards c ON c.id = l.card_id
-         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id) AND c.deck_id IN (${placeholders})`
+         WHERE (l.superseded_by IS NULL OR l.superseded_by = l.id) AND l.undone_at IS NULL
+           AND c.deck_id IN (${placeholders})`
       )
       .all(...deckIds) as { reviewed_at: string; rating: Grade; deck_id: string }[]
   }
@@ -903,7 +916,7 @@ export class Repo {
       this.db
         .prepare(
           `SELECT answer_ms FROM review_log
-           WHERE answer_ms IS NOT NULL AND (superseded_by IS NULL OR superseded_by = id)
+           WHERE answer_ms IS NOT NULL AND (superseded_by IS NULL OR superseded_by = id) AND undone_at IS NULL
            ORDER BY reviewed_at DESC, rowid DESC LIMIT ?`
         )
         .all(limit) as { answer_ms: number }[]

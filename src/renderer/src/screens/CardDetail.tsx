@@ -1002,9 +1002,17 @@ function History({ cardId, versions, nav, back, returnRow }: TabProps & { versio
           </thead>
           <tbody>
             {log.data?.map((l) => (
-              <tr key={l.id} style={l.superseded_by ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}>
+              <tr
+                key={l.id}
+                style={
+                  l.superseded_by ? { opacity: 0.5, textDecoration: 'line-through' } : l.undone_at ? { opacity: 0.5 } : undefined
+                }
+              >
                 <td className="small">{fmtDate(l.reviewed_at)}</td>
-                <td>{['', 'Again', 'Hard', 'Good', 'Easy'][l.rating]}</td>
+                <td>
+                  {['', 'Again', 'Hard', 'Good', 'Easy'][l.rating]}
+                  {l.undone_at && <span className="badge">Undone</span>}
+                </td>
                 <td className="small">{l.source}</td>
                 <td className="small">{fmtDate((l.state_after as { due: string }).due)}</td>
               </tr>

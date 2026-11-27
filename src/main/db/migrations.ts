@@ -393,5 +393,14 @@ CREATE INDEX appeals_exam_answer ON appeals(exam_id, exam_position);
 ALTER TABLE exam_answers ADD COLUMN results_json TEXT;
 ALTER TABLE exam_answers ADD COLUMN adjusted_from TEXT CHECK (adjusted_from IN ('correct','wrong','unsure'));
 `
+  },
+  {
+    id: 14,
+    name: 'review_log_undone',
+    // When the learner undid this rating (NULL = not undone). Separate from superseded_by, where superseded_by = id
+    // already means "retired by a schedule reset, still counted"; an undone entry no longer counts at all.
+    sql: `
+ALTER TABLE review_log ADD COLUMN undone_at TEXT;
+`
   }
 ]

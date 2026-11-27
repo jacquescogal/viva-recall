@@ -284,6 +284,8 @@ export interface ReviewLogRow {
   superseded_by: string | null
   /** Answer duration in ms, copied from the answer it rates; null when not timed. */
   answer_ms: number | null
+  /** When the learner undid this rating; null when not undone. Undone entries count for nothing. */
+  undone_at: string | null
 }
 
 export interface AppealProposal {

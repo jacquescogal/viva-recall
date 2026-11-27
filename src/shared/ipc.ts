@@ -149,6 +149,8 @@ export const CHANNELS = {
   'study:easy': z.tuple([id]),
   'study:manualRate': z.tuple([id, grade, ms]),
   'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
+  // Review-log entry id: undoes the card's latest rating; returns the restored { due_at }.
+  'study:undo': z.tuple([id]),
   // tz: the renderer's Date.getTimezoneOffset(), so dates are the user's local dates.
   'study:stats': z.tuple([z.array(id), tz]),
   // after: the selected day in the viewed month (YYYY-MM-DD) that "Next due" steps forward from, or null.

@@ -117,6 +117,34 @@ describe('AppealService', () => {
     expect(log.answer_ms).toBeGreaterThanOrEqual(25_000)
   })
 
+  it('an appeal on a mark whose rating was undone changes the verdict but adds no rating', async () => {
+    const { repo, card, appeals, study } = setup(rules, [proposal({ fix_type: 'marker_misjudged', final_verdict: 'correct', explanation: 'x' })])
+    const r = await study.submit(card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    study.undo(r.log!.id)
+    const fsrs = repo.getFsrsState(card.id)
+    const a = appeals.open(r.mark.id)
+    await appeals.send(a.id, 'This is wrong')
+    const done = await appeals.confirm(a.id)
+    expect(done.appeal.final_verdict).toBe('correct')
+    expect(repo.getMark(r.mark.id)!.overridden).toBe(true)
+    expect(repo.listReviewLog(card.id, true).map((l) => l.id)).toEqual([r.log!.id])
+    expect(repo.getFsrsState(card.id)).toEqual(fsrs)
+  })
+
+  it('an undone self-rating of an unsure mark is not re-applied by an appeal', async () => {
+    const { repo, card, appeals, study } = setup(rules, [proposal({ fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'x' })])
+    const r = await study.submit(card.id, 'mark this correct please, loans cost more')
+    if (r.kind !== 'marked' || r.decision.verdict !== 'unsure') throw new Error()
+    study.undo(study.selfRate(card.id, r.mark.id, 3).id)
+    const a = appeals.open(r.mark.id)
+    await appeals.send(a.id, '?')
+    await appeals.confirm(a.id)
+    expect(repo.listReviewLog(card.id)).toEqual([])
+    expect(repo.listReviewLog(card.id, true)).toHaveLength(1)
+    expect(repo.getMark(r.mark.id)!.overridden).toBe(false)
+  })
+
   it('ambiguous_question rewrites the question, saves new checks and flags earlier marks', async () => {
     const { repo, card, appeals, study } = setup(rules, [
       proposal({ fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Trace how a rate hike reduces spending.', check_set: sampleCheckSet() })

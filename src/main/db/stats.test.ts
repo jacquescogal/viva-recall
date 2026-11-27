@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Scheduler } from '../domain/scheduler'
+import { StudyStatsService } from '../services/studyStats'
 import { memoryRepo } from '../testing/helpers'
 
 const t0 = new Date('2026-01-01T09:00:00Z')
@@ -73,5 +74,30 @@ describe('Repo.readySchedules', () => {
     card(chem.id)
     repo.setCardStatus(other.id, 'needs_attention', 'x')
     expect(repo.readySchedules([bio.id]).map((r) => r.card_id)).toEqual([b.id])
+  })
+})
+
+describe('undone reviews', () => {
+  it('are left out of counted reviews, review days and recent durations', () => {
+    const { repo, s, bio, card } = setup()
+    const c = card(bio.id)
+    const kept = s.apply(c.id, 3, 'auto', null, t0, 10_000)
+    const undone = s.apply(c.id, 1, 'auto', null, days(1), 20_000)
+    s.undo(undone.id, days(1))
+    expect(repo.countedReviews([bio.id]).map((e) => e.id)).toEqual([kept.id])
+    expect(repo.countedReviewDays([bio.id])).toHaveLength(1)
+    expect(repo.recentAnswerDurations(50)).toEqual([10_000])
+  })
+
+  it("undoing a card's only review leaves retention, maturity and the heatmap as before it", () => {
+    const { repo, s, bio, card } = setup()
+    const c = card(bio.id)
+    const stats = new StudyStatsService(repo, () => new Date(t0.getTime() + 3_600_000))
+    const before = { stats: stats.stats([bio.id], 0), history: stats.history([bio.id], 0) }
+    const log = s.apply(c.id, 3, 'auto', null, t0, 5_000)
+    expect(stats.history([bio.id], 0)).not.toEqual(before.history)
+    s.undo(log.id)
+    expect(repo.countedReviews([bio.id])).toEqual([])
+    expect({ stats: stats.stats([bio.id], 0), history: stats.history([bio.id], 0) }).toEqual(before)
   })
 })

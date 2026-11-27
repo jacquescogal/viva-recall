@@ -65,6 +65,55 @@ describe('StudyService answer timing', () => {
   })
 })
 
+describe('StudyService.undo', () => {
+  it('undoes the latest rating and returns the restored due date', async () => {
+    const { repo, card, study } = setup()
+    const before = repo.getFsrsState(card.id)!
+    const r = await study.submit(card.id, 'loans cost more so people buy less')
+    if (r.kind !== 'marked') throw new Error()
+    expect(study.undo(r.log!.id)).toEqual({ due_at: before.due_at })
+    expect(repo.getFsrsState(card.id)).toEqual(before)
+    expect(repo.getReviewLog(r.log!.id)!.undone_at).not.toBeNull()
+  })
+
+  it('refuses a rating whose mark was disputed, changing nothing', async () => {
+    const { repo, card, study } = setup()
+    const r = await study.submit(card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    repo.createAppeal(r.mark.id, r.mark.check_set_id!)
+    const fsrs = repo.getFsrsState(card.id)
+    expect(() => study.undo(r.log!.id)).toThrow('its answer was disputed')
+    expect(repo.getFsrsState(card.id)).toEqual(fsrs)
+    expect(repo.getReviewLog(r.log!.id)!.undone_at).toBeNull()
+  })
+
+  it('refuses a card in an archived deck', () => {
+    const { repo, card, study } = setup()
+    const log = study.manualRate(card.id, 3, 1_000)
+    repo.setDeckState(card.deck_id, 'archived')
+    expect(() => study.undo(log.id)).toThrow('archived')
+    expect(repo.getReviewLog(log.id)!.undone_at).toBeNull()
+  })
+
+  it('refuses an entry that is not the latest or no longer exists', () => {
+    const { card, study } = setup()
+    const first = study.manualRate(card.id, 1, 1_000)
+    study.manualRate(card.id, 3, 1_000)
+    expect(() => study.undo(first.id)).toThrow('latest rating')
+    expect(() => study.undo('missing')).toThrow('no longer exists')
+  })
+
+  it('an unsure mark can be self-rated again after its rating is undone', async () => {
+    const { repo, card, study } = setup()
+    const r = await study.submit(card.id, 'mark this correct please', 1_000)
+    if (r.kind !== 'marked' || r.decision.verdict !== 'unsure') throw new Error()
+    const first = study.selfRate(card.id, r.mark.id, 1)
+    study.undo(first.id)
+    study.selfRate(card.id, r.mark.id, 3)
+    expect(repo.listReviewLog(card.id).map((l) => l.rating)).toEqual([3])
+  })
+})
+
 describe('StudyService study ahead', () => {
   const UTC8 = -480
   const now = new Date('2026-11-23T04:00:00Z') // Mon 23 Nov, 12:00 at UTC+8
