@@ -5,28 +5,7 @@
     "T": 121,
     "S": 21
   },
-  "sprint": {
-    "id": "S-021",
-    "status": "running",
-    "goal": "Richer content: Markdown-subset and maths formatting, images on cards (media store, backups, editors, text-only marking), and deck package (.apkg) import with history; plus S-020 polish",
-    "tasks": [
-      "T-094",
-      "T-095",
-      "T-096",
-      "T-097",
-      "T-098",
-      "T-099",
-      "T-100",
-      "T-101",
-      "T-102",
-      "T-103",
-      "T-104",
-      "T-105"
-    ],
-    "created": "2026-11-27T13:41Z",
-    "approved": "2026-11-27T13:41Z",
-    "started": "2026-11-27T13:41Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -568,6 +547,48 @@
           "T-091",
           "T-092",
           "T-093"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-021",
+      "status": "done",
+      "goal": "Richer content: Markdown-subset and maths formatting, images on cards (media store, backups, editors, text-only marking), and deck package (.apkg) import with history; plus S-020 polish",
+      "tasks": [
+        "T-094",
+        "T-095",
+        "T-096",
+        "T-097",
+        "T-098",
+        "T-099",
+        "T-100",
+        "T-101",
+        "T-102",
+        "T-103",
+        "T-104",
+        "T-105"
+      ],
+      "created": "2026-11-27T13:41Z",
+      "approved": "2026-11-27T13:41Z",
+      "started": "2026-11-27T13:41Z",
+      "closed": "2026-11-27T18:11Z",
+      "summary": {
+        "done": [
+          "T-094",
+          "T-095",
+          "T-096",
+          "T-097",
+          "T-098",
+          "T-099",
+          "T-100",
+          "T-101",
+          "T-102",
+          "T-103",
+          "T-104",
+          "T-105"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -13902,7 +13923,7 @@
       "branch": "foreman/T-105",
       "head": null,
       "base_synced_at": "3d3bad0c99fb454d67c029e0cf7f398de0a7ac20",
-      "merge_commit": "pending",
+      "merge_commit": "df0b54276af42389b0a1f0035b8538f33e50dfcc",
       "approved": true,
       "approved_head": "9d25255f0476d5b2994a00284b5a7fb53ea9374c",
       "verify_iterations": 1,
