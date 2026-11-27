@@ -23,7 +23,7 @@ describe('shortcut registry', () => {
 
   it('groups every screen once, in registry order', () => {
     const groups = helpGroups([], false)
-    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
+    expect(groups.map((g) => g.where)).toEqual(['Everywhere', 'Card page', 'Write cards', 'Study', 'Exam', 'Dispute a mark'])
     expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(SHORTCUTS.length)
   })
 

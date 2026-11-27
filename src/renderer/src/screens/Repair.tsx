@@ -4,6 +4,7 @@ import type { CardStatus, ChatMessage, QuestionReworkContext, RegressionResult, 
 import { call } from '../api'
 import { reworkNotice, reworkSendBlocked, type ReworkNoticeEvent } from '../reworkPane'
 import { ErrorNotice, Formatted, useAction } from '../components/ui'
+import { nothingFocused, useKey } from '../components/keyboard'
 import { CheckDiff } from './Appeal'
 import { RegressionTable } from './CardDetail'
 
@@ -16,18 +17,76 @@ const ACTION_HINT: Record<RepairOption['action'], string> = {
   manual_marking: 'You rate your own answers for this card'
 }
 
+/** A focused button that a busy state disabled: keyboard focus is effectively lost there. */
+const disabledFocus = (el: Element | null) => el instanceof HTMLButtonElement && el.disabled
+
+/**
+ * Keyboard focus for a repair chat pane. Returns refs for the pane's root and its reply box.
+ * - The opener is `opener`, else the element focused when the chat mounts.
+ * - When the reply box first appears (`ready`) and whenever a turn ends (`idle` turns true), the box takes focus
+ *   if focus is on nothing in particular, on the box itself, on a button in the chat that the turn disabled
+ *   (Send), or, the first time, still on the opener; focus the user moved elsewhere is left alone.
+ * - Esc in the chat, on the opener or on nothing in particular closes it (capture phase, so a screen's own Esc,
+ *   such as ending the Write cards session, sees it handled and does nothing).
+ * - On unmount, focus returns to the opener if it fell to the page and the opener is still shown and enabled.
+ */
+function useChatFocus({ opener, onClose, ready, idle }: { opener?: HTMLElement | null; onClose: () => void; ready: boolean; idle: boolean }) {
+  const root = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLInputElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const focusedOnce = useRef(false)
+  const close = useRef(onClose)
+  close.current = onClose
+
+  useEffect(() => {
+    const at = document.activeElement
+    const o = opener ?? (at instanceof HTMLElement && at !== document.body && !root.current?.contains(at) ? at : null)
+    openerRef.current = o
+    return () => {
+      if (!nothingFocused()) return
+      if (o?.isConnected && !(o as HTMLButtonElement).disabled) o.focus()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const b = box.current
+    if (!ready || !idle || !b) return
+    const at = document.activeElement
+    const inChat = !!at && !!root.current?.contains(at) && (at === b || disabledFocus(at))
+    if (nothingFocused() || inChat || (!focusedOnce.current && at === openerRef.current)) b.focus()
+    focusedOnce.current = true
+  }, [ready, idle])
+
+  useKey(
+    true,
+    (e) => {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return
+      const at = document.activeElement
+      if (!nothingFocused() && !(at && root.current?.contains(at)) && at !== openerRef.current) return
+      e.preventDefault()
+      close.current()
+    },
+    { capture: true }
+  )
+
+  return { root, box }
+}
+
 /** "Fix with assistant": a chat that explains why a card is flagged and offers one-click fixes. */
 export function RepairChat({
   cardId,
   currentChecks,
   onApplied,
-  onClose
+  onClose,
+  opener
 }: {
   cardId: string
   currentChecks?: CheckSet
   /** Called after an option is applied successfully, with its label and the card's new status. */
   onApplied: (label: string, status: CardStatus) => void
   onClose: () => void
+  /** The button that opened the chat (focus returns to it on close); the focused element at mount when not given. */
+  opener?: HTMLElement | null
 }) {
   const [session, setSession] = useState<RepairSession | null>(null)
   const [text, setText] = useState('')
@@ -57,9 +116,20 @@ export function RepairChat({
 
   const messages = (session?.transcript ?? []).filter((m) => !m.content.startsWith('[system]'))
   const busy = open.busy || send.busy
+  const { root, box } = useChatFocus({ opener, onClose, ready: !!session && !session.closed_at, idle: !busy })
+
+  // Apply disables its button while it runs: afterwards (blocked by the bank, or failed), focus goes back to it.
+  const applied = useRef<number | null>(null)
+  useEffect(() => {
+    if (apply.busy || applied.current === null) return
+    const i = applied.current
+    applied.current = null
+    if (!nothingFocused() && !disabledFocus(document.activeElement)) return
+    root.current?.querySelector<HTMLButtonElement>(`button[data-apply="${i}"]`)?.focus()
+  }, [apply.busy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="repair">
+    <div className="repair" ref={root}>
       <div className="spread">
         <h3 style={{ margin: 0 }}>Fix with assistant</h3>
         <button className="btn small" onClick={onClose}>
@@ -82,7 +152,15 @@ export function RepairChat({
             <div key={i} className="check">
               <div className="spread">
                 <b>{o.label}</b>
-                <button className="btn primary small" disabled={apply.busy || busy} onClick={() => apply.run(i, false)}>
+                <button
+                  className="btn primary small"
+                  data-apply={i}
+                  disabled={apply.busy || busy}
+                  onClick={() => {
+                    applied.current = i
+                    apply.run(i, false)
+                  }}
+                >
                   {apply.busy ? 'Applying…' : 'Apply'}
                 </button>
               </div>
@@ -110,7 +188,15 @@ export function RepairChat({
                 <>
                   <div className="notice bad small">This would change the verdict on answers you&apos;ve already settled:</div>
                   <RegressionTable r={blocked.regression} />
-                  <button className="btn danger small" style={{ marginTop: 8 }} disabled={apply.busy} onClick={() => apply.run(i, true)}>
+                  <button
+                    className="btn danger small"
+                    style={{ marginTop: 8 }}
+                    disabled={apply.busy}
+                    onClick={() => {
+                      applied.current = i
+                      apply.run(i, true)
+                    }}
+                  >
                     Apply anyway
                   </button>
                 </>
@@ -129,7 +215,7 @@ export function RepairChat({
             if (text.trim()) send.run()
           }}
         >
-          <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question or describe what you want…" />
+          <input ref={box} className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question or describe what you want…" aria-label="Reply to the assistant" />
           <button className="btn" type="submit" disabled={busy || !text.trim()}>
             Send
           </button>
@@ -147,12 +233,15 @@ export function RepairChat({
 export function QuestionReworkChat({
   context,
   onAccept,
-  onClose
+  onClose,
+  opener
 }: {
   context: QuestionReworkContext
   /** Called with the reworded question the user chose; the screen puts it in the draft. */
   onAccept: (question: string) => void
   onClose: () => void
+  /** The button that opened the chat (focus returns to it on close); the focused element at mount when not given. */
+  opener?: HTMLElement | null
 }) {
   const [transcript, setTranscript] = useState<ChatMessage[]>([])
   const [options, setOptions] = useState<RepairOption[] | null>(null)
@@ -194,9 +283,10 @@ export function QuestionReworkChat({
 
   const messages = transcript.filter((m) => !m.content.startsWith('[system]'))
   const started = transcript.length > 0
+  const { root, box } = useChatFocus({ opener, onClose, ready: started, idle: !turn.busy })
 
   return (
-    <div className="repair">
+    <div className="repair" ref={root}>
       <div className="spread">
         <h3 style={{ margin: 0 }}>Fix with assistant</h3>
         <button className="btn small" onClick={onClose}>
@@ -250,7 +340,7 @@ export function QuestionReworkChat({
             send()
           }}
         >
-          <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say what the question should ask…" />
+          <input ref={box} className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Say what the question should ask…" aria-label="Reply to the assistant" />
           <button className="btn" type="submit" disabled={turn.busy || !text.trim()}>
             Send
           </button>

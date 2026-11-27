@@ -8224,7 +8224,7 @@
         "Given a deck is selected, when the user activates Rename with Enter, then focus is in the name field; pressing Escape closes the form and focus is back on Rename",
         "Given the Delete deck confirmation is open, then Tab reaches Cancel and Delete and Escape cancels; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "archiving",
       "sprint": "S-017",
       "change": "t060-keyboard-library",
       "followup_changes": [],
@@ -8265,6 +8265,11 @@
           "at": "2026-11-27T02:21Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T02:24Z",
+          "from": "verifying",
+          "to": "archiving"
         }
       ]
     },
@@ -8296,21 +8301,28 @@
         "Given the repair assistant is opened from the keyboard, then focus is in its reply box; Escape closes it and focus returns to the button that opened it",
         "Given the user opens an appeal from the Appeals tab and closes it, then CardDetail shows the Appeals tab with focus on that appeal's Open button; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-017",
       "change": "t061-keyboard-card-detail",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-061",
       "branch": "foreman/T-061",
-      "head": "e89c188a5e1d99b283bd5a62afde33949d022ab2",
+      "head": "dde03fc153c3281dc56d9a1b5be67a70d5ecd806",
       "base_synced_at": "dafe59275d61e31e3b39165e055ddc398ff13cb0",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "dde03fc153c3281dc56d9a1b5be67a70d5ecd806",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-061-r1.md",
+          "verdict": "APPROVED",
+          "head": "dde03fc153c3281dc56d9a1b5be67a70d5ecd806",
+          "at": "2026-11-27T02:27Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -8337,6 +8349,31 @@
           "at": "2026-11-27T02:20Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-27T02:23Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-27T02:23Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-27T02:24Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-27T02:27Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-27T02:27Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -8370,14 +8407,14 @@
         "Given the deck picker is open, when the user presses Tab, then it closes and focus moves to the next control (no trap)",
         "Given the session summary lists a missed card, when the user opens it with Enter and goes back, then focus returns to that card's link; npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-017",
-      "change": null,
+      "change": "t062-keyboard-study",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-062",
+      "branch": "foreman/T-062",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "890319e56c0bedfb4cd2309ec5874a74bdb3b9ea",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -8396,6 +8433,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-017"
+        },
+        {
+          "at": "2026-11-27T02:24Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -8440,7 +8482,7 @@
       "branch": "foreman/T-063",
       "head": "8daa67693c330b656bb68eef61e733d4a129bc95",
       "base_synced_at": "dafe59275d61e31e3b39165e055ddc398ff13cb0",
-      "merge_commit": "pending",
+      "merge_commit": "890319e56c0bedfb4cd2309ec5874a74bdb3b9ea",
       "approved": true,
       "approved_head": "8daa67693c330b656bb68eef61e733d4a129bc95",
       "verify_iterations": 1,
@@ -8627,7 +8669,7 @@
       "id": "T-066",
       "requirement": "R-025",
       "title": "Keyboard-only e2e walkthrough of the main flows",
-      "description": "Add keyboardWalkthrough(app, page, theme) to e2e/run.mjs: Playwright with keyboard events only (no .click(), .fill(), or .check() on the page; a helper that fails if a mouse event reaches the renderer, e.g. a capturing mousedown/click listener counter). Flow: section shortcut to Library; Tab to a card and open it; arrow through CardDetail tabs; open and Escape the Move panel and check focus restored; shortcut to Write cards; write a free-text card with Enter/Enter; Esc session review; Study: Enter to start, type an answer, Enter, Enter Next to finish, Enter back; Exam: start with Enter on the seeded exam deck (from r24-t1), answer via keys, use the navigator, submit and confirm with keys, wait for marking, open results, Review questions, ArrowRight, Escape; Settings: Tab to a segmented bar and change it with arrows; '?' opens help and Escape closes it. At each step assert document.activeElement is not <body>, a visible focus ring is computed on the focused element, and no step needs more than a bounded number of Tabs (trap detection). Add a screenshot 'keyboard-help' (and one focus-ring shot) to EXPECTED_SHOTS for both themes; update the code-linting e2e scenario text.",
+      "description": "Add keyboardWalkthrough(app, page, theme) to e2e/run.mjs: Playwright with keyboard events only (no .click(), .fill(), or .check() on the page; a helper that fails if a mouse event reaches the renderer, e.g. a capturing mousedown/click listener counter). Flow: section shortcut to Library; Tab to a card and open it; arrow through CardDetail tabs; open and Escape the Move panel and check focus restored; shortcut to Write cards; write a free-text card with Enter/Enter; Esc session review; Study: Enter to start, type an answer, Enter, Enter Next to finish, Enter back; Exam: start with Enter on the seeded exam deck (from r24-t1), answer via keys, use the navigator, submit and confirm with keys, wait for marking, open results, Review questions, ArrowRight, Escape; Settings: Tab to a segmented bar and change it with arrows; '?' opens help and Escape closes it. At each step assert document.activeElement is not <body>, a visible focus ring is computed on the focused element, and no step needs more than a bounded number of Tabs (trap detection). Add a screenshot 'keyboard-help' (and one focus-ring shot) to EXPECTED_SHOTS for both themes; update the code-linting e2e scenario text. Carry-overs from T-063 review: (1) spec 'Exam submit confirmation focus' says Esc SHALL cancel, but Esc does nothing while focus is on the Submit exam trigger \u2014 widen useInlinePanel so Esc also closes when focus is on the panel's trigger (app-wide; update its doc + test) or reword the requirement; (2) while the confirmation is open the trigger 'Submit exam' is a second enabled same-named button \u2014 give it aria-expanded/aria-controls (or move focus into the panel on a second press); (3) add an App.test case: open Exam from the sidebar / Ctrl+N \u2192 focus on Start exam (mirror the Study one); (4) optional fake-timer test: time-up with the confirmation open \u2192 exactly one exam:submit. Add src/renderer/src/components/keyboard.tsx, src/renderer/src/screens/Exam.tsx, src/renderer/src/App.test.tsx to paths for these.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -8648,7 +8690,12 @@
         "e2e/run.mjs",
         "e2e/fixture.json",
         "openspec/specs/code-linting/**",
-        "openspec/specs/keyboard-navigation/**"
+        "openspec/specs/keyboard-navigation/**",
+        "src/renderer/src/components/keyboard.tsx",
+        "src/renderer/src/components/keyboard.test.tsx",
+        "src/renderer/src/screens/Exam.tsx",
+        "src/renderer/src/screens/Exam.test.tsx",
+        "src/renderer/src/App.test.tsx"
       ],
       "acceptance": [
         "Given npm run e2e, when the keyboard walkthrough runs in light and dark, then every listed flow completes with no mouse events reaching the renderer",

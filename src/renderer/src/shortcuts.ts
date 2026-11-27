@@ -35,7 +35,12 @@ const EVERYWHERE = block('Everywhere', [
 
 const LIBRARY = block('Library', [])
 
-const CARD_PAGE = block('Card page', [])
+const CARD_PAGE = block('Card page', [
+  ['← / →', 'Tabs: previous / next tab'],
+  ['Home / End', 'Tabs: first / last tab'],
+  ['↵', 'Edit card: Question goes to the answer · Answer saves'],
+  ['Esc', 'Close the move, duplicate or delete panel, or the assistant']
+])
 
 const WRITE_CARDS = block('Write cards', [
   ['↵', 'Question: go to the answer · Answer: submit the card'],
