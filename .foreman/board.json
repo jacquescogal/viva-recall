@@ -5,31 +5,7 @@
     "T": 122,
     "S": 22
   },
-  "sprint": {
-    "id": "S-022",
-    "status": "running",
-    "goal": "Remove cloze and reverse cards; card-level question variants; exam-date planner; cards from PDF, Word, slides, text and Markdown files; manual marking in Write cards; S-021 polish and hardening",
-    "tasks": [
-      "T-108",
-      "T-109",
-      "T-110",
-      "T-111",
-      "T-112",
-      "T-113",
-      "T-114",
-      "T-115",
-      "T-116",
-      "T-117",
-      "T-118",
-      "T-119",
-      "T-120",
-      "T-121",
-      "T-122"
-    ],
-    "created": "2026-11-27T18:12Z",
-    "approved": "2026-11-27T18:12Z",
-    "started": "2026-11-27T18:12Z"
-  },
+  "sprint": null,
   "sprints": [
     {
       "id": "S-001",
@@ -613,6 +589,54 @@
           "T-103",
           "T-104",
           "T-105"
+        ],
+        "returned_to_backlog": [],
+        "blocked": [],
+        "cancelled": []
+      }
+    },
+    {
+      "id": "S-022",
+      "status": "done",
+      "goal": "Remove cloze and reverse cards; card-level question variants; exam-date planner; cards from PDF, Word, slides, text and Markdown files; manual marking in Write cards; S-021 polish and hardening",
+      "tasks": [
+        "T-108",
+        "T-109",
+        "T-110",
+        "T-111",
+        "T-112",
+        "T-113",
+        "T-114",
+        "T-115",
+        "T-116",
+        "T-117",
+        "T-118",
+        "T-119",
+        "T-120",
+        "T-121",
+        "T-122"
+      ],
+      "created": "2026-11-27T18:12Z",
+      "approved": "2026-11-27T18:12Z",
+      "started": "2026-11-27T18:12Z",
+      "closed": "2026-11-28T06:06Z",
+      "summary": {
+        "done": [
+          "T-108",
+          "T-109",
+          "T-110",
+          "T-111",
+          "T-112",
+          "T-113",
+          "T-114",
+          "T-115",
+          "T-116",
+          "T-117",
+          "T-118",
+          "T-119",
+          "T-120",
+          "T-121",
+          "T-122"
         ],
         "returned_to_backlog": [],
         "blocked": [],
@@ -15003,7 +15027,7 @@
       "branch": "foreman/T-114",
       "head": null,
       "base_synced_at": "1f3dee9a98ad79c0304291313250c0b476c7aaf3",
-      "merge_commit": "pending",
+      "merge_commit": "47d29e0180e1292fb4c96b57e4bbe6246239549c",
       "approved": true,
       "approved_head": "e9bf595f33f95312c703c7b3d5160abe086770f6",
       "verify_iterations": 2,
