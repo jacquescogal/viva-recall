@@ -905,6 +905,70 @@ describe('Study lobby: daily limits', () => {
   })
 })
 
+describe('Study lobby: exam countdown', () => {
+  const inDays = (n: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + n)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const setup = (decks = [deck({ exam_date: inDays(12) })]) => {
+    const api = stubApi({
+      'decks:list': () => decks,
+      'decks:stats': () => ({}),
+      'config:get': () => appConfig(),
+      'study:stats': () => ({ due: 0, toStudy: 0, heldBack: { new: 0, review: 0 }, perCard: { ms: 45_000, estimated: false }, retention: { reviews: 0, share: null, autoShare: null, daily: [] }, maturity: { mature: 0, daily: [] } }),
+      'study:forecast': () => undefined,
+      'study:history': () => undefined
+    })
+    render(<Harness />)
+    return { api, user: userEvent.setup() }
+  }
+  const choose = async (user: ReturnType<typeof userEvent.setup>, names: string[]) => {
+    await screen.findByTestId('lobby-counts')
+    document.querySelector<HTMLButtonElement>('.picker-button')!.focus()
+    await user.keyboard('{Enter}')
+    for (const name of names) {
+      await user.click(await screen.findByRole('option', { name }))
+    }
+    await user.keyboard('{Escape}')
+  }
+
+  it('reads "Exam in 12 days" for a selected deck with an exam date, without asking for a plan', async () => {
+    const { api, user } = setup()
+    await choose(user, ['History'])
+    expect((await screen.findByTestId('exam-countdown')).textContent).toBe('Exam in 12 days')
+    expect(api.callsTo('planner:plan')).toHaveLength(0)
+  })
+
+  it('shows nothing for All decks or a deck without a date', async () => {
+    const { user } = setup([deck({ id: 'a', name: 'History' }), deck({ id: 'b', name: 'Maths', exam_date: inDays(3) })])
+    await screen.findByTestId('lobby-counts')
+    expect(screen.queryByTestId('exam-countdown')).toBeNull()
+    await choose(user, ['History'])
+    await waitFor(() => expect(document.querySelector('.picker-button')!.textContent).toContain('History'))
+    expect(screen.queryByTestId('exam-countdown')).toBeNull()
+  })
+
+  it('reads "Exam today" and "Exam was N days ago"', async () => {
+    const { user } = setup([deck({ id: 'a', name: 'History', exam_date: inDays(0) }), deck({ id: 'b', name: 'Maths', exam_date: inDays(-3) })])
+    await choose(user, ['History'])
+    expect((await screen.findByTestId('exam-countdown')).textContent).toBe('Exam today')
+    await choose(user, ['History', 'Maths'])
+    await waitFor(() => expect(screen.getByTestId('exam-countdown').textContent).toBe('Exam was 3 days ago'))
+  })
+
+  it('names each deck by its short path when several selected decks have a date', async () => {
+    const { user } = setup([
+      deck({ id: 'bio', name: 'Bio' }),
+      deck({ id: 'chem', name: 'Chem' }),
+      deck({ id: 'a', name: 'Unit 1', parent_id: 'bio', exam_date: inDays(0) }),
+      deck({ id: 'b', name: 'Unit 1', parent_id: 'chem', exam_date: inDays(1) })
+    ])
+    await choose(user, ['Bio / Unit 1', 'Chem / Unit 1'])
+    expect((await screen.findByTestId('exam-countdown')).textContent).toBe('Bio / Unit 1: exam today · Chem / Unit 1: exam in 1 day')
+  })
+})
+
 describe('Study bury and suspend the current card', () => {
   const asideStubs: ApiStubs = {
     'cards:bury': () => undefined,

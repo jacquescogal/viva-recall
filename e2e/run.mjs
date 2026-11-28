@@ -51,6 +51,7 @@ const EXPECTED_SHOTS = [
   'library-deck-delete',
   'library-deck-study-options',
   'library-deck-retention',
+  'library-deck-exam-planner',
   'library-search',
   'library-card-search',
   'library-tag-filter',
@@ -2400,6 +2401,9 @@ async function keyboardWalkthrough(page, theme, app) {
   // samples (maths typeset, image drawn), a re-plan from the question field, then Import as manual with history.
   await k.begin('package import')
   await packageImportByKeyboard(page, theme, k)
+  // Exam planner on "Exam practice" (its cards are still unstarted: the exam left their schedules alone).
+  await k.begin('exam planner')
+  await examPlannerByKeyboard(page, theme, k)
   await k.begin('done')
   // The guard itself is live: a synthetic mousedown is counted (and then dropped).
   const counted = await page.evaluate(() => {
@@ -2455,6 +2459,76 @@ async function packagePreviewChecks(page, where) {
   // Not stored before the import, the image comes from the open package.
   check(drawn.maths === 1 && drawn.src === 'data:image/png;base64,', `${where}: the sample draws its maths and its image from the package (${JSON.stringify(drawn)})`)
   check(!(await namesOtherApp(page)), `${where}: no shown text names another app`)
+}
+
+/**
+ * The exam planner with keys alone: the deck search opens "Exam practice", Study options set its new-card limit to 0
+ * (so the plan is behind), Enter opens its Exam planner on the date field, a date ten days ahead is typed (in the field
+ * order of the renderer's locale) and set with Enter, the plan shows behind with its optimism note, Enter on "Use N new
+ * cards a day" sets the deck's limit to N and says on track with focus on that status, and Esc closes the panel with
+ * focus back on its button.
+ */
+async function examPlannerByKeyboard(page, theme, k) {
+  const { step, tabTo, tabToButton, press } = k
+  const where = `${theme}/keyboard/exam planner`
+  await tabTo('Shift+Tab to the deck search', () => !!document.activeElement?.matches('input.deck-nav-search'), undefined, { back: true })
+  await page.keyboard.type('Exam practice')
+  await press('Enter')
+  await page.waitForFunction(() => document.querySelector('.deck-header h1')?.textContent === 'Exam practice')
+  await step('Enter in the deck search opens Exam practice')
+  // Behind schedule first: a custom limit of 0 new cards a day, set in Study options with keys.
+  await tabToButton(/^Study options$/)
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.closest('[role="radiogroup"]')?.getAttribute('aria-label') === 'New cards per day')
+  await press('ArrowRight')
+  await tabTo('Tab to the custom new cards a day', () => document.activeElement?.getAttribute('aria-label') === 'Custom new cards per day')
+  await press(`${k.mod}+a`)
+  await page.keyboard.type('0')
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Study options' && !document.querySelector('form.deck-options'))
+  const zero = await page.locator('.deck-limits').textContent()
+  check(zero.startsWith('Limits: 0 new'), `${where}: Study options set Exam practice to 0 new cards a day ("${zero}")`)
+  await step('Enter saves a custom limit of 0 new cards a day')
+  await tabToButton(/^Exam planner$/)
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.matches('input[type="date"]'))
+  await step('Enter opens the Exam planner on its date field')
+  const date = await page.evaluate(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 10)
+    const parts = { year: String(d.getFullYear()), month: String(d.getMonth() + 1).padStart(2, '0'), day: String(d.getDate()).padStart(2, '0') }
+    const order = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(d)
+      .map((p) => p.type)
+      .filter((t) => t in parts)
+    return { iso: `${parts.year}-${parts.month}-${parts.day}`, typed: order.map((t) => parts[t]) }
+  })
+  for (const part of date.typed) await page.keyboard.type(part)
+  const typed = await page.evaluate(() => document.activeElement?.value)
+  check(typed === date.iso, `${where}: the date typed into the field reads ${date.iso} (${typed})`)
+  await press('Enter')
+  const status = page.locator('.exam-planner [role="status"]')
+  await status.filter({ hasText: /^Exam in 10 days\. Behind: your limit of 0 new cards a day is too low\.$/ }).waitFor()
+  check(await page.getByText('Assumes you get every review right, so expect more reviews and lower recall than this.').isVisible(), `${where}: the plan says it is optimistic`)
+  await step('Enter sets the date and the plan shows, behind')
+  const use = await tabToButton(/^Use \d+ new cards? a day$/)
+  const n = Number(/Use (\d+)/.exec(use.desc)?.[1])
+  await press('Enter')
+  await status.filter({ hasText: `On track: your limit of ${n} new card${n === 1 ? '' : 's'} a day` }).waitFor()
+  await page.waitForFunction(() => document.activeElement?.matches('.exam-planner [role="status"]'))
+  await step('Enter on "Use N new cards a day" says on track, focus on the status')
+  const said = await status.textContent()
+  const limits = await page.locator('.deck-limits').textContent()
+  check(
+    n > 0 && said === `Exam in 10 days. On track: your limit of ${n} new card${n === 1 ? '' : 's'} a day is enough.` && limits.startsWith(`Limits: ${n} new`),
+    `${where}: the deck's limit is now ${n} and the plan is on track ("${said}", "${limits}")`
+  )
+  check(!(await page.getByRole('button', { name: /^Use \d+ new/ }).count()), `${where}: nothing more to apply`)
+  await shot(page, theme, 'library-deck-exam-planner')
+  await press('Escape')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Exam planner')
+  check((await page.locator('.exam-planner').count()) === 0, `${where}: Esc closes the planner with focus back on its button`)
+  await step('Esc closes the Exam planner')
 }
 
 /** The keyboard walkthrough's package import step (see keyboardWalkthrough). */

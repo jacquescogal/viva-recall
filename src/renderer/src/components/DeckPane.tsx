@@ -5,6 +5,7 @@ import { call } from '../api'
 import { breadcrumb, deckFacts, deckLimits, limitsLine, type Breadcrumb, type DeckFacts, type SubdeckRow } from '../deckPane'
 import { badgeText, stateBadge, stateControl } from '../deckStates'
 import { DeckPicker } from './DeckPicker'
+import { ExamPlanner } from './ExamPlanner'
 import { landOn, useInlinePanel } from './keyboard'
 import { LIMIT_RANGE_ERROR, LIMITS_EXPLAINED, parseDailyLimit } from './LimitSettings'
 import { NumberField } from './NumberField'
@@ -13,8 +14,8 @@ import { Segmented } from './Segmented'
 import { ConfirmPanel, ErrorNotice, useAction, useAsync } from './ui'
 import { WorkloadLine } from './WorkloadEstimate'
 
-/** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options). */
-export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck' | 'options'
+/** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options; "planner" the Exam planner). */
+export type DeckForm = 'rename' | 'subdeck' | 'move' | 'delete' | 'newdeck' | 'options' | 'planner'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -134,6 +135,9 @@ export function DeckHeader({
               <button className="btn small" onClick={() => setForm('options')}>
                 Study options
               </button>
+              <button className="btn small" onClick={() => setForm('planner')}>
+                Exam planner
+              </button>
               <button className="btn small danger" onClick={() => setForm('delete')}>
                 Delete
               </button>
@@ -154,6 +158,7 @@ export function DeckHeader({
       {deck && facts && form === 'rename' && slot(<RenameForm deck={deck} path={facts.path} onDone={close} />)}
       {deck && facts && form === 'move' && slot(<MoveForm deck={deck} facts={facts} onMoved={onMoved} onCancel={close} />)}
       {deck && facts && form === 'options' && slot(<StudyOptionsForm deck={deck} decks={decks} path={facts.path} defaults={defaultLimits} onDone={close} />)}
+      {deck && facts && form === 'planner' && slot(<ExamPlanner deck={deck} path={facts.path} onDone={close} />)}
       {deck && facts && form === 'delete' && slot(<DeleteDialog deck={deck} facts={facts} onDeleted={onDeleted} onCancel={close} />)}
     </div>
   )

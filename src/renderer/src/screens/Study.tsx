@@ -5,6 +5,8 @@ import type { Nav } from '../App'
 import { ErrorNotice, Panel, Prob, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { RichText } from '../components/RichText'
 import { DeckPicker, useDecks } from '../components/DeckPicker'
+import { examCountdownFor, localToday } from '../components/ExamPlanner'
+import { deckPaths, shortPath } from '@shared/deckTree'
 import { ForecastCalendar, ProgressPanel, StudyHistoryPanel } from '../components/StudyStats'
 import { SessionProgress } from '../components/SessionProgress'
 import { appealOutcome, estimateText, fmtDay, heldBackText, heldBackTotal, limitScopeText, type SessionEntry, type SessionRecord } from '../studyStats'
@@ -502,6 +504,7 @@ export function StudyScreen({
               </span>
             )}
           </div>
+          {decks && <ExamCountdown selected={deckIds} decks={decks} />}
           {st && held > 0 && decks && <HeldBackNote heldBack={st.heldBack} selected={deckIds} decks={decks} />}
           <p className="small muted">Leave it on “All decks” to study every deck.</p>
           <ErrorNotice error={start.error} />
@@ -769,6 +772,27 @@ export function StudyScreen({
         </Panel>
       )}
     </div>
+  )
+}
+
+/**
+ * "Exam in N days" for the selected decks with an exam date (none for All decks), worked out from the local day;
+ * with several, each is named by its short path. Advice only: no plan is asked for.
+ */
+function ExamCountdown({ selected, decks }: { selected: string[]; decks: Deck[] }) {
+  const today = localToday()
+  const paths = deckPaths(decks)
+  const dated = selected.flatMap((id) => {
+    const d = decks.find((x) => x.id === id)
+    // Named by short path, so same-named subdecks of different parents stay apart.
+    return d?.exam_date ? [{ name: shortPath(paths.get(d.id) ?? d.name), text: examCountdownFor(d.exam_date, today) }] : []
+  })
+  if (!dated.length) return null
+  const text = dated.length === 1 ? dated[0].text : dated.map((d) => `${d.name}: ${d.text.replace(/^Exam/, 'exam')}`).join(' · ')
+  return (
+    <p className="small" data-testid="exam-countdown">
+      {text}
+    </p>
   )
 }
 
