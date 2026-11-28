@@ -13,7 +13,7 @@
  * no network globals, no native canvas module).
  */
 import type * as Pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
-import type { PDFDocumentProxy, PDFPageProxy, TextItem, TextMarkedContent } from 'pdfjs-dist/types/src/display/api'
+import type { DocumentInitParameters, PDFDocumentProxy, PDFPageProxy, TextItem, TextMarkedContent } from 'pdfjs-dist/types/src/display/api'
 import { isBlank, type SourceFormat, type TextBudget } from './format'
 import { SourceError } from './types'
 
@@ -63,7 +63,7 @@ class NoCanvas {
   destroy(): void {}
 }
 
-/** Everything pdfjs is allowed to do, as `getDocument` options besides the data. */
+/** Everything pdfjs is allowed to do, as `getDocument` options besides the data; a renamed option fails typecheck. */
 const LOCKED_DOWN = {
   isEvalSupported: false,
   disableFontFace: true,
@@ -85,7 +85,7 @@ const LOCKED_DOWN = {
   StandardFontDataFactory: NoFetch,
   WasmFactory: NoFetch,
   CanvasFactory: NoCanvas
-} as const
+} as const satisfies Partial<DocumentInitParameters>
 
 export const noSelectableText = (): SourceError =>
   new SourceError('no_text', 'This PDF has no selectable text (scanned pages aren’t supported).')
