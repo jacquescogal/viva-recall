@@ -88,8 +88,12 @@ describe('plain text', () => {
   })
 
   it('refuses a huge single line quickly, as too long', async () => {
+    const path = file('line.txt', 'x'.repeat(19 * 1024 * 1024))
     const started = Date.now()
-    await refusal(extractSource(file('line.txt', 'x'.repeat(19 * 1024 * 1024))), 'too_long')
+    await refusal(extractSource(path), 'too_long')
+    // Timed around the read only (the 19 MB file is written first): about 0.2 s alone, about 1.1 s with four full
+    // suites running at once (load average 16 on 4 cores). A backtracking regular expression run over the 19 MB line
+    // could take minutes.
     expect(Date.now() - started).toBeLessThan(5000)
   })
 })
@@ -206,8 +210,12 @@ describe('.docx', () => {
   it('reads a document nested a hundred thousand elements deep', async () => {
     const depth = 100_000
     const body = `<w:p><w:r>${'<w:x>'.repeat(depth)}<w:t>deep</w:t>${'</w:x>'.repeat(depth)}</w:r></w:p>`
+    const path = file('deep.docx', docxBytes({ document: documentXml(body) }))
     const started = Date.now()
-    expect((await extractSource(file('deep.docx', docxBytes({ document: documentXml(body) })))).sections[0].text).toBe('deep')
+    expect((await extractSource(path)).sections[0].text).toBe('deep')
+    // Timed around the read only (the document is built and written first): about 60 ms alone, about 150 ms with four
+    // full suites running at once (load average 16 on 4 cores). Work that grew with the square of the depth would
+    // take minutes at 100,000 levels.
     expect(Date.now() - started).toBeLessThan(5000)
   })
 

@@ -66,13 +66,18 @@ describe('scanXml', () => {
   })
 
   it('scans a 6 MB text run, and a tag with a 5 MB attribute value, in linear time', () => {
+    const run = `<t>${'x&amp;'.repeat(1_000_000)}</t>`
+    const tag = `<a v="${'y'.repeat(5_000_000)}"/>`
     const started = Date.now()
     let length = 0
-    scanXml(`<t>${'x&amp;'.repeat(1_000_000)}</t>`, { text: (t) => void (length += t.value().length) })
-    expect(length).toBe(2_000_000)
+    scanXml(run, { text: (t) => void (length += t.value().length) })
     let value = ''
-    scanXml(`<a v="${'y'.repeat(5_000_000)}"/>`, { open: (_n, attrs) => void (value = attrs.get('v') ?? '') })
-    expect(value.length).toBe(5_000_000)
+    scanXml(tag, { open: (_n, attrs) => void (value = attrs.get('v') ?? '') })
+    // Timed around the two scans only (the inputs are built first): about 0.4 s alone, about 1.3 s with four full
+    // suites running at once (load average 16 on 4 cores). Rescanning for each entity or attribute character would be
+    // quadratic in millions of characters: minutes.
     expect(Date.now() - started).toBeLessThan(5000)
+    expect(length).toBe(2_000_000)
+    expect(value.length).toBe(5_000_000)
   })
 })

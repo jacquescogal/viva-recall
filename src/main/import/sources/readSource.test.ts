@@ -104,38 +104,49 @@ describe('readSource', () => {
   it('kills a reader that hangs once its time limit passes, and refuses with a timeout', async () => {
     const pids: number[] = []
     const exitListeners = process.listenerCount('exit')
-    const started = Date.now()
-    const err = await withReaderScript(HANG, () =>
-      refusal(readSource(file('a.txt', 'hello'), { timeoutMs: 500, onStart: (pid) => pids.push(pid) }), 'timeout')
-    )
+    const path = file('a.txt', 'hello')
+    let started = 0
+    const onStart = (pid: number): void => {
+      started = Date.now()
+      pids.push(pid)
+    }
+    const err = await withReaderScript(HANG, () => refusal(readSource(path, { timeoutMs: 500, onStart }), 'timeout'))
     expect(err.message).toMatch(/time limit for a file this size is 1 seconds|took too long/)
+    // Timed from the reader's start: about 520 ms (its limit is 500 ms) alone, about 0.6 s with four full suites
+    // running at once (load average 16 on 4 cores). Without the kill, a reader that hangs would never answer.
     expect(Date.now() - started).toBeLessThan(5000)
     expect(pids).toHaveLength(1)
     expect(alive(pids[0])).toBe(false)
     expect(process.listenerCount('exit')).toBe(exitListeners)
-  })
+  }, 30_000)
 
   it('kills the reader when the read is aborted, and refuses as cancelled', async () => {
     const controller = new AbortController()
     const pids: number[] = []
-    const started = Date.now()
+    const path = file('a.md', '# hi')
+    let abortedAt = 0
     const err = await withReaderScript(HANG, () =>
       refusal(
-        readSource(file('a.md', '# hi'), {
+        readSource(path, {
           signal: controller.signal,
           timeoutMs: 60_000,
           onStart: (pid) => {
             pids.push(pid)
-            setTimeout(() => controller.abort(), 200)
+            setTimeout(() => {
+              abortedAt = Date.now()
+              controller.abort()
+            }, 200)
           }
         }),
         'cancelled'
       )
     )
     expect(err.message).toBe('Reading this file was cancelled.')
-    expect(Date.now() - started).toBeLessThan(5000)
+    // Timed from the abort: a few ms alone, about 20 ms with four full suites running at once (load average 16 on 4
+    // cores). Without the kill this read would run to its 60 s limit.
+    expect(Date.now() - abortedAt).toBeLessThan(5000)
     expect(alive(pids[0])).toBe(false)
-  })
+  }, 30_000)
 
   it('settles on the reader’s first answer and stops a reader that hangs after it', async () => {
     const answerThenHang = (reply: string): string => `process.once('message', () => process.send(${reply})); setInterval(() => {}, 1000)`
@@ -144,14 +155,21 @@ describe('readSource', () => {
       [`{ nonsense: true }`, 'failed']
     ] as const) {
       const pids: number[] = []
-      const started = Date.now()
+      const path = file('a.txt', 'x')
+      let started = 0
+      const onStart = (pid: number): void => {
+        started = Date.now()
+        pids.push(pid)
+      }
       await withReaderScript(answerThenHang(reply), () =>
-        refusal(readSource(file('a.txt', 'x'), { timeoutMs: 20_000, onStart: (pid) => pids.push(pid) }), code)
+        refusal(readSource(path, { timeoutMs: 20_000, onStart }), code)
       )
-      expect(Date.now() - started).toBeLessThan(3000)
-      await expect.poll(() => alive(pids[0])).toBe(false)
+      // Timed from the reader's start: about 100 ms alone, about 0.75 s with four full suites running at once (load
+      // average 16 on 4 cores). Waiting for the reader to exit instead would take until its 20 s limit.
+      expect(Date.now() - started).toBeLessThan(5000)
+      await expect.poll(() => alive(pids[0]), { timeout: 10_000 }).toBe(false)
     }
-  })
+  }, 60_000)
 
   it('runs many reads at once with one exit listener', async () => {
     const exitListeners = process.listenerCount('exit')
@@ -213,10 +231,14 @@ describe('readSource', () => {
 
   it('refuses hostile entity-filled documents quickly in the capped reader', async () => {
     const doc = docxBytes({ document: documentXml(`<w:p><w:r><w:t>${'&amp;'.repeat(6_300_000)}</w:t></w:r></w:p>`) }, {}, 9)
-    const started = Date.now()
-    await refusal(readSource(file('amp.docx', doc)), 'too_long')
+    const path = file('amp.docx', doc)
+    let started = 0
+    await refusal(readSource(path, { onStart: () => void (started = Date.now()) }), 'too_long')
+    // Timed from the reader's start: about 0.4 s alone, about 1.4 s with four full suites running at once (load
+    // average 16 on 4 cores). It is refused on the run's length as written; decoding the 31.5 MB of entities first
+    // would take far longer.
     expect(Date.now() - started).toBeLessThan(5000)
-  })
+  }, 30_000)
 
   it('starts no reader when the signal has already aborted', async () => {
     const controller = new AbortController()

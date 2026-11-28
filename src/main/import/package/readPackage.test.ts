@@ -235,6 +235,21 @@ async function refusal(promise: Promise<unknown>): Promise<PackageError> {
 
 const tempIsEmpty = (): void => expect(readdirSync(temp)).toEqual([])
 
+/**
+ * Times a read from the moment its collection reader starts, not from the call: building the fixture and starting the
+ * reader process can take seconds on a heavily loaded machine, and neither is what a "promptly" test is about.
+ */
+function fromReaderStart(): { onReaderStart: () => void; elapsed: () => number } {
+  let at: number | undefined
+  return {
+    onReaderStart: () => void (at ??= Date.now()),
+    elapsed: () => {
+      expect(at, 'the collection reader started').toBeDefined()
+      return Date.now() - at!
+    }
+  }
+}
+
 const unscheduled = { ivl: 0, due: 0, reps: 0, lapses: 0 }
 
 /** Whether a process with this id is still running. */
@@ -476,13 +491,17 @@ describe('readPackage', () => {
     ]
     for (const [what, tweak] of cases) {
       it(`refuses ${what} promptly as damaged`, async () => {
-        const started = Date.now()
-        const err = await refusal(readPackage(writePackage({ 'collection.anki21': collection({ tweak }) }), {}, { tempDir: temp }))
+        const path = writePackage({ 'collection.anki21': collection({ tweak }) })
+        const timing = fromReaderStart()
+        const err = await refusal(readPackage(path, {}, { tempDir: temp, onReaderStart: timing.onReaderStart }))
         expect(err.code).toBe('damaged')
         expect(err.message).toMatch(/unexpected structure/)
-        expect(Date.now() - started).toBeLessThan(2000)
+        // Measured from the reader's start: about 110-150 ms alone, under 0.7 s with four full suites running at once
+        // (load average 16 on 4 cores). An endless view that was queried would run to the 30 s collection time limit
+        // instead.
+        expect(timing.elapsed()).toBeLessThan(10_000)
         tempIsEmpty()
-      }, 5000)
+      }, 30_000)
     }
   })
 
@@ -493,22 +512,28 @@ describe('readPackage', () => {
       Array.from({ length: n }, (_, i) => [i + 1, 1700000003000, 3, 1, 1000] as [number, number, number, number, number])
 
     it('refuses promptly a cards table whose interior pages all point at one page', async () => {
-      const started = Date.now()
       const path = writePackage({ 'collection.anki21': collection({ cards: many(20_000), corrupt: 'cards' }) })
-      const err = await refusal(readPackage(path, {}, { tempDir: temp }))
+      const timing = fromReaderStart()
+      const err = await refusal(readPackage(path, {}, { tempDir: temp, onReaderStart: timing.onReaderStart }))
       expect(err.code).toBe('damaged')
-      expect(Date.now() - started).toBeLessThan(5000)
+      // Measured from the reader's start: about 120 ms alone, about 0.5 s with four full suites running at once (load
+      // average 16 on 4 cores). A reader that followed the looping pages would run to the collection's time limit
+      // (30 s or more) instead.
+      expect(timing.elapsed()).toBeLessThan(10_000)
       tempIsEmpty()
-    }, 10_000)
+    }, 60_000)
 
     it('refuses promptly a review log whose interior pages all point at one page', async () => {
-      const started = Date.now()
       const path = writePackage({ 'collection.anki21': collection({ revlog: manyReviews(20_000), corrupt: 'revlog' }) })
-      const err = await refusal(readPackage(path, {}, { tempDir: temp }))
+      const timing = fromReaderStart()
+      const err = await refusal(readPackage(path, {}, { tempDir: temp, onReaderStart: timing.onReaderStart }))
       expect(err.code).toBe('damaged')
-      expect(Date.now() - started).toBeLessThan(5000)
+      // Measured from the reader's start: about 120 ms alone, about 0.5 s with four full suites running at once (load
+      // average 16 on 4 cores). A reader that followed the looping pages would run to the collection's time limit
+      // (30 s or more) instead.
+      expect(timing.elapsed()).toBeLessThan(10_000)
       tempIsEmpty()
-    }, 10_000)
+    }, 60_000)
 
     it('still reads the same large collection when it is not corrupted', async () => {
       const path = writePackage({ 'collection.anki21': collection({ cards: many(20_000), revlog: manyReviews(20_000) }) })
@@ -972,11 +997,14 @@ describe('readPackage: newer format', () => {
     })
 
     it('refuses at once a collection that declares a size past the limit', async () => {
-      const started = Date.now()
       const path = writeNewer({ ...newerPackage(), 'collection.anki21b': rleFrame(0, 1024, { contentSize: 2 * 1024 * 1024 * 1024 }) })
+      const started = Date.now()
       const err = await refusal(readPackage(path, {}, { tempDir: temp }))
       expect(err.code).toBe('too_large')
-      expect(Date.now() - started).toBeLessThan(2000)
+      // Measured around the read: about 70 ms alone, about 0.4 s with four full suites running at once (load average
+      // 16 on 4 cores). Trusting the declared size would mean allocating or decoding 2 GB before refusing, far longer
+      // than this.
+      expect(Date.now() - started).toBeLessThan(5000)
       tempIsEmpty()
     })
 
@@ -1260,13 +1288,17 @@ describe('readPackage: newer format', () => {
     ]
     for (const [what, tweak] of hostile) {
       it(`refuses ${what} promptly as damaged`, async () => {
-        const started = Date.now()
-        const err = await refusal(readPackage(writeNewer(newerPackage({ tweak })), {}, { tempDir: temp }))
+        const path = writeNewer(newerPackage({ tweak }))
+        const timing = fromReaderStart()
+        const err = await refusal(readPackage(path, {}, { tempDir: temp, onReaderStart: timing.onReaderStart }))
         expect(err.code).toBe('damaged')
         expect(err.message).toMatch(/unexpected structure/)
-        expect(Date.now() - started).toBeLessThan(3000)
+        // Measured from the reader's start: about 110-150 ms alone, under 0.7 s with four full suites running at once
+        // (load average 16 on 4 cores). An endless view that was queried would run to the 30 s collection time limit
+        // instead.
+        expect(timing.elapsed()).toBeLessThan(10_000)
         tempIsEmpty()
-      }, 6000)
+      }, 30_000)
     }
 
     it('refuses a corrupt decompressed collection', async () => {
