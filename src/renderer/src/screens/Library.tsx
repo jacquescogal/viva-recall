@@ -351,7 +351,8 @@ export function LibraryScreen({
   setFilters: (f: LibraryFilters) => void
   /** Decks expanded in the deck navigation panel; kept by the caller with the filters. */
   expanded: string[]
-  setExpanded: (ids: string[]) => void
+  /** Takes the new list, or (as a state setter does) a function of the latest one. */
+  setExpanded: (ids: string[] | ((latest: string[]) => string[])) => void
   flash?: string
   /** Focus the flash once shown (a deck package import's summary). */
   focusFlash?: boolean
@@ -556,7 +557,8 @@ export function LibraryScreen({
     const target = commonAncestor(fresh, res.deckIds)
     setFilters({ deckId: target, q: '', attentionOnly: false, suspendedOnly: false, leechOnly: false, tag: null, showArchived: filters.showArchived || archived.length > 0 })
     // Expand down to the target and the target itself, so the decks that received cards are listed.
-    if (target) setExpanded(expandTo(fresh, expanded, target, { includeSelf: true }))
+    // A functional update: this runs after an await, so `expanded` may be stale by now.
+    if (target) setExpanded((latest) => expandTo(fresh, latest, target, { includeSelf: true }))
     const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
     const into = importedInto(res.deckIds, fresh)
     const extra = details.map((d) => ` · ${d}`).join('')

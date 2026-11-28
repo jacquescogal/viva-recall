@@ -85,6 +85,12 @@ export function PackageImport({
   /** Whether main may hold a package for this panel (closed on unmount). */
   const held = useRef(false)
   const requested = useRef(new Set<string>())
+  /** Counts changes of the package the panel shows (opened, closed, reset): an image read only closes the one it read. */
+  const shown = useRef(0)
+  /** An open is in flight (its file dialog may still show). */
+  const openingRef = useRef(false)
+  /** Why the shown package was closed by an image read while an open was in flight; applied if that open is dropped. */
+  const lostWhileOpening = useRef<string | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [focusTo, setFocusTo] = useState<null | 'heading' | 'trigger'>(null)
@@ -95,6 +101,10 @@ export function PackageImport({
   useEffect(() => onBusy?.(committing), [committing]) // eslint-disable-line react-hooks/exhaustive-deps
   /** A commit in flight: it runs to the end, and its summary reaches onImported, even if the panel unmounts. */
   const committingRef = useRef(false)
+  /** The running commit's cancel token: main stops a commit only for a cancel that brings it (this panel's own). */
+  const commitToken = useRef<string | undefined>(undefined)
+  /** Cancels this panel's work in main; a commit someone else started is left alone. */
+  const cancelInMain = useCallback(() => void call('packageImport:cancel', commitToken.current).catch(() => undefined), [])
   const onImportedRef = useRef(onImported)
   onImportedRef.current = onImported
 
@@ -113,12 +123,14 @@ export function PackageImport({
     () => () => {
       if (committingRef.current) return
       seq.current++
-      if (held.current) void call('packageImport:cancel').catch(() => undefined)
+      if (held.current) cancelInMain()
     },
-    []
+    // cancelInMain never changes, so this cleanup still runs only on unmount.
+    [cancelInMain]
   )
 
   const closeWith = useCallback((message: string, error: boolean) => {
+    shown.current++
     held.current = false
     setPhase({ name: 'closed', message, error })
     setStatus(message)
@@ -130,11 +142,12 @@ export function PackageImport({
   useEffect(() => {
     if (reset === firstReset.current) return
     seq.current++
-    if (held.current) void call('packageImport:cancel').catch(() => undefined)
+    shown.current++
+    if (held.current) cancelInMain()
     held.current = false
     setPhase({ name: 'idle' })
     setStatus('')
-  }, [reset])
+  }, [reset, cancelInMain])
 
   const choose = async () => {
     // Ignored while an open is in flight: a second open would only supersede the first.
@@ -147,16 +160,20 @@ export function PackageImport({
     setCommitError(null)
     setPhase({ name: 'opening' })
     setStatus('Opening the deck package (.apkg)…')
+    openingRef.current = true
+    lostWhileOpening.current = null
     try {
-      const opened = await call('packageImport:open')
+      const opened = await call('packageImport:open').finally(() => (openingRef.current = false))
       if (my !== seq.current) return
       if (!opened) {
-        // Dialog cancelled: whatever was open stays open.
+        // Dialog cancelled: whatever was open stays open, unless an image read closed it meanwhile.
         held.current = wasHeld
+        if (lostWhileOpening.current !== null) return closeWith(lostWhileOpening.current, true)
         setPhase(before)
         setStatus('')
         return
       }
+      shown.current++
       requested.current = new Set()
       setImages(new Map())
       setOptions({})
@@ -203,7 +220,7 @@ export function PackageImport({
 
   const cancel = () => {
     seq.current++
-    void call('packageImport:cancel').catch(() => undefined)
+    cancelInMain()
     closeWith(CANCELLED, false)
   }
 
@@ -211,21 +228,27 @@ export function PackageImport({
     if (phase.name !== 'ready' || phase.work) return
     const my = ++seq.current
     committingRef.current = true
+    const cancelToken = crypto.randomUUID()
+    commitToken.current = cancelToken
     setCommitError(null)
     setPhase({ ...phase, work: 'committing' })
     setStatus('Importing…')
     try {
       const res = await call('packageImport:commit', options, {
         history,
-        mode
+        mode,
+        cancelToken
       })
       committingRef.current = false
+      commitToken.current = undefined
       // Main closed the package after the commit.
       held.current = false
+      shown.current++
       if (my !== seq.current) return
       onImportedRef.current(res, mode, packageSummary(res, history))
     } catch (e) {
       committingRef.current = false
+      commitToken.current = undefined
       if (my !== seq.current) return
       if (isClosed(e)) return closeWith(errorText(e), true)
       setPhase({ ...phase, work: null })
@@ -242,11 +265,19 @@ export function PackageImport({
       if (requested.current.has(hash)) continue
       requested.current.add(hash)
       const my = requested.current
-      const at = seq.current
+      const at = shown.current
       call('packageImport:image', hash)
         .catch((e: unknown) => {
-          // The read closed the package (its time limit passed): show that now, not at the next re-plan.
-          if (isClosed(e) && at === seq.current && requested.current === my) closeWith(errorText(e), true)
+          // The read closed the package (its time limit passed): show that now, not at the next re-plan, unless the
+          // panel shows another package (or none) by now, or a commit runs, whose own result is shown.
+          if (!isClosed(e) || at !== shown.current || committingRef.current) return null
+          if (openingRef.current) {
+            lostWhileOpening.current = errorText(e)
+            return null
+          }
+          // A re-plan in flight answers for a package that is gone: ignore it.
+          seq.current++
+          closeWith(errorText(e), true)
           return null
         })
         .then((src) => requested.current === my && setImages((m) => new Map(m).set(hash, src)))

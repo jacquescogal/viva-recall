@@ -440,12 +440,7 @@ export class Repo {
   insertImportedCard(deckId: string, question: string, answer: string, opts: { status: CardStatus; manualMarking: boolean }): string {
     const t = now()
     const cardId = id()
-    this.db
-      .prepare(
-        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(cardId, deckId, question, answer, opts.status, opts.manualMarking ? 1 : 0, t, t)
+    this.importStatements().card.run(cardId, deckId, question, answer, opts.status, opts.manualMarking ? 1 : 0, t, t)
     return cardId
   }
   /**
@@ -456,18 +451,28 @@ export class Repo {
     cardId: string,
     h: { states: string[]; ratings: Grade[]; reviewedAt: string[]; answerMs: (number | null)[]; dueAt: string }
   ): void {
-    const ins = this.db.prepare(
-      `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at, answer_ms)
-       VALUES (?, ?, NULL, ?, 'imported', ?, ?, ?, ?)`
-    )
-    for (let i = 0; i < h.ratings.length; i++) ins.run(id(), cardId, h.ratings[i], h.states[i], h.states[i + 1], h.reviewedAt[i], h.answerMs[i])
-    this.db
-      .prepare(
+    const { log, schedule } = this.importStatements()
+    for (let i = 0; i < h.ratings.length; i++) log.run(id(), cardId, h.ratings[i], h.states[i], h.states[i + 1], h.reviewedAt[i], h.answerMs[i])
+    schedule.run(cardId, h.states[h.states.length - 1], h.dueAt)
+  }
+  /** The import inserts' statements, prepared once (an import runs them up to 50,000 and 250,000 times). */
+  private importStatements(): NonNullable<Repo['importStmts']> {
+    return (this.importStmts ??= {
+      card: this.db.prepare(
+        `INSERT INTO cards (id, deck_id, question, answer, status, manual_marking, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ),
+      log: this.db.prepare(
+        `INSERT INTO review_log (id, card_id, mark_id, rating, source, state_before_json, state_after_json, reviewed_at, answer_ms)
+         VALUES (?, ?, NULL, ?, 'imported', ?, ?, ?, ?)`
+      ),
+      schedule: this.db.prepare(
         `INSERT INTO fsrs_cards (card_id, state_json, due_at) VALUES (?, ?, ?)
          ON CONFLICT(card_id) DO UPDATE SET state_json = excluded.state_json, due_at = excluded.due_at`
       )
-      .run(cardId, h.states[h.states.length - 1], h.dueAt)
+    })
   }
+  private importStmts?: Record<'card' | 'log' | 'schedule', import('better-sqlite3').Statement<unknown[]>>
   /** Inserts a free-text card. */
   createCard(deckId: string, question: string, answer: string, opts: { status?: CardStatus; manualMarking?: boolean } = {}): Card {
     const t = now()

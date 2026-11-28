@@ -21,6 +21,8 @@ export const PREVIEW_IMAGE_TIMEOUT_MS = 30_000
 
 const cancelledOpen = (): PackageError => new PackageError('cancelled', 'The deck package (.apkg) import was cancelled.')
 const notOpen = (): PackageError => new PackageError('cancelled', 'No deck package (.apkg) is open. Choose one to import.')
+/** Refuses an open while a commit runs: opening would close the package the commit is still reading. */
+export const COMMIT_RUNNING = 'A deck package (.apkg) import is still being committed. Wait for it to finish, then choose a package again.'
 
 export interface PackageImportDeps {
   repo: Repo
@@ -41,6 +43,12 @@ export class PackageImportService {
   private opening: AbortController | null = null
   /** Counts `cancel()` calls: an open whose ticket was taken before a cancel (during its file dialog) is refused. */
   private cancels = 0
+  /**
+   * Commits in progress, by their call's controller, with the cancel token their request brought. While any runs,
+   * `open` is refused, `image` reads nothing from the package, `close` does nothing and `cancel` leaves it alone
+   * unless given its token: nothing but the commit's own request can stop the package it reads.
+   */
+  private readonly commits = new Map<AbortController, string | undefined>()
 
   constructor(private readonly d: PackageImportDeps) {}
 
@@ -50,14 +58,24 @@ export class PackageImportService {
   }
 
   /**
+   * Throws a readable `busy` `PackageError` while a commit runs. The open channel calls it before showing its file
+   * dialog; `open` calls it again, in case a commit started while the dialog showed.
+   */
+  assertCanOpen(): void {
+    if (this.commits.size) throw new PackageError('busy', COMMIT_RUNNING)
+  }
+
+  /**
    * Opens the package at `path` (closing any open one), reads it and checks its images in a worker, and returns its
-   * preview with default options. Rejects with a readable `PackageError` (`cancelled` after `cancel()`, or when a
-   * newer open superseded it: that open's worker is stopped and closed, so only the newest open's remains).
+   * preview with default options. Rejects with a readable `PackageError` (`busy` while a commit runs, which is left
+   * alone; `cancelled` after `cancel()`, or when a newer open superseded it: that open's worker is stopped and
+   * closed, so only the newest open's remains).
    */
   async open(path: string, ticket?: number): Promise<PackageImportOpened> {
+    this.assertCanOpen()
     if (ticket !== undefined && ticket !== this.cancels) throw cancelledOpen()
     this.opening?.abort(new Error('cancelled'))
-    this.close()
+    this.closeSession()
     return this.run(async (signal, controller) => {
       this.opening = controller
       try {
@@ -85,35 +103,50 @@ export class PackageImportService {
   /**
    * Commits the import: re-plans in the worker against the data stored now (replaying history when on), stores the
    * planned images (each read again and checked against its hash, within the media budget), then writes everything
-   * else in one transaction. Cancelling before the transaction stops it with a `cancelled` error; images stored by
-   * then are unreferenced and later swept.
+   * else in one transaction. `cancel(commit.cancelToken)` before the transaction stops it with a `cancelled` error
+   * (no other cancel does); images stored by then are unreferenced and later swept.
    */
   async commit(options: PackageImportOptions, commit: PackageImportCommitOptions): Promise<PackageImportResult> {
     const session = this.current()
-    return this.run(async (signal) => {
-      const fsrs = this.d.fsrs()
-      const prepared = await session.prepare(options, this.existing(), this.schedule(fsrs, commit.history), { signal })
-      const deadline = Date.now() + mediaBudgetMs(prepared.images.reduce((n, i) => n + i.bytes, 0))
-      for (const image of prepared.images) {
-        if (signal.aborted) throw cancelled(signal.reason)
-        const left = deadline - Date.now()
-        if (left <= 0) throw mediaTooSlow()
-        let bytes: Uint8Array
-        try {
-          bytes = await session.readImage(image, { signal, timeoutMs: left })
-        } catch (e) {
-          if (e instanceof PackageError && e.code === 'unsupported' && Date.now() >= deadline) throw mediaTooSlow()
-          throw e
-        }
-        if (this.d.media.add(bytes) !== image.hash) throw new PackageError('damaged', 'This deck package (.apkg) changed since it was checked: one of its images no longer matches. Open it again.')
+    return this.run(async (signal, controller) => {
+      // Synchronous from `commit()` to here, so no open, image read or cancel slips in before it counts.
+      this.commits.set(controller, commit.cancelToken)
+      try {
+        return await this.commitWith(session, options, commit, signal)
+      } finally {
+        this.commits.delete(controller)
       }
-      if (signal.aborted) throw cancelled(signal.reason)
-      // Synchronous from here: nothing else runs until the transaction has committed or rolled back.
-      const result = this.d.cards.importPackage(prepared, { mode: commit.mode, history: commit.history, fsrs: this.d.fsrs() })
-      // Done with the package: stop its worker so the contents it holds are released (a failed commit keeps it open).
-      if (this.session === session) this.close()
-      return result
     })
+  }
+
+  private async commitWith(
+    session: PackageSession,
+    options: PackageImportOptions,
+    commit: PackageImportCommitOptions,
+    signal: AbortSignal
+  ): Promise<PackageImportResult> {
+    const fsrs = this.d.fsrs()
+    const prepared = await session.prepare(options, this.existing(), this.schedule(fsrs, commit.history), { signal })
+    const deadline = Date.now() + mediaBudgetMs(prepared.images.reduce((n, i) => n + i.bytes, 0))
+    for (const image of prepared.images) {
+      if (signal.aborted) throw cancelled(signal.reason)
+      const left = deadline - Date.now()
+      if (left <= 0) throw mediaTooSlow()
+      let bytes: Uint8Array
+      try {
+        bytes = await session.readImage(image, { signal, timeoutMs: left })
+      } catch (e) {
+        if (e instanceof PackageError && e.code === 'unsupported' && Date.now() >= deadline) throw mediaTooSlow()
+        throw e
+      }
+      if (this.d.media.add(bytes) !== image.hash) throw new PackageError('damaged', 'This deck package (.apkg) changed since it was checked: one of its images no longer matches. Open it again.')
+    }
+    if (signal.aborted) throw cancelled(signal.reason)
+    // Synchronous from here: nothing else runs until the transaction has committed or rolled back.
+    const result = this.d.cards.importPackage(prepared, { mode: commit.mode, history: commit.history, fsrs: this.d.fsrs() })
+    // Done with the package: stop its worker so the contents it holds are released (a failed commit keeps it open).
+    if (this.session === session) this.closeSession()
+    return result
   }
 
   /**
@@ -124,6 +157,8 @@ export class PackageImportService {
    */
   async image(hash: string): Promise<string | null> {
     if (this.d.media.has(hash)) return mediaUrl(hash)
+    // A read that passed its time limit would close the package under a running commit: none is started then.
+    if (this.commits.size) return null
     if (!this.session || this.session.closed) return null
     const session = this.session
     try {
@@ -140,10 +175,17 @@ export class PackageImportService {
   /**
    * Cancels every call in progress (each rejects as cancelled) and closes the session. A session stopped mid-call
    * closes itself once its worker has stopped its own work (killing the collection reader), or after a grace period.
+   * A running commit is left alone, with its session, unless `token` is the cancel token its request brought: a
+   * cancel from another panel (or a stale one) must not stop an import the user is waiting for.
    */
-  cancel(): void {
+  cancel(token?: string): void {
     this.cancels++
-    if (!this.running.size) return this.close()
+    const spared = [...this.commits].filter(([, t]) => t === undefined || t !== token).map(([c]) => c)
+    if (spared.length) {
+      for (const c of this.running) if (!spared.includes(c)) c.abort(new Error('cancelled'))
+      return
+    }
+    if (!this.running.size) return this.closeSession()
     for (const c of this.running) c.abort(new Error('cancelled'))
     this.session = null
   }
@@ -156,8 +198,12 @@ export class PackageImportService {
     return this.cancels
   }
 
-  /** Closes the open package, stopping its worker. */
+  /** Closes the open package, stopping its worker; does nothing while a commit runs (see `commits`). */
   close(): void {
+    if (!this.commits.size) this.closeSession()
+  }
+
+  private closeSession(): void {
     this.session?.close()
     this.session = null
   }

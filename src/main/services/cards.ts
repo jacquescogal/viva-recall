@@ -322,7 +322,7 @@ export class CardService {
           continue
         }
         seen.add(dupKey)
-        const cardId = this.repo.insertImportedCard(deckId, c.question, c.answer, { status: manual ? 'ready' : 'queued', manualMarking: manual })
+        const cardId = this.repo.insertImportedCard(deckId, c.question, c.answer, manual ? MANUAL_READY : { status: 'queued', manualMarking: false })
         if (history && c.history) {
           if (c.retention !== retentionOf(deckId)) throw new Error(PACKAGE_CHANGED)
           const h = checkedHistory(c.history)

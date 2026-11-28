@@ -272,13 +272,15 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'packageImport:open': async (): Promise<PackageImportOpened | null> => {
       // A cancel while the dialog is showing finds nothing running; the ticket makes the open that follows refuse.
       const ticket = ctx.packageImport.openTicket()
+      // Refused before the dialog while a commit runs: opening would close the package it still reads.
+      ctx.packageImport.assertCanOpen()
       const path = await (host.pickPackageFile ?? DESKTOP_HOST.pickPackageFile!)(senderWindow())
       if (!path) return null
       return ctx.packageImport.open(path, ticket)
     },
     'packageImport:preview': (options) => ctx.packageImport.preview(options),
     'packageImport:commit': (options, commit) => ctx.packageImport.commit(options, commit),
-    'packageImport:cancel': () => ctx.packageImport.cancel(),
+    'packageImport:cancel': (token?: string) => ctx.packageImport.cancel(token),
     'packageImport:close': () => ctx.packageImport.close(),
     'packageImport:image': (hash) => ctx.packageImport.image(hash)
   } satisfies Handlers

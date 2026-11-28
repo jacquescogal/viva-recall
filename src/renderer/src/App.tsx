@@ -73,6 +73,9 @@ export function focusScreen(main: HTMLElement): () => void {
 
 type SidebarItem = [Route['name'], string, string?]
 
+/** App-level announcements kept in the live region (older ones were read long ago). */
+const ANNOUNCEMENTS_KEPT = 5
+
 export function App() {
   const [route, setRoute] = useState<Route>({ name: 'library' })
   useBlockHeldEnter()
@@ -87,12 +90,22 @@ export function App() {
   const routeRef = useRef(route)
   routeRef.current = route
   const [pendingFlash, setPendingFlash] = useState<string | null>(null)
-  const [announcement, setAnnouncement] = useState('')
-  const onImportDone = useCallback((flash: string, { focus }: { focus: boolean }) => {
-    if (routeRef.current.name === 'library') return setRoute({ name: 'library', flash, focusFlash: focus })
-    setPendingFlash(flash)
-    setAnnouncement(`${focus ? 'Deck package import' : 'Import'} finished. ${flash}`)
+  // App-level announcements, each its own entry in the live region: a repeated text is a new entry, so it is
+  // announced again, and a later announcement (the restore notice) never replaces one not yet read.
+  const [announcements, setAnnouncements] = useState<{ id: number; text: string }[]>([])
+  const announceId = useRef(0)
+  const announce = useCallback((text: string) => {
+    const id = ++announceId.current
+    setAnnouncements((a) => [...a, { id, text }].slice(-ANNOUNCEMENTS_KEPT))
   }, [])
+  const onImportDone = useCallback(
+    (flash: string, { focus }: { focus: boolean }) => {
+      if (routeRef.current.name === 'library') return setRoute({ name: 'library', flash, focusFlash: focus })
+      setPendingFlash(flash)
+      announce(`${focus ? 'Deck package import' : 'Import'} finished. ${flash}`)
+    },
+    [announce]
+  )
   // The last finished study session, so its summary survives opening a missed card.
   const [studySession, setStudySession] = useState<SessionRecord | null>(null)
   const config = useAsync(() => call('config:get'), [])
@@ -150,8 +163,8 @@ export function App() {
     const key = `${restoreNotice.at} ${restoreNotice.missingImages}`
     if (restoreAnnounced.current === key) return
     restoreAnnounced.current = key
-    setAnnouncement(`${missingImagesText(restoreNotice.missingImages)}. Cards that use them show a missing-image placeholder.`)
-  }, [restoreNotice])
+    announce(`${missingImagesText(restoreNotice.missingImages)}. Cards that use them show a missing-image placeholder.`)
+  }, [restoreNotice, announce])
   // Dismiss removes its own button, so focus goes to the Library's heading (only ever on this key press or click).
   const dismissRestore = useAction(async () => {
     await call('backup:dismissRestoreNotice')
@@ -159,6 +172,11 @@ export function App() {
     const heading = mainRef.current?.querySelector<HTMLElement>('h1')
     if (heading) landOn(heading)
   })
+  // A failed Dismiss's error is for that visit: entering the Library again starts without it.
+  const { setError: setDismissError } = dismissRestore
+  useEffect(() => {
+    if (onLibrary) setDismissError(undefined)
+  }, [onLibrary, setDismissError])
   // The next Library visit shows a pending import summary as its flash (unless it brings its own flash). Runs after
   // the focus effect, and marks the route as shown, so the screen's focus isn't moved a second time.
   useEffect(() => {
@@ -285,8 +303,10 @@ export function App() {
         )}
         {route.name === 'appeal' && <AppealScreen appealId={route.appealId} onClose={() => setRoute(route.back)} />}
       </main>
-      <div className="visually-hidden" aria-live="polite" aria-atomic="true" data-testid="app-announcement">
-        {announcement}
+      <div className="visually-hidden" aria-live="polite" aria-atomic="false" aria-relevant="additions" data-testid="app-announcement">
+        {announcements.map((a) => (
+          <p key={a.id}>{a.text}</p>
+        ))}
       </div>
       {helpOpen && <ShortcutsHelp sections={items.map(([, label]) => label)} onClose={() => setHelpOpen(false)} />}
     </div>

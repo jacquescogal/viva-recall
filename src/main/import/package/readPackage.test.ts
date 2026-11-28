@@ -677,7 +677,7 @@ describe('readPackage', () => {
       const controller = new AbortController()
       const pids: number[] = []
       const exitListeners = process.listenerCount('exit')
-      const started = Date.now()
+      let abortedAt = 0
       const err = await refusal(
         readPackage(endlessSchemaPackage(), {}, {
           tempDir: temp,
@@ -685,12 +685,17 @@ describe('readPackage', () => {
           signal: controller.signal,
           onReaderStart: (pid) => {
             pids.push(pid)
-            setTimeout(() => controller.abort(), 200)
+            setTimeout(() => {
+              abortedAt = Date.now()
+              controller.abort()
+            }, 200)
           }
         })
       )
       expect(err.code).toBe('cancelled')
-      expect(Date.now() - started).toBeLessThan(5000)
+      // Timed from the abort, not the start (starting the reader under a loaded parallel run took over 5 s once);
+      // without the abort this read would run to its 60 s limit.
+      expect(Date.now() - abortedAt).toBeLessThan(3000)
       expect(pids).toHaveLength(1)
       expect(alive(pids[0])).toBe(false)
       expect(process.listenerCount('exit')).toBe(exitListeners)
@@ -1041,6 +1046,11 @@ describe('readPackage: newer format', () => {
   })
 
   describe('decoding worker', () => {
+    /**
+     * Longest gap allowed between this thread's ticks: a blocked thread stalls for seconds, while a loaded machine's
+     * timer jitter stays well under this.
+     */
+    const MAX_TICK_GAP_MS = 250
     /** Calls `fn`, returning its result and the longest gap between this thread's 5 ms ticks meanwhile. */
     async function withTicks<T>(fn: () => Promise<T>): Promise<{ result: T; maxGap: number }> {
       let last = Date.now()
@@ -1079,21 +1089,31 @@ describe('readPackage: newer format', () => {
         )
         expect(err.code).toBe('unsupported')
         expect(err.message).toMatch(/takes too long to unpack/)
-        // Refused within a second of the worker starting (its time limit is 500 ms here).
-        expect(Date.now() - started).toBeLessThan(1000)
-        expect(maxGap).toBeLessThan(100)
+        // Refused within 2 s of the worker starting: its time limit is 500 ms here, while without it the decode would
+        // run to the 5 s default or longer. The extra time is room for a loaded full-suite run.
+        expect(Date.now() - started).toBeLessThan(2000)
+        expect(maxGap).toBeLessThan(MAX_TICK_GAP_MS)
         await expect.poll(() => exits.length).toBe(1)
         tempIsEmpty()
       })
     }
 
     it('refuses a sequence bomb in a media file within its time limit', async () => {
-      const contents = await readPackage(writeNewer({ ...newerPackage(), 0: sequenceBomb() }), {}, { tempDir: temp, decodeTimeoutMs: 500 })
-      const started = Date.now()
+      // Timed from when the media read's decode worker starts (or from the read, if the read's worker is reused).
+      let started = 0
+      const contents = await readPackage(
+        writeNewer({ ...newerPackage(), 0: sequenceBomb() }),
+        {},
+        // The limit also covers this package's ordinary collection decode, so it can't be as tight as the bomb cases
+        // above: at 500 ms a heavily loaded full-suite run timed the collection out before the media read began.
+        { tempDir: temp, decodeTimeoutMs: 1500, onDecodeWorker: { start: () => (started = Date.now()) } }
+      )
+      started = Date.now()
       const { result: err, maxGap } = await withTicks(() => refusal(contents.media[0].read()))
       expect(err.code).toBe('unsupported')
-      expect(Date.now() - started).toBeLessThan(1000)
-      expect(maxGap).toBeLessThan(100)
+      // Within 4.5 s: the time limit is 1.5 s here; without it the decode would run to the 5 s default or longer.
+      expect(Date.now() - started).toBeLessThan(4500)
+      expect(maxGap).toBeLessThan(MAX_TICK_GAP_MS)
     })
 
     it('gives every decode a time limit that grows with its output cap', () => {
@@ -1123,7 +1143,9 @@ describe('readPackage: newer format', () => {
         })
       )
       expect(err.code).toBe('cancelled')
-      expect(Date.now() - abortedAt).toBeLessThan(300)
+      // Aborting terminates the worker at once; without that the decode would run to its 60 s limit. 1 s leaves room
+      // for a loaded full-suite run's timer delays.
+      expect(Date.now() - abortedAt).toBeLessThan(1000)
       await expect.poll(() => exits.length, { timeout: 1000 }).toBe(1)
       tempIsEmpty()
     })

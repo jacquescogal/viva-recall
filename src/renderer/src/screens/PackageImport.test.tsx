@@ -203,6 +203,49 @@ describe('PackageImport', () => {
     expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
   })
 
+  it('shows the package closed when a sample image read closes it during a re-plan, ignoring the re-plan', async () => {
+    let failImage: () => void = () => undefined
+    let answerPreview: () => void = () => undefined
+    const { api } = await openPackage({
+      'packageImport:image': () => new Promise((r) => (failImage = () => r(ipcError('This deck package (.apkg) takes too long to prepare for import.', 'cancelled')))),
+      'packageImport:preview': (opts) => new Promise((r) => (answerPreview = () => r(planFor(opts))))
+    })
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: '1' } })
+    await waitFor(() => expect(api.callsTo('packageImport:preview')).toHaveLength(1))
+    await act(async () => failImage())
+    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long/)
+    await waitFor(() => expect(document.activeElement).toBe(chooser()))
+    await act(async () => answerPreview())
+    expect(screen.getByRole('alert').textContent).toMatch(/takes too long/)
+    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+  })
+
+  it('shows the package closed when an image read closed it while the file dialog showed and the dialog is cancelled', async () => {
+    let failImage: () => void = () => undefined
+    let dialog: (v: unknown) => void = () => undefined
+    let opens = 0
+    const { user } = await openPackage({
+      'packageImport:image': () => new Promise((r) => (failImage = () => r(ipcError('This deck package (.apkg) takes too long to prepare for import.', 'cancelled')))),
+      'packageImport:open': () => (++opens === 1 ? { fileName: 'e2e-deck.apkg', plan: planFor() } : new Promise((r) => (dialog = r)))
+    })
+    chooser().focus()
+    await user.keyboard('{Enter}')
+    await act(async () => failImage())
+    await act(async () => dialog(null))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long/)
+    await waitFor(() => expect(document.activeElement).toBe(chooser()))
+  })
+
+  it('says so when an open is refused because an import is still being committed', async () => {
+    const { user } = setup({
+      'packageImport:open': () => ipcError('A deck package (.apkg) import is still being committed. Wait for it to finish, then choose a package again.', 'busy')
+    })
+    chooser().focus()
+    await user.keyboard('{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/still being committed/)
+    await waitFor(() => expect(document.activeElement).toBe(chooser()))
+  })
+
   it('imports without history when unchecked and with it when checked, reporting both counts', async () => {
     const off = await openPackage({
       'packageImport:commit': () => ({ ...RESULT, reviews: 0 })
@@ -210,14 +253,14 @@ describe('PackageImport', () => {
     await off.user.click(screen.getByLabelText('Bring review history'))
     await off.user.click(screen.getByRole('button', { name: 'Import as manual' }))
     await waitFor(() => expect(off.onImported).toHaveBeenCalled())
-    expect(off.api.callsTo('packageImport:commit')).toEqual([[{}, { history: false, mode: 'manual' }]])
+    expect(off.api.callsTo('packageImport:commit')).toEqual([[{}, { history: false, mode: 'manual', cancelToken: expect.any(String) }]])
     expect(off.onImported.mock.calls[0][2]).toEqual(['started new, without review history', '1 image'])
     off.view.unmount()
 
     const on = await openPackage()
     await on.user.click(screen.getByRole('button', { name: 'Import & generate checks' }))
     await waitFor(() => expect(on.onImported).toHaveBeenCalled())
-    expect(on.api.callsTo('packageImport:commit')).toEqual([[{}, { history: true, mode: 'generate' }]])
+    expect(on.api.callsTo('packageImport:commit')).toEqual([[{}, { history: true, mode: 'generate', cancelToken: expect.any(String) }]])
     expect(on.onImported.mock.calls[0][0]).toMatchObject({
       imported: 2,
       reviews: 3

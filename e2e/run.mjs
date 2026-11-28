@@ -962,7 +962,8 @@ async function libraryRestoreNoticeChecks(page, theme, userData) {
       !(await notice.evaluate((el) => el.contains(document.activeElement))),
     `${theme}/library: the restore notice shows on the Library without taking focus`
   )
-  const announced = await page.getByTestId('app-announcement').textContent()
+  // Each announcement is its own entry in the region; the restore notice's is the latest.
+  const announced = await page.getByTestId('app-announcement').locator(':scope > *').last().textContent()
   check(announced?.startsWith('2 images in this backup could not be found'), `${theme}/library: the restore notice is announced (${announced})`)
   await shot(page, theme, 'library-restore-notice')
   await notice.getByRole('button', { name: 'Dismiss' }).focus()

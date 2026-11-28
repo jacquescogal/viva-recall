@@ -868,6 +868,8 @@ export interface PackageImportCommitOptions {
   history: boolean
   /** As the text import: 'manual' saves cards ready and manually marked, 'generate' queues them for checks. */
   mode: ImportMode
+  /** Only a `packageImport:cancel` given this token stops the commit (a panel's own request). */
+  cancelToken?: string
 }
 
 export interface PackageImportResult {

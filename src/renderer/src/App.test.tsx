@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App, focusScreen } from './App'
-import { stubApi, type ApiStubs } from './testing/api'
+import { ipcError, stubApi, type ApiStubs } from './testing/api'
 import { EVENTS } from '@shared/ipc'
 import type { Card } from '@shared/types'
 import { appConfig, deck, mcqCard } from './testing/fixtures'
@@ -462,6 +462,39 @@ describe('App', () => {
         expect(document.querySelector('.app-restore-notice')).toBeNull()
       })
 
+      const shownNotice = () => waitFor(() => expect(document.querySelector('.app-restore-notice')).toBeTruthy())
+
+      it('is announced once, not again on a second Library visit', async () => {
+        stubApi(withNotice({ notice }))
+        const user = userEvent.setup()
+        mount()
+        await shownNotice()
+        await settle()
+        await user.click(await navButton('Write cards'))
+        await screen.findByRole('heading', { name: 'Write cards' })
+        await user.click(await navButton('Library'))
+        await shownNotice()
+        await settle()
+        const entries = [...screen.getByTestId('app-announcement').children].map((e) => e.textContent)
+        expect(entries).toEqual(['3 images in this backup could not be found. Cards that use them show a missing-image placeholder.'])
+      })
+
+      it('clears a failed Dismiss error when the Library is entered again', async () => {
+        stubApi(screens({ 'backup:list': () => ({ backups: [], lastFailure: null, restoreNotice: notice }), 'backup:dismissRestoreNotice': () => ipcError('disk full') }))
+        const user = userEvent.setup()
+        mount()
+        await shownNotice()
+        screen.getByRole('button', { name: 'Dismiss' }).focus()
+        await user.keyboard('{Enter}')
+        expect(await screen.findByText('disk full')).toBeTruthy()
+        await user.click(await navButton('Write cards'))
+        await screen.findByRole('heading', { name: 'Write cards' })
+        await user.click(await navButton('Library'))
+        await shownNotice()
+        await settle()
+        expect(screen.queryByText('disk full')).toBeNull()
+      })
+
       it('shows nothing when no restore missed images', async () => {
         stubApi(withNotice({ notice: null }))
         mount()
@@ -489,6 +522,96 @@ describe('App deck package import summary', () => {
     media: { images: 0, tooLarge: 0, unsupported: 0, damaged: 0, missing: 0, sounds: 0, formattingDropped: 0 },
     sample: []
   }
+
+  const DONE = { imported: 2, deckIds: [], duplicates: 0, suspended: 0, reviews: 3, reviewsDropped: 0, images: 0 }
+
+  /** Starts a package import on the Library, leaves for Write cards mid-commit, and returns its finish. */
+  async function importAway(user: ReturnType<typeof userEvent.setup>, commits: ((v: unknown) => void)[]) {
+    await user.click(await screen.findByRole('button', { name: /^Import$/ }))
+    await user.click(await screen.findByRole('button', { name: 'Choose deck package…' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    await user.keyboard('{Control>}2{/Control}')
+    await screen.findByRole('heading', { name: 'Write cards' })
+    const finish = commits[commits.length - 1]
+    await act(async () => finish(DONE))
+    await settle()
+  }
+
+  const importStubs = (commits: ((v: unknown) => void)[], over: ApiStubs = {}) =>
+    stubs({
+      'cards:list': () => [mcqCard()],
+      'cards:since': () => [],
+      'packageImport:open': () => ({ fileName: 'deck.apkg', plan: PLAN }),
+      'packageImport:commit': () => new Promise((r) => commits.push(r)),
+      'packageImport:cancel': () => undefined,
+      ...over
+    })
+
+  const entries = () => [...screen.getByTestId('app-announcement').children].map((e) => e.textContent)
+
+  it('announces each of two identical summaries finishing away from the Library', async () => {
+    const commits: ((v: unknown) => void)[] = []
+    stubApi(importStubs(commits))
+    const user = userEvent.setup()
+    mount()
+    await importAway(user, commits)
+    expect(entries()).toHaveLength(1)
+    await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
+    await screen.findByText(/^Imported 2 cards/)
+    await importAway(user, commits)
+    const all = entries()
+    expect(all).toHaveLength(2)
+    expect(all[0]).toMatch(/^Deck package import finished\. Imported 2 cards/)
+    expect(all[1]).toBe(all[0])
+  })
+
+  it('announces the restore notice alongside an import summary, never in its place', async () => {
+    const commits: ((v: unknown) => void)[] = []
+    const state = { notice: null as { at: string; missingImages: number } | null }
+    stubApi(importStubs(commits, { 'backup:list': () => ({ backups: [], lastFailure: null, restoreNotice: state.notice }) }))
+    const user = userEvent.setup()
+    mount()
+    await importAway(user, commits)
+    state.notice = { at: '2026-11-27T09:00:00.000Z', missingImages: 3 }
+    await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
+    await waitFor(() => expect(document.querySelector('.app-restore-notice')).toBeTruthy())
+    await settle()
+    const all = entries()
+    expect(all).toHaveLength(2)
+    expect(all[0]).toMatch(/^Deck package import finished\. Imported 2 cards/)
+    expect(all[1]).toMatch(/^3 images in this backup could not be found/)
+  })
+
+  it('refuses Choose on a Library visit mid-commit with a readable message, then shows the commit’s summary', async () => {
+    const commits: ((v: unknown) => void)[] = []
+    let opens = 0
+    stubApi(
+      importStubs(commits, {
+        'packageImport:open': () =>
+          ++opens === 1
+            ? { fileName: 'deck.apkg', plan: PLAN }
+            : ipcError('A deck package (.apkg) import is still being committed. Wait for it to finish, then choose a package again.', 'busy')
+      })
+    )
+    const user = userEvent.setup()
+    mount()
+    await user.click(await screen.findByRole('button', { name: /^Import$/ }))
+    await user.click(await screen.findByRole('button', { name: 'Choose deck package…' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    await user.keyboard('{Control>}2{/Control}')
+    await screen.findByRole('heading', { name: 'Write cards' })
+    await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
+    await user.click(await screen.findByRole('button', { name: /^Import$/ }))
+    const choose = await screen.findByRole('button', { name: 'Choose deck package…' })
+    choose.focus()
+    await user.keyboard('{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/still being committed/)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose deck package…' })))
+    await act(async () => commits[0](DONE))
+    const flash = await screen.findByText(/^Imported 2 cards · marked manually · 3 review history entries kept/)
+    expect(flash.closest('[role="status"]')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'All decks' })).toBeTruthy()
+  })
 
   it('never navigates when a commit finishes on another screen: it announces, and the next Library visit shows it', async () => {
     let finish: (v: unknown) => void = () => undefined

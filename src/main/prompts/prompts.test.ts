@@ -364,7 +364,7 @@ describe('prompts name no removed card types', () => {
   )
 
   it('collects every prompt module', () => {
-    expect(Object.keys(modules).sort()).toEqual(
+    expect(Object.keys(modules)).toEqual(
       expect.arrayContaining(['./appeal.ts', './generator.ts', './mcqOptions.ts', './modelText.ts', './notesCards.ts', './repair.ts'])
     )
   })

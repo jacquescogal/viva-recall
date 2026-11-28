@@ -43,18 +43,47 @@ export const deckLevels = (value: string): string[] =>
     .map((l) => l.trim())
     .filter(Boolean)
 
-/** Each deck's names from the top-level deck down, joined by `sep`. A missing parent or a cycle ends the path. */
+/**
+ * Each deck's names from the top-level deck down, joined by `sep`. A missing parent or a cycle ends the path.
+ * Memoised: a deck's path is its parent's path plus its name, so a chain of any depth is built in linear time.
+ */
 export function deckPathMap(decks: { id: string; name: string; parent_id?: string | null }[], sep: string): Map<string, string> {
+  type D = (typeof decks)[number]
   const byId = new Map(decks.map((d) => [d.id, d]))
   const out = new Map<string, string>()
-  for (const d of decks) {
+  const parentOf = (d: D): D | undefined => (d.parent_id ? byId.get(d.parent_id) : undefined)
+  /** The path of a deck on a cycle: its ancestors up to the one before it repeats (damaged data only). */
+  const walked = (d: D): string => {
     const names: string[] = []
     const seen = new Set<string>()
-    for (let cur: typeof d | undefined = d; cur && !seen.has(cur.id); cur = cur.parent_id ? byId.get(cur.parent_id) : undefined) {
+    for (let cur: D | undefined = d; cur && !seen.has(cur.id); cur = parentOf(cur)) {
       seen.add(cur.id)
-      names.unshift(cur.name)
+      names.push(cur.name)
     }
-    out.set(d.id, names.join(sep))
+    return names.reverse().join(sep)
+  }
+  for (const d of decks) {
+    if (out.has(d.id)) continue
+    // Walk up to a resolved ancestor, the top, a missing parent, or a deck already on this walk (a cycle).
+    const chain: D[] = []
+    const onChain = new Set<string>()
+    let cur: D | undefined = d
+    while (cur && !out.has(cur.id) && !onChain.has(cur.id)) {
+      chain.push(cur)
+      onChain.add(cur.id)
+      cur = parentOf(cur)
+    }
+    let end = chain.length
+    if (cur && onChain.has(cur.id)) {
+      // Decks on the cycle keep the walk-until-repeat path; the decks below it build on theirs.
+      end = chain.indexOf(cur)
+      for (let i = end; i < chain.length; i++) out.set(chain[i].id, walked(chain[i]))
+    }
+    let path = cur ? out.get(cur.id) : undefined
+    for (let i = end - 1; i >= 0; i--) {
+      path = path === undefined ? chain[i].name : path + sep + chain[i].name
+      out.set(chain[i].id, path)
+    }
   }
   return out
 }

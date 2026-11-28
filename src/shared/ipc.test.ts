@@ -79,7 +79,17 @@ describe('deck state channel validation', () => {
     expect(CHANNELS['decks:setState'].safeParse(['', 'active']).success).toBe(false)
   })
 
+  it('package import cancel takes an optional commit cancel token, and commit may bring one', () => {
+    expect(CHANNELS['packageImport:cancel'].safeParse([]).success).toBe(true)
+    expect(CHANNELS['packageImport:cancel'].safeParse([undefined]).success).toBe(true)
+    expect(CHANNELS['packageImport:cancel'].safeParse(['a-token']).success).toBe(true)
+    expect(CHANNELS['packageImport:cancel'].safeParse(['']).success).toBe(false)
+    expect(CHANNELS['packageImport:commit'].safeParse([{}, { history: true, mode: 'manual', cancelToken: 'a-token' }]).success).toBe(true)
+    expect(CHANNELS['packageImport:commit'].safeParse([{}, { history: true, mode: 'manual', cancelToken: 'x'.repeat(101) }]).success).toBe(false)
+  })
+
   it('cards:list takes an optional deck id and an optional includeArchived option', () => {
+    expect(CHANNELS['cards:list'].safeParse([]).success).toBe(true)
     expect(CHANNELS['cards:list'].safeParse([undefined]).success).toBe(true)
     expect(CHANNELS['cards:list'].safeParse(['d1']).success).toBe(true)
     expect(CHANNELS['cards:list'].safeParse([undefined, { includeArchived: true }]).success).toBe(true)

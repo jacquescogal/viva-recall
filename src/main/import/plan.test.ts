@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseDelimited } from './delimited'
-import { buildPlan, rowTags, type ExistingCards } from './plan'
+import { buildPlan, deckPathMap, rowTags, type ExistingCards } from './plan'
 
 const empty: ExistingCards = { decks: [], questions: [] }
 const plan = (text: string, opts = {}, existing = empty) => buildPlan(parseDelimited(text), opts, existing)
@@ -343,5 +343,35 @@ describe('buildPlan: cloze and reverse rows', () => {
     const p = plan('question,answer\nQ1,A1\nThe {{c1::nucleus holds DNA,\n', { fallbackDeckId: 'd1' }, bio)
     expect(p.skipped).toEqual({ invalid: 0, duplicate: 0, cloze: 1 })
     expect(p.invalidLines).toEqual([])
+  })
+})
+
+describe('deckPathMap', () => {
+  it('plans against a chain of 20,000 nested decks in under a second', () => {
+    const decks = Array.from({ length: 20_000 }, (_, i) => ({ id: `d${i}`, name: `L${i}`, parent_id: i ? `d${i - 1}` : null }))
+    // Deepest first, so no deck's parent has been seen before it.
+    decks.reverse()
+    const started = performance.now()
+    const p = plan('What is ATP?,Energy currency\n', { fallbackDeckId: 'd19999' }, { decks, questions: [] })
+    // Measured alone: about 35-60 ms. Rebuilding each path from the top would be quadratic (2e8 steps here).
+    expect(performance.now() - started).toBeLessThan(1000)
+    const levels = p.sample[0].deckName.split(' / ')
+    expect(levels).toHaveLength(20_000)
+    expect([levels[0], levels[19_999]]).toEqual(['L0', 'L19999'])
+  })
+
+  it('joins names from the top down and ends a path at a missing parent or before a repeat', () => {
+    const paths = deckPathMap(
+      [
+        { id: 'c', name: 'Cells', parent_id: 'b' },
+        { id: 'b', name: 'Bio', parent_id: null },
+        { id: 'o', name: 'Orphan', parent_id: 'gone' },
+        { id: 'x', name: 'X', parent_id: 'y' },
+        { id: 'y', name: 'Y', parent_id: 'x' },
+        { id: 'z', name: 'Z', parent_id: 'x' }
+      ],
+      '::'
+    )
+    expect(Object.fromEntries(paths)).toEqual({ c: 'Bio::Cells', b: 'Bio', o: 'Orphan', x: 'Y::X', y: 'X::Y', z: 'Y::X::Z' })
   })
 })

@@ -35,6 +35,9 @@ const importOptions = z.object({
   fallbackDeckId: id.nullable().optional()
 })
 
+/** A package import commit's cancel token (the panel makes one per commit). */
+const cancelToken = z.string().min(1).max(100)
+
 /** Card ids for a bulk card change; unknown ids refuse the whole request. */
 const cardIds = z.array(id).min(1).max(50_000)
 
@@ -175,7 +178,7 @@ export const CHANNELS = {
   'planner:apply': z.union([z.tuple([id, tz]), z.tuple([id, tz, examBuffer])]),
 
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
-  'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
+  'cards:list': z.union([z.tuple([]), z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
   // Deck id, question, answer, optional tags (rules checked in main, saved with the card), then optional
   // CreateCardOptions ({ manual } saves it self-marked, with no generation; { variants } also writes reworded questions).
@@ -322,8 +325,9 @@ export const CHANNELS = {
   // cancel: stops every package call in progress (each rejects as cancelled) and closes the package. close: closes it.
   'packageImport:open': z.tuple([]),
   'packageImport:preview': z.tuple([packageImportOptions]),
-  'packageImport:commit': z.tuple([packageImportOptions, z.object({ history: z.boolean(), mode: z.enum(['manual', 'generate']) })]),
-  'packageImport:cancel': z.tuple([]),
+  'packageImport:commit': z.tuple([packageImportOptions, z.object({ history: z.boolean(), mode: z.enum(['manual', 'generate']), cancelToken: cancelToken.optional() })]),
+  /** A running commit is stopped only when given the cancel token its commit request brought. */
+  'packageImport:cancel': z.union([z.tuple([]), z.tuple([cancelToken.optional()])]),
   'packageImport:close': z.tuple([]),
   // A preview sample's image by hash: the media store's URL when stored, else a data: URL read from the open package
   // (nothing stored), or null. The panel draws samples before the commit stores their images.

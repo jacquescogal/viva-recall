@@ -201,6 +201,8 @@ export type PackageErrorCode =
   | 'io'
   /** The read was cancelled through `ReadPackageOptions.signal`. */
   | 'cancelled'
+  /** Refused because an import is being committed (raised by the import service only). */
+  | 'busy'
 
 /** A package that can't be read. `message` is written for the user and can be shown as it is. */
 export class PackageError extends Error {

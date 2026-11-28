@@ -104,40 +104,53 @@ describe('bounded zstd', () => {
       concat(Array.from({ length: count }, () => Uint8Array.from([0x28, 0xb5, 0x2f, 0xfd, 0, (windowLog - 10) << 3, (1 << 3) | 1, 0, 0, 0x41])))
 
     const GB = 1024 * 1024 * 1024
+    /**
+     * Time allowed for one refused decode, timed around the decode only (inputs are built first). Measured alone,
+     * these decodes take about 0-150 ms; without the budget they would allocate one 8 MB window per frame or block
+     * (about 1 ms each, see WORK_ALLOWANCE), i.e. tens of seconds for 100,000 frames. 2 s keeps that gap while
+     * leaving room for a loaded full-suite run.
+     */
+    const DECODE_BUDGET_MS = 2000
 
     it('refuses at once a 128 MB-window frame of many tiny blocks', async () => {
+      const input = tinyBlocks(27, 250_000)
       const started = Date.now()
-      const err = await refusal(decompressBounded(tinyBlocks(27, 250_000), opts(GB)))
+      const err = await refusal(decompressBounded(input, opts(GB)))
       expect(err.code).toBe('unsupported')
-      expect(Date.now() - started).toBeLessThan(500)
+      expect(Date.now() - started).toBeLessThan(DECODE_BUDGET_MS)
     })
 
     it('refuses quickly a frame at the largest window made of many tiny blocks', async () => {
+      const input = tinyBlocks(23, 250_000)
       const started = Date.now()
-      const err = await refusal(decompressBounded(tinyBlocks(23, 250_000), opts(GB)))
+      const err = await refusal(decompressBounded(input, opts(GB)))
       expect(err.code).toBe('unsupported')
       expect(err.message).toMatch(/takes too long to unpack/)
-      expect(Date.now() - started).toBeLessThan(500)
+      expect(Date.now() - started).toBeLessThan(DECODE_BUDGET_MS)
     })
 
     it('refuses quickly many tiny frames each asking for a large window', async () => {
       for (const log of [23, 27]) {
+        const input = tinyFrames(log, 100_000)
         const started = Date.now()
-        const err = await refusal(decompressBounded(tinyFrames(log, 100_000), opts(GB)))
+        const err = await refusal(decompressBounded(input, opts(GB)))
         expect(err.code).toBe('unsupported')
-        expect(Date.now() - started).toBeLessThan(500)
+        // Measured alone: about 105-145 ms at window log 23, under 2 ms at 27 (refused at its first frame).
+        expect(Date.now() - started).toBeLessThan(DECODE_BUDGET_MS)
       }
     })
 
     it('caps a frame’s window at the output cap, so a small output can’t ask for a large window', async () => {
       // 12 bytes declared with a 128 MB window: decoded with a 1 KB window, quickly.
       const data = sample(12)
+      const frame = zstdFrame(data, { windowLog: 27 })
+      const blocks = tinyBlocks(27, 250_000)
       const started = Date.now()
-      expect(Array.from(await decompressBounded(zstdFrame(data, { windowLog: 27 }), opts(12)))).toEqual(Array.from(data))
+      expect(Array.from(await decompressBounded(frame, opts(12)))).toEqual(Array.from(data))
       // And many tiny blocks in such a frame cost next to nothing before the cap stops them.
-      const err = await refusal(decompressBounded(tinyBlocks(27, 250_000), opts(12)))
+      const err = await refusal(decompressBounded(blocks, opts(12)))
       expect(err.code).toBe('too_large')
-      expect(Date.now() - started).toBeLessThan(500)
+      expect(Date.now() - started).toBeLessThan(DECODE_BUDGET_MS)
     })
 
     it('still reads a large stream at the largest window, which costs the most work per byte', async () => {

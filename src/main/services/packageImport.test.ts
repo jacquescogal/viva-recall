@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isLeech } from '@shared/leech'
 import { DEFAULT_FSRS_SETTINGS } from '@shared/types'
 import { mediaRefs } from '@shared/richText'
 import { replayHistory } from '../domain/replay'
@@ -18,7 +19,7 @@ import { CardService, PACKAGE_CHANGED } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
 import { MediaService } from './media'
-import { PackageImportService } from './packageImport'
+import { COMMIT_RUNNING, PackageImportService } from './packageImport'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7])
 const DAY = 86_400_000
@@ -280,6 +281,108 @@ describe('PackageImportService', () => {
     await expect(service.commit({}, { history: false, mode: 'manual' })).rejects.toThrow('disk on fire')
     expect(service.isOpen).toBe(true)
     service.close()
+  }, 30_000)
+
+  it('refuses an open while a commit runs, and the commit completes with its package worker', async () => {
+    const { service, repo, running } = counted()
+    const path = writeLegacyPackage(work, sample())
+    await service.open(path)
+    // Hold the commit between its prepare and its image reads, as when the user leaves and comes back mid-commit.
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    const real = PackageSession.prototype.prepare
+    const spy = vi.spyOn(PackageSession.prototype, 'prepare').mockImplementation(async function (this: PackageSession, ...args) {
+      const prepared = await real.apply(this, args)
+      await gate
+      return prepared
+    })
+    const preview = vi.spyOn(PackageSession.prototype, 'previewImage')
+    try {
+      const committing = service.commit({}, { history: true, mode: 'manual', cancelToken: 'mine' })
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+      expect(() => service.assertCanOpen()).toThrow(COMMIT_RUNNING)
+      await expect(service.open(path)).rejects.toMatchObject({ code: 'busy', message: COMMIT_RUNNING })
+      // Another panel's cancel (a remounted one whose open was refused, or a stale one) and close leave it alone.
+      service.cancel()
+      service.cancel('not-mine')
+      service.close()
+      // A preview image read could pass its time limit and close the package: none is started.
+      expect(await service.image('ab'.repeat(32))).toBeNull()
+      expect(preview).not.toHaveBeenCalled()
+      expect(running()).toBe(1)
+      expect(service.isOpen).toBe(true)
+      release()
+      await expect(committing).resolves.toMatchObject({ imported: 3, images: 1 })
+      expect(repo.listCards()).toHaveLength(3)
+    } finally {
+      spy.mockRestore()
+      preview.mockRestore()
+    }
+    // Once the commit is over, opening works again.
+    expect(() => service.assertCanOpen()).not.toThrow()
+    await expect(service.open(path)).resolves.toMatchObject({ plan: { toImport: 0 } })
+    service.close()
+    await vi.waitFor(() => expect(running()).toBe(0), { timeout: 5000 })
+  }, 30_000)
+
+  it('stops a commit before its transaction only for a cancel with the token its request brought', async () => {
+    const { service, repo } = setup()
+    await service.open(writeLegacyPackage(work, sample()))
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    const real = PackageSession.prototype.prepare
+    const spy = vi.spyOn(PackageSession.prototype, 'prepare').mockImplementation(async function (this: PackageSession, ...args) {
+      const prepared = await real.apply(this, args)
+      await gate
+      return prepared
+    })
+    try {
+      const committing = service.commit({}, { history: true, mode: 'manual', cancelToken: 'mine' }).catch((e: unknown) => e)
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+      service.cancel('mine')
+      release()
+      expect(await committing).toMatchObject({ code: 'cancelled' })
+      expect(count(repo, 'cards')).toBe(0)
+      expect(service.isOpen).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+  }, 30_000)
+
+  it('ignores a question key the worker could forge, computing each duplicate check itself', async () => {
+    const { repo, cards } = setup()
+    const contents = await readPackage(writeLegacyPackage(work, sample()), {}, { tempDir: temp })
+    const deck = repo.createDeck('Target')
+    const plan = buildPackagePlan(contents, { fallbackDeckId: deck.id }, { decks: [deck], questions: [] }, new Map())
+    plan.cards.forEach((c) => {
+      c.deckId = deck.id
+      delete c.newDeck
+    })
+    const p = preparePackageImport(plan, { fsrs: DEFAULT_FSRS_SETTINGS, retentions: { [deck.id]: null }, history: false })
+    repo.createCard(deck.id, 'What is DNA?', 'x')
+    // A compromised worker sending its own keys, each unlike any stored question's.
+    // Guards against ever trusting a worker-supplied duplicate key again: main must compute it from the question.
+    p.cards.forEach((c, i) => Object.assign(c, { questionKey: `forged-${i}` }))
+    const res = cards.importPackage(p, { mode: 'manual', history: false, fsrs: DEFAULT_FSRS_SETTINGS })
+    expect(res).toMatchObject({ imported: 2, duplicates: 1 })
+    expect(repo.listCards(deck.id).filter((c) => c.question === 'What is DNA?')).toHaveLength(1)
+  }, 30_000)
+
+  it('gives an imported card the lapses of its history, which count toward leech status', async () => {
+    const { service, repo } = setup()
+    const lapses = 3
+    const at = (day: number) => now - (100 - day) * DAY
+    const reviews = [{ id: at(0), cardId: 11, ease: 4, type: 0 }]
+    for (let i = 0; i < lapses; i++) {
+      // Forgotten in review (Again), then relearnt.
+      reviews.push({ id: at(10 + i * 10), cardId: 11, ease: 1, type: 1 }, { id: at(11 + i * 10), cardId: 11, ease: 3, type: 2 })
+    }
+    await service.open(writeLegacyPackage(work, { notes: [{ id: 1, fields: ['What is ATP?', 'Energy currency'] }], cards: [{ id: 11, noteId: 1, type: 2, queue: 2 }], reviews }))
+    await service.commit({}, { history: true, mode: 'manual' })
+    const [card] = repo.listCards()
+    expect(card.lapses).toBe(lapses)
+    expect(isLeech(card, lapses)).toBe(true)
+    expect(isLeech(card, lapses + 1)).toBe(false)
   }, 30_000)
 
   it('gives a sample image from the open package as a data: URL without storing it, or the store URL once stored', async () => {

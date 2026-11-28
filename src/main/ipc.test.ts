@@ -355,7 +355,7 @@ describe('packageImport channels', () => {
 
   it('open asks the host for the file and returns null when the dialog is cancelled', async () => {
     const opened: string[] = []
-    const packageImport = { openTicket: () => 0, open: async (p: string) => (opened.push(p), { fileName: 'x.apkg', plan: {} }) }
+    const packageImport = { openTicket: () => 0, assertCanOpen: () => undefined, open: async (p: string) => (opened.push(p), { fileName: 'x.apkg', plan: {} }) }
     let pick: string | null = null
     const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickPackageFile: async () => pick }
     const handlers = buildHandlers({ repo: memoryRepo(), packageImport } as unknown as AppContext, () => undefined, host)
@@ -364,6 +364,22 @@ describe('packageImport channels', () => {
     pick = '/somewhere/x.apkg'
     await expect(handlers['packageImport:open']()).resolves.toMatchObject({ fileName: 'x.apkg' })
     expect(opened).toEqual(['/somewhere/x.apkg'])
+  })
+
+  it('refuses the open before showing the file dialog while a commit runs', async () => {
+    let dialogs = 0
+    const busy = new Error('A deck package (.apkg) import is still being committed.')
+    const packageImport = {
+      openTicket: () => 0,
+      assertCanOpen: () => {
+        throw busy
+      },
+      open: async () => ({ fileName: 'x.apkg', plan: {} })
+    }
+    const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickPackageFile: async () => (dialogs++, '/x.apkg') }
+    const handlers = buildHandlers({ repo: memoryRepo(), packageImport } as unknown as AppContext, () => undefined, host)
+    await expect(handlers['packageImport:open']()).rejects.toBe(busy)
+    expect(dialogs).toBe(0)
   })
 
   it('refuses the open after a cancel made while the file dialog was showing', async () => {
