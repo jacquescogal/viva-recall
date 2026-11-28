@@ -166,7 +166,7 @@ describe('generation with images', () => {
     await drain(t.repo, t.card.id)
     expect(t.messages[0]).toContain('<answer_key>\nThe roots are $x = \\pm 2$\n</answer_key>')
     expect(t.repo.activeCheckSet(t.card.id)!.prompt_version).toBe(GENERATOR_PROMPT_VERSION)
-    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.4')
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
   })
 })
 

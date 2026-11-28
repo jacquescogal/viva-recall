@@ -169,19 +169,3 @@ describe('repair chats from the keyboard', () => {
     }
   })
 })
-
-describe('options carrying a new passage', () => {
-  it('shows such an option like any option of its action: no passage line, the action’s own hint', async () => {
-    const passage = 'The price I recorded for one apple at FairPrice was {{c1::$5}}'
-    stubApi({
-      'repair:open': () =>
-        session({ options: [{ label: 'Clarify the passage', explanation: 'Says whose price it is.', action: 'rewrite_question', new_passage: passage }] })
-    })
-    render(<RepairChat cardId="card-1" onApplied={vi.fn()} onClose={vi.fn()} />)
-    expect(await screen.findByText('Clarify the passage')).toBeTruthy()
-    expect(screen.queryByText(passage)).toBeNull()
-    expect(screen.queryByText(/New passage/)).toBeNull()
-    expect(screen.queryByText(/Changes the passage/)).toBeNull()
-    expect(screen.getByText('Changes the question, then regenerates the checks')).toBeTruthy()
-  })
-})

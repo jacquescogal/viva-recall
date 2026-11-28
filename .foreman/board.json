@@ -14430,7 +14430,7 @@
       "branch": "foreman/T-110",
       "head": null,
       "base_synced_at": "5f2e414cbc4064565aa2074fca5e900800c25c40",
-      "merge_commit": "pending",
+      "merge_commit": "6a8d51f74cf3b97619d98516e385598cd6d9dfbd",
       "approved": true,
       "approved_head": "e9fd7e440d0140bd40632c6e77a9259ac1e46a4c",
       "verify_iterations": 3,
@@ -14556,21 +14556,28 @@
         "Given changed prompts, when versions are read, then each changed prompt has a new version string",
         "npm test, typecheck, lint, npm run e2e and openspec validate --specs --strict pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-022",
-      "change": null,
+      "change": "t111-remove-cloze-reverse-prompts",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-111",
+      "branch": "foreman/T-111",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "6a8d51f74cf3b97619d98516e385598cd6d9dfbd",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "4f780b86f3e172f93ac0e8010d72b29194564e5e",
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-111-r1.md",
+          "verdict": "APPROVED",
+          "head": "4f780b86f3e172f93ac0e8010d72b29194564e5e",
+          "at": "2026-11-28T03:43Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14582,6 +14589,46 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:30Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T03:38Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T03:38Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -15130,7 +15177,7 @@
       "id": "T-121",
       "requirement": "R-044",
       "title": "Harden backup media and model-text prompt notes",
-      "description": "Backups: storeImages re-hashes an existing store file when the live source is intact and replaces it if damaged; syncMediaStore delete loop wraps stat/unlink per file; list() treats an unreadable backup-named file as unreadable before any delete; missing-image count counts only referenced hashes; the restore notice also shows where the app opens. Prompts: notes-to-cards and MCQ options use a MODEL_TEXT_NOTE variant without the copy-images sentence (bump versions); clear auto manual marking when status_reason is IMAGE_ANSWER_REASON and the answer regains text.",
+      "description": "Backups: storeImages re-hashes an existing store file when the live source is intact and replaces it if damaged; syncMediaStore delete loop wraps stat/unlink per file; list() treats an unreadable backup-named file as unreadable before any delete; missing-image count counts only referenced hashes; the restore notice also shows where the app opens. Prompts: notes-to-cards and MCQ options use a MODEL_TEXT_NOTE variant without the copy-images sentence (bump versions); clear auto manual marking when status_reason is IMAGE_ANSWER_REASON and the answer regains text. Also (from T-111 review): collect prompt modules in prompts.test.ts with import.meta.glob so a new prompt module is checked automatically; add a repair-level test that a correct_answer option with '[Image: chest]' gets the answer's media reference back.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
@@ -15151,7 +15198,9 @@
         "src/main/prompts/modelText.ts",
         "src/main/prompts/**",
         "src/main/services/modelText.test.ts",
-        "src/main/services/cards.ts"
+        "src/main/services/cards.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/main/services/repair.test.ts"
       ],
       "acceptance": [
         "Given a damaged store image whose live source is intact, when a backup runs, then the store file is replaced with matching bytes",

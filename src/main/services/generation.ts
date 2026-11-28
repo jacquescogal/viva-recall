@@ -1,5 +1,5 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import { FIX_UNFINISHED_REASON, type ChatMessage, type NoteKind } from '@shared/types'
+import { FIX_UNFINISHED_REASON, type ChatMessage } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
@@ -15,9 +15,9 @@ export const SUPERSEDED_REASON = 'Superseded: the card changed while its checks 
 /** The status reason of a card made self-marked because its answer is only images: there is nothing to write checks from. */
 export const IMAGE_ANSWER_REASON = 'This answer is an image, so you mark it yourself'
 
-/** Generate + validate, with one repair retry that feeds validation errors back. `noteKind`: the card's note kind, if any. */
-export async function generateCheckSet(llm: LlmClient, question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): Promise<CheckSet> {
-  const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer, opts) }]
+/** Generate + validate, with one repair retry that feeds validation errors back. */
+export async function generateCheckSet(llm: LlmClient, question: string, answer: string): Promise<CheckSet> {
+  const messages: ChatMessage[] = [{ role: 'user', content: generatorUserMessage(question, answer) }]
   let lastErrors: string[] = []
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await llm.chat(messages, { system: GENERATOR_SYSTEM, json: true })

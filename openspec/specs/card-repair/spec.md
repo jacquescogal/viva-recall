@@ -374,26 +374,10 @@ A free-text leech card's page SHALL offer "Fix with assistant" in its leech noti
 - **WHEN** its repair context is built
 - **THEN** it says the card has lapsed 9 times and is not flagged
 
-### Requirement: Repair context for cloze cards
-The repair context SHALL name the card's note kind. For a cloze card it SHALL also include the note's whole passage and its extra, say that a fix to the question or answer changes the passage all of the note's cards share, and tell the assistant to judge the card by the generator's cloze quality rule: a recorded fact is one clear fill-in, and missing context or other imaginable values never make the card unclear.
+### Requirement: Repair options change only the question, answer or checks
+A repair option SHALL carry no proposed change other than a new question, a new answer or a check set. Any other field the assistant writes into an option, such as a passage, SHALL be dropped and the rest of the option kept. The repair assistant's prompt SHALL describe only these proposals.
 
-#### Scenario: Cloze card context
-- **GIVEN** a card of a cloze note with passage "The price of one apple at FairPrice is {{c1::$5}}"
-- **WHEN** its repair context is built
-- **THEN** it says this is a cloze card, shows the whole passage and extra, says fixes change the shared passage, and states the cloze quality rule
-
-#### Scenario: A recorded fact is one clear fill-in
-- **GIVEN** a cloze card "The price of one apple at FairPrice is {{c1::$5}}" flagged because the price could be any value
-- **WHEN** its repair context is built
-- **THEN** the cloze rule says a recorded fact such as a price counts as one clear fill-in, and that the assistant does not agree with a warning about missing context or other imaginable values
-
-#### Scenario: Standalone card context
-- **WHEN** the repair context of a standalone card is built
-- **THEN** it names the card as standalone and has no passage
-
-### Requirement: Repair pane shows no new passage
-The repair pane SHALL show an option that carries a new passage like any other option of its action: with no "New passage" line and with the action's own hint.
-
-#### Scenario: No passage shown in the pane
-- **WHEN** a repair option with a new passage is shown
-- **THEN** the pane shows no "New passage" line, and its hint is the action's own hint
+#### Scenario: Only question, answer and check proposals
+- **GIVEN** a repair session on a free-text card
+- **WHEN** the assistant proposes a `rewrite_question` option with a new question and also a new passage
+- **THEN** the option shown carries the new question and no passage, and every option's proposed change is a new question, a new answer or a check set

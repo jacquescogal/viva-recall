@@ -107,50 +107,16 @@ The system SHALL provide a Run checks action that marks any sample answer agains
 - **WHEN** the user runs checks on a sample answer against an unsaved draft
 - **THEN** per-check probabilities and the resulting verdict are shown and nothing is saved
 
-### Requirement: Generator message for cloze cards
-When checks are generated for a card of a cloze note, the generator's message SHALL say that the question is a passage with a gap and that the answer key is the text that fills it: key points SHALL come from the hidden text, and misconceptions SHALL be plausible wrong fill-ins. Other cards SHALL get the plain question and answer key message. Every generated check set SHALL record the current generator prompt version.
-
-#### Scenario: Cloze card generation
-- **GIVEN** a queued card of a cloze note
-- **WHEN** its checks are generated
-- **THEN** the generator's message marks the question as a gap passage, and the stored check set carries the current prompt version
-
-#### Scenario: Standalone card generation
-- **GIVEN** a queued standalone free-text card
-- **WHEN** its checks are generated
-- **THEN** the generator's message does not mention a gap passage
-
-### Requirement: Quality warnings on cloze cards
-For a cloze card, the generator's message SHALL say the passage is not expected to reveal the hidden text, and to give a quality warning only when several fill-ins would each be correct, the passage gives no clue what kind of thing fills a gap, or a hint contradicts the hidden text. A recorded fact (price, date, name, number) SHALL count as one clear fill-in; missing context is never a reason. Accuracy warnings are as for other cards. A cloze card passing with no warnings SHALL become ready.
-
-#### Scenario: Cloze message limits quality warnings to the gap
-- **WHEN** the generator's message for a cloze card is built
-- **THEN** it says the passage is not expected to reveal the hidden text, to warn only for several correct fill-ins, no clue to the kind of fill-in, or a contradicting hint, and never about missing context, dates, sources or qualifiers
-
-#### Scenario: A recorded fact is one clear fill-in
-- **GIVEN** a cloze card "The price of one apple at FairPrice is {{c1::$5}}"
-- **WHEN** its quality is judged by the cloze rule
-- **THEN** the price counts as one clear fill-in even though other prices are imaginable, so the rule gives no quality warning
-
-#### Scenario: Cloze card without warnings becomes ready
-- **GIVEN** a queued cloze card whose generated checks have no quality or accuracy warnings and pass their markability test
-- **WHEN** its checks are generated
-- **THEN** the card is ready and scheduled
-
-#### Scenario: Other cards keep the standalone criteria
-- **WHEN** the generator's message for a standalone card is built
-- **THEN** it carries no cloze quality rule, and the system prompt still asks that a question make sense on its own
-
 ### Requirement: Agents see images as descriptions
-The generator, appeal agent, repair assistant, question rework chat, multiple-choice option suggestions and notes-to-cards SHALL receive the model-text view of all card text they are given (question, answer key, exam question, options, notes, a cloze note's passage and extra, settled and test answers): images as "[Image: alt]", maths unchanged. A cloze card's derived question and answer SHALL be converted too. No media hash SHALL be sent to them.
+The generator, appeal agent, repair assistant, question rework chat, multiple-choice option suggestions and notes-to-cards SHALL receive the model-text view of all card text they are given (question, answer key, exam question, options, notes, settled and test answers): images as "[Image: alt]", maths unchanged. No media hash SHALL be sent to them.
 
 #### Scenario: Maths in the answer reaches the generator unchanged
 - **GIVEN** a queued card whose answer is "The roots are $x = \pm 2$"
 - **WHEN** its checks are generated
 - **THEN** the generator's message contains "The roots are $x = \pm 2$" exactly, and the stored check set carries the current generator prompt version
 
-#### Scenario: Image in a cloze passage
-- **GIVEN** a cloze card whose derived question contains "![heart](media:<64-hex hash>)"
+#### Scenario: Image in a question
+- **GIVEN** a card whose question contains "![heart](media:<64-hex hash>)"
 - **WHEN** its checks are generated
 - **THEN** the generator's message shows "[Image: heart]" in its place and contains no media hash
 
@@ -167,7 +133,7 @@ Each agent prompt that receives card text (generator, appeal, repair, question r
 - **THEN** it contains the image and maths note, and its version differs from the version before this change
 
 ### Requirement: Images kept in proposed rewrites
-When an appeal proposal or a repair or question rework option proposes a new question, answer or cloze passage containing an "[Image: alt]" description of an image in that same field's current text, the system SHALL put the image's reference back, so accepting it keeps the image. Only references read as images count (not ones in code or maths), and an image never moves from one field into another.
+When an appeal proposal or a repair or question rework option proposes a new question or answer containing an "[Image: alt]" description of an image in that same field's current text, the system SHALL put the image's reference back, so accepting it keeps the image. Only references read as images count (not ones in code or maths), and an image never moves from one field into another.
 
 #### Scenario: Rewritten question keeps its image
 - **GIVEN** a card whose question is "Name the chamber marked A ![diagram](media:<64-hex hash>)"
@@ -179,10 +145,10 @@ When an appeal proposal or a repair or question rework option proposes a new que
 - **WHEN** the repair assistant offers a question rewrite containing "[Image: graph]"
 - **THEN** the stored new question keeps "[Image: graph]" as text
 
-#### Scenario: Passage fix keeps the passage's image
-- **GIVEN** a cloze card whose passage holds an image with alt "chest"
-- **WHEN** the repair assistant offers a new passage containing "[Image: chest]"
-- **THEN** the stored new passage holds that image's reference in its place
+#### Scenario: Answer fix keeps the answer's image
+- **GIVEN** a card whose answer holds an image with alt "chest"
+- **WHEN** the repair assistant offers a corrected answer containing "[Image: chest]"
+- **THEN** the stored option's new answer holds that image's reference in its place
 
 ### Requirement: Image-only answers are self-marked
 When a card's answer has no text, code or maths outside its image references, the system SHALL NOT send it to the generator. It SHALL switch the card to manual marking, clear any active check set written for earlier text, make it ready with the reason "This answer is an image, so you mark it yourself", and schedule it. The card page SHALL show that reason.
@@ -206,3 +172,28 @@ When a card's answer has no text, code or maths outside its image references, th
 - **GIVEN** a ready, self-marked card with the reason "This answer is an image, so you mark it yourself"
 - **WHEN** the card page is opened
 - **THEN** the reason is shown
+
+### Requirement: Agent prompts name no removed card types
+No agent prompt SHALL describe cloze or reverse cards. Every system prompt, user message and feedback message built for the generator, appeal agent, repair assistant, question rework chat, multiple-choice option suggestions and notes-to-cards SHALL contain neither "cloze", the word "gap" (or "gaps"), nor "reverse card", in any letter case. The generator's message SHALL be the plain question and answer key message for every card.
+
+#### Scenario: No prompt mentions cloze, gaps or reverse cards
+- **WHEN** every agent's system prompt, user message and feedback message is built for a sample card
+- **THEN** none contains "cloze", the word "gap" or "gaps", or "reverse card", in any letter case
+
+#### Scenario: Every card gets the plain generator message
+- **GIVEN** a queued free-text card with question "Q?" and answer "A."
+- **WHEN** its checks are generated
+- **THEN** the generator's message is the question and the answer key only, with nothing before them
+
+### Requirement: Prompt versions
+Each agent prompt SHALL have a version string. When a prompt's text changes, its version SHALL change to a new string not used before. Every generated check set SHALL record the generator prompt version current when it was written. No marking, gate or calibration behaviour SHALL depend on comparing prompt versions.
+
+#### Scenario: A changed prompt has a new version
+- **GIVEN** an agent prompt whose text is changed
+- **WHEN** its version is read
+- **THEN** it is a string no earlier version of that prompt used, and prompts whose text did not change keep their versions
+
+#### Scenario: Generated check set records the version
+- **GIVEN** a queued free-text card
+- **WHEN** its checks are generated
+- **THEN** the stored check set carries the current generator prompt version

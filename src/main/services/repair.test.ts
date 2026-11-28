@@ -537,12 +537,15 @@ describe('question rework chat', () => {
   })
 })
 
-describe('passage options', () => {
-  it('drop a new_passage and keep the card’s own text fix', async () => {
+describe('option fields', () => {
+  it('carry only a new question, a new answer or a check set: a passage the assistant writes is dropped', async () => {
     const { card, repair, calls } = setup([block([{ label: 'Reword', explanation: 'x', action: 'rewrite_question', new_question: 'Why do rate rises slow inflation?', new_passage: '{{c1::x}}' }])])
     const s = await repair.open(card.id)
     expect(s.options![0]).toMatchObject({ action: 'rewrite_question', new_question: 'Why do rate rises slow inflation?' })
-    expect(s.options![0].new_passage).toBeUndefined()
+    expect(s.options![0]).not.toHaveProperty('new_passage')
+    for (const o of s.options!) {
+      expect(Object.keys(o).every((k) => ['label', 'explanation', 'action', 'new_question', 'new_answer', 'check_set'].includes(k))).toBe(true)
+    }
     expect(calls[0].system).not.toContain('<passage>')
   })
 })

@@ -29,11 +29,10 @@ const OptionSchema = z.object({
   action: z.enum(REPAIR_ACTIONS),
   new_answer: z.string().min(1).optional(),
   new_question: z.string().min(1).optional(),
-  new_passage: z.string().min(1).optional(),
   check_set: z.unknown().optional()
 })
 
-/** Parses the ```options block. Invalid options are dropped and reported. Options never carry a new_passage. */
+/** Parses the ```options block. Invalid options are dropped and reported; unknown fields are stripped. */
 export function parseOptions(text: string, hasCheckSet: boolean): { options: RepairOption[] | null; errors: string[] } {
   if (!text.includes('```options')) return { options: null, errors: [] }
   let raw: any
@@ -51,7 +50,6 @@ export function parseOptions(text: string, hasCheckSet: boolean): { options: Rep
     const opt = p.data as RepairOption & { check_set?: unknown }
     if (opt.action === 'correct_answer' && !opt.new_answer) return errors.push(`option ${i + 1}: correct_answer needs new_answer`)
     if (opt.action === 'rewrite_question' && !opt.new_question) return errors.push(`option ${i + 1}: rewrite_question needs new_question`)
-    delete opt.new_passage
     if ((opt.action === 'edit_checks' || opt.action === 'keep_answer') && !hasCheckSet) {
       return errors.push(`option ${i + 1}: ${opt.action} needs an existing check set; this card has none`)
     }

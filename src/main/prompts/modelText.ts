@@ -46,15 +46,13 @@ export function restoreImages(text: string, sources: (string | null | undefined)
 export interface ImageSources {
   question?: (string | null | undefined)[]
   answer?: (string | null | undefined)[]
-  passage?: (string | null | undefined)[]
 }
 
-/** `restoreImages` on a proposal's or option's `new_question` / `new_answer` / `new_passage`, each from its own sources. */
-export function withImages<T extends { new_question?: string; new_answer?: string; new_passage?: string }>(p: T, sources: ImageSources): T {
+/** `restoreImages` on a proposal's or option's `new_question` / `new_answer`, each from its own sources. */
+export function withImages<T extends { new_question?: string; new_answer?: string }>(p: T, sources: ImageSources): T {
   const out = { ...p }
   if (out.new_question) out.new_question = restoreImages(out.new_question, sources.question ?? [])
   if (out.new_answer) out.new_answer = restoreImages(out.new_answer, sources.answer ?? [])
-  if (out.new_passage) out.new_passage = restoreImages(out.new_passage, sources.passage ?? [])
   return out
 }
 

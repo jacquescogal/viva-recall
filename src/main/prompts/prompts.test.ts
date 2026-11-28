@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import type { BankEntry, Card, CheckSetRow, RegressionResult } from '@shared/types'
+import * as appealPrompts from './appeal'
+import * as generatorPrompts from './generator'
+import * as mcqPrompts from './mcqOptions'
+import * as modelTextPrompts from './modelText'
+import * as notesCardsPrompts from './notesCards'
+import * as repairPrompts from './repair'
 import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext, gateFeedback } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
-import { CLOZE_CARD_NOTE, CLOZE_QUALITY_RULE, GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage } from './generator'
-import { CLOZE_REPAIR_RULES, escapeTagged, questionReworkContext, REPAIR_PROMPT_VERSION, repairContext } from './repair'
-import { NOTES_CARDS_PROMPT_VERSION, NOTES_CARDS_SYSTEM, notesCardsUserMessage } from './notesCards'
+import { GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage, repairMessage } from './generator'
+import {
+  escapeTagged,
+  optionsFeedback,
+  QUESTION_REWORK_KICKOFF,
+  questionReworkContext,
+  REPAIR_KICKOFF,
+  REPAIR_PROMPT_VERSION,
+  repairContext
+} from './repair'
+import { NOTES_CARDS_PROMPT_VERSION, NOTES_CARDS_SYSTEM, notesCardsRepairMessage, notesCardsUserMessage } from './notesCards'
 import { hasTextBesideImages, isImageOnly, MODEL_TEXT_NOTE, restoreImages } from './modelText'
 import { mediaRef } from '@shared/richText'
 
@@ -138,39 +152,14 @@ describe('question rework prompt', () => {
 })
 
 describe('generator user message', () => {
-  it('has a bumped version for the cloze message', () => {
-    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.4')
+  it('has a bumped version now that the cloze message is gone', () => {
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
   })
 
-  it('introduces a cloze card as a gap passage whose answer key fills the gap', () => {
-    const m = generatorUserMessage('The […] makes ATP', 'mitochondria', { noteKind: 'cloze' })
-    expect(m.startsWith(CLOZE_CARD_NOTE)).toBe(true)
-    expect(CLOZE_CARD_NOTE).toContain('The question is a passage with a gap')
-    expect(CLOZE_CARD_NOTE).toContain('Write key points from the hidden text only')
-    expect(CLOZE_CARD_NOTE).toContain('Write misconceptions as plausible wrong fill-ins for the gap')
-    expect(m).toContain('<question>\nThe […] makes ATP\n</question>\n<answer_key>\nmitochondria\n</answer_key>')
-  })
-
-  it('limits a cloze card’s quality warnings to a gap without one clear fill-in', () => {
-    const m = generatorUserMessage('The price of one apple at FairPrice is […]', '$5', { noteKind: 'cloze' })
-    expect(m).toContain(CLOZE_QUALITY_RULE)
-    expect(CLOZE_QUALITY_RULE).toContain('The visible passage is not expected to reveal the hidden text')
-    expect(CLOZE_QUALITY_RULE).toContain('A specific fact the learner recorded (a price, date, name or number) counts as one clear fill-in')
-    expect(CLOZE_QUALITY_RULE).toContain('Missing context, dates, sources or qualifiers are never a reason to warn.')
-    expect(CLOZE_QUALITY_RULE).toContain('"Europe" is also correct')
-    expect(CLOZE_QUALITY_RULE).toContain('the passage gives no clue what kind of thing goes in the gap')
-    expect(CLOZE_QUALITY_RULE).toContain('a hint contradicts the hidden text')
-    expect(m).not.toContain('could be filled by several different answers')
-    expect(m).toContain('accuracy_warnings work as for any card')
-    // Standalone cards keep the standalone criteria, which live in the shared system prompt.
-    expect(generatorUserMessage('Q?', 'A.')).not.toContain('quality_warnings')
+  it('is the plain question and answer key for every card', () => {
+    expect(generatorUserMessage('Q?', 'A.')).toBe('<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>')
+    // Standalone criteria live in the shared system prompt.
     expect(GENERATOR_SYSTEM).toContain('it makes sense on its own weeks later')
-  })
-
-  it('keeps other cards’ message unchanged', () => {
-    const plain = '<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>'
-    expect(generatorUserMessage('Q?', 'A.')).toBe(plain)
-    expect(generatorUserMessage('Q?', 'A.', { noteKind: 'reverse' })).toBe(plain)
   })
 })
 
@@ -199,7 +188,9 @@ describe('card text with images and maths', () => {
   })
 
   it('bumps every changed prompt version', () => {
-    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.4')
+    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-28.1')
+    expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-27.1')
     expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-27.1')
     expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-27.1')
   })
@@ -263,12 +254,71 @@ describe('card text with images and maths', () => {
   })
 })
 
-describe('repair cloze rules', () => {
-  it('use the generator’s cloze quality rule, so a recorded fact is one clear fill-in, and have a bumped version', () => {
-    expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-27.4')
-    expect(CLOZE_REPAIR_RULES).toContain(CLOZE_QUALITY_RULE)
-    expect(CLOZE_REPAIR_RULES).toContain('counts as one clear fill-in, even when other values are imaginable')
-    expect(CLOZE_REPAIR_RULES).toContain('or agree with an earlier warning')
-    expect(CLOZE_REPAIR_RULES).not.toContain('could be filled by several different answers')
+describe('prompts name no removed card types', () => {
+  const H = 'e'.repeat(64)
+  const img = mediaRef(H, 'diagram')
+  const card = {
+    id: 'c',
+    question: `Why do rate hikes slow inflation? ${img}`,
+    answer: 'Borrowing costs more, so people spend less.',
+    status: 'needs_attention',
+    status_reason: 'A test answer left the marker unsure',
+    lapses: 3
+  } as unknown as Card
+  const entry = { entry: { id: 't0', answer: 'loans cost more', expected: 'correct' as const, source: 'seeded' as const }, decision: { verdict: 'wrong', subtype: null, reason: 'r', bands: {}, missing: [] }, results: { kp1: { p: 0.4, band: 'unsure' } }, agrees: false }
+  const run = { passed: false, entries: [entry] } as unknown as RegressionResult
+  const checkSet = { version: 1, json: { key_points: [{ id: 'kp1' }] }, markability: run } as unknown as CheckSetRow
+  const bank = [{ id: 'b', answer: 'credit is dearer', expected_verdict: 'correct', source: 'user' }] as unknown as BankEntry[]
+  const mark = { learner_answer: 'loans cost more', verdict: 'wrong' as const, subtype: null, reason: 'r', results: {} }
+
+  /** Every exported prompt string and every exported builder of model text, built for a sample card. */
+  const built: Record<string, string> = {
+    GENERATOR_SYSTEM,
+    generatorUserMessage: generatorUserMessage(card.question, card.answer),
+    repairMessage: repairMessage(['e']),
+    APPEAL_SYSTEM_BASE,
+    appealStudy: appealContext({ card, checkSet, mark: { ...mark, source: 'study' }, bank, pastAppeals: [] }),
+    appealExam: appealContext({ card, checkSet, mark: { ...mark, source: 'exam' }, examQuestion: 'Old question?', bank, pastAppeals: [] }),
+    gateFeedback: gateFeedback(run),
+    REPAIR_KICKOFF,
+    repairContext: repairContext({ card, checkSet, ownBank: bank }),
+    repairContextNoChecks: repairContext({ card, checkSet: undefined, ownBank: [] }),
+    optionsFeedback: optionsFeedback(['e']),
+    QUESTION_REWORK_KICKOFF,
+    questionReworkContext: questionReworkContext({ question: 'When did it end?', answer: '1945', wrong: ['1918'], reason: 'r' }),
+    MCQ_OPTIONS_SYSTEM,
+    mcqOptionsUserMessage: mcqOptionsUserMessage({ question: 'Which planet is largest?', answer: 'Jupiter', wrong: ['Mars'], wrongCount: 2 }),
+    mcqOptionsRepairMessage: mcqOptionsRepairMessage(['e']),
+    NOTES_CARDS_SYSTEM,
+    notesCardsFree: notesCardsUserMessage({ notes: 'Notes', kind: 'free', optionCount: 4, maxCards: 5 }),
+    notesCardsMcq: notesCardsUserMessage({ notes: 'Notes', kind: 'mcq', optionCount: 4, maxCards: 5 }),
+    notesCardsRepairMessage: notesCardsRepairMessage(['e']),
+    MODEL_TEXT_NOTE
+  }
+
+  it('builds every exported prompt string of the prompt modules', () => {
+    const modules = { appealPrompts, generatorPrompts, mcqPrompts, modelTextPrompts, notesCardsPrompts, repairPrompts }
+    const strings = Object.values(modules).flatMap((m) => Object.values(m).filter((v): v is string => typeof v === 'string'))
+    const versions = [APPEAL_PROMPT_VERSION, GENERATOR_PROMPT_VERSION, MCQ_OPTIONS_PROMPT_VERSION, NOTES_CARDS_PROMPT_VERSION, REPAIR_PROMPT_VERSION]
+    for (const s of strings.filter((v) => !versions.includes(v))) expect(Object.values(built)).toContain(s)
+    // Every exported function builds model text and is called above, except these text helpers.
+    const helpers = ['escapeTagged', 'escapeTags', 'modelText', 'restoreImages', 'withImages', 'hasTextBesideImages', 'isImageOnly']
+    const builders = ['generatorUserMessage', 'repairMessage', 'appealContext', 'gateFeedback', 'repairContext', 'optionsFeedback', 'questionReworkContext', 'mcqOptionsUserMessage', 'mcqOptionsRepairMessage', 'notesCardsUserMessage', 'notesCardsRepairMessage']
+    const fns = Object.values(modules).flatMap((m) => Object.entries(m).filter(([, v]) => typeof v === 'function').map(([k]) => k))
+    expect(fns.filter((k) => !helpers.includes(k)).sort()).toEqual([...builders].sort())
+  })
+
+  it('none contains "cloze", the word "gap" or "reverse card"', () => {
+    for (const [name, p] of Object.entries(built)) {
+      expect(p, name).not.toMatch(/cloze/i)
+      expect(p, name).not.toMatch(/\bgaps?\b/i)
+      expect(p, name).not.toMatch(/reverse card/i)
+    }
+  })
+
+  it('the repair context names no note or passage', () => {
+    expect(built.repairContext).not.toMatch(/^Note:/m)
+    expect(built.repairContext).not.toContain('<passage>')
+    expect(built.repairContext).not.toContain('new_passage')
   })
 })

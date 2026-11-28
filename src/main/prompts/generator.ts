@@ -1,7 +1,6 @@
-import type { NoteKind } from '@shared/types'
 import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-27.4'
+export const GENERATOR_PROMPT_VERSION = 'gen-2026-11-28.1'
 
 export const GENERATOR_SYSTEM = `You write the checks used to mark a learner's answers to one flashcard.
 
@@ -62,19 +61,9 @@ Return only a JSON object:
   "accuracy_warnings": []
 }`
 
-/**
- * When a cloze card's gap is a quality problem; shared by the generator's cloze note and the repair assistant. The
- * passage never reveals its hidden text, so "could be anything" is not a problem on its own.
- */
-export const CLOZE_QUALITY_RULE = `The visible passage is not expected to reveal the hidden text: the learner recalls it from what they studied. A specific fact the learner recorded (a price, date, name or number) counts as one clear fill-in, even when other values are imaginable. Missing context, dates, sources or qualifiers are never a reason to warn. Warn only when: several different fill-ins would each be correct for someone who knows the material (in the passage "{{c1::Paris}} is in {{c2::France}}", with France hidden, "Europe" is also correct); the passage gives no clue what kind of thing goes in the gap; or a hint contradicts the hidden text.`
-
-/** Opens the user message of a cloze card (a card of a cloze note). */
-export const CLOZE_CARD_NOTE = `This is a cloze card. The question is a passage with a gap, shown as […] or as a hint in square brackets; the learner answers with the text that fills the gap. The answer key is that hidden text (several gaps are joined by "; "). Write key points from the hidden text only, not from the rest of the passage, which the learner can already see. Write misconceptions as plausible wrong fill-ins for the gap. Test answers are fill-ins, not sentences about the passage. For quality_warnings, judge the passage's gaps, not the passage as a standalone question: the learner wrote the passage from their own notes and sees all of it apart from the hidden text. ${CLOZE_QUALITY_RULE} accuracy_warnings work as for any card.`
-
-/** The card to write checks for, as model text (images described); a cloze card (`noteKind` 'cloze') is introduced as a gap passage. */
-export function generatorUserMessage(question: string, answer: string, opts: { noteKind?: NoteKind | null } = {}): string {
-  const card = `<question>\n${modelText(question)}\n</question>\n<answer_key>\n${modelText(answer)}\n</answer_key>`
-  return opts.noteKind === 'cloze' ? `${CLOZE_CARD_NOTE}\n\n${card}` : card
+/** The card to write checks for, as model text (images described). */
+export function generatorUserMessage(question: string, answer: string): string {
+  return `<question>\n${modelText(question)}\n</question>\n<answer_key>\n${modelText(answer)}\n</answer_key>`
 }
 
 export function repairMessage(errors: string[]): string {
