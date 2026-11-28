@@ -2697,7 +2697,6 @@ async function packageImportByKeyboard(page, theme, k) {
   check(log.cards === 2 && log.entries.length === 3 && log.entries.every((s) => s === 'imported'), `${where}: two cards arrive, one with its three imported history entries (${JSON.stringify(log)})`)
 }
 
-/** The keyboard walkthrough on its own fresh app, so the main run's counts and queue are untouched. */
 /** What the e2e From file… pick reads (E2E_NOTES_FILE in src/main/e2e/run.ts): its sections' text. */
 const NOTES_FILE_SECTIONS = {
   Cells: '# Cells\nCells are the smallest unit of life.',
@@ -2793,6 +2792,7 @@ async function fromFileSteps(page, theme, app, k) {
   await step('an arrow key on the Source bar goes back to Write')
 }
 
+/** The keyboard walkthrough on its own fresh app, so the main run's counts and queue are untouched. */
 async function keyboardRun(theme) {
   console.log(`\n${theme} (keyboard only)`)
   const { app, page, userData } = await launch()
