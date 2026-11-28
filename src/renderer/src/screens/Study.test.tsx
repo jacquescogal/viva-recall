@@ -101,7 +101,7 @@ describe('Study session progress bar', () => {
     expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
     await user.keyboard('{Enter}')
     await screen.findByRole('button', { name: /Next/ })
-    expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number), new Date().getTimezoneOffset()]])
+    expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number), null]])
   })
 })
 
@@ -142,6 +142,33 @@ const answerAndNext = async (user: ReturnType<typeof userEvent.setup>, question:
   await user.click(screen.getByRole('button', { name: /Next/ }))
 }
 const submitted = (api: ReturnType<typeof setupRetry>) => api.callsTo('study:submit').map(([id]) => id)
+
+describe('Study session reworded questions', () => {
+  it('shows the reworded question the queue asks, submits its id, and keeps it on the retry', async () => {
+    const user = userEvent.setup()
+    const deckCards = [1, 2].map((k) => mcqCard({ id: `card-${k}`, question: `Question ${k}?` }))
+    const api = setupRetry(2, (id, attempt) => id === 'card-1' && attempt === 1, {
+      'study:due': () =>
+        deckCards.map((card, k) => ({
+          card,
+          due_at: '2026-01-01T00:00:00.000Z',
+          choices: ['1945', '1918'],
+          ...(k === 0 ? { variant: { id: 'v1', text: 'Reworded 1?' } } : {})
+        }))
+    })
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await answerAndNext(user, 'Reworded 1?')
+    expect(screen.queryByText('Question 1?')).toBeNull()
+    await answerAndNext(user, 'Question 2?')
+    // The retry keeps the same wording.
+    await answerAndNext(user, 'Reworded 1?')
+    expect(api.callsTo('study:submit').map(([id, , , variant]) => [id, variant])).toEqual([
+      ['card-1', 'v1'],
+      ['card-2', null],
+      ['card-1', 'v1']
+    ])
+  })
+})
 
 describe('Study session retries of missed cards', () => {
   it('brings a wrong card back after three more cards, grows the total, and shows a Retry badge', async () => {
@@ -393,7 +420,7 @@ describe('Study session retries of missed cards', () => {
       expect(screen.getByRole('radio', { name: /1945/ }).getAttribute('aria-checked')).toBe('true')
       await user.keyboard('{Enter}')
       await screen.findByRole('button', { name: /Next/ })
-      expect(api.callsTo('study:submit')[2]).toEqual(['card-1', '1945', expect.any(Number), new Date().getTimezoneOffset()])
+      expect(api.callsTo('study:submit')[2]).toEqual(['card-1', '1945', expect.any(Number), null])
     } finally {
       random.mockRestore()
     }

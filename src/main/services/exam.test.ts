@@ -839,3 +839,49 @@ describe('ExamService history', () => {
     })
   })
 })
+
+describe('ExamService reworded questions', () => {
+  function variantSetup() {
+    const asked: string[] = []
+    const keyword = new KeywordMarker(rules)
+    const marker: Marker = { kind: 'jev', modelVersion: () => keyword.modelVersion(), noul: async (s, c) => (asked.push(s.question), keyword.noul(s, c)) }
+    const t = setup({ marker: () => marker })
+    const card = t.free()
+    const fresh = t.repo.insertVariant({ card_id: card.id, text: 'How do higher interest rates cool prices?', prompt_version: 'v', source_question: card.question, source_answer: card.answer })
+    const stale = t.repo.insertVariant({ card_id: card.id, text: 'What makes rate rises curb inflation?', prompt_version: 'v', source_question: card.question, source_answer: card.answer })
+    t.repo.setVariantStaleReason(stale.id, 'edited')
+    return { ...t, card, fresh, stale, asked }
+  }
+
+  it('a never-rated card is asked its original question', async () => {
+    const { exams, deck, card } = variantSetup()
+    for (let i = 0; i < 10; i++) expect((await exams.start([deck.id], 1)).questions[0].question).toBe(card.question)
+  })
+
+  it('a review card is asked the original or its fresh variant, snapshotted and marked as asked', async () => {
+    const { exams, deck, card, fresh, scheduler, asked, repo } = variantSetup()
+    scheduler.apply(card.id, 3, 'manual', null, T0)
+    const shown = new Set<string>()
+    let reworded: string | null = null
+    for (let i = 0; i < 20; i++) {
+      const e = await exams.start([deck.id], 1)
+      shown.add(e.questions[0].question)
+      if (e.questions[0].question === fresh.text) reworded ??= e.id
+    }
+    expect(shown).toEqual(new Set([card.question, fresh.text]))
+    // Changing the variant later does not change the exam's snapshot.
+    repo.setVariantStaleReason(fresh.id, 'edited')
+    await exams.answer(reworded!, 0, RIGHT)
+    const done = await exams.finish(reworded!)
+    expect(done.questions[0].question).toBe(fresh.text)
+    expect(done.results![0].verdict).toBe('correct')
+    expect(asked).toEqual([fresh.text])
+  })
+
+  it('with "Use reworded questions" off, the original is always asked', async () => {
+    const { exams, deck, card, scheduler, repo } = variantSetup()
+    scheduler.apply(card.id, 3, 'manual', null, T0)
+    repo.setUseVariants(card.id, false)
+    for (let i = 0; i < 20; i++) expect((await exams.start([deck.id], 1)).questions[0].question).toBe(card.question)
+  })
+})

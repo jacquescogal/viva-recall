@@ -987,12 +987,21 @@ export class Repo {
     subtype: VerdictSubtype
     reason: string
     answer_ms?: number | null
+    /** The question the answer was given to (see `MarkRow.question_shown`). */
+    question_shown?: string | null
   }): MarkRow {
-    const row = { id: id(), ...m, answer_ms: m.answer_ms ?? null, results_json: JSON.stringify(m.results), created_at: now() }
+    const row = {
+      id: id(),
+      ...m,
+      answer_ms: m.answer_ms ?? null,
+      question_shown: m.question_shown ?? null,
+      results_json: JSON.stringify(m.results),
+      created_at: now()
+    }
     this.db
       .prepare(
-        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at, answer_ms)
-         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at, @answer_ms)`
+        `INSERT INTO marks (id, card_id, check_set_id, marker_profile_id, learner_answer, results_json, verdict, subtype, reason, created_at, answer_ms, question_shown)
+         VALUES (@id, @card_id, @check_set_id, @marker_profile_id, @learner_answer, @results_json, @verdict, @subtype, @reason, @created_at, @answer_ms, @question_shown)`
       )
       .run(row)
     return this.getMark(row.id)!
@@ -1543,6 +1552,30 @@ export class Repo {
   // ---------- reworded questions (question-variants spec; VariantService checks the rules) ----------
   listVariants(cardId: string): CardVariant[] {
     return this.db.prepare('SELECT * FROM card_variants WHERE card_id = ? ORDER BY created_at, rowid').all(cardId).map(variantRow)
+  }
+  /** Every reworded question (fresh or stale) of these cards, in one query; cards with none are absent. */
+  variantsFor(cardIds: string[]): Map<string, CardVariant[]> {
+    const out = new Map<string, CardVariant[]>()
+    if (!cardIds.length) return out
+    const rows = this.db
+      .prepare('SELECT * FROM card_variants WHERE card_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, rowid')
+      .all(JSON.stringify([...new Set(cardIds)]))
+      .map(variantRow)
+    for (const v of rows) out.set(v.card_id, [...(out.get(v.card_id) ?? []), v])
+    return out
+  }
+  /** Which of these cards have never been rated: their schedule is still New, or they have none. One query. */
+  newCardIds(cardIds: string[]): Set<string> {
+    const ids = [...new Set(cardIds)]
+    if (!ids.length) return new Set()
+    const rated = this.db
+      .prepare(
+        `SELECT card_id FROM fsrs_cards WHERE card_id IN (SELECT value FROM json_each(?))
+           AND coalesce(json_extract(state_json, '$.state'), 0) != 0`
+      )
+      .all(JSON.stringify(ids)) as { card_id: string }[]
+    const seen = new Set(rated.map((r) => r.card_id))
+    return new Set(ids.filter((i) => !seen.has(i)))
   }
   getVariant(variantId: string): CardVariant | undefined {
     const r = this.db.prepare('SELECT * FROM card_variants WHERE id = ?').get(variantId)

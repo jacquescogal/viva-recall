@@ -602,3 +602,118 @@ describe('a rating changes only the rated card', () => {
     expect(cols).not.toContain('note_id')
   })
 })
+
+describe('StudyService reworded questions', () => {
+  /** Deterministic pseudo-random numbers in [0, 1). */
+  function seeded(seed = 11): () => number {
+    let s = seed
+    return () => {
+      s = (s * 1103515245 + 12345) % 2 ** 31
+      return s / 2 ** 31
+    }
+  }
+
+  function variantSetup() {
+    const repo = memoryRepo()
+    const profile = repo.saveMarkerProfile('jev', 'fake-1', {
+      mode: 'check', borderline: [], t_yes: 0.7, t_no: 0.3, agreement: 1, balanced_agreement: 1, by_verdict: {}, unsure_rate: 0, total: 1, disagreements: [], low_agreement: false
+    })
+    const marker = new KeywordMarker(rules)
+    const asked: string[] = []
+    const noul = marker.noul.bind(marker)
+    marker.noul = async (state, checks) => {
+      asked.push(state.question)
+      return noul(state, checks)
+    }
+    const marking = new MarkingService(repo, () => marker, async () => profile)
+    const scheduler = new Scheduler(repo)
+    const study = new StudyService(repo, marking, scheduler, () => new Date(), seeded())
+    const deck = repo.createDeck('d')
+    const card = repo.createCard(deck.id, 'Why do rate hikes slow inflation?', 'Borrowing costs more so people buy less.')
+    const cs = repo.insertCheckSet({ card_id: card.id, parent_id: null, author: 'generator', json: sampleCheckSet() })
+    repo.setActiveCheckSet(card.id, cs.id)
+    repo.setCardStatus(card.id, 'ready')
+    scheduler.ensureScheduled(card.id)
+    const variant = (text: string) =>
+      repo.insertVariant({ card_id: card.id, text, prompt_version: 'v', source_question: card.question, source_answer: card.answer })
+    /** Rates the card once (so it is no longer new) and makes it due again. */
+    const makeReview = () => {
+      scheduler.apply(card.id, 3, 'manual', null, new Date(Date.now() - 20 * 86_400_000))
+      const s = repo.getFsrsState(card.id)!
+      repo.setFsrsState(card.id, s.state, new Date(Date.now() - 60_000).toISOString())
+    }
+    return { repo, card, study, marker, asked, variant, makeReview, deck }
+  }
+
+  it('asks a new card its original question on its first showing', () => {
+    const { card, study, variant, deck } = variantSetup()
+    variant('How do higher interest rates cool prices?')
+    variant('What makes rate rises curb inflation?')
+    for (let i = 0; i < 20; i++) {
+      const [item] = study.due([deck.id])
+      expect(item.card.id).toBe(card.id)
+      expect(item.variant).toBeUndefined()
+    }
+  })
+
+  it('a review card asks only the original or its fresh variant, and the mark records the question shown', async () => {
+    const { repo, card, study, asked, variant, makeReview, deck } = variantSetup()
+    const fresh = variant('How do higher interest rates cool prices?')
+    const stale = variant('What makes rate rises curb inflation?')
+    repo.setVariantStaleReason(stale.id, 'edited')
+    makeReview()
+    const shown = new Set<string>()
+    for (let i = 0; i < 30; i++) {
+      const [item] = study.due([deck.id])
+      expect(item.variant?.id).not.toBe(stale.id)
+      shown.add(item.variant?.text ?? item.card.question)
+    }
+    expect(shown).toEqual(new Set([card.question, fresh.text]))
+
+    const r = await study.submit(card.id, 'loans cost more so people buy less', null, fresh.id)
+    if (r.kind !== 'marked') throw new Error()
+    expect(r.decision.verdict).toBe('correct')
+    expect(r.mark.question_shown).toBe(fresh.text)
+    expect(repo.getMark(r.mark.id)!.question_shown).toBe(fresh.text)
+    expect(asked).toEqual([fresh.text])
+  })
+
+  it('the original question is recorded when no variant was shown', async () => {
+    const { card, study, asked } = variantSetup()
+    const r = await study.submit(card.id, 'loans cost more so people buy less')
+    if (r.kind !== 'marked') throw new Error()
+    expect(r.mark.question_shown).toBe(card.question)
+    expect(asked).toEqual([card.question])
+  })
+
+  it('with "Use reworded questions" off, a review card always asks the original', () => {
+    const { repo, card, study, variant, makeReview, deck } = variantSetup()
+    variant('How do higher interest rates cool prices?')
+    makeReview()
+    repo.setUseVariants(card.id, false)
+    for (let i = 0; i < 20; i++) expect(study.due([deck.id])[0].variant).toBeUndefined()
+  })
+
+  it('a variant that went stale after it was shown is still marked and recorded as shown', async () => {
+    const { repo, card, study, asked, variant } = variantSetup()
+    const v = variant('How do higher interest rates cool prices?')
+    repo.setVariantStaleReason(v.id, 'edited while answering')
+    const r = await study.submit(card.id, 'loans cost more so people buy less', null, v.id)
+    if (r.kind !== 'marked') throw new Error()
+    expect(r.mark.question_shown).toBe(v.text)
+    expect(asked).toEqual([v.text])
+  })
+
+  it('a variant deleted before submit falls back to the card question; another card’s variant is refused', async () => {
+    const { repo, card, study, variant, deck } = variantSetup()
+    const v = variant('How do higher interest rates cool prices?')
+    repo.deleteVariant(v.id)
+    const r = await study.submit(card.id, 'loans cost more so people buy less', null, v.id)
+    if (r.kind !== 'marked') throw new Error()
+    expect(r.mark.question_shown).toBe(card.question)
+
+    const other = repo.createCard(deck.id, 'Other?', 'Other.')
+    const foreign = repo.insertVariant({ card_id: other.id, text: 'Another one?', prompt_version: 'v', source_question: 'Other?', source_answer: 'Other.' })
+    await expect(study.submit(card.id, 'x', null, foreign.id)).rejects.toThrow(/another card/)
+  })
+})

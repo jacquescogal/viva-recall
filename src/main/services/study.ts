@@ -4,6 +4,7 @@ import type { Repo } from '../db/repo'
 import { leechOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
 import { markChoice, shuffleOptions } from '../domain/mcq'
+import { pickQuestion } from '../domain/variants'
 import { localDate, localDayEndIso, localDayStart } from '../domain/stats'
 import { admit, DEFAULT_LIMITS, kindOfState } from '../domain/limits'
 import { MarkerError } from '../marker/marker'
@@ -78,7 +79,8 @@ export class StudyService {
    * every effectively active deck; each selected deck includes its subdecks that share its effective state, and
    * archived decks are never included. Multiple-choice items carry their options in a fresh random order each
    * time a queue is built. A normal queue is limited by each deck's daily limits (see `todayQueue`); study-ahead
-   * queues and `ignoreLimits` are not.
+   * queues and `ignoreLimits` are not. Each item says which reworded question it asks, if any (see `pickQuestion`):
+   * never on a card's first showing, never a stale one.
    */
   due(selected: string[], aheadTo?: string, tz = 0, opts: { ignoreLimits?: boolean } = {}): StudyItem[] {
     const now = this.now()
@@ -87,19 +89,43 @@ export class StudyService {
       aheadTo || opts.ignoreLimits
         ? this.repo.dueCards(this.repo.studyDecks(selected), aheadTo ? localDayEndIso(aheadTo, tz) : now.toISOString())
         : todayQueue(this.repo, selected, now, tz, this.limits()).items
-    return items.map((it) => (it.card.mcq ? { ...it, choices: shuffleOptions(it.card.mcq.options, this.random) } : it))
+    const ids = items.map((it) => it.card.id)
+    const variants = this.repo.variantsFor(ids)
+    const firstShowing = this.repo.newCardIds(ids)
+    return items.map((it) => {
+      if (it.card.mcq) return { ...it, choices: shuffleOptions(it.card.mcq.options, this.random) }
+      const { variant } = pickQuestion(it.card, variants.get(it.card.id) ?? [], firstShowing.has(it.card.id), this.random)
+      return variant ? { ...it, variant: { id: variant.id, text: variant.text } } : it
+    })
   }
 
-  /** `thinkMs` is question shown → submit, measured by the renderer. */
-  async submit(cardId: string, answer: string, thinkMs: number | null = null): Promise<SubmitResult> {
+  /**
+   * The question a study answer was given to: the reworded question `variantId` (as the Study screen showed it, so
+   * even if it has gone stale since), or the card's question. A reworded question deleted since falls back to the
+   * card's question.
+   */
+  private questionShown(card: { id: string; question: string }, variantId: string | null): string {
+    if (!variantId) return card.question
+    const v = this.repo.getVariant(variantId)
+    if (!v) return card.question
+    if (v.card_id !== card.id) throw new Error('That reworded question belongs to another card')
+    return v.text
+  }
+
+  /**
+   * `thinkMs` is question shown → submit, measured by the renderer. `variantId` is the reworded question the item
+   * asked (its `variant`), or null for the card's question.
+   */
+  async submit(cardId: string, answer: string, thinkMs: number | null = null, variantId: string | null = null): Promise<SubmitResult> {
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
     if (card.status !== 'ready') throw new Error('card is not ready for study')
     this.assertStudyable(card)
-    if (card.kind === 'mcq') return this.submitChoice(card.id, card.mcq!, answer, thinkMs)
+    if (card.kind === 'mcq') return this.submitChoice(card.id, card.question, card.mcq!, answer, thinkMs)
     if (card.manual_marking) return { kind: 'manual', answerKey: card.answer }
     try {
-      const { mark, decision } = await this.marking.markStudyAnswer(cardId, answer, thinkMs)
+      const shown = this.questionShown(card, variantId)
+      const { mark, decision } = await this.marking.markStudyAnswer(cardId, answer, thinkMs, shown)
       const grade = ratingForVerdict(decision.verdict)
       const r = grade ? this.rated(() => this.scheduler.apply(cardId, grade, 'auto', mark.id, new Date(), mark.answer_ms)) : null
       return { kind: 'marked', mark, decision, log: r?.log ?? null, answerKey: card.answer, ...(r?.outcome ?? {}) }
@@ -113,7 +139,7 @@ export class StudyService {
    * Multiple choice: marked by the chosen option's identity, no marker request. The mark has no check
    * set or marker profile; its time is the thinking time alone (marking is instant).
    */
-  private submitChoice(cardId: string, mcq: McqOptions, chosenText: string, thinkMs: number | null): SubmitResult {
+  private submitChoice(cardId: string, question: string, mcq: McqOptions, chosenText: string, thinkMs: number | null): SubmitResult {
     const m = markChoice(mcq, chosenText)
     const answerMs = thinkMs === null ? null : Math.round(thinkMs)
     const mark = this.repo.insertMark({
@@ -125,7 +151,8 @@ export class StudyService {
       verdict: m.verdict,
       subtype: null,
       reason: m.reason,
-      answer_ms: answerMs
+      answer_ms: answerMs,
+      question_shown: question
     })
     const { log, outcome } = this.rated(() => this.scheduler.apply(cardId, m.rating, 'auto', mark.id, new Date(), answerMs))
     return {

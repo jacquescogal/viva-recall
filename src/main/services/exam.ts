@@ -1,6 +1,7 @@
 import type { Card, CheckResult, ExamAnswerReply, ExamDeck, ExamDetail, ExamMarkProgress, ExamQuestion, ExamResult, MarkerProfile, Verdict } from '@shared/types'
 import type { ExamAnswerRow, ExamQuestionInput, ExamSessionRow, Repo } from '../db/repo'
 import { isOption, markChoice, optionIndex, shuffleOptions } from '../domain/mcq'
+import { pickQuestion } from '../domain/variants'
 import type { Marker } from '../marker/marker'
 import { undisputable } from './appeals'
 import { markWith, thresholdsOf } from './marking'
@@ -14,7 +15,8 @@ export const GRACE_MS = 5_000
 const UNCALIBRATED = 'The active marker is not calibrated. Run calibration first.'
 
 /**
- * Practice exams: a random sample of ready cards from the chosen decks, due or not, marked like study
+ * Practice exams: a random sample of ready cards from the chosen decks, due or not, each free-text question worded
+ * as study words it (see `pickQuestion`) and snapshotted with the exam, marked like study
  * but never written to marks, the FSRS schedule or the review log (this service has no scheduler and
  * never inserts marks). Answers are only saved during the exam and marked once it is submitted, free-text
  * ones in parallel (at most MARK_CONCURRENCY at a time).
@@ -53,6 +55,10 @@ export class ExamService {
       sample.push(pool[i])
     }
     if (sample.some((c) => c.kind !== 'mcq') && !(await this.profileFactory())) throw new Error(UNCALIBRATED)
+    // Free-text questions are worded as study words them (the original or a fresh reworded question), snapshotted.
+    const ids = sample.map((c) => c.id)
+    const variants = this.repo.variantsFor(ids)
+    const firstShowing = this.repo.newCardIds(ids)
     const questions: ExamQuestionInput[] = sample.map((c) =>
       c.kind === 'mcq'
         ? {
@@ -64,7 +70,15 @@ export class ExamService {
             mcq: c.mcq,
             choices: shuffleOptions(c.mcq!.options, this.random)
           }
-        : { card_id: c.id, kind: 'free', question: c.question, answer_key: c.answer, check_set_id: c.active_check_set_id, mcq: null, choices: null }
+        : {
+            card_id: c.id,
+            kind: 'free',
+            question: pickQuestion(c, variants.get(c.id) ?? [], firstShowing.has(c.id), this.random).question,
+            answer_key: c.answer,
+            check_set_id: c.active_check_set_id,
+            mcq: null,
+            choices: null
+          }
     )
     const decks: ExamDeck[] = [...new Set(selected)]
       .filter((d) => this.repo.getDeck(d))

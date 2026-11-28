@@ -58,8 +58,15 @@ export class MarkingService {
   /**
    * Mark a study answer against the card's active check set and record it. Requires calibration.
    * With `thinkMs` (question shown → submit), the mark stores that plus the time marking took.
+   * `questionShown` is the question the answer was given to (a reworded question; default the card's): the marker
+   * reads it, the checks stay the card's own, and the mark records it.
    */
-  async markStudyAnswer(cardId: string, answer: string, thinkMs: number | null = null): Promise<{ mark: MarkRow; decision: Decision }> {
+  async markStudyAnswer(
+    cardId: string,
+    answer: string,
+    thinkMs: number | null = null,
+    questionShown?: string
+  ): Promise<{ mark: MarkRow; decision: Decision }> {
     const started = this.clock()
     const card = this.repo.getCard(cardId)
     if (!card) throw new Error('card not found')
@@ -67,8 +74,10 @@ export class MarkingService {
     if (!cs) throw new Error('card has no active check set')
     const profile = await this.profileFactory()
     if (!profile) throw new Error('The active marker is not calibrated. Run calibration first.')
-    const { decision, results } = await markWith(this.markerFactory(), card.question, cs.json, answer, thresholdsOf(profile))
+    const question = questionShown ?? card.question
+    const { decision, results } = await markWith(this.markerFactory(), question, cs.json, answer, thresholdsOf(profile))
     const mark = this.repo.insertMark({
+      question_shown: question,
       card_id: cardId,
       check_set_id: cs.id,
       marker_profile_id: profile.id,

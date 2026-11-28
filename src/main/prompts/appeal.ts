@@ -1,7 +1,7 @@
 import type { AppealRow, BankEntry, Card, CheckSetRow, DisputedAnswer, RegressionResult } from '@shared/types'
 import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-27.1'
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-28.1'
 
 export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
 
@@ -47,19 +47,22 @@ export function appealContext(input: {
   card: Card
   checkSet: CheckSetRow
   mark: Pick<DisputedAnswer, 'learner_answer' | 'verdict' | 'subtype' | 'reason' | 'results'> & { source?: DisputedAnswer['source'] }
-  /** For an exam dispute, the question as it was asked in the exam (the card's may have been edited since). */
-  examQuestion?: string | null
+  /**
+   * The question as it was shown: for an exam dispute, as asked in the exam; for a study mark, as recorded on the mark.
+   * It may be a reworded question, or the card's question before an edit. Null or absent: the card's question.
+   */
+  questionShown?: string | null
   bank: BankEntry[]
   pastAppeals: AppealRow[]
 }): string {
-  const { card, checkSet, mark, examQuestion, bank, pastAppeals } = input
+  const { card, checkSet, mark, questionShown, bank, pastAppeals } = input
   const results = Object.entries(mark.results)
     .map(([id, r]) => `- ${id}: p=${r.p.toFixed(2)} (${r.band})`)
     .join('\n')
   return `${APPEAL_SYSTEM_BASE}
 
 ## This card
-${questionSection(modelText(card.question), examQuestion == null ? examQuestion : modelText(examQuestion))}
+${questionSection(modelText(card.question), questionShown == null ? null : modelText(questionShown), mark.source === 'exam')}
 <answer_key>${modelText(card.answer)}</answer_key>
 
 ## Check set used for marking (version ${checkSet.version})
@@ -80,10 +83,17 @@ ${bank.map((b) => `- [${b.expected_verdict}] (${b.source}) ${modelText(b.answer)
 ${pastAppeals.filter((a) => a.closed_at).map((a) => `- ${a.fix_type}: ${a.proposal?.explanation ?? ''}`).join('\n') || '(none)'}`
 }
 
-function questionSection(current: string, asked: string | null | undefined): string {
-  if (asked == null) return `<question>${current}</question>`
-  const edited = asked !== current ? `\nThe card's question has since been edited to:\n<current_question>${current}</current_question>` : ''
-  return `Question as asked in the exam:\n<question>${asked}</question>${edited}`
+/**
+ * The question section. A study mark shown the card's own question keeps the plain form; otherwise the question as
+ * asked comes first, then the card's question when they differ.
+ */
+function questionSection(current: string, asked: string | null, exam: boolean): string {
+  if (asked == null || (!exam && asked === current)) return `<question>${current}</question>`
+  const differs =
+    asked !== current
+      ? `\nThis is a reworded version of the card's question, or the card's question has been edited since. The card's question, which the checks were written for:\n<current_question>${current}</current_question>`
+      : ''
+  return `Question as asked${exam ? ' in the exam' : ''}:\n<question>${asked}</question>${differs}`
 }
 
 export function gateFeedback(r: RegressionResult): string {

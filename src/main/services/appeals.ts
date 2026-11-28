@@ -35,8 +35,11 @@ export interface AppealTurn {
 export interface Disputed extends DisputedAnswer {
   card_id: string
   check_set_id: string
-  /** The question as it was asked in the exam; null for a study mark. */
-  exam_question: string | null
+  /**
+   * The question as it was shown: an exam's snapshot, or the question a study mark recorded (a reworded question or
+   * the card's question then). Null for a study mark made before marks recorded it.
+   */
+  question_shown: string | null
 }
 
 export function parseProposal(text: string): { proposal: AppealProposal | null; errors: string[] } {
@@ -116,7 +119,7 @@ export class AppealService {
         source: 'exam',
         card_id: q.card_id,
         check_set_id: q.check_set_id!,
-        exam_question: q.question,
+        question_shown: q.question,
         learner_answer: q.answer,
         verdict: q.verdict,
         subtype: null,
@@ -126,7 +129,7 @@ export class AppealService {
     }
     const mark = this.repo.getMark(a.mark_id!)
     if (!mark) throw new Error('mark not found')
-    return { ...mark, source: 'study', check_set_id: mark.check_set_id!, exam_question: null }
+    return { ...mark, source: 'study', check_set_id: mark.check_set_id!, question_shown: mark.question_shown }
   }
 
   /** Learner message → agent reply. Proposals that edit checks are gated; failures go back to the agent (max 3). */
@@ -138,7 +141,7 @@ export class AppealService {
       card,
       checkSet,
       mark: disputed,
-      examQuestion: disputed.exam_question,
+      questionShown: disputed.question_shown,
       bank: this.repo.listBank(card.id),
       pastAppeals: this.repo.listAppealsForCard(card.id)
     })
@@ -153,7 +156,7 @@ export class AppealService {
       const parsed = parseProposal(reply)
       errors = parsed.errors
       // The agent saw images as descriptions: a new question or answer gets its own field's image references back.
-      proposal = parsed.proposal && withImages(parsed.proposal, { question: [card.question, disputed.exam_question], answer: [card.answer] })
+      proposal = parsed.proposal && withImages(parsed.proposal, { question: [card.question, disputed.question_shown], answer: [card.answer] })
       gate = null
       if (errors.length) {
         if (revision === MAX_AUTO_REVISIONS) break

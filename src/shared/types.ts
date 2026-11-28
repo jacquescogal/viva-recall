@@ -351,6 +351,8 @@ export interface MarkRow {
   created_at: string
   /** Question shown → result shown, in ms; null when not timed. */
   answer_ms: number | null
+  /** The question the answer was given to (a reworded question or the card's question); null for older marks. */
+  question_shown: string | null
 }
 
 /** What an appeal disputes, from a study mark or an exam answer (exam answers have no subtype). */
@@ -564,6 +566,8 @@ export interface StudyItem {
   due_at: string
   /** Multiple-choice cards only: the option texts in this session's shuffled display order. */
   choices?: string[]
+  /** The reworded question asked this time; absent when the card's own question is asked. A retry keeps it. */
+  variant?: { id: string; text: string }
 }
 
 /** Time per card for estimates; `estimated` means too few timed answers, so a fixed fallback is used. */

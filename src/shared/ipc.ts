@@ -14,13 +14,6 @@ const ms = z.number().int().nonnegative()
 /** Minutes from local time to UTC, as Date.getTimezoneOffset() returns. */
 const tz = z.number().int().min(-14 * 60).max(14 * 60)
 
-/**
- * Arguments followed by an optional trailing tz (callers may omit it). A rest element rather than a union of
- * tuples, so the inferred arguments end in an optional number.
- */
-const withTz = <T extends z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]], null>>(args: T) =>
-  args.rest(tz).refine((a) => a.length <= args.items.length + 1, 'Too many arguments')
-
 /** A local calendar date, YYYY-MM-DD, that exists (2026-02-30 doesn't). */
 const examDate = z.string().refine(isCalendarDate, 'Expected a calendar date (YYYY-MM-DD)')
 /** Exam planner buffer: whole days before the exam by which every card should be started. */
@@ -247,12 +240,15 @@ export const CHANNELS = {
     z.tuple([z.array(id), aheadDate.optional(), tz.optional()]),
     z.tuple([z.array(id), aheadDate.optional(), tz.optional(), z.object({ ignoreLimits: z.boolean().optional() })])
   ]),
-  // thinkMs: question shown → submit, measured in the renderer. An optional trailing tz is still accepted from the
-  // Study screen and ignored: a rating changes only the rated card.
-  'study:submit': withTz(z.tuple([id, z.string(), ms])),
+  // thinkMs: question shown → submit, measured in the renderer. Then the id of the reworded question the queue item
+  // asked (its `variant`), or null / absent for the card's own question.
+  'study:submit': z
+    .tuple([id, z.string(), ms])
+    .rest(id.nullable())
+    .refine((a) => a.length <= 4, 'Too many arguments'),
   'study:easy': z.tuple([id]),
-  'study:manualRate': withTz(z.tuple([id, grade, ms])),
-  'study:selfRate': withTz(z.tuple([id, id.nullable(), grade, ms])),
+  'study:manualRate': z.tuple([id, grade, ms]),
+  'study:selfRate': z.tuple([id, id.nullable(), grade, ms]),
   // Review-log entry id: undoes the card's latest rating; returns the restored { due_at }.
   'study:undo': z.tuple([id]),
   // tz: the renderer's Date.getTimezoneOffset(), so dates are the user's local dates.

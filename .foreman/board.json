@@ -14879,21 +14879,28 @@
         "Given a mark with a variant shown, when it is appealed, then the agent prompt holds the variant text",
         "Given a card with use_variants off, when it is studied or examined, then the original question is always shown"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-022",
       "change": "t113-ask-variants",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-113",
       "branch": "foreman/T-113",
       "head": null,
-      "base_synced_at": "54aec47e0362a1b2cedf084ef6db4f2f1d3ac532",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "base_synced_at": "e30a2580de55f8f1033b26d3e831f96e5bbac58c",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "2c71605a854e9f129680e29fde9a7efd2c3f3e33",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-113-r1.md",
+          "verdict": "APPROVED",
+          "head": "2c71605a854e9f129680e29fde9a7efd2c3f3e33",
+          "at": "2026-11-28T05:11Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14920,6 +14927,31 @@
           "at": "2026-11-28T05:00Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:08Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T05:08Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T05:08Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T05:11Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T05:11Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -14927,7 +14959,7 @@
       "id": "T-114",
       "requirement": "R-041",
       "title": "Variants option in Write cards and the Question variants section on the card page",
-      "description": "Write cards: sticky 'Also make 2 reworded questions' checkbox next to Tags (stays checked across the writing loop and type switches; hidden for multiple choice), passing {variants: true}. Card page: a Question variants section listing up to two variants with Generate (unavailable at two with the reason), Delete, a 'Use reworded questions' toggle, and for stale ones a 'Stale: the question or answer changed' label with Recheck and Regenerate; busy and error states; a failed writing-time generation shows here. Study shows a small 'Reworded' badge when a variant is asked. All keyboard-operable and announced; ShortcutsHelp if shortcuts are added. e2e walkthrough writes a card with the box ticked (stub), sees two variants on its card page, edits the answer, sees them stale and regenerates one.",
+      "description": "Write cards: sticky 'Also make 2 reworded questions' checkbox next to Tags (stays checked across the writing loop and type switches; hidden for multiple choice), passing {variants: true}. Card page: a Question variants section listing up to two variants with Generate (unavailable at two with the reason), Delete, a 'Use reworded questions' toggle, and for stale ones a 'Stale: the question or answer changed' label with Recheck and Regenerate; busy and error states; a failed writing-time generation shows here. Study shows a small 'Reworded' badge when a variant is asked. All keyboard-operable and announced; ShortcutsHelp if shortcuts are added. e2e walkthrough writes a card with the box ticked (stub), sees two variants on its card page, edits the answer, sees them stale and regenerates one. Also (from T-113 review): the Appeal screen shows the question the learner was actually shown (return question_shown from appeals:context; show the card's question too when different); the appeal prompt says whether the shown question was a rewording or an earlier wording, and that a confusing rewording is not a reason to rewrite the card's question (bump APPEAL_PROMPT_VERSION); the appeal regression gate re-marks the disputed answer against the question shown. Key the Study 'Reworded' badge on StudyItem.variant.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -14946,7 +14978,15 @@
         "src/renderer/src/screens/Study.tsx",
         "src/renderer/src/api.ts",
         "e2e/run.mjs",
-        "src/main/e2e/**"
+        "src/main/e2e/**",
+        "src/renderer/src/screens/Appeal.tsx",
+        "src/main/services/appeals.ts",
+        "src/main/services/appeals.test.ts",
+        "src/main/prompts/appeal.ts",
+        "src/main/prompts/prompts.test.ts",
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts"
       ],
       "acceptance": [
         "Given Write cards with the box ticked, when a free-text card is saved, then its card page later lists two variants with Use reworded questions on",
@@ -15147,7 +15187,7 @@
         "Given a selected deck with an exam date, when the Study lobby shows, then it reads 'Exam in N days'",
         "Given the e2e keyboard walkthrough, when it runs, then the planner steps pass"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-022",
       "change": "t116-exam-planner-panel",
       "followup_changes": [],
@@ -15188,6 +15228,11 @@
           "at": "2026-11-28T05:01Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:09Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -15706,7 +15751,7 @@
         "Given two imports with identical summaries finishing while away from the Library, when each finishes, then each is announced",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-022",
       "change": "t122-package-import-hardening",
       "followup_changes": [],
@@ -15714,13 +15759,20 @@
       "branch": "foreman/T-122",
       "head": null,
       "base_synced_at": "d9a04eb8a4564ecb8aae7615dc40d7d4aa087721",
-      "merge_commit": "pending",
-      "approved": false,
-      "approved_head": null,
+      "merge_commit": "e30a258",
+      "approved": true,
+      "approved_head": "a34204d",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-122-r1.md",
+          "verdict": "APPROVED",
+          "head": "a34204d",
+          "at": "2026-11-28T05:07Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15772,6 +15824,16 @@
           "at": "2026-11-28T05:07Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T05:07Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T05:07Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     }

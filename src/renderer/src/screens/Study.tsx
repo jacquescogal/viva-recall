@@ -164,7 +164,7 @@ export function StudyScreen({
   /** The current card's summary entry, from its result and what happened to it. */
   const currentEntry = (shown: QueueItem): SessionEntry => ({
     cardId: shown.card.id,
-    question: shown.card.question,
+    question: shown.variant?.text ?? shown.card.question,
     // Only the marker's verdicts: a multiple-choice answer is checked locally, so it has none.
     auto: result?.kind === 'marked' ? { verdict: result.decision.verdict, subtype: result.decision.subtype } : null,
     grade: cur.current.grade,
@@ -208,7 +208,7 @@ export function StudyScreen({
     thinkMs.current = Math.max(0, Math.round(performance.now() - shownAt.current))
     // A multiple-choice answer is sent as the chosen option itself, not its displayed position.
     const sent = choices ? choices[choice!] : answer
-    const r = await whileAnswering(() => call('study:submit', item!.card.id, sent, thinkMs.current, tz()))
+    const r = await whileAnswering(() => call('study:submit', item!.card.id, sent, thinkMs.current, item!.variant?.id ?? null))
     setGuardUntil(performance.now() + RESULT_GUARD_MS)
     setResult(r)
     setRated((r.kind === 'marked' && !!r.log) || r.kind === 'choice')
@@ -382,13 +382,13 @@ export function StudyScreen({
     !item || !result || rated || rate.busy
       ? undefined
       : result.kind === 'manual'
-        ? (g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current, tz()))
+        ? (g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current))
         : result.kind === 'choice'
           ? undefined
           : result.kind === 'marker_error'
-          ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current, tz()))
+          ? (g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current))
           : result.decision.verdict === 'unsure'
-            ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current, tz()))
+            ? (g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current))
             : undefined
   const rowRef = useActionRow({
     active: !!item && !!result && !appealId,
@@ -574,7 +574,7 @@ export function StudyScreen({
             </span>
           </div>
         )}
-        <RichText className="question" text={item.card.question} />
+        <RichText className="question" text={item.variant?.text ?? item.card.question} />
         {choices ? (
           <div className="mcq-choices" ref={choicesRef} tabIndex={-1} role="radiogroup" aria-label="Options">
             {choices.map((text, k) => {
@@ -658,7 +658,7 @@ export function StudyScreen({
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
             {!rated ? (
               <>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current, tz()))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:manualRate', item.card.id, g, thinkMs.current))} />
                 <KeyHelp />
               </>
             ) : (
@@ -684,7 +684,7 @@ export function StudyScreen({
                 <button className="btn" disabled={submit.busy} onClick={() => submit.run()}>
                   Retry
                 </button>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current, tz()))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, null, g, thinkMs.current))} />
                 <KeyHelp />
               </>
             ) : (
@@ -744,7 +744,7 @@ export function StudyScreen({
             {result.decision.verdict === 'unsure' && !rated && (
               <>
                 <span className="small muted">Rate yourself:</span>
-                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current, tz()))} />
+                <RateButtons busy={rate.busy} onRate={(g) => rate.run(() => call('study:selfRate', item.card.id, result.mark.id, g, thinkMs.current))} />
                 <span className="small muted">or</span>
                 <button className="btn" onClick={() => dispute.run(result.mark.id)}>
                   Ask the appeal agent

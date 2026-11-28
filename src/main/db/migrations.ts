@@ -634,5 +634,14 @@ ALTER TABLE generation_jobs ADD COLUMN variants INTEGER NOT NULL DEFAULT 0;
     sql: `
 ALTER TABLE decks ADD COLUMN exam_date TEXT;
 `
+  },
+  {
+    id: 26,
+    name: 'marks_question_shown',
+    // The question a mark's answer was given to: a reworded question's text or the card's question at the time
+    // (question-variants spec). NULL for marks made before this was recorded; appeals then use the card's question.
+    sql: `
+ALTER TABLE marks ADD COLUMN question_shown TEXT;
+`
   }
 ]

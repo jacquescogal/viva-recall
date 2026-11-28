@@ -20,7 +20,14 @@ function setup(rules: Record<string, string[]>, llmOutputs: string[]) {
   })
   const marking = new MarkingService(repo, () => marker, async () => profile)
   const scheduler = new Scheduler(repo)
-  const llm: LlmClient = { chat: async () => llmOutputs.shift() ?? 'ok' }
+  /** The system prompt of every appeal-agent call. */
+  const systems: string[] = []
+  const llm: LlmClient = {
+    chat: async (_messages, opts) => {
+      systems.push(opts.system ?? '')
+      return llmOutputs.shift() ?? 'ok'
+    }
+  }
   const queue = new GenerationQueue({ repo, scheduler, marking, llm: () => llm, concurrency: () => 1, onChange: () => {} })
   const cards = new CardService(repo, queue, marking, scheduler)
   const appeals = new AppealService(repo, () => llm, marking, cards, scheduler)
@@ -33,7 +40,7 @@ function setup(rules: Record<string, string[]>, llmOutputs: string[]) {
   repo.replaceSeededBank(card.id, sampleCheckSet().test_answers.map((t) => ({ answer: t.answer, expected: t.expected })))
   repo.setCardStatus(card.id, 'ready')
   scheduler.ensureScheduled(card.id)
-  return { repo, card, appeals, study, cards, cs, deck, marker }
+  return { repo, card, appeals, study, cards, cs, deck, marker, scheduler, systems }
 }
 
 const rules = { kp1: ['cost more'], kp2: ['buy less'], mc1: ['spend more'] }
@@ -393,7 +400,7 @@ describe('appeals on exam answers', () => {
     const a = appeals.openExam(exam.id, 0)
     await appeals.send(a.id, 'why?')
     expect(systems[0]).toContain(`Question as asked in the exam:\n<question>${asked}</question>`)
-    expect(systems[0]).toContain("The card's question has since been edited to:\n<current_question>How do rate hikes cut inflation?</current_question>")
+    expect(systems[0]).toContain("The card's question, which the checks were written for:\n<current_question>How do rate hikes cut inflation?</current_question>")
     expect(systems[0]).toContain('Check set used for marking (version 1)')
     expect(systems[0]).not.toContain('Active check set')
   })
@@ -454,5 +461,39 @@ describe('appeals on exam answers', () => {
     expect(t.repo.db.prepare('SELECT count(*) AS n FROM appeals').get()).toEqual({ n: 0 })
     expect(t.exams.get(exam.id).results![0]).toMatchObject({ verdict: 'wrong', disputable: false })
     expect(() => t.appeals.openExam(exam.id, 0)).toThrow(/deleted/)
+  })
+})
+
+describe('appeals on reworded questions', () => {
+  it('a study mark of a reworded question gives the agent the reworded text as asked', async () => {
+    const { repo, card, appeals, study, scheduler, systems } = setup(rules, ['Can you say more?'])
+    const v = repo.insertVariant({ card_id: card.id, text: 'How do higher interest rates cool prices?', prompt_version: 'v', source_question: card.question, source_answer: card.answer })
+    scheduler.apply(card.id, 3, 'manual', null, new Date(Date.now() - 86_400_000))
+    const r = await study.submit(card.id, 'loans cost more', null, v.id)
+    if (r.kind !== 'marked') throw new Error()
+    const a = appeals.open(r.mark.id)
+    await appeals.send(a.id, 'I said it')
+    expect(systems).toHaveLength(1)
+    expect(systems[0]).toContain(`Question as asked:\n<question>${v.text}</question>`)
+    expect(systems[0]).toContain(`<current_question>${card.question}</current_question>`)
+  })
+
+  it('a study mark of the original question keeps the plain question section', async () => {
+    const { card, appeals, study, systems } = setup(rules, ['Can you say more?'])
+    const r = await study.submit(card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    await appeals.send(appeals.open(r.mark.id).id, 'I said it')
+    expect(systems[0]).toContain(`<question>${card.question}</question>`)
+    expect(systems[0]).not.toContain('Question as asked')
+  })
+
+  it('a study mark made before the question was recorded uses the card question', async () => {
+    const { repo, card, appeals, study, systems } = setup(rules, ['Can you say more?'])
+    const r = await study.submit(card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    repo.db.prepare('UPDATE marks SET question_shown = NULL WHERE id = ?').run(r.mark.id)
+    await appeals.send(appeals.open(r.mark.id).id, 'I said it')
+    expect(systems[0]).toContain(`<question>${card.question}</question>`)
+    expect(systems[0]).not.toContain('Question as asked')
   })
 })

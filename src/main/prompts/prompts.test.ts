@@ -58,15 +58,15 @@ describe('appeal agent context', () => {
   const card = { id: 'c', question: 'Why do rate hikes slow inflation?', answer: 'Borrowing costs more.' } as unknown as Card
   const checkSet = { version: 2, json: { key_points: [] } } as unknown as CheckSetRow
   const mark = { learner_answer: 'loans cost more', verdict: 'wrong' as const, subtype: null, reason: 'r', results: {} }
-  const build = (o: { examQuestion?: string | null; source?: 'study' | 'exam' }) =>
-    appealContext({ card, checkSet, mark: { ...mark, source: o.source }, examQuestion: o.examQuestion, bank: [], pastAppeals: [] })
+  const build = (o: { questionShown?: string | null; source?: 'study' | 'exam' }) =>
+    appealContext({ card, checkSet, mark: { ...mark, source: o.source }, questionShown: o.questionShown, bank: [], pastAppeals: [] })
 
   it('has a bumped version', () => {
-    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-27.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.1')
   })
 
   it('labels the check set as the one used for marking, for study and exam disputes', () => {
-    for (const p of [build({ source: 'study' }), build({ source: 'exam', examQuestion: card.question })]) {
+    for (const p of [build({ source: 'study' }), build({ source: 'exam', questionShown: card.question })]) {
       expect(p).toContain('## Check set used for marking (version 2)')
       expect(p).not.toContain('Active check set')
     }
@@ -79,13 +79,27 @@ describe('appeal agent context', () => {
   })
 
   it('an exam dispute shows the exam question, plus the current one when it was edited', () => {
-    const same = build({ source: 'exam', examQuestion: card.question })
+    const same = build({ source: 'exam', questionShown: card.question })
     expect(same).toContain(`Question as asked in the exam:\n<question>${card.question}</question>`)
     expect(same).not.toContain('<current_question>')
 
-    const edited = build({ source: 'exam', examQuestion: 'How do rate hikes cut inflation?' })
+    const edited = build({ source: 'exam', questionShown: 'How do rate hikes cut inflation?' })
     expect(edited).toContain('Question as asked in the exam:\n<question>How do rate hikes cut inflation?</question>')
-    expect(edited).toContain(`The card's question has since been edited to:\n<current_question>${card.question}</current_question>`)
+    expect(edited).toContain(`The card's question, which the checks were written for:\n<current_question>${card.question}</current_question>`)
+  })
+
+  it('a study dispute of a reworded question shows it as asked, then the card question', () => {
+    const p = build({ source: 'study', questionShown: 'How do higher interest rates cool prices?' })
+    expect(p).toContain('Question as asked:\n<question>How do higher interest rates cool prices?</question>')
+    expect(p).toContain("This is a reworded version of the card's question")
+    expect(p).toContain(`<current_question>${card.question}</current_question>`)
+    expect(p).not.toContain('in the exam')
+  })
+
+  it('a study dispute of the card question as it is now shows the card question only', () => {
+    const p = build({ source: 'study', questionShown: card.question })
+    expect(p).toContain(`<question>${card.question}</question>`)
+    expect(p).not.toContain('Question as asked')
   })
 })
 
@@ -244,7 +258,7 @@ describe('card text with images and maths', () => {
   it('bumps every changed prompt version', () => {
     expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-28.1')
     expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
-    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-27.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.1')
     expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-28.1')
     expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-28.1')
   })
@@ -252,7 +266,7 @@ describe('card text with images and maths', () => {
   it('every prompt builder describes images, never sending a media hash, and keeps maths as written', () => {
     const built = {
       generator: generatorUserMessage(card.question, `${card.answer} ${img}`),
-      appeal: appealContext({ card, checkSet, mark, examQuestion: `Old ${img}`, bank: [], pastAppeals: [] }),
+      appeal: appealContext({ card, checkSet, mark, questionShown: `Old ${img}`, bank: [], pastAppeals: [] }),
       repair: repairContext({ card, checkSet: undefined, ownBank: [] }),
       rework: questionReworkContext({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], reason: 'r' }),
       mcq: mcqOptionsUserMessage({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], wrongCount: 1 }),
@@ -334,7 +348,7 @@ describe('prompts name no removed card types', () => {
     repairMessage: repairMessage(['e']),
     APPEAL_SYSTEM_BASE,
     appealStudy: appealContext({ card, checkSet, mark: { ...mark, source: 'study' }, bank, pastAppeals: [] }),
-    appealExam: appealContext({ card, checkSet, mark: { ...mark, source: 'exam' }, examQuestion: 'Old question?', bank, pastAppeals: [] }),
+    appealExam: appealContext({ card, checkSet, mark: { ...mark, source: 'exam' }, questionShown: 'Old question?', bank, pastAppeals: [] }),
     gateFeedback: gateFeedback(run),
     REPAIR_KICKOFF,
     repairContext: repairContext({ card, checkSet, ownBank: bank }),

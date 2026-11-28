@@ -146,16 +146,17 @@ describe('appearance channel validation', () => {
   })
 })
 
-describe('rating channels take an optional trailing tz', () => {
-  it('accepts ratings with or without tz and refuses a bad or extra one', () => {
+describe('rating channels take no tz', () => {
+  it('submit takes the shown reworded question id, and ratings refuse a trailing tz', () => {
     expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000]).success).toBe(true)
-    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, -480]).success).toBe(true)
-    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, 9999]).success).toBe(false)
-    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, 0, 0]).success).toBe(false)
+    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, null]).success).toBe(true)
+    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, 'v1']).success).toBe(true)
+    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, -480]).success).toBe(false)
+    expect(CHANNELS['study:submit'].safeParse(['c1', 'answer', 1000, 'v1', 'v2']).success).toBe(false)
     expect(CHANNELS['study:manualRate'].safeParse(['c1', 3, 1000]).success).toBe(true)
-    expect(CHANNELS['study:manualRate'].safeParse(['c1', 3, 1000, 60]).success).toBe(true)
+    expect(CHANNELS['study:manualRate'].safeParse(['c1', 3, 1000, 60]).success).toBe(false)
     expect(CHANNELS['study:selfRate'].safeParse(['c1', null, 3, 1000]).success).toBe(true)
-    expect(CHANNELS['study:selfRate'].safeParse(['c1', 'm1', 3, 1000, -60]).success).toBe(true)
+    expect(CHANNELS['study:selfRate'].safeParse(['c1', 'm1', 3, 1000, -60]).success).toBe(false)
     expect(CHANNELS['study:selfRate'].safeParse(['c1', 'm1', 3]).success).toBe(false)
   })
 })

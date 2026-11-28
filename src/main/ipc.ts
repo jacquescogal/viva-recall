@@ -186,8 +186,8 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'checks:validate': (draft) => validateCheckSet(draft),
 
     'study:due': (deckIds, aheadTo, tz, opts?: { ignoreLimits?: boolean }) => ctx.study.due(deckIds, aheadTo, tz, opts),
-    // The trailing tz is accepted and ignored (see the channel schema).
-    'study:submit': (cardId, answer, thinkMs) => ctx.study.submit(cardId, answer, thinkMs),
+    // The 4th argument is the id of the reworded question shown; main looks its text up (never the renderer's).
+    'study:submit': (cardId, answer, thinkMs, variantId) => ctx.study.submit(cardId, answer, thinkMs, variantId ?? null),
     'study:easy': (logId) => ctx.study.upgradeEasy(logId),
     'study:manualRate': (cardId, g, thinkMs) => ctx.study.manualRate(cardId, g, thinkMs),
     'study:selfRate': (cardId, markId, g, thinkMs) => ctx.study.selfRate(cardId, markId, g, thinkMs),
