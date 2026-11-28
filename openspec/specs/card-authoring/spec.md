@@ -640,15 +640,20 @@ box was set to.
 - **THEN** the box is hidden in Multiple choice mode and still checked back in Free text mode
 
 ### Requirement: Editing a self-marked card makes no model call
-Editing the question or answer of a card with manual marking on SHALL save the edit with no generation job and no
-model call. Its reworded questions SHALL still go stale, and checks written for its old text SHALL stop being active,
-so turning manual marking off queues new ones. A card self-marked only because its answer was an image SHALL go back
-to generated checks, with one job queued, once its answer has text again.
+Editing the question or answer of a ready card with manual marking on SHALL save the edit with no generation job and
+no model call. Its reworded questions SHALL go stale, and checks for its old text SHALL stop being active. A queued,
+generating or failed card with manual marking on SHALL be queued when edited. A card self-marked only because its
+answer was an image SHALL go back to generated checks, with one job queued, once its answer has text again.
 
 #### Scenario: Self-marked card edited
-- **GIVEN** a card with manual marking on
+- **GIVEN** a ready card with manual marking on
 - **WHEN** its question or answer is edited
 - **THEN** no generation job is queued, no model call is made, and its reworded questions are stale
+
+#### Scenario: Failed self-marked card edited
+- **GIVEN** a failed card with manual marking on
+- **WHEN** its question or answer is edited
+- **THEN** one generation job is queued for it
 
 #### Scenario: Image answer regains text
 - **GIVEN** a card self-marked because its answer is only an image

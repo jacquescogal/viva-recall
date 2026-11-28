@@ -934,6 +934,13 @@ describe('CardDetail announcements and self-marked edits', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
   })
 
+  it('a failed self-marked card keeps Save and regenerate', async () => {
+    mount(free({ manual_marking: true, status: 'failed', status_reason: 'generator down' }))
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
+    expect(await screen.findByRole('button', { name: 'Save and regenerate' })).toBeTruthy()
+    expect(screen.queryByText(/saving makes no model call/)).toBeNull()
+  })
+
   it('a card self-marked because its answer is an image keeps Save and regenerate', async () => {
     mount(free({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON }))
     render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)

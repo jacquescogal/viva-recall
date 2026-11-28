@@ -380,8 +380,9 @@ export class CardService {
   /**
    * Editing question/answer regenerates checks; the schedule is kept unless reset. A card switched to manual
    * marking only because its answer was an image goes back to generated checks once the answer has text again.
-   * A self-marked card (manual marking still on) is not regenerated: that would be a model call the learner didn't
-   * ask for. Its checks, written for the old text, stop being active, so turning manual marking off queues new ones.
+   * A ready self-marked card (manual marking still on) is not regenerated: that would be a model call the learner
+   * didn't ask for. Its checks, written for the old text, stop being active, so turning manual marking off queues new
+   * ones. A self-marked card that is not ready yet (queued, generating or failed) is queued as before.
    * Either way its reworded questions go stale (updateCardText).
    */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
@@ -391,7 +392,7 @@ export class CardService {
     const imageOnly = before?.manual_marking && before.status_reason === IMAGE_ANSWER_REASON
     if (imageOnly && hasTextBesideImages(answer)) this.repo.setManualMarking(cardId, false)
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
-    if (this.repo.getCard(cardId)?.manual_marking && !imageOnly) {
+    if (before?.status === 'ready' && this.repo.getCard(cardId)?.manual_marking && !imageOnly) {
       if (before && (before.question !== question.trim() || before.answer !== answer.trim())) this.repo.setActiveCheckSet(cardId, null)
       this.onChange(cardId)
       return

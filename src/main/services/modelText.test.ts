@@ -276,6 +276,29 @@ describe('editing a self-marked card', () => {
     expect(jobs(t)).toBe(before + 1)
   })
 
+  it('a ready self-marked card edited makes no model call', async () => {
+    const t = setup('Which valve is this?', 'The mitral valve')
+    t.repo.setManualMarking(t.card.id, true)
+    t.repo.setCardStatus(t.card.id, 'ready')
+    const before = jobs(t)
+    t.cards.editText(t.card.id, t.card.question, 'The mitral valve, on the left', true)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(jobs(t)).toBe(before)
+    expect(t.llm.calls).toBe(0)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status: 'ready' })
+  })
+
+  it('a failed self-marked card is queued again by an edit', async () => {
+    const t = setup('Which valve is this?', 'The mitral valve')
+    t.repo.setManualMarking(t.card.id, true)
+    t.repo.setCardStatus(t.card.id, 'failed', 'generator down')
+    const before = jobs(t)
+    t.cards.editText(t.card.id, t.card.question, 'The mitral valve, on the left', true)
+    expect(jobs(t)).toBe(before + 1)
+    await drain(t.repo, t.card.id)
+    expect(t.llm.calls).toBe(1)
+  })
+
   it('a card self-marked because its answer was an image still queues one job when the answer regains text', async () => {
     const t = setup('Which valve is this?', mediaRef(H, 'mitral valve'))
     t.queue.enqueue(t.card.id)

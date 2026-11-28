@@ -17,9 +17,9 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
     onSaved()
   })
   const changed = q !== card.question || a !== card.answer
-  // A card the learner marks themselves is saved with no model call (an image-only answer's card is regenerated once
-  // its answer has text again).
-  const selfMarked = card.manual_marking && card.status_reason !== IMAGE_ANSWER_REASON
+  // A ready card the learner marks themselves is saved with no model call (an image-only answer's card is regenerated
+  // once its answer has text again, and a queued, generating or failed one is queued as before).
+  const selfMarked = card.status === 'ready' && card.manual_marking && card.status_reason !== IMAGE_ANSWER_REASON
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
   // The Write cards keys: Enter in Question goes to Answer, Enter in Answer saves; Shift+Enter is a new line.
