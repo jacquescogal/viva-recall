@@ -1,8 +1,3 @@
-// The worker module's ambient types, referenced here so every program that reaches this file has them (the renderer's
-// tsconfig reaches it through src/main/ipc.ts types without including src/main). An import can't bring in a
-// declaration-only file.
-// eslint-disable-next-line @typescript-eslint/triple-slash-reference
-/// <reference path="./pdfjs-worker.d.ts" />
 /**
  * .pdf sources: the text layer of each page, in page order, one section per page labelled "Page N". Only text the
  * PDF itself holds is read; nothing is recognised from pictures, so a scanned PDF has no text.

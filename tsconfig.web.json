@@ -26,6 +26,7 @@
   "include": [
     "src/renderer/src/**/*",
     "src/shared/**/*",
-    "src/preload/*.d.ts"
+    "src/preload/*.d.ts",
+    "src/main/import/sources/pdfjs-worker.d.ts"
   ]
 }
