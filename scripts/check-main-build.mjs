@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'out', 'main')
-const SCRIPTS = ['collectionReader.js', 'zstdWorker.js', 'packageWorker.js']
+const SCRIPTS = ['collectionReader.js', 'zstdWorker.js', 'packageWorker.js', 'sourceReader.js']
 
 const files = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]))
 const problems = []

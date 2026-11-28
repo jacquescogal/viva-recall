@@ -14732,14 +14732,21 @@
       "worktree": ".foreman/worktrees/T-112",
       "branch": "foreman/T-112",
       "head": null,
-      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
+      "base_synced_at": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
-      "review_rounds": 0,
+      "verify_iterations": 0,
+      "review_rounds": 1,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-112-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "d531cf2bf6926f4265893e9207315c5f646e94f1",
+          "at": "2026-11-28T04:26Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14770,6 +14777,31 @@
         {
           "at": "2026-11-28T04:11Z",
           "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:22Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T04:22Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T04:22Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T04:26Z",
+          "from": "in_review",
           "to": "applying"
         }
       ]
@@ -14933,18 +14965,18 @@
         "Given a plan, when apply is called, then the deck's new_per_day equals the suggestion and the queue uses it",
         "Given suspended cards in the deck, when planned, then they are not counted"
       ],
-      "state": "applying",
+      "state": "in_review",
       "sprint": "S-022",
       "change": "t115-exam-planner",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-115",
       "branch": "foreman/T-115",
       "head": null,
-      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
+      "base_synced_at": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 1,
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -14979,6 +15011,36 @@
           "at": "2026-11-28T04:06Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:19Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:24Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:31Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:31Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T04:31Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T04:31Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -14986,7 +15048,7 @@
       "id": "T-116",
       "requirement": "R-042",
       "title": "Exam planner panel in the deck pane and the Study lobby",
-      "description": "ExamPlanner component in the deck pane: exam date field (keyboard date entry, Clear), plan figures, on-track/behind message, 'Use N new cards a day' button. Study lobby shows 'Exam in N days' for selected decks with a date. Plan text announced. e2e walkthrough sets a date and applies the suggestion by keyboard.",
+      "description": "ExamPlanner component in the deck pane: exam date field (keyboard date entry, Clear), plan figures, on-track/behind message, 'Use N new cards a day' button. Study lobby shows 'Exam in N days' for selected decks with a date. Plan text announced. e2e walkthrough sets a date and applies the suggestion by keyboard. Performance note (from T-115): planner:plan costs ~300 ms for a 50,000-card deck with a far exam (mostly the SQLite read). Request the plan only when the planner panel is shown or the date changes, never on every deck-pane render or keystroke; show a busy state; ignore stale replies.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -15065,21 +15127,28 @@
         "Given a child that hangs (test hook), when the time limit passes, then it is killed and a timeout error returned",
         "Given an aborted read, when abort fires, then the child is killed and a cancelled error returned"
       ],
-      "state": "verifying",
+      "state": "done",
       "sprint": "S-022",
       "change": "t117-source-extraction",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-117",
       "branch": "foreman/T-117",
       "head": null,
-      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "base_synced_at": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "d26bfcc217031a2ac07b5004e439bc8b74c329de",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-117-r1.md",
+          "verdict": "APPROVED",
+          "head": "d26bfcc217031a2ac07b5004e439bc8b74c329de",
+          "at": "2026-11-28T04:34Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15106,6 +15175,41 @@
           "at": "2026-11-28T04:02Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:13Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:22Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:29Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T04:29Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T04:29Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T04:34Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T04:34Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -15113,7 +15217,7 @@
       "id": "T-118",
       "requirement": "R-043",
       "title": "PDF text extraction",
-      "description": "Add PDF support to the source child using pdfjs-dist's legacy Node build (Apache-2.0; npm run licenses and licenses:check, update THIRD_PARTY_NOTICES.md). Text comes from the PDF's own text layer (no OCR). Each page becomes a section 'Page N'; no page limit, but the 20 MB file cap and 20,000-character extracted-text cap are enforced while reading. Encrypted PDFs give a readable error; a PDF with no text layer gives 'This PDF has no selectable text (scanned pages aren't supported)'. No temp files; confirm the packaged build includes the library in the child.",
+      "description": "Add PDF support to the source child using pdfjs-dist's legacy Node build (Apache-2.0; npm run licenses and licenses:check, update THIRD_PARTY_NOTICES.md). Text comes from the PDF's own text layer (no OCR). Each page becomes a section 'Page N'; no page limit, but the 20 MB file cap and 20,000-character extracted-text cap are enforced while reading. Encrypted PDFs give a readable error; a PDF with no text layer gives 'This PDF has no selectable text (scanned pages aren't supported)'. No temp files; confirm the packaged build includes the library in the child. Also (from T-117 verify): TextBudget.add counts whitespace-only runs toward the 8M total, so a whitespace-only .docx/.pptx is too_long instead of no_text; don't count or collapse all-whitespace runs. Note readSource settles before the killed child is reaped. Also (from T-117 review): count tab/break characters (docx w:tab/w:br/w:cr/w:noBreakHyphen, pptx a:br) through TextBudget; keep a per-depth heading flag so a text-box paragraph nested in a heading doesn't drop the outer heading; reflow the electron.vite.config.ts comment.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -15168,7 +15272,7 @@
       "id": "T-119",
       "requirement": "R-043",
       "title": "'From file\u2026' in Write cards' From notes view",
-      "description": "'From file\u2026' button opening a main-side native dialog (IpcHost.pickSourceFile with e2e stub; the renderer never sends a path), then sources:read. SourceSections list: checkboxes, Select all, running character count against the 20,000 limit. 'Use selected' fills the notes box (editable); Generate and draft review as today. Inline errors. Fully keyboard-driven; e2e walkthrough picks a stubbed .md, selects sections and generates drafts.",
+      "description": "'From file\u2026' button opening a main-side native dialog (IpcHost.pickSourceFile with e2e stub; the renderer never sends a path), then sources:read. SourceSections list: checkboxes, Select all, running character count against the 20,000 limit. 'Use selected' fills the notes box (editable); Generate and draft review as today. Inline errors. Fully keyboard-driven; e2e walkthrough picks a stubbed .md, selects sections and generates drafts. Note (from T-117): readSource settles on the reader's first answer and kills the child just after; don't assume the child has exited when the call settles. Never show a SourceError's cause/detail to the user; show only its message. Also (from T-117 review): replace the e2e readSlides probe in src/main/e2e/run.ts with a check through the real sources IPC path, and drop its testing/fixtures import from the main bundle.",
       "priority": 2,
       "estimate": "M",
       "depends_on": [
@@ -15256,18 +15360,18 @@
         "Given a second paste during an add, then a polite message says it was ignored",
         "Given a MediaImage whose hash failed earlier, when it renders again after the file exists, then the image loads"
       ],
-      "state": "ready",
+      "state": "applying",
       "sprint": "S-022",
-      "change": null,
+      "change": "t120-image-adding-polish",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-120",
+      "branch": "foreman/T-120",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -15282,6 +15386,26 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T04:12Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:23Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:27Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -15328,7 +15452,7 @@
       "branch": "foreman/T-121",
       "head": null,
       "base_synced_at": "c55429f90c4fe2f389671f336fd9bca55dfc205c",
-      "merge_commit": "pending",
+      "merge_commit": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
       "approved": true,
       "approved_head": "91d30da3ca0f59966d8fc98fc409e911f8160aa6",
       "verify_iterations": 1,
@@ -15431,18 +15555,18 @@
         "Given two imports with identical summaries finishing while away from the Library, when each finishes, then each is announced",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-022",
-      "change": null,
+      "change": "t122-package-import-hardening",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-122",
+      "branch": "foreman/T-122",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "6b42b3eb5738b17cc0baf7c8c23527e56ea2b8fb",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -15457,6 +15581,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T04:12Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:28Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:28Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     }

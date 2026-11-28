@@ -2570,6 +2570,12 @@ async function packageImportRun(theme) {
     )
     const picks = await app.evaluate(() => globalThis.__vivaRecallE2e.packagePicks())
     check(picks === 3, `${where}: three file picks (${picks})`)
+    // The built source reader process (out/main/sourceReader.js) reads a presentation for writing cards.
+    const slides = await app.evaluate(() => globalThis.__vivaRecallE2e.readSlides())
+    check(
+      slides.kind === 'pptx' && slides.labels?.join() === 'Slide 1,Slide 2,Slide 3',
+      `${where}: the built source reader reads three slides in order (${JSON.stringify(slides)})`
+    )
     const blocked = await app.evaluate(() => globalThis.__vivaRecallE2e.blocked.length)
     check(blocked === 0, `${where}: no outbound request (${blocked})`)
   } finally {

@@ -1,0 +1,198 @@
+# card-sources Specification
+
+## Purpose
+
+Turns a user's own file (notes, a document, slides) into plain text sections that cards can be written from, within
+limits stated to the user, reading the untrusted file safely and without keeping any of it.
+
+## Requirements
+
+### Requirement: Supported source files
+The system SHALL read source files ending in .txt, .md, .docx or .pptx (in any letter case) into the file's kind and
+its text as an ordered list of sections, each with a label and its text, plus the total number of characters. It
+SHALL refuse any other file with a readable error that lists the supported file types, without reading it.
+
+#### Scenario: Unsupported file type
+- **GIVEN** a file named notes.odt
+- **WHEN** it is read as a source
+- **THEN** it is refused with an error listing .txt, .md, .docx and .pptx, and no reader process is started
+
+#### Scenario: Not a regular file
+- **GIVEN** a path that is a folder, or that does not exist
+- **WHEN** it is read as a source
+- **THEN** it is refused with an error saying the file can't be opened
+
+### Requirement: Source file size limit
+The system SHALL refuse a source file larger than 20 MB before reading any of its contents, with an error that gives
+the file's size and the 20 MB limit. There is no page or slide limit.
+
+#### Scenario: File over 20 MB
+- **GIVEN** a .txt file of 20 MB plus one byte, and a .docx file over 50 MB
+- **WHEN** each is read as a source
+- **THEN** each is refused as too large, the message names the 20 MB limit, and no reader process is started
+
+### Requirement: Source text length limit
+The system SHALL refuse a source file whose extracted text is longer than 20,000 characters, with an error that
+names the 20,000 character limit. A file at exactly the limit SHALL be read.
+
+#### Scenario: Text over the limit
+- **GIVEN** a .txt file of 20,001 characters on one line
+- **WHEN** it is read
+- **THEN** it is refused as too long, and the message names the 20,000 character limit
+
+#### Scenario: Text at the limit
+- **GIVEN** a .md file of exactly 20,000 characters
+- **WHEN** it is read
+- **THEN** its text is returned with a character count of 20,000
+
+#### Scenario: No text
+- **GIVEN** a .docx whose document has no text, or a .txt file of only whitespace
+- **WHEN** it is read
+- **THEN** it is refused with an error saying the file has no text to read
+
+### Requirement: Plain text encoding
+The system SHALL decode a .txt or .md file as UTF-16 (little or big endian) when it starts with that byte-order
+mark and as UTF-8 otherwise, dropping any byte-order mark and normalising line endings. It SHALL refuse a file that
+is not valid text in that encoding, and a binary file, with an error saying so. A .txt file SHALL be one section.
+
+#### Scenario: Plain text file
+- **GIVEN** a .txt file with Windows line endings
+- **WHEN** it is read
+- **THEN** it is one section labelled "Whole file" holding its text with plain line breaks
+
+#### Scenario: UTF-16 text
+- **GIVEN** a .txt file saved as UTF-16 little endian with its byte-order mark
+- **WHEN** it is read
+- **THEN** its text is returned decoded, without the byte-order mark
+
+#### Scenario: Invalid UTF-8
+- **GIVEN** a .txt file containing bytes that are not valid UTF-8 and no byte-order mark
+- **WHEN** it is read
+- **THEN** it is refused with an error saying it isn't UTF-8 or UTF-16 text
+
+#### Scenario: Binary file named .txt
+- **GIVEN** a file named notes.txt holding binary data
+- **WHEN** it is read
+- **THEN** it is refused with an error saying it isn't a text file
+
+### Requirement: Markdown sections
+The system SHALL split a .md file into one section per heading (headings inside fenced code blocks don't count),
+each holding its heading line and the text up to the next heading, with any text before the first heading as its own
+section.
+
+#### Scenario: Markdown split at headings
+- **GIVEN** a .md file with an introduction line, a heading "# Cells" with text, a fenced code block containing
+  "# not a heading", and a heading "## Mitochondria" with text
+- **WHEN** it is read
+- **THEN** there are three sections, labelled "Before the first heading", "Cells" and "Mitochondria", the second
+  holding the code block, in file order
+
+### Requirement: Documents (.docx)
+The system SHALL read a .docx file's main document as its paragraphs in order (tabs and line breaks kept), split into
+one section per heading paragraph, each holding the heading and the paragraphs up to the next heading. Text in text
+boxes SHALL appear once.
+
+#### Scenario: Document with headings
+- **GIVEN** a .docx with a paragraph, a "Heading 1" paragraph "Photosynthesis" and two paragraphs under it
+- **WHEN** it is read
+- **THEN** there are two sections, "Before the first heading" and "Photosynthesis", the second holding the heading
+  and both paragraphs on separate lines
+
+### Requirement: Presentations (.pptx)
+The system SHALL read a .pptx file's slides in the presentation's slide order, one section per slide with text,
+labelled "Slide N" by its position, holding the slide's text paragraphs in order. Speaker notes SHALL NOT be read and
+no text SHALL be recognised from pictures.
+
+#### Scenario: Three slides in order
+- **GIVEN** a .pptx with three slides whose order in the presentation differs from their part names, and speaker
+  notes on one slide
+- **WHEN** it is read
+- **THEN** there are three sections labelled "Slide 1", "Slide 2" and "Slide 3" holding each slide's text in the
+  presentation's order, and no speaker notes text
+
+### Requirement: Bounded reading of document archives
+The system SHALL read .docx and .pptx archives only within fixed limits, checked before anything is unpacked: at most
+10,000 parts, at most 200 MB declared uncompressed in total, and at most 32 MB for any part it reads. It SHALL stop
+unpacking a part as soon as it yields more than it declares, and SHALL ignore parts with unsafe names. A refusal SHALL
+name the limit it hit.
+
+#### Scenario: Zip bomb
+- **GIVEN** a .docx under 20 MB whose document part declares more than the uncompressed limits
+- **WHEN** it is read
+- **THEN** it is refused as too large, the message names the limit, and the part is not unpacked
+
+#### Scenario: Part that lies about its size
+- **GIVEN** a .docx whose document part declares a small size but unpacks to far more
+- **WHEN** it is read
+- **THEN** it is refused as damaged, having unpacked no more than the declared size
+
+#### Scenario: Not an archive
+- **GIVEN** a file named notes.docx that is not a zip archive
+- **WHEN** it is read
+- **THEN** it is refused with an error saying it isn't a valid .docx file
+
+### Requirement: Hostile XML in documents
+The system SHALL read document XML in time and memory proportional to its size: it SHALL refuse XML with a document
+type declaration, SHALL expand only the predefined and numeric character references (never other entities), and
+SHALL handle deeply nested elements and very long text without recursion.
+
+#### Scenario: Entity expansion attempt
+- **GIVEN** a .docx whose document part declares entities in a document type declaration
+- **WHEN** it is read
+- **THEN** it is refused with an error saying it uses an unsupported XML feature, and no entity is expanded
+
+#### Scenario: Entity-filled text
+- **GIVEN** a small .docx holding one text run of millions of `&amp;` references, and a small .pptx with millions of
+  references outside any slide text
+- **WHEN** each is read
+- **THEN** the .docx is refused as too long without decoding the run, and the .pptx gives only its slide text, both
+  within a few seconds
+
+#### Scenario: Deeply nested XML
+- **GIVEN** a .docx whose document part nests a hundred thousand elements
+- **WHEN** it is read
+- **THEN** it completes within its time limit with the text it holds or a readable refusal, never a crash
+
+### Requirement: Killable source reader
+The system SHALL read a source file's contents in a separate process with a time limit of 10 seconds plus 1 second
+per MB of file, at most 60 seconds. When the time limit passes the process SHALL be killed and the read refused with
+an error that gives the time limit; when the read is cancelled the process SHALL be killed and the read refused as
+cancelled. A reader that exits without answering SHALL make the read fail with a readable error.
+
+#### Scenario: Reader that hangs
+- **GIVEN** a reader that never answers
+- **WHEN** its time limit passes
+- **THEN** it is killed and the read is refused with a timeout error naming the time limit
+
+#### Scenario: Cancelled read
+- **GIVEN** a read in progress
+- **WHEN** it is cancelled
+- **THEN** the reader is killed and the read is refused as cancelled
+
+#### Scenario: Already cancelled
+- **GIVEN** a cancellation that has already happened
+- **WHEN** a read starts
+- **THEN** it is refused as cancelled and no reader is started
+
+### Requirement: Bounded source reader
+The system SHALL cap the source reader's memory and refuse a read that runs out of it as too large. It SHALL settle
+a read on the reader's first answer and stop the reader then.
+
+#### Scenario: Reader that runs out of memory
+- **GIVEN** a reader that keeps allocating memory
+- **WHEN** it reaches its memory cap
+- **THEN** the read is refused as too large, with a message naming the memory limit
+
+#### Scenario: Reader that hangs after answering
+- **GIVEN** a reader that answers and then never exits
+- **WHEN** its answer arrives
+- **THEN** the read settles with that answer at once and the reader is killed
+
+### Requirement: Source files are read in place
+The system SHALL read a source file where it is: it SHALL NOT copy it, write any temporary file, or store the file,
+its name, its path or its text anywhere; the text exists only in memory for the caller.
+
+#### Scenario: Nothing written
+- **GIVEN** a .docx read as a source
+- **WHEN** the read finishes
+- **THEN** no file has been created in the temporary folder, and the source file is unchanged

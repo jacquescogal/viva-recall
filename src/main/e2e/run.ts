@@ -2,6 +2,8 @@ import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { App, Session } from 'electron'
 import { writeLegacyPackage } from '../import/package/testing/legacyPackage'
+import { readSource } from '../import/sources'
+import { E2E_SLIDES, pptxBytes } from '../import/sources/testing/fixtures'
 import { guardMainFetch, StubLlm, StubMarker, type BlockedRequest } from './stubs'
 import { loadFixture, seedE2eFixture, type SeedTarget } from './seed'
 import type { E2eSwitch } from './switch'
@@ -26,6 +28,11 @@ export interface E2eProbe {
   packagePicks: () => number
   /** Makes the next deck package pick (only) a file over the size limit or one that isn't a deck package. */
   nextPackagePick: (kind: E2ePackagePick) => void
+  /**
+   * Reads a three-slide presentation (E2E_SLIDES, written into the user-data folder) through the built source reader
+   * process, answering with its kind, section labels and character count, or the refusal's code and message.
+   */
+  readSlides: () => Promise<{ kind: string; labels: string[]; characters: number } | { code: string; message: string }>
 }
 
 /** What a deck package pick answers with: E2E_PACKAGE, a sparse file over 500 MB, or a text file named .apkg. */
@@ -104,7 +111,17 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
     markerCalls: () => stubs.marker.calls,
     llmCalls: () => stubs.llm.calls,
     holdMarker: () => stubs.marker.hold(),
-    releaseMarker: () => stubs.marker.release()
+    releaseMarker: () => stubs.marker.release(),
+    readSlides: async () => {
+      const path = join(sw.userDataDir, 'e2e-slides.pptx')
+      writeFileSync(path, pptxBytes(E2E_SLIDES))
+      try {
+        const got = await readSource(path)
+        return { kind: got.kind, labels: got.sections.map((s) => s.label), characters: got.characters }
+      } catch (e) {
+        return { code: (e as { code?: string }).code ?? 'error', message: e instanceof Error ? e.message : String(e) }
+      }
+    }
   }
   return {
     blockExternal(url) {

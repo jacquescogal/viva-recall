@@ -3,13 +3,15 @@ import { dirname, resolve } from 'node:path'
 /**
  * Vitest global setup: bundles the deck package collection reader (collectionReader.ts) into one CommonJS file, as
  * electron-vite does for the app, so readPackage can fork it under Electron-as-Node during the tests. vitest.config.ts
- * points `VR_COLLECTION_READER` at the result.
+ * points `VR_COLLECTION_READER` at the result. The source reader (sourceReader.ts) is bundled the same way.
  */
 export const TEST_COLLECTION_READER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/collectionReader.js')
 /** The deck package import session's worker thread (packageWorker.ts), bundled the same way. */
 export const TEST_PACKAGE_WORKER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/packageWorker.js')
 /** The deck package Zstandard worker thread (zstdWorker.ts), bundled the same way. */
 export const TEST_ZSTD_WORKER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/zstdWorker.js')
+/** The source reader (sources/sourceReader.ts), which readSource forks, bundled the same way. */
+export const TEST_SOURCE_READER = resolve(__dirname, '../../../node_modules/.cache/viva-recall-test/sourceReader.js')
 
 export default async function setup(): Promise<void> {
   // Loaded here, not at the top: vitest.config.ts imports this file for the path, and vite's ESM build must be used.
@@ -57,6 +59,18 @@ export default async function setup(): Promise<void> {
         external: ['better-sqlite3', 'fzstd', 'fflate', 'ts-fsrs', 'zod'],
         output: { format: 'cjs', entryFileNames: 'packageWorker.js' }
       }
+    }
+  })
+  await build({
+    configFile: false,
+    logLevel: 'warn',
+    build: {
+      ssr: resolve(__dirname, '../import/sources/sourceReader.ts'),
+      outDir: dirname(TEST_SOURCE_READER),
+      emptyOutDir: false,
+      target: 'node20',
+      minify: false,
+      rollupOptions: { external: ['fflate'], output: { format: 'cjs', entryFileNames: 'sourceReader.js' } }
     }
   })
 }
