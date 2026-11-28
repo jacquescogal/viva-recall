@@ -3,9 +3,10 @@ import { EVENTS } from '@shared/ipc'
 import { DEFAULT_LEECH } from '@shared/leech'
 import { call, on } from './api'
 import { isTypingTarget, Kbd, landOn, MAC, useBlockHeldEnter, useKey } from './components/keyboard'
+import { missingImagesText } from './components/BackupsPanel'
 import { ShortcutsHelp } from './components/ShortcutsHelp'
 import { useMirrorSavedTheme } from './components/ThemeControl'
-import { ErrorNotice, useAsync } from './components/ui'
+import { ErrorNotice, fmtDate, useAction, useAsync } from './components/ui'
 import { AppealScreen } from './screens/Appeal'
 import { AuthorScreen } from './screens/Author'
 import { CalibrationScreen } from './screens/Calibration'
@@ -135,6 +136,29 @@ export function App() {
     stopFocusWatch.current = focusScreen(mainRef.current)
   }, [route, setupComplete])
   useEffect(() => () => stopFocusWatch.current(), [])
+  // After a restore that couldn't find some images, the Library (the screen the app opens on) says so too, as
+  // Settings › Backups does. Read whenever the Library shows, so a dismissal in Settings is picked up. It is announced
+  // and never moves focus or changes the screen.
+  const onLibrary = route.name === 'library'
+  const restoreInfo = useAsync(() => (onLibrary && setupComplete ? call('backup:list') : Promise.resolve(null)), [onLibrary, setupComplete])
+  const [restoreDismissed, setRestoreDismissed] = useState(false)
+  const restoreNotice = restoreDismissed || restoreInfo.loading ? null : (restoreInfo.data?.restoreNotice ?? null)
+  // Each notice is announced once, not again on every Library visit.
+  const restoreAnnounced = useRef('')
+  useEffect(() => {
+    if (!restoreNotice) return
+    const key = `${restoreNotice.at} ${restoreNotice.missingImages}`
+    if (restoreAnnounced.current === key) return
+    restoreAnnounced.current = key
+    setAnnouncement(`${missingImagesText(restoreNotice.missingImages)}. Cards that use them show a missing-image placeholder.`)
+  }, [restoreNotice])
+  // Dismiss removes its own button, so focus goes to the Library's heading (only ever on this key press or click).
+  const dismissRestore = useAction(async () => {
+    await call('backup:dismissRestoreNotice')
+    setRestoreDismissed(true)
+    const heading = mainRef.current?.querySelector<HTMLElement>('h1')
+    if (heading) landOn(heading)
+  })
   // The next Library visit shows a pending import summary as its flash (unless it brings its own flash). Runs after
   // the focus effect, and marks the route as shown, so the screen's focus isn't moved a second time.
   useEffect(() => {
@@ -207,6 +231,23 @@ export function App() {
         </div>
       </nav>
       <main className="main" ref={mainRef}>
+        {route.name === 'library' && restoreNotice && (
+          <div className="notice warn backups-restore-notice app-restore-notice">
+            <p id="app-restore-notice">
+              {missingImagesText(restoreNotice.missingImages)} (restored {fmtDate(restoreNotice.at)}). Cards that use them show a missing-image
+              placeholder.
+            </p>
+            <button
+              className="btn"
+              aria-describedby="app-restore-notice"
+              aria-disabled={dismissRestore.busy || undefined}
+              onClick={() => void (dismissRestore.busy || dismissRestore.run())}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {route.name === 'library' && dismissRestore.error != null && <ErrorNotice error={dismissRestore.error} />}
         {route.name === 'library' && (
           <LibraryScreen
             nav={setRoute}

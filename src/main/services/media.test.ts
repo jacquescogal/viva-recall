@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
 import { mediaRef } from '@shared/richText'
 import { memoryRepo } from '../testing/helpers'
-import { MEDIA_UNSUPPORTED, MediaService, mediaResponse, mediaUrlHash, sniffImage } from './media'
+import { MEDIA_UNSUPPORTED, MediaService, mediaResponse, mediaUrlHash, referencedHashesIn, sniffImage } from './media'
 
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 /** Signature-valid bytes of each type, with a distinguishing tail so each hashes differently. */
@@ -35,6 +35,26 @@ function setup() {
   const files = () => (existsSync(dir) ? readdirSync(dir).sort() : [])
   return { root, dir, repo, media, rowCount, files, logs }
 }
+
+describe('referencedHashesIn', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => x.repeat(64))
+  it('finds image references in plain texts, in strings anywhere in JSON, and in JSON that does not parse', () => {
+    const found = referencedHashesIn([
+      { kind: 'text', text: `Q ${mediaRef(a, 'x')}` },
+      { kind: 'json', text: JSON.stringify({ options: [{ text: `opt ${mediaRef(b)}` }] }) },
+      { kind: 'json', text: `{broken ${mediaRef(c)}` },
+      { kind: 'text', text: 'no image' }
+    ])
+    expect([...found].sort()).toEqual([a, b, c])
+    expect(found.has(d)).toBe(false)
+  })
+
+  it('is what the sweep uses for a repo’s texts', () => {
+    const { repo, media } = setup()
+    repo.createCard(repo.createDeck('d').id, `Q ${mediaRef(a)}`, `A ${mediaRef(b)}`)
+    expect([...media.referencedHashes()].sort()).toEqual([a, b])
+  })
+})
 
 describe('sniffImage', () => {
   it('detects each allowed type by its signature', () => {

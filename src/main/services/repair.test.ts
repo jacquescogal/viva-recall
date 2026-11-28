@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FIX_UNFINISHED_REASON } from '@shared/types'
 import { CHANNELS } from '@shared/ipc'
+import { mediaRef } from '@shared/richText'
 import type { CheckSet } from '@shared/checkSet'
 import { Scheduler } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
@@ -188,6 +189,21 @@ describe('RepairService', () => {
     await repair.apply(s.id, 0)
     expect(repo.activeCheckSet(card.id)!.json.accuracy_warnings).toEqual([])
     expect(repo.getCard(card.id)!.status).toBe('ready')
+  })
+})
+
+describe('repair options keep the answer’s images', () => {
+  it('a correct_answer option with [Image: chest] gets the answer’s media reference back', async () => {
+    const H = 'd'.repeat(64)
+    const { repo, card, repair, calls } = setup([
+      block([{ label: 'Use the corrected answer', explanation: 'x', action: 'correct_answer', new_answer: 'Air under the diaphragm. [Image: chest]' }])
+    ])
+    repo.updateCardText(card.id, card.question, `Free air under the diaphragm. ${mediaRef(H, 'chest')}`)
+    const s = await repair.open(card.id)
+    expect(s.options![0].new_answer).toBe(`Air under the diaphragm. ${mediaRef(H, 'chest')}`)
+    expect(repo.getRepairSession(s.id)!.options![0].new_answer).toBe(`Air under the diaphragm. ${mediaRef(H, 'chest')}`)
+    expect(calls[0].system).toContain('[Image: chest]')
+    expect(calls[0].system).not.toContain(H)
   })
 })
 

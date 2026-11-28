@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -481,7 +481,7 @@ describe('backup images', () => {
   const HOUR = 3_600_000
 
   /** A live database with a media folder, an image service on it, and a backup service that knows the media folder. */
-  function setup(opts: { now?: () => Date; keepDays?: number; replaceFile?: (from: string, to: string) => void } = {}) {
+  function setup(opts: { now?: () => Date; keepDays?: number; replaceFile?: (from: string, to: string) => void; removeFile?: (file: string) => void } = {}) {
     const dir = tempDir()
     const db = fileDb(dir, 1)
     const repo = new Repo(db)
@@ -499,18 +499,26 @@ describe('backup images', () => {
       now: opts.now,
       log: (m) => logs.push(m),
       relaunch: () => relaunched++,
-      replaceFile: opts.replaceFile
+      replaceFile: opts.replaceFile,
+      removeFile: opts.removeFile
     })
     const store = join(dir, 'backups', 'media')
     const stored = () => (existsSync(store) ? readdirSync(store).sort() : [])
     return { dir, db, repo, media, mediaDir, file, svc, store, stored, logs, relaunches: () => relaunched }
   }
 
-  /** A database file outside the backups folder whose media table lists `hashes`. */
-  function externalFile(dir: string, hashes: string[]): string {
+  /**
+   * A database file outside the backups folder whose media table lists `hashes` and `unreferenced`; one card's question
+   * references each of `hashes`.
+   */
+  function externalFile(dir: string, hashes: string[], unreferenced: string[] = []): string {
     const file = join(dir, 'elsewhere.db')
     const db = openDatabase(file)
-    for (const h of hashes) db.prepare("INSERT INTO media (hash, mime, bytes, created_at) VALUES (?, 'image/png', 10, '2026-01-01T00:00:00.000Z')").run(h)
+    for (const h of [...hashes, ...unreferenced]) db.prepare("INSERT INTO media (hash, mime, bytes, created_at) VALUES (?, 'image/png', 10, '2026-01-01T00:00:00.000Z')").run(h)
+    if (hashes.length) {
+      const repo = new Repo(db)
+      repo.createCard(repo.createDeck('Elsewhere').id, `Which? ${hashes.map((h) => mediaRef(h)).join(' ')}`, 'This.')
+    }
     db.close()
     return file
   }
@@ -543,6 +551,64 @@ describe('backup images', () => {
     expect(svc.list()).toHaveLength(2)
     expect(logs[0]).toMatch(/^Could not copy images into the backup: /)
     expect(svc.lastFailure).not.toBeNull()
+  })
+
+  it('replaces a damaged store copy when the live image is intact, and keeps it when the live image is damaged', async () => {
+    const { media, mediaDir, svc, store } = setup()
+    const hash = media.add(png('cell'))
+    await svc.create('manual')
+    // A separate (not hard-linked) damaged copy in the store.
+    rmSync(join(store, hash))
+    writeFileSync(join(store, hash), 'damaged')
+    await svc.create('manual')
+    expect(readFileSync(join(store, hash))).toEqual(Buffer.from(png('cell')))
+    expect(svc.lastFailure).toBeNull()
+
+    rmSync(join(store, hash))
+    writeFileSync(join(store, hash), 'store copy')
+    rmSync(join(mediaDir, hash))
+    writeFileSync(join(mediaDir, hash), 'live damaged')
+    await svc.create('manual')
+    expect(readFileSync(join(store, hash), 'utf8')).toBe('store copy')
+  })
+
+  it('a store file that can’t be deleted is recorded and the others are still pruned', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const first = 'a'.repeat(64)
+    const second = 'b'.repeat(64)
+    const tried: string[] = []
+    const { media, svc, store, stored } = setup({
+      now: c.now,
+      removeFile: (file) => {
+        tried.push(file)
+        if (file.endsWith(first)) throw new Error('delete refused')
+        rmSync(file)
+      }
+    })
+    const hash = media.add(png('kept'))
+    await svc.create('manual')
+    writeFileSync(join(store, first), 'x')
+    writeFileSync(join(store, second), 'x')
+    svc.prune()
+    expect(tried.map((f) => f.slice(-64)).sort()).toEqual([first, second])
+    expect(stored()).toEqual([hash, first].sort())
+    expect(svc.lastFailure?.message).toMatch(/^Could not prune the backups’ images: 1 file not removed: a{64}: delete refused/)
+  })
+
+  it('a backup-named file that can’t be examined counts as unreadable, so nothing is deleted', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { media, svc, store, stored } = setup({ now: c.now })
+    const hash = media.add(png('kept'))
+    await svc.create('manual')
+    const orphan = 'f'.repeat(64)
+    writeFileSync(join(store, orphan), 'x')
+    // A dangling symbolic link: listed by name, but stat fails.
+    const broken = 'study-20261126-090000-manual.db'
+    symlinkSync(join(svc.dir, 'gone.db'), join(svc.dir, broken))
+    svc.prune()
+    expect(stored()).toEqual([hash, orphan].sort())
+    expect(svc.lastFailure?.message).toMatch(/^Could not read the images the backups list: study-20261126-090000-manual\.db/)
+    expect(svc.list().map((b) => b.name)).not.toContain(broken)
   })
 
   it('pruning keeps an image two remaining backups share and removes one only the pruned backup listed', async () => {
@@ -657,10 +723,27 @@ describe('backup images', () => {
     writeFileSync(join(next.store, unknown[0]), 'damaged')
     await next.svc.restore(externalFile(next.dir, [unknown[0]]))
     expect(next.svc.restoreNotice()).toEqual({ at: c.now().toISOString(), missingImages: 1 })
+    // Listed images no card references are placed when found but never counted.
+    const listed = setup({ now: c.now })
+    await listed.svc.restore(externalFile(listed.dir, [unknown[0]], [unknown[1]]))
+    expect(listed.svc.restoreNotice()).toEqual({ at: c.now().toISOString(), missingImages: 1 })
     const clean = setup({ now: c.now })
     writeFileSync(restoreNoticePath(clean.file), JSON.stringify({ at: c.now().toISOString(), missingImages: 2 }))
     await clean.svc.restore(externalFile(clean.dir, []))
     expect(clean.svc.restoreNotice()).toBeNull()
+  })
+
+  it('counts every missing listed image when the file’s references can’t be read', async () => {
+    const c = clock(new Date(2026, 10, 27, 9, 0, 0))
+    const { dir, svc, logs } = setup({ now: c.now })
+    const file = externalFile(dir, [], ['a'.repeat(64), 'b'.repeat(64)])
+    const db = new Database(file)
+    db.pragma('foreign_keys = OFF')
+    db.exec('DROP TABLE exam_answers')
+    db.close()
+    await svc.restore(file)
+    expect(svc.restoreNotice()).toEqual({ at: c.now().toISOString(), missingImages: 2 })
+    expect(logs.some((l) => l.startsWith('Could not read the images this backup'))).toBe(true)
   })
 
   it('a failed swap writes no notice and leaves the live images alone', async () => {

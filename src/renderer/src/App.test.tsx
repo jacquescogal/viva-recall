@@ -410,6 +410,67 @@ describe('App', () => {
       await settle()
       expect(document.activeElement).toBe(document.body)
     })
+
+    describe('restore notice on the opening screen', () => {
+      const notice = { at: '2026-11-27T09:00:00.000Z', missingImages: 3 }
+      const withNotice = (state: { notice: typeof notice | null }) =>
+        screens({
+          'backup:list': () => ({ backups: [], lastFailure: null, restoreNotice: state.notice }),
+          'backup:dismissRestoreNotice': () => {
+            state.notice = null
+          }
+        })
+
+      it('shows on the Library and is announced, without taking focus or leaving the Library', async () => {
+        stubApi(withNotice({ notice }))
+        mount()
+        const text = await screen.findByText(/^3 images in this backup could not be found/)
+        await settle()
+        expect(text.textContent).toContain('Cards that use them show a missing-image placeholder.')
+        expect(document.activeElement).toBe(document.body)
+        expect(screen.getByRole('heading', { level: 1, name: 'All decks' })).toBeTruthy()
+        expect(screen.getByTestId('app-announcement').textContent).toBe('3 images in this backup could not be found. Cards that use them show a missing-image placeholder.')
+      })
+
+      it('Dismiss from the keyboard forgets it and puts focus on the Library heading', async () => {
+        const state = { notice: notice as typeof notice | null }
+        const api = stubApi(withNotice(state))
+        const user = userEvent.setup()
+        mount()
+        await screen.findByText(/^3 images in this backup could not be found/)
+        const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+        dismiss.focus()
+        await user.keyboard('{Enter}')
+        await waitFor(() => expect(document.querySelector('.app-restore-notice')).toBeNull())
+        expect(api.callsTo('backup:dismissRestoreNotice')).toHaveLength(1)
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'All decks' })))
+      })
+
+      it('shows only on the Library, and a dismissal in Settings is picked up on the way back', async () => {
+        const state = { notice: notice as typeof notice | null }
+        stubApi(withNotice(state))
+        const user = userEvent.setup()
+        mount()
+        await screen.findByText(/^3 images in this backup could not be found/)
+        await user.click(await navButton('Write cards'))
+        await screen.findByRole('heading', { name: 'Write cards' })
+        expect(document.querySelector('.app-restore-notice')).toBeNull()
+        state.notice = null
+        await user.click(await navButton('Library'))
+        await screen.findByRole('heading', { level: 1, name: 'All decks' })
+        await settle()
+        expect(document.querySelector('.app-restore-notice')).toBeNull()
+      })
+
+      it('shows nothing when no restore missed images', async () => {
+        stubApi(withNotice({ notice: null }))
+        mount()
+        await screen.findByRole('heading', { level: 1, name: 'All decks' })
+        await settle()
+        expect(screen.queryByText(/could not be found/)).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+      })
+    })
   })
 })
 

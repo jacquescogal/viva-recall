@@ -20,7 +20,8 @@ import type { BackupFailure, BackupInfo, BackupKind, RestoreNotice } from '@shar
 import { freshBackupPath, localDay, parseBackupName, type ParsedBackupName } from '../db/backup-names'
 import type { DB } from '../db/connection'
 import { MIGRATIONS } from '../db/migrations'
-import { fileHoldsHash } from './media'
+import { Repo } from '../db/repo'
+import { fileHoldsHash, referencedHashesIn } from './media'
 
 export const BACKUP_KINDS: readonly BackupKind[] = ['daily', 'quit', 'manual', 'pre-migration', 'pre-restore']
 /** Kinds the app takes on its own; one per local day is kept. */
@@ -78,6 +79,8 @@ export interface BackupServiceOptions {
   relaunch?: () => void
   /** Moves the checked copy over the study database; tests use it to simulate a failed rename. Defaults to renameSync. */
   replaceFile?: (from: string, to: string) => void
+  /** Deletes one file from the image store; tests use it to simulate a failed delete. Defaults to unlinkSync. */
+  removeFile?: (file: string) => void
   /** The newest migration id this app knows; a newer backup is refused. Defaults to the newest in MIGRATIONS. */
   latestMigration?: number
   now?: () => Date
@@ -115,6 +118,33 @@ export function listedMediaHashes(file: string): string[] {
   } finally {
     if (db?.open) db.close()
     for (const ext of created) rmSync(`${file}${ext}`, { force: true })
+  }
+}
+
+/**
+ * The hashes the cards and exam answers of `file` reference as images (the media sweep's scan), through a read-only
+ * open. Throws when the file or its references can't be read (an older schema without those tables, for one).
+ */
+export function referencedMediaHashes(file: string): Set<string> {
+  const created = SIDE_FILES.filter((ext) => !existsSync(`${file}${ext}`))
+  let db: DB | undefined
+  try {
+    db = new Database(file, { readonly: true, fileMustExist: true })
+    return referencedHashesIn(new Repo(db).mediaReferenceTexts())
+  } finally {
+    if (db?.open) db.close()
+    for (const ext of created) rmSync(`${file}${ext}`, { force: true })
+  }
+}
+
+/** Whether `a` and `b` are the same file (a hard link). Never throws. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const x = lstatSync(a)
+    const y = lstatSync(b)
+    return x.isFile() && y.isFile() && x.ino === y.ino && x.dev === y.dev
+  } catch {
+    return false
   }
 }
 
@@ -192,6 +222,7 @@ export class BackupService {
   private mediaDir?: string
   private relaunch?: () => void
   private replaceFile: (from: string, to: string) => void
+  private removeFile: (file: string) => void
   private latestMigration: number
 
   constructor(opts: BackupServiceOptions) {
@@ -202,6 +233,7 @@ export class BackupService {
     this.mediaDir = opts.mediaDir
     this.relaunch = opts.relaunch
     this.replaceFile = opts.replaceFile ?? renameSync
+    this.removeFile = opts.removeFile ?? unlinkSync
     this.latestMigration = opts.latestMigration ?? Math.max(...MIGRATIONS.map((m) => m.id))
     this.now = opts.now ?? (() => new Date())
     this.log = opts.log ?? ((m) => console.error(m))
@@ -220,8 +252,17 @@ export class BackupService {
 
   /** Every backup in the folder, newest first. */
   list(): BackupInfo[] {
-    if (!existsSync(this.dir)) return []
+    return this.scan().backups
+  }
+
+  /**
+   * The backups in the folder, newest first, and the backup-named entries that couldn't be examined (with why). An
+   * entry that is examined and isn't a regular file isn't a backup and is in neither.
+   */
+  private scan(): { backups: BackupInfo[]; unreadable: { name: string; error: unknown }[] } {
+    if (!existsSync(this.dir)) return { backups: [], unreadable: [] }
     const entries: (BackupInfo & { e: Entry })[] = []
+    const unreadable: { name: string; error: unknown }[] = []
     for (const name of readdirSync(this.dir)) {
       const p = parseBackupName(name)
       if (!p) continue
@@ -230,12 +271,13 @@ export class BackupService {
         const st = statSync(join(this.dir, name))
         if (!st.isFile()) continue
         bytes = st.size
-      } catch {
+      } catch (error) {
+        unreadable.push({ name, error })
         continue
       }
       entries.push({ name, kind: p.kind, created_at: p.createdAt.toISOString(), bytes, e: { name, ...p } })
     }
-    return entries.sort((a, b) => newestFirst(a.e, b.e)).map(({ e: _, ...info }) => info)
+    return { backups: entries.sort((a, b) => newestFirst(a.e, b.e)).map(({ e: _, ...info }) => info), unreadable }
   }
 
   /** Absolute path of a listed backup; throws for anything that isn't a backup name. */
@@ -458,8 +500,9 @@ export class BackupService {
   }
 
   /**
-   * Copies each of `hashes` the image store lacks into it from the media folder. An image the media folder doesn't
-   * hold intact is skipped (there is nothing to keep). Throws after trying every image if any copy failed.
+   * Copies each of `hashes` into the image store from the media folder when the store lacks it or its store copy
+   * doesn't match its hash. An image the media folder doesn't hold intact is skipped (there is nothing better to keep,
+   * so a store copy stays as it is). Throws after trying every image if any copy failed.
    */
   private storeImages(hashes: Iterable<string>): void {
     if (!this.mediaDir) return
@@ -467,9 +510,11 @@ export class BackupService {
     let failed = 0
     let first: unknown
     for (const hash of new Set(hashes)) {
-      if (isRegularFile(join(store, hash))) continue
       const src = join(this.mediaDir, hash)
       if (!fileHoldsHash(src, hash)) continue
+      const stored = join(store, hash)
+      // A hard link to the intact live file holds the same bytes; anything else is read and checked.
+      if (sameFile(src, stored) || fileHoldsHash(stored, hash)) continue
       try {
         placeImage(src, store, hash)
       } catch (e) {
@@ -483,13 +528,23 @@ export class BackupService {
   /**
    * Brings the image store up to date with every listed backup: copies in what they list and it lacks (the
    * pre-migration backup is written before this service exists), then deletes what none lists and crashed copies. A
-   * backup that can't be read doesn't stop the others' images being copied in, but then nothing is deleted.
+   * backup that can't be read (or a backup-named file that can't even be examined) doesn't stop the others' images
+   * being copied in, but then nothing is deleted. Each store file is examined and deleted on its own.
    */
   private syncMediaStore(): void {
     if (!this.mediaDir) return
     const listed = new Set<string>()
     let unreadable: unknown
-    for (const b of this.list()) {
+    let scan: ReturnType<BackupService['scan']>
+    try {
+      scan = this.scan()
+    } catch (e) {
+      return this.recordFailure('Could not read the images the backups list', e)
+    }
+    for (const u of scan.unreadable) {
+      unreadable ??= new Error(`${u.name}: ${u.error instanceof Error ? u.error.message : String(u.error)}`)
+    }
+    for (const b of scan.backups) {
       try {
         for (const h of listedMediaHashes(join(this.dir, b.name))) listed.add(h)
       } catch (e) {
@@ -504,45 +559,67 @@ export class BackupService {
     }
     if (unreadable) return
     const store = this.mediaStoreDir
+    let names: string[]
     try {
       if (!existsSync(store)) return
-      const cutoff = this.now().getTime() - MEDIA_TEMP_GRACE_MS
-      for (const name of readdirSync(store)) {
-        const file = join(store, name)
-        if (isMediaHash(name) ? listed.has(name) : !name.startsWith(MEDIA_TEMP_PREFIX)) continue
-        if (!isMediaHash(name) && !(statSync(file).mtimeMs < cutoff)) continue
-        if (isRegularFile(file)) unlinkSync(file)
-      }
+      names = readdirSync(store)
     } catch (e) {
-      this.recordFailure('Could not prune the backups’ images', e)
+      return this.recordFailure('Could not prune the backups’ images', e)
     }
+    const cutoff = this.now().getTime() - MEDIA_TEMP_GRACE_MS
+    let failed = 0
+    let first: unknown
+    for (const name of names) {
+      if (isMediaHash(name) ? listed.has(name) : !name.startsWith(MEDIA_TEMP_PREFIX)) continue
+      const file = join(store, name)
+      // One file that vanished or can't be deleted doesn't stop the others.
+      try {
+        const st = lstatSync(file)
+        if (!st.isFile() || (!isMediaHash(name) && !(st.mtimeMs < cutoff))) continue
+        this.removeFile(file)
+      } catch (e) {
+        failed++
+        first ??= new Error(`${name}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (failed) this.recordFailure('Could not prune the backups’ images', new Error(`${failed} file${failed === 1 ? '' : 's'} not removed: ${(first as Error).message}`))
   }
 
   /**
    * Places every image `file`'s media table lists in the media folder, from there or the image store (whose copy must
-   * match its hash). Returns how many were found in neither; one that can't be copied counts as not found. Never
-   * deletes a file from the media folder. Throws only when `file` can't be read.
+   * match its hash). Returns how many of those `file`'s cards or exam answers reference were found in neither; one that
+   * can't be copied counts as not found. When the references can't be read, every image not found counts. Never
+   * deletes a file from the media folder. Throws only when `file`'s media table can't be read.
    */
   private placeRestoredImages(file: string): number {
     if (!this.mediaDir) return 0
     let hashes: string[]
+    let referenced: Set<string> | null = null
     try {
       hashes = listedMediaHashes(file)
+      try {
+        referenced = referencedMediaHashes(file)
+      } catch (e) {
+        this.log(`Could not read the images this backup's cards use, so every missing image is counted: ${e instanceof Error ? e.message : String(e)}`)
+      }
     } finally {
       removeSideFiles(file)
     }
     let missing = 0
+    const notFound = (hash: string) => {
+      if (!referenced || referenced.has(hash)) missing++
+    }
     for (const hash of new Set(hashes)) {
       if (isRegularFile(join(this.mediaDir, hash))) continue
       const src = join(this.mediaStoreDir, hash)
       if (!fileHoldsHash(src, hash)) {
-        missing++
+        notFound(hash)
         continue
       }
       try {
         placeImage(src, this.mediaDir, hash)
       } catch (e) {
-        missing++
+        notFound(hash)
         this.log(`Could not restore image ${hash}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }

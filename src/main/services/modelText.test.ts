@@ -144,6 +144,39 @@ describe('generation with images', () => {
     expect(t.llm.calls).toBe(0)
   })
 
+  it('an image-only answer that regains text goes back to generated checks', async () => {
+    const t = setup('Which valve is this?', mediaRef(H, 'mitral valve'))
+    t.queue.enqueue(t.card.id)
+    await drain(t.repo, t.card.id)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON })
+    t.cards.editText(t.card.id, t.card.question, `The mitral valve ${mediaRef(H, 'mitral valve')}`, true)
+    expect(t.repo.getCard(t.card.id)!.manual_marking).toBe(false)
+    expect(await drain(t.repo, t.card.id)).not.toBe('failed')
+    expect(t.llm.calls).toBe(1)
+    expect(t.messages[0]).toContain('<answer_key>\nThe mitral valve [Image: mitral valve]\n</answer_key>')
+    expect(t.repo.activeCheckSet(t.card.id)).toBeTruthy()
+    expect(t.repo.getCard(t.card.id)!.status_reason).not.toBe(IMAGE_ANSWER_REASON)
+  })
+
+  it('an image-only answer edited to another image-only answer stays self-marked', async () => {
+    const t = setup('Which valve is this?', mediaRef(H, 'mitral valve'))
+    t.queue.enqueue(t.card.id)
+    await drain(t.repo, t.card.id)
+    t.cards.editText(t.card.id, t.card.question, `**${mediaRef(H2, 'aortic valve')}**`, true)
+    expect(await drain(t.repo, t.card.id)).toBe('ready')
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON })
+    expect(t.llm.calls).toBe(0)
+  })
+
+  it('a card the learner set to manual marking keeps it when its answer is edited', async () => {
+    const t = setup('Which valve is this?', 'The mitral valve')
+    withChecks(t)
+    await t.cards.setManual(t.card.id, true)
+    t.cards.editText(t.card.id, t.card.question, 'The mitral valve, on the left', true)
+    await drain(t.repo, t.card.id)
+    expect(t.repo.getCard(t.card.id)!.manual_marking).toBe(true)
+  })
+
   it('also self-marks an answer of several images with only formatting around them', async () => {
     const t = setup('Which valves?', `**${mediaRef(H, 'one')}**\n\n- ${mediaRef(H2)}`)
     t.queue.enqueue(t.card.id)

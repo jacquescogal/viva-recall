@@ -1,13 +1,13 @@
-import { MODEL_TEXT_NOTE, modelText } from './modelText'
+import { MODEL_TEXT_READ_NOTE, modelText } from './modelText'
 
-export const MCQ_OPTIONS_PROMPT_VERSION = 'mcq-2026-11-27.1'
+export const MCQ_OPTIONS_PROMPT_VERSION = 'mcq-2026-11-28.1'
 
 export const MCQ_OPTIONS_SYSTEM = `You write options for one multiple-choice flashcard.
 
 ## The card
 The learner wrote a question and may have written the correct answer and some wrong options. You fill the empty option slots. If the learner gave the correct answer, it is the authority: do not change it or second-guess it, and write only wrong options. If they did not, write the correct answer first, then the wrong options.
 
-${MODEL_TEXT_NOTE}
+${MODEL_TEXT_READ_NOTE}
 
 ## Good wrong options
 - Plausible to someone who half-knows the topic: the same kind of thing as the answer (another planet for a planet, another year for a year), and about the same length and style.

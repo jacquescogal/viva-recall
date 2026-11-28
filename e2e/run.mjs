@@ -44,6 +44,7 @@ const EXPECTED_SHOTS = [
   'settings-scheduling',
   'settings-backups',
   'settings-backups-restore-notice',
+  'library-restore-notice',
   'shortcuts-help',
   'library',
   'library-deck',
@@ -943,6 +944,39 @@ async function restoreNoticeChecks(page, theme, userData) {
   check(!existsSync(noticeFile), `${theme}/backups: a dismissed missing-images message is forgotten`)
 }
 
+/**
+ * The same notice on the Library, the screen the app opens on (T-121): shown and announced when the Library shows,
+ * without taking focus or leaving the Library; Dismiss from the keyboard forgets it everywhere and puts focus on the
+ * Library's heading. Planted like above; the Library reads it whenever it shows, as it does when the app opens.
+ */
+async function libraryRestoreNoticeChecks(page, theme, userData) {
+  const noticeFile = join(userData, 'study.db.restore-notice.json')
+  writeFileSync(noticeFile, JSON.stringify({ at: new Date().toISOString(), missingImages: 2 }))
+  await nav(page, 'Library')
+  await page.waitForSelector('.deck-nav')
+  const notice = page.locator('.app-restore-notice')
+  await notice.getByText(/^2 images in this backup could not be found/).waitFor()
+  const heading = page.getByRole('heading', { level: 1 })
+  check(
+    (await page.locator('nav.nav > button[aria-current="page"]').textContent())?.startsWith('Library') &&
+      !(await notice.evaluate((el) => el.contains(document.activeElement))),
+    `${theme}/library: the restore notice shows on the Library without taking focus`
+  )
+  const announced = await page.getByTestId('app-announcement').textContent()
+  check(announced?.startsWith('2 images in this backup could not be found'), `${theme}/library: the restore notice is announced (${announced})`)
+  await shot(page, theme, 'library-restore-notice')
+  await notice.getByRole('button', { name: 'Dismiss' }).focus()
+  await page.keyboard.press('Enter')
+  await notice.waitFor({ state: 'detached' })
+  check(await heading.evaluate((el) => el === document.activeElement), `${theme}/library: dismissing the restore notice puts focus on the Library heading`)
+  check(!existsSync(noticeFile), `${theme}/library: a restore notice dismissed on the Library is forgotten`)
+  await nav(page, 'Settings')
+  const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Backups', level: 3 }) })
+  // The list loads with the notice, so once its rows show the notice would have too.
+  await panel.locator('.backups-table tbody tr').first().waitFor()
+  check((await panel.getByText(/could not be found/).count()) === 0, `${theme}/backups: a notice dismissed on the Library is gone from Settings too`)
+}
+
 /** Settings' Daily limits panel: the defaults shown, with the parent/subdeck explanation. */
 async function dailyLimitSettingsChecks(page, theme) {
   const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Daily limits' }) })
@@ -1176,6 +1210,7 @@ async function run(theme) {
     await settingsKeyboardChecks(page, theme)
     await backupsChecks(app, page, theme, userData)
     await restoreNoticeChecks(page, theme, userData)
+    await libraryRestoreNoticeChecks(page, theme, userData)
     await keyboardChecks(page, theme)
 
     await nav(page, 'Library')

@@ -24,8 +24,9 @@ import { toCsv } from '../import/csv'
 import { parseDelimited, type ParsedFile } from '../import/delimited'
 import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, questionKey, type FullPlan } from '../import/plan'
 import type { PreparedHistory, PreparedPackageImport } from '../import/package/prepare'
-import type { GenerationQueue } from './generation'
+import { IMAGE_ANSWER_REASON, type GenerationQueue } from './generation'
 import type { MarkingService } from './marking'
+import { hasTextBesideImages } from '../prompts/modelText'
 
 export type SaveChecksResult =
   | { status: 'invalid'; errors: string[] }
@@ -372,10 +373,15 @@ export class CardService {
     this.queue.enqueue(cardId)
   }
 
-  /** Editing question/answer always regenerates checks; the schedule is kept unless reset. */
+  /**
+   * Editing question/answer always regenerates checks; the schedule is kept unless reset. A card switched to manual
+   * marking only because its answer was an image goes back to generated checks once the answer has text again.
+   */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
     this.requireFree(cardId)
+    const before = this.repo.getCard(cardId)
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
+    if (before?.manual_marking && before.status_reason === IMAGE_ANSWER_REASON && hasTextBesideImages(answer)) this.repo.setManualMarking(cardId, false)
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
     this.queue.enqueue(cardId)
   }

@@ -14262,7 +14262,7 @@
       "branch": "foreman/T-108",
       "head": null,
       "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
-      "merge_commit": "pending",
+      "merge_commit": "c55429f90c4fe2f389671f336fd9bca55dfc205c",
       "approved": true,
       "approved_head": "aed4864b7f305ecfbf38a058fdf0f2e239bd0c6b",
       "verify_iterations": 2,
@@ -14725,7 +14725,7 @@
         "Given a stale variant, when recheck succeeds, then it is no longer stale; when the generator says it no longer matches, it stays stale with the reason",
         "Given the generator returns a variant equal to the original or containing the answer, when validated, then it is rejected (one repair retry)"
       ],
-      "state": "verifying",
+      "state": "applying",
       "sprint": "S-022",
       "change": "t112-card-variants",
       "followup_changes": [],
@@ -14766,6 +14766,11 @@
           "at": "2026-11-28T04:03Z",
           "from": "applying",
           "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:11Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -15315,21 +15320,28 @@
         "Given a restored backup, when the app next opens, then the restore notice shows on the opening screen",
         "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-022",
       "change": "t121-backup-prompt-hardening",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-121",
       "branch": "foreman/T-121",
       "head": null,
-      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "base_synced_at": "c55429f90c4fe2f389671f336fd9bca55dfc205c",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "91d30da3ca0f59966d8fc98fc409e911f8160aa6",
       "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-121-r1.md",
+          "verdict": "APPROVED",
+          "head": "91d30da3ca0f59966d8fc98fc409e911f8160aa6",
+          "at": "2026-11-28T04:12Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15371,6 +15383,16 @@
           "at": "2026-11-28T04:06Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T04:12Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T04:12Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -15378,7 +15400,7 @@
       "id": "T-122",
       "requirement": "R-044",
       "title": "Harden deck package import after S-021 reviews",
-      "description": "From S-021 reviews. Service: PackageImportService.open refuses while a commit runs (a new open after leaving and returning mid-commit must not end the committing worker). Commit cost: prepare the imported-card and history insert statements once per import; compute questionKey in the package worker and send it with each card. Tests: imported lapses count toward leech status. IPC: optional-only zod tuples accept [] (cards:list with no args). UI: Library's post-import setExpanded uses a functional update; the package panel shows the closed state whenever the latest image request closed the session; the app announcement region clears before setting so identical summaries re-announce. Import planning: memoise deckPathMap (src/main/import/plan.ts) so path building is linear for deep chains. Also (from T-121 verify): add an App test that the Library restore notice is not re-announced on a second Library visit. Also (from T-108 review): package import's manual-ready state uses MANUAL_READY from cards.ts.",
+      "description": "From S-021 reviews. Service: PackageImportService.open refuses while a commit runs (a new open after leaving and returning mid-commit must not end the committing worker). Commit cost: prepare the imported-card and history insert statements once per import; compute questionKey in the package worker and send it with each card. Tests: imported lapses count toward leech status. IPC: optional-only zod tuples accept [] (cards:list with no args). UI: Library's post-import setExpanded uses a functional update; the package panel shows the closed state whenever the latest image request closed the session; the app announcement region clears before setting so identical summaries re-announce. Import planning: memoise deckPathMap (src/main/import/plan.ts) so path building is linear for deep chains. Also (from T-121 verify): add an App test that the Library restore notice is not re-announced on a second Library visit. Also (from T-108 review): package import's manual-ready state uses MANUAL_READY from cards.ts. Also (from T-121 review): the app announcement region must not let the restore notice overwrite an import-summary announcement on the same Library visit (queue or append); clear a failed restore-notice Dismiss error when the Library is entered again; drop the no-op .sort() in prompts.test.ts:318.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [

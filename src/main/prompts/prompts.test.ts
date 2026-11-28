@@ -1,11 +1,6 @@
+/// <reference types="vite/types/importMeta.d.ts" />
 import { describe, expect, it } from 'vitest'
 import type { BankEntry, Card, CheckSetRow, RegressionResult } from '@shared/types'
-import * as appealPrompts from './appeal'
-import * as generatorPrompts from './generator'
-import * as mcqPrompts from './mcqOptions'
-import * as modelTextPrompts from './modelText'
-import * as notesCardsPrompts from './notesCards'
-import * as repairPrompts from './repair'
 import { APPEAL_PROMPT_VERSION, APPEAL_SYSTEM_BASE, appealContext, gateFeedback } from './appeal'
 import { MCQ_OPTIONS_PROMPT_VERSION, MCQ_OPTIONS_SYSTEM, mcqOptionsRepairMessage, mcqOptionsUserMessage } from './mcqOptions'
 import { GENERATOR_PROMPT_VERSION, GENERATOR_SYSTEM, generatorUserMessage, repairMessage } from './generator'
@@ -19,7 +14,7 @@ import {
   repairContext
 } from './repair'
 import { NOTES_CARDS_PROMPT_VERSION, NOTES_CARDS_SYSTEM, notesCardsRepairMessage, notesCardsUserMessage } from './notesCards'
-import { hasTextBesideImages, isImageOnly, MODEL_TEXT_NOTE, restoreImages } from './modelText'
+import { hasTextBesideImages, isImageOnly, MODEL_TEXT_NOTE, MODEL_TEXT_READ_NOTE, restoreImages } from './modelText'
 import { mediaRef } from '@shared/richText'
 
 // The chats render only inline emphasis, so both agents are told to write plain prose.
@@ -184,15 +179,32 @@ describe('card text with images and maths', () => {
       MCQ_OPTIONS_SYSTEM,
       NOTES_CARDS_SYSTEM
     ]
-    for (const p of prompts) expect(p).toContain(MODEL_TEXT_NOTE)
+    for (const p of prompts) expect(p).toContain(MODEL_TEXT_READ_NOTE)
+  })
+
+  it('only prompts whose rewrites get their images back are told to copy [Image: …] descriptions', () => {
+    const copy = 'copy its [Image: …] description exactly'
+    expect(MODEL_TEXT_NOTE).toBe(`${MODEL_TEXT_READ_NOTE} When you write a new question or answer that keeps an image, copy its [Image: …] description exactly.`)
+    expect(MODEL_TEXT_READ_NOTE).not.toContain(copy)
+    const restored = [
+      GENERATOR_SYSTEM,
+      appealContext({ card, checkSet, mark, bank: [], pastAppeals: [] }),
+      repairContext({ card, checkSet: undefined, ownBank: [] }),
+      questionReworkContext({ question: 'Q?', answer: null, wrong: [], reason: 'r' })
+    ]
+    for (const p of restored) expect(p).toContain(MODEL_TEXT_NOTE)
+    for (const p of [MCQ_OPTIONS_SYSTEM, NOTES_CARDS_SYSTEM]) {
+      expect(p).toContain(MODEL_TEXT_READ_NOTE)
+      expect(p).not.toContain(copy)
+    }
   })
 
   it('bumps every changed prompt version', () => {
     expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-28.1')
     expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
     expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-27.1')
-    expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-27.1')
-    expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-27.1')
+    expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-28.1')
+    expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-28.1')
   })
 
   it('every prompt builder describes images, never sending a media hash, and keeps maths as written', () => {
@@ -293,18 +305,31 @@ describe('prompts name no removed card types', () => {
     notesCardsFree: notesCardsUserMessage({ notes: 'Notes', kind: 'free', optionCount: 4, maxCards: 5 }),
     notesCardsMcq: notesCardsUserMessage({ notes: 'Notes', kind: 'mcq', optionCount: 4, maxCards: 5 }),
     notesCardsRepairMessage: notesCardsRepairMessage(['e']),
-    MODEL_TEXT_NOTE
+    MODEL_TEXT_NOTE,
+    MODEL_TEXT_READ_NOTE
   }
 
+  /** Every prompt module in this folder, so one added later is checked here without being listed. */
+  const modules = Object.fromEntries(
+    Object.entries(import.meta.glob<Record<string, unknown>>('./*.ts', { eager: true })).filter(([path]) => !path.endsWith('.test.ts'))
+  )
+
+  it('collects every prompt module', () => {
+    expect(Object.keys(modules).sort()).toEqual(
+      expect.arrayContaining(['./appeal.ts', './generator.ts', './mcqOptions.ts', './modelText.ts', './notesCards.ts', './repair.ts'])
+    )
+  })
+
   it('builds every exported prompt string of the prompt modules', () => {
-    const modules = { appealPrompts, generatorPrompts, mcqPrompts, modelTextPrompts, notesCardsPrompts, repairPrompts }
-    const strings = Object.values(modules).flatMap((m) => Object.values(m).filter((v): v is string => typeof v === 'string'))
-    const versions = [APPEAL_PROMPT_VERSION, GENERATOR_PROMPT_VERSION, MCQ_OPTIONS_PROMPT_VERSION, NOTES_CARDS_PROMPT_VERSION, REPAIR_PROMPT_VERSION]
-    for (const s of strings.filter((v) => !versions.includes(v))) expect(Object.values(built)).toContain(s)
+    const exports = Object.values(modules).flatMap((m) => Object.entries(m))
+    // Version strings are recognised by name, so a new module's version needs no listing either.
+    const strings = exports.filter(([k, v]) => typeof v === 'string' && !k.endsWith('_PROMPT_VERSION')).map(([, v]) => v as string)
+    expect(exports.filter(([k]) => k.endsWith('_PROMPT_VERSION')).length).toBeGreaterThanOrEqual(5)
+    for (const s of strings) expect(Object.values(built)).toContain(s)
     // Every exported function builds model text and is called above, except these text helpers.
     const helpers = ['escapeTagged', 'escapeTags', 'modelText', 'restoreImages', 'withImages', 'hasTextBesideImages', 'isImageOnly']
     const builders = ['generatorUserMessage', 'repairMessage', 'appealContext', 'gateFeedback', 'repairContext', 'optionsFeedback', 'questionReworkContext', 'mcqOptionsUserMessage', 'mcqOptionsRepairMessage', 'notesCardsUserMessage', 'notesCardsRepairMessage']
-    const fns = Object.values(modules).flatMap((m) => Object.entries(m).filter(([, v]) => typeof v === 'function').map(([k]) => k))
+    const fns = exports.filter(([, v]) => typeof v === 'function').map(([k]) => k)
     expect(fns.filter((k) => !helpers.includes(k)).sort()).toEqual([...builders].sort())
   })
 

@@ -146,38 +146,46 @@ export class MediaService {
 
   /** Every hash a stored text references as an image. */
   referencedHashes(): Set<string> {
-    const out = new Set<string>()
-    // Strings anywhere in a parsed value: multiple-choice options (an array inside an object).
-    const scan = (value: unknown, depth = 0): void => {
-      if (typeof value === 'string') for (const h of mediaRefs(value)) out.add(h)
-      else if (value && typeof value === 'object') {
-        // Past the cap, scan the value as raw text rather than skip it: keeping too much is the safe side of a sweep.
-        if (depth >= 4) scan(JSON.stringify(value), depth)
-        else for (const v of Object.values(value)) scan(v, depth + 1)
-      }
-    }
-    for (const t of this.repo.mediaReferenceTexts()) {
-      if (t.kind === 'text') scan(t.text)
-      else {
-        let value: unknown
-        try {
-          value = JSON.parse(t.text)
-        } catch {
-          // Text that does not parse keeps whatever it seems to reference.
-          scan(t.text)
-          continue
-        }
-        if (value && typeof value === 'object') scan(value)
-        else scan(t.text)
-      }
-    }
-    return out
+    return referencedHashesIn(this.repo.mediaReferenceTexts())
   }
 
   /** Whether `file` is a regular file whose bytes hash to `hash` (a damaged or replaced file is written again). */
   private holds(file: string, hash: string): boolean {
     return fileHoldsHash(file, hash)
   }
+}
+
+/**
+ * Every hash `texts` reference as an image (by `mediaRefs`): plain texts, and strings anywhere in a parsed JSON text
+ * (multiple-choice options). Shared by the media sweep and the restore's missing-image count.
+ */
+export function referencedHashesIn(texts: Iterable<{ kind: 'text' | 'json'; text: string }>): Set<string> {
+  const out = new Set<string>()
+  // Strings anywhere in a parsed value: multiple-choice options (an array inside an object).
+  const scan = (value: unknown, depth = 0): void => {
+    if (typeof value === 'string') for (const h of mediaRefs(value)) out.add(h)
+    else if (value && typeof value === 'object') {
+      // Past the cap, scan the value as raw text rather than skip it: keeping too much is the safe side of a sweep.
+      if (depth >= 4) scan(JSON.stringify(value), depth)
+      else for (const v of Object.values(value)) scan(v, depth + 1)
+    }
+  }
+  for (const t of texts) {
+    if (t.kind === 'text') scan(t.text)
+    else {
+      let value: unknown
+      try {
+        value = JSON.parse(t.text)
+      } catch {
+        // Text that does not parse keeps whatever it seems to reference.
+        scan(t.text)
+        continue
+      }
+      if (value && typeof value === 'object') scan(value)
+      else scan(t.text)
+    }
+  }
+  return out
 }
 
 /** Whether `file` is a regular file (not a symlink) whose bytes hash to `hash`. Never throws. */

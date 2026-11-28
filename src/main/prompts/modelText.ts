@@ -1,8 +1,14 @@
 import { mediaRef, mediaRefs, parse, toModelText, type RichImageNode, type RichInline } from '@shared/richText'
 
-/** Tells an agent how card text reaches it: images as descriptions only, maths as LaTeX between `$` signs. */
-export const MODEL_TEXT_NOTE =
-  'Card text: images appear only as a description, written [Image: description] (or [Image] when there is none); you cannot see the image itself. Maths is written in LaTeX between $ signs ($…$ inline, $$…$$ on its own line). When you write a new question or answer that keeps an image, copy its [Image: …] description exactly.'
+/**
+ * Tells an agent how card text reaches it: images as descriptions only, maths as LaTeX between `$` signs. For prompts
+ * whose output never gets image references back (notes-to-cards, multiple-choice options).
+ */
+export const MODEL_TEXT_READ_NOTE =
+  'Card text: images appear only as a description, written [Image: description] (or [Image] when there is none); you cannot see the image itself. Maths is written in LaTeX between $ signs ($…$ inline, $$…$$ on its own line).'
+
+/** MODEL_TEXT_READ_NOTE plus the copy instruction, for prompts whose rewrites get their images back (`withImages`). */
+export const MODEL_TEXT_NOTE = `${MODEL_TEXT_READ_NOTE} When you write a new question or answer that keeps an image, copy its [Image: …] description exactly.`
 
 /** The model-text view of `text` (see `toModelText`); a missing value reads as empty. */
 export const modelText = (text: string | null | undefined): string => toModelText(text ?? '')

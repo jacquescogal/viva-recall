@@ -609,6 +609,9 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* ---- Settings backups: missing images after a restore (T-098) ---- */
 .backups-restore-notice { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .backups-restore-notice p { margin: 0; }
+/* The same notice at the top of the Library, whose main area has no left padding (narrow windows add it back). */
+.app-restore-notice { margin: 0 0 12px 28px; max-width: 1100px; }
+@media (max-width: 900px) { .app-restore-notice { margin-left: 0; } }
 /* ---- end Settings backups: missing images ---- */
 
 /* ---- Study undo (T-071) ----
