@@ -126,6 +126,9 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
       const r = ctx.repo.inheritedRetention(deckId)
       return { value: effectiveRetention(r?.value, ctx.config.get().fsrs!), from: r?.deckId ?? null }
     },
+    'decks:setExamDate': (deckId, date) => decksChanged(ctx.planner.setExamDate(deckId, date)),
+    'planner:plan': (deckId: string, tz: number, bufferDays?: number) => ctx.planner.plan(deckId, tz, bufferDays),
+    'planner:apply': (deckId: string, tz: number, bufferDays?: number) => decksChanged(ctx.planner.apply(deckId, tz, bufferDays)),
     'decks:stats': () => ctx.repo.deckStats(new Date().toISOString()),
 
     'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),

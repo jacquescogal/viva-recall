@@ -599,5 +599,14 @@ CREATE TABLE media (
     // (src/main/db/connection.ts).
     run: removeNoteCards,
     destructive: { what: 'removing cloze and reverse cards' }
+  },
+  {
+    id: 25,
+    name: 'deck_exam_date',
+    // A deck's exam date, a local calendar date (YYYY-MM-DD); NULL = none. Advice only (src/main/domain/planner.ts):
+    // nothing schedules by it. Subdecks don't inherit it.
+    sql: `
+ALTER TABLE decks ADD COLUMN exam_date TEXT;
+`
   }
 ]

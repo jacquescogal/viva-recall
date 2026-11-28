@@ -151,7 +151,7 @@ describe('migration 23 remove_note_cards', () => {
     backup.close()
 
     // Only the two free cards remain, with all of their own rows: the lone reverse card goes too.
-    expect(db.prepare('SELECT max(id) FROM schema_migrations').pluck().get()).toBe(23)
+    expect(db.prepare('SELECT id FROM schema_migrations WHERE id = 23').pluck().get()).toBe(23)
     expect(ids(db, 'SELECT id FROM cards')).toEqual(['f1', 'f2'])
     expect(ids(db, 'SELECT id FROM check_sets')).toEqual(['cs-f1', 'cs-f2'])
     expect(ids(db, 'SELECT id FROM marks')).toEqual(['mark-f1', 'mark-f2'])
@@ -378,7 +378,7 @@ describe('migration 23 needs a checked safety backup', () => {
     )
     expect(asked).toEqual([MESSAGE])
     expect(db).not.toBeNull()
-    expect(db!.prepare('SELECT max(id) FROM schema_migrations').pluck().get()).toBe(23)
+    expect(db!.prepare('SELECT id FROM schema_migrations WHERE id = 23').pluck().get()).toBe(23)
     expect(ids(db!, 'SELECT id FROM cards')).toEqual(['f1', 'f2'])
     expect(readdirSync(backupsDir)).toHaveLength(1)
     db!.close()
@@ -442,7 +442,9 @@ describe('migration 23 needs a checked safety backup', () => {
     const reported: unknown[] = []
     const db = openDatabase(file, { backupsDir: join(dir, 'backups'), migrations: all, onBackupError: (e) => reported.push(e) })
     expect(reported).toHaveLength(1)
-    expect(db.prepare('SELECT max(id) FROM schema_migrations').pluck().get()).toBe(22)
+    // Every non-destructive migration ran; 23 (destructive) was never offered.
+    expect(db.prepare('SELECT max(id) FROM schema_migrations').pluck().get()).toBe(Math.max(...all.map((m) => m.id)))
+    expect(db.prepare('SELECT id FROM schema_migrations WHERE id = 23').pluck().get()).toBeUndefined()
     db.close()
   })
 })

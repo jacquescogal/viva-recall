@@ -13,6 +13,7 @@ export const deck = (over: Partial<Deck> = {}): Deck => ({
   new_per_day: null,
   reviews_per_day: null,
   desired_retention: null,
+  exam_date: null,
   ...over
 })
 

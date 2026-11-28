@@ -36,6 +36,7 @@ import type {
   VerdictSubtype
 } from '@shared/types'
 import { sortTags, tagKey, type TagCount } from '@shared/tags'
+import { isCalendarDate } from '@shared/dates'
 import { DAILY_LIMIT_MAX, DECK_STATES, FIX_UNFINISHED_REASON, RETENTION_MAX, RETENTION_MIN, type DeckLimitOverrides } from '@shared/types'
 import type { DB } from './connection'
 
@@ -207,6 +208,13 @@ export class Repo {
         throw new Error(`Daily limits must be whole numbers from 0 to ${DAILY_LIMIT_MAX}`)
     if (!this.getDeck(deckId)) throw new Error('No such deck')
     this.db.prepare('UPDATE decks SET new_per_day = ?, reviews_per_day = ? WHERE id = ?').run(limits.newPerDay, limits.reviewsPerDay, deckId)
+    return this.getDeck(deckId)!
+  }
+  /** Sets or clears (null) a deck's exam date, a real local calendar date as YYYY-MM-DD. Subdecks keep their own. */
+  setDeckExamDate(deckId: string, date: string | null): Deck {
+    if (date !== null && !isCalendarDate(date)) throw new Error('The exam date must be a calendar date (YYYY-MM-DD)')
+    if (!this.getDeck(deckId)) throw new Error('No such deck')
+    this.db.prepare('UPDATE decks SET exam_date = ? WHERE id = ?').run(date, deckId)
     return this.getDeck(deckId)!
   }
   /** Sets or clears (null) a deck's desired retention override, from RETENTION_MIN to RETENTION_MAX. */
@@ -1088,6 +1096,22 @@ export class Repo {
       )
       .all(...deckIds) as any[]
     return rows.map(({ state_json, ...r }) => ({ ...r, state: JSON.parse(state_json) }))
+  }
+
+  /**
+   * The same cards as `readySchedules` (same filter), as [deck id, FSRS state JSON, effective due date] rows in no
+   * particular order: the lean read the exam planner needs for large decks (it parses and orders them itself).
+   */
+  readyStateRows(deckIds: string[]): [string, string, string][] {
+    if (!deckIds.length) return []
+    const placeholders = deckIds.map(() => '?').join(',')
+    return this.db
+      .prepare(
+        `SELECT c.deck_id, f.state_json, ${EFFECTIVE_DUE} FROM cards c JOIN fsrs_cards f ON f.card_id = c.id
+         WHERE ${STUDYABLE} AND c.deck_id IN (${placeholders})`
+      )
+      .raw()
+      .all(...deckIds) as [string, string, string][]
   }
 
   /**

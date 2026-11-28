@@ -17,3 +17,15 @@ export function monthDays(month: string): string[] {
   const n = new Date(Date.UTC(y, m, 0)).getUTCDate()
   return Array.from({ length: n }, (_, k) => `${month}-${String(k + 1).padStart(2, '0')}`)
 }
+
+/** Whether `s` is a real calendar date written YYYY-MM-DD (2026-02-30 is not). */
+export function isCalendarDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const t = Date.parse(`${s}T00:00:00.000Z`)
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s
+}
+
+/** Whole calendar days from `from` to `to` (YYYY-MM-DD each); negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000)
+}

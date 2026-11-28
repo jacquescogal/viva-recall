@@ -3,7 +3,8 @@ import { LEECH_THRESHOLD_MAX, LEECH_THRESHOLD_MIN } from './leech'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from './media'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
-import { DAILY_LIMIT_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
+import { isCalendarDate } from './dates'
+import { DAILY_LIMIT_MAX, EXAM_BUFFER_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -19,6 +20,11 @@ const tz = z.number().int().min(-14 * 60).max(14 * 60)
  */
 const withTz = <T extends z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]], null>>(args: T) =>
   args.rest(tz).refine((a) => a.length <= args.items.length + 1, 'Too many arguments')
+
+/** A local calendar date, YYYY-MM-DD, that exists (2026-02-30 doesn't). */
+const examDate = z.string().refine(isCalendarDate, 'Expected a calendar date (YYYY-MM-DD)')
+/** Exam planner buffer: whole days before the exam by which every card should be started. */
+const examBuffer = z.number().int().min(0).max(EXAM_BUFFER_MAX)
 
 /** File text sent for import; 5 MB of UTF-8 is at most this many UTF-16 units. Main checks the byte size. */
 const importText = z.string().max(5 * 1024 * 1024)
@@ -159,6 +165,14 @@ export const CHANNELS = {
   // Deck id; the retention it gets without its own override: { value, from } (from = the ancestor deck that sets it,
   // null = the global setting).
   'decks:inheritedRetention': z.tuple([id]),
+  // Deck id, then its exam date (a local calendar date, YYYY-MM-DD), or null to clear it. Returns the deck.
+  'decks:setExamDate': z.tuple([id, examDate.nullable()]),
+
+  // Exam planner (advice only; see ExamPlan). Deck id, tz, then the buffer in whole days (0–30, default 2).
+  // plan → ExamPlan, or null when the deck has no exam date. apply → the deck, its new-card limit set to the plan's
+  // suggestion (refused when there is none).
+  'planner:plan': z.union([z.tuple([id, tz]), z.tuple([id, tz, examBuffer])]),
+  'planner:apply': z.union([z.tuple([id, tz]), z.tuple([id, tz, examBuffer])]),
 
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),

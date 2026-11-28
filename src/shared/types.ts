@@ -87,6 +87,8 @@ export interface Deck {
   reviews_per_day: number | null
   /** Desired retention override (0.70–0.97); null = inherit from the nearest ancestor with one, else the global setting. */
   desired_retention: number | null
+  /** Exam date, a local calendar date (YYYY-MM-DD); null = none. Advice only (ExamPlan); subdecks don't inherit it. */
+  exam_date: string | null
 }
 
 /** Highest daily limit a setting or deck override may hold. */
@@ -594,6 +596,48 @@ export interface WorkloadEstimate {
   newPerDay: number
   /** One per requested retention, in the order asked. `reviewsPerDay` includes `newPerDay`; not rounded. */
   points: { retention: number; reviewsPerDay: number }[]
+}
+
+/** Exam planner buffer: whole days before the exam by which every card should have been started. */
+export const EXAM_BUFFER_DEFAULT = 2
+export const EXAM_BUFFER_MAX = 30
+
+/**
+ * Advice for a deck's exam date (exam-planner spec): the deck and the subdecks its study session covers, ready and
+ * unsuspended cards only. Days are the user's local days, as the daily limits count them. Changes no schedule.
+ */
+export interface ExamPlan {
+  /** The exam date and today, local YYYY-MM-DD. */
+  examDate: string
+  today: string
+  /** upcoming: the exam is after today; today: it is today; passed: it was before today. */
+  status: 'upcoming' | 'today' | 'passed'
+  /** Local days from today to the exam date: 0 today, negative once passed. */
+  daysLeft: number
+  bufferDays: number
+  /** Cards the plan covers, and those of them never studied (new). */
+  cards: number
+  unstarted: number
+  /** Days new cards can be started on, today included (at least 1 when upcoming; 0 otherwise). */
+  startDays: number
+  /** Upcoming, but no further away than the buffer: everything has to start today. */
+  insideBuffer: boolean
+  /** New cards started today in the deck and its subdecks; they count against today's share. */
+  newStartedToday: number
+  /** New cards a day needed to start every unstarted card in the start days (at most DAILY_LIMIT_MAX); null unless upcoming. */
+  neededNewPerDay: number | null
+  /** The daily new-card limit to apply; null when the exam isn't upcoming or nothing is left to start. */
+  suggestedNewPerDay: number | null
+  /** The deck's current daily new-card limit (its override, else the Settings default). */
+  currentNewPerDay: number
+  /** Whether the current limit is at least the needed figure; null unless upcoming. */
+  meetsCurrentLimit: boolean | null
+  /** Mean projected showings a day from today to the day before the exam, new ones included; null unless upcoming. Not rounded.
+   *  Optimistic: every showing is rated Good, so real reviews are likely higher. */
+  expectedReviewsPerDay: number | null
+  /** Mean predicted recall (0–1) of the cards at the start of the exam day; never-started cards count 0. Null with no cards.
+   *  Optimistic: no card is assumed forgotten, so real recall is likely lower. */
+  predictedRecall: number | null
 }
 
 export interface ForecastDay {

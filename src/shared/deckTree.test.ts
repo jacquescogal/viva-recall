@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { canCreateTopLevel, deckOptions, deckPaths, deckTree, descendantIds, matchesDeck, normaliseDeckQuery, shortPath, subdeckDeleteNote } from './deckTree'
 import type { Deck } from './types'
 
-const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '', state: 'active', effective_state: 'active', new_per_day: null, reviews_per_day: null, desired_retention: null })
+const deck = (id: string, name: string, parent_id: string | null = null): Deck => ({ id, name, parent_id, created_at: '', state: 'active', effective_state: 'active', new_per_day: null, reviews_per_day: null, desired_retention: null, exam_date: null })
 
 describe('deckTree', () => {
   it('puts subdecks right after their parent, indented, siblings by name ignoring case', () => {

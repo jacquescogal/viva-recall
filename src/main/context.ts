@@ -18,6 +18,7 @@ import { GenerationQueue } from './services/generation'
 import { MediaService } from './services/media'
 import { MarkingService } from './services/marking'
 import { PackageImportService } from './services/packageImport'
+import { PlannerService } from './services/planner'
 import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
 import { StudyStatsService } from './services/studyStats'
@@ -34,6 +35,8 @@ export class AppContext {
   readonly cards: CardService
   readonly study: StudyService
   readonly studyStats: StudyStatsService
+  /** Exam dates and the advice for them (exam-planner spec). */
+  readonly planner: PlannerService
   readonly exams: ExamService
   readonly appeals: AppealService
   readonly calibration: CalibrationService
@@ -96,6 +99,7 @@ export class AppContext {
     const limits = () => this.config.get().limits
     this.study = new StudyService(this.repo, this.marking, this.scheduler, undefined, undefined, limits, leech)
     this.studyStats = new StudyStatsService(this.repo, undefined, limits, () => this.config.get().fsrs!)
+    this.planner = new PlannerService(this.repo, undefined, limits, () => this.config.get().fsrs!)
     this.exams = new ExamService(this.repo, () => this.marker(), () => this.activeProfile())
     this.appeals = new AppealService(this.repo, () => this.llm('appeal'), this.marking, this.cards, this.scheduler, leech)
     this.calibration = new CalibrationService(this.repo, opts.fixturesFile)

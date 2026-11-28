@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG } from './config'
 import { buildHandlers } from './ipc'
 import { MEDIA_UNSUPPORTED, MediaService } from './services/media'
 import { PackageImportService } from './services/packageImport'
+import { PlannerService } from './services/planner'
 import { writeLegacyPackage } from './import/package/testing/legacyPackage'
 import { memoryRepo } from './testing/helpers'
 import { LEGACY_WINDOW_THEME_SETTING, WINDOW_THEME_SETTING } from './windowTheme'
@@ -184,6 +185,56 @@ describe('daily limit channels', () => {
     const { limits: _, ...older } = DEFAULT_CONFIG
     expect(CHANNELS['config:save'].safeParse([older]).success).toBe(true)
     expect(CHANNELS['config:save'].safeParse([{ ...DEFAULT_CONFIG, limits: { newPerDay: 10000, reviewsPerDay: 1 } }]).success).toBe(false)
+  })
+})
+
+describe('exam planner channels', () => {
+  const setup = () => {
+    const repo = memoryRepo()
+    const planner = new PlannerService(repo, () => new Date('2026-11-28T04:00:00Z'))
+    const sent: string[] = []
+    const sender = { send: (event: string) => sent.push(event) }
+    const handlers = buildHandlers({ repo, planner } as unknown as AppContext, () => sender as never)
+    return { repo, handlers, sent }
+  }
+
+  it('decks:setExamDate takes a calendar date or null, and announces the deck change', () => {
+    const { repo, handlers, sent } = setup()
+    const bio = repo.createDeck('Bio')
+    expect(handlers['decks:setExamDate'](bio.id, '2026-12-10')).toMatchObject({ exam_date: '2026-12-10' })
+    expect(handlers['decks:setExamDate'](bio.id, null)).toMatchObject({ exam_date: null })
+    expect(sent).toHaveLength(2)
+    const schema = CHANNELS['decks:setExamDate']
+    expect(schema.safeParse([bio.id, '2026-12-10']).success).toBe(true)
+    expect(schema.safeParse([bio.id, null]).success).toBe(true)
+    expect(schema.safeParse([bio.id, '2026-02-30']).success).toBe(false)
+    expect(schema.safeParse([bio.id, '10/12/2026']).success).toBe(false)
+    expect(schema.safeParse([bio.id]).success).toBe(false)
+  })
+
+  it('planner:plan and planner:apply take a deck, tz and an optional 0–30 day buffer', () => {
+    const { repo, handlers, sent } = setup()
+    for (const c of ['planner:plan', 'planner:apply'] as const) {
+      const schema = CHANNELS[c]
+      expect(schema.safeParse(['d', -480]).success).toBe(true)
+      expect(schema.safeParse(['d', -480, 0]).success).toBe(true)
+      expect(schema.safeParse(['d', -480, 30]).success).toBe(true)
+      expect(schema.safeParse(['d', -480, 31]).success).toBe(false)
+      expect(schema.safeParse(['d', -480, 1.5]).success).toBe(false)
+      expect(schema.safeParse(['d']).success).toBe(false)
+    }
+    const bio = repo.createDeck('Bio')
+    expect(handlers['planner:plan'](bio.id, -480)).toBeNull()
+    for (let k = 0; k < 20; k++) {
+      const c = repo.createCard(bio.id, 'q', 'a')
+      repo.setCardStatus(c.id, 'ready')
+      repo.setFsrsState(c.id, { state: 0, due: '2026-11-01T00:00:00.000Z', stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, reps: 0, lapses: 0 }, '2026-11-01T00:00:00.000Z')
+    }
+    repo.setDeckExamDate(bio.id, '2026-12-10')
+    expect(handlers['planner:plan'](bio.id, -480)).toMatchObject({ daysLeft: 12, suggestedNewPerDay: 2 })
+    expect(handlers['planner:plan'](bio.id, -480, 10)).toMatchObject({ startDays: 2, suggestedNewPerDay: 10 })
+    expect(handlers['planner:apply'](bio.id, -480, 10)).toMatchObject({ new_per_day: 10 })
+    expect(sent).toHaveLength(1)
   })
 })
 
