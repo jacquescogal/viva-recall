@@ -2,8 +2,6 @@ import { readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { App, Session } from 'electron'
 import { writeLegacyPackage } from '../import/package/testing/legacyPackage'
-import { readSource } from '../import/sources'
-import { E2E_SLIDES, pptxBytes } from '../import/sources/testing/fixtures'
 import { guardMainFetch, StubLlm, StubMarker, type BlockedRequest } from './stubs'
 import { loadFixture, seedE2eFixture, type SeedTarget } from './seed'
 import type { E2eSwitch } from './switch'
@@ -28,11 +26,19 @@ export interface E2eProbe {
   packagePicks: () => number
   /** Makes the next deck package pick (only) a file over the size limit or one that isn't a deck package. */
   nextPackagePick: (kind: E2ePackagePick) => void
-  /**
-   * Reads a three-slide presentation (E2E_SLIDES, written into the user-data folder) through the built source reader
-   * process, answering with its kind, section labels and character count, or the refusal's code and message.
-   */
-  readSlides: () => Promise<{ kind: string; labels: string[]; characters: number } | { code: string; message: string }>
+  /** How many times From file… asked for a file; no native dialog opens and E2E_NOTES_FILE is picked. */
+  sourcePicks: () => number
+  /** Makes the next From file… pick (only) a file over 20 MB, one with too much text, or a cancelled dialog. */
+  nextSourcePick: (kind: E2eSourcePick) => void
+}
+
+/** What a From file… pick answers with: E2E_NOTES_FILE, a sparse .md over 20 MB, a .md of 20,001 characters, or null. */
+export type E2eSourcePick = 'notes' | 'tooLarge' | 'tooLong' | 'cancel'
+
+/** The Markdown file From file… picks in e2e runs: three sections, each a heading and a line. */
+export const E2E_NOTES_FILE = {
+  name: 'e2e-notes.md',
+  text: '# Cells\nCells are the smallest unit of life.\n\n# Energy\nMitochondria make ATP for the cell.\n\n# Genes\nDNA in the nucleus carries the genes.\n'
 }
 
 /** What a deck package pick answers with: E2E_PACKAGE, a sparse file over 500 MB, or a text file named .apkg. */
@@ -54,6 +60,8 @@ export interface E2eRun {
   pickImageFile(): Promise<string | null>
   /** Records a deck package pick and answers with a small package written into the user-data folder (E2E_PACKAGE). */
   pickPackageFile(): Promise<string | null>
+  /** Records a From file… pick and answers with E2E_NOTES_FILE written into the user-data folder (or the next pick asked for). */
+  pickSourceFile(): Promise<string | null>
 }
 
 /**
@@ -100,6 +108,8 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
   let imagePicks = 0
   let packagePicks = 0
   let nextPick: E2ePackagePick = 'fixture'
+  let sourcePicks = 0
+  let nextSource: E2eSourcePick = 'notes'
   host.__vivaRecallE2e = {
     opened,
     relaunches: () => relaunches,
@@ -112,16 +122,8 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
     llmCalls: () => stubs.llm.calls,
     holdMarker: () => stubs.marker.hold(),
     releaseMarker: () => stubs.marker.release(),
-    readSlides: async () => {
-      const path = join(sw.userDataDir, 'e2e-slides.pptx')
-      writeFileSync(path, pptxBytes(E2E_SLIDES))
-      try {
-        const got = await readSource(path)
-        return { kind: got.kind, labels: got.sections.map((s) => s.label), characters: got.characters }
-      } catch (e) {
-        return { code: (e as { code?: string }).code ?? 'error', message: e instanceof Error ? e.message : String(e) }
-      }
-    }
+    sourcePicks: () => sourcePicks,
+    nextSourcePick: (kind) => void (nextSource = kind)
   }
   return {
     blockExternal(url) {
@@ -161,6 +163,27 @@ export function startE2e(app: Pick<App, 'setPath'>, sw: E2eSwitch, host: Host = 
       // the fixture and Insert image… store, so the preview has to read it from the package.
       const png = new Uint8Array([...readFileSync(join(dirname(sw.fixtureFile), E2E_PICKED_IMAGE)), 0])
       return writeLegacyPackage(sw.userDataDir, { ...E2E_PACKAGE, media: { 'atp.png': png } }, 'e2e-deck.apkg')
+    },
+    async pickSourceFile() {
+      sourcePicks++
+      const kind = nextSource
+      nextSource = 'notes'
+      if (kind === 'cancel') return null
+      if (kind === 'tooLarge') {
+        // Sparse: refused by its size before anything is read.
+        const path = join(sw.userDataDir, 'huge-notes.md')
+        writeFileSync(path, '')
+        truncateSync(path, 21 * 1024 * 1024)
+        return path
+      }
+      if (kind === 'tooLong') {
+        const path = join(sw.userDataDir, 'long-notes.md')
+        writeFileSync(path, 'x'.repeat(20_001))
+        return path
+      }
+      const path = join(sw.userDataDir, E2E_NOTES_FILE.name)
+      writeFileSync(path, E2E_NOTES_FILE.text)
+      return path
     },
     stubs,
     guardRenderer(s) {

@@ -790,3 +790,14 @@ td .badge.leech { margin-left: 4px; }
   .package-note-type { border-color: CanvasText; }
 }
 /* ---- end Deck package import ---- */
+
+/* ---- Write cards: From file… ---- */
+.source-sections { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 0; }
+.source-sections legend { padding: 0 4px; font-weight: 600; }
+.source-sections-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 16em; overflow-y: auto; }
+.source-sections-over { color: var(--bad); }
+.from-file-limits { flex: 1 1 240px; }
+@media (forced-colors: active) {
+  .source-sections { border-color: CanvasText; }
+}
+/* ---- end From file… ---- */

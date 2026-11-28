@@ -7,7 +7,8 @@ import { CHANNELS } from '@shared/ipc'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
 import { DEFAULT_FSRS_SETTINGS } from '@shared/types'
 import { DEFAULT_CONFIG } from './config'
-import { buildHandlers } from './ipc'
+import { buildHandlers, sourceReadError } from './ipc'
+import { SOURCE_EXTENSIONS, SourceError } from './import/sources'
 import { MEDIA_UNSUPPORTED, MediaService } from './services/media'
 import { PackageImportService } from './services/packageImport'
 import { PlannerService } from './services/planner'
@@ -413,6 +414,90 @@ describe('packageImport channels', () => {
       service.close()
     } finally {
       rmSync(work, { recursive: true, force: true })
+    }
+  }, 30_000)
+})
+
+describe('sources channels', () => {
+  const temps: string[] = []
+  afterEach(() => {
+    for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const file = (name: string, text: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'viva-ipc-source-'))
+    temps.push(dir)
+    const p = join(dir, name)
+    writeFileSync(p, text)
+    return p
+  }
+  const setup = (pickSourceFile: () => Promise<string | null>) => {
+    const host = { openPath: async () => '', pickDatabaseFile: async () => null, pickSourceFile }
+    return buildHandlers({ repo: memoryRepo() } as unknown as AppContext, () => undefined, host)
+  }
+
+  it('take no path from the renderer', () => {
+    for (const c of ['sources:formats', 'sources:open', 'sources:cancel'] as const) {
+      expect(CHANNELS[c].safeParse([]).success).toBe(true)
+      expect(CHANNELS[c].safeParse(['/etc/passwd']).success).toBe(false)
+    }
+  })
+
+  it('formats lists the readable extensions and the stated limits', () => {
+    const handlers = setup(async () => null)
+    expect(handlers['sources:formats']()).toEqual({ extensions: [...SOURCE_EXTENSIONS], maxBytes: 20 * 1024 * 1024, maxCharacters: 20_000 })
+  })
+
+  it('open returns null for a cancelled dialog, and the name, kind and sections of a chosen file (no path)', async () => {
+    let pick: string | null = null
+    const handlers = setup(async () => pick)
+    await expect(handlers['sources:open']()).resolves.toBeNull()
+    pick = file('notes.md', '# One\nfirst\n# Two\nsecond\n# Three\nthird\n')
+    const got = await handlers['sources:open']()
+    expect(got).toMatchObject({ name: 'notes.md', kind: 'md' })
+    expect(got?.sections.map((s) => s.label)).toEqual(['One', 'Two', 'Three'])
+    expect(JSON.stringify(got)).not.toContain(join(pick, '..'))
+  }, 30_000)
+
+  it('a cancel while the dialog shows reads nothing; the next open goes ahead', async () => {
+    const path = file('notes.txt', 'Some notes.')
+    let handlers = setup(async () => {
+      await handlers['sources:cancel']()
+      return path
+    })
+    await expect(handlers['sources:open']()).rejects.toMatchObject({ code: 'cancelled' })
+    handlers = setup(async () => path)
+    await expect(handlers['sources:open']()).resolves.toMatchObject({ name: 'notes.txt' })
+  }, 30_000)
+
+  it('a cancel while reading refuses the read as cancelled', async () => {
+    const path = file('notes.txt', 'Some notes.')
+    // Cancel just after the dialog answers, while the read is starting (a reader takes far longer to start).
+    const handlers = setup(async () => {
+      setTimeout(() => handlers['sources:cancel'](), 5)
+      return path
+    })
+    const opened = handlers['sources:open']()
+    await expect(opened).rejects.toMatchObject({ code: 'cancelled', message: 'Reading this file was cancelled.' })
+  }, 30_000)
+
+  it('passes on a refusal’s message and code only, and hides any other failure', async () => {
+    const big = file('long.txt', 'x'.repeat(20_001))
+    const handlers = setup(async () => big)
+    const e = await handlers['sources:open']().catch((x: unknown) => x)
+    expect(e).toBeInstanceOf(SourceError)
+    expect((e as SourceError).code).toBe('too_long')
+    expect((e as Error).message).toMatch(/20,000 characters/)
+    expect((e as Error).cause).toBeUndefined()
+
+    const caused = sourceReadError(new SourceError('damaged', 'This file is damaged.', { cause: new Error('inflate at /secret/x.docx') }))
+    expect([caused.code, caused.message, caused.cause]).toEqual(['damaged', 'This file is damaged.', undefined])
+    const err = console.error
+    console.error = () => {}
+    try {
+      const other = sourceReadError(new Error('The source reader is missing: /opt/app/sourceReader.js'))
+      expect([other.code, other.message]).toEqual(['failed', 'This file can’t be read.'])
+    } finally {
+      console.error = err
     }
   }, 30_000)
 })

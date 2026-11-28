@@ -257,6 +257,19 @@ describe('NotesDrafts', () => {
       await user.keyboard('{Enter}')
     }
 
+    it('Enter on Generate puts focus in the first new draft, or back on Generate when it fails', async () => {
+      let fail = false
+      const { user } = mount({ 'notes:generateCards': () => (fail ? ipcError('Couldn’t reach the generator: offline') : result([freeDraft(1), freeDraft(2)])) })
+      await paste(user)
+      await press(user, 'Generate')
+      await screen.findByText('2 drafts')
+      expect(focused()).toBe(screen.getByLabelText('Draft 1 question'))
+      fail = true
+      await press(user, 'Generate')
+      await screen.findByText('Couldn’t reach the generator: offline')
+      expect(focused()).toBe(screen.getByRole('button', { name: 'Generate' }))
+    })
+
     it('keeping the first of three drafts with Enter moves focus to the second draft’s first control', async () => {
       const { api, user } = await generate3()
       const second = screen.getByLabelText('Draft 2 question')
@@ -308,7 +321,7 @@ describe('NotesDrafts', () => {
       expect(focused()).toBe(notes)
     })
 
-    it('Tab reaches the notes, the type bar once, Generate, the list buttons and each draft’s controls in order', async () => {
+    it('Tab reaches the notes, From file…, the type bar once, Generate, the list buttons and each draft’s controls in order', async () => {
       const { user } = mount({ 'notes:generateCards': () => result([freeDraft(1), mcqDraft]) }, 'd1', true)
       await paste(user)
       await user.click(screen.getByRole('button', { name: 'Generate' }))
@@ -316,13 +329,14 @@ describe('NotesDrafts', () => {
       ;(document.querySelector('.picker-button') as HTMLElement).focus()
       const order: string[] = []
       const notes = screen.getByLabelText('Notes')
-      for (let k = 0; k < 15; k++) {
+      for (let k = 0; k < 16; k++) {
         await user.tab()
         const el = focused() as HTMLElement
         order.push(el === notes ? 'Notes' : el.getAttribute('aria-label') ?? (el instanceof HTMLInputElement && el.type === 'radio' ? el.value : el.textContent ?? ''))
       }
       expect(order).toEqual([
         'Notes',
+        'From file…',
         'free',
         'Generate',
         'Keep all',

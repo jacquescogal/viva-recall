@@ -2,6 +2,7 @@ import type { ChatMessage } from '@shared/types'
 import type { ChatOptions, LlmClient } from '../llm/llm'
 import { LlmError } from '../llm/llm'
 import type { Marker, MarkerChecks, MarkerState } from '../marker/marker'
+import { NOTES_CARDS_SYSTEM } from '../prompts/notesCards'
 import { VARIANT_RECHECK_SYSTEM, VARIANTS_SYSTEM } from '../prompts/variants'
 
 export const STUB_MARKER_VERSION = 'e2e-stub-1'
@@ -57,13 +58,36 @@ export class StubMarker implements Marker {
   }
 }
 
+/**
+ * The draft cards the stub answers a From notes request with: one free-text card per paragraph of the notes (at most
+ * five), asking about its first line and answering with the rest (or the line itself).
+ */
+export function stubNoteDrafts(notes: string): { cards: { type: 'free'; question: string; answer: string }[] } {
+  const paragraphs = notes
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 5)
+  return {
+    cards: paragraphs.map((p) => {
+      const [first, ...rest] = p.split('\n')
+      const topic = first.replace(/^#+\s*/, '').trim()
+      return { type: 'free', question: `What do your notes say about ${topic}?`, answer: rest.join(' ').trim() || topic }
+    })
+  }
+}
+
+/** The draft-cards request: the notes inside its <notes> tag, then what to write (after the tag). */
+const NOTES_REQUEST = /^<notes>\n([\s\S]*)\n<\/notes>\n([^\n]*)$/
+
 /** Prefixes of the e2e stub's reworded questions, in order. */
 export const STUB_VARIANT_PREFIXES = ['In other words,', 'Put another way,'] as const
 
 /**
  * Generator and appeal agents in e2e runs: never reach a provider. The reworded-question prompts get a fixed reply
- * (the question behind each of STUB_VARIANT_PREFIXES; a recheck always still matches); everything else fails with a
- * clear message.
+ * (the question behind each of STUB_VARIANT_PREFIXES; a recheck always still matches), and a From notes draft-cards
+ * request for free-text cards gets `stubNoteDrafts` (so the walkthrough can review drafts); everything else fails
+ * with a clear message.
  */
 export class StubLlm implements LlmClient {
   calls = 0
@@ -76,6 +100,9 @@ export class StubLlm implements LlmClient {
       return JSON.stringify({ variants: STUB_VARIANT_PREFIXES.slice(0, count).map((p) => `${p} ${question}`) })
     }
     if (opts.system === VARIANT_RECHECK_SYSTEM) return JSON.stringify({ same_answer: true, reason: '' })
+    // Only the instruction after </notes> decides the kind, so notes quoting it can't.
+    const notes = opts.system === NOTES_CARDS_SYSTEM && messages.length === 1 ? NOTES_REQUEST.exec(first) : null
+    if (notes && /free-text cards \("type": "free"\) only/.test(notes[2])) return JSON.stringify(stubNoteDrafts(notes[1]))
     throw new LlmError('unavailable', 'e2e stub: the generator and appeal agents are disabled in e2e runs')
   }
 }

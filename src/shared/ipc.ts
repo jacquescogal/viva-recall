@@ -327,7 +327,15 @@ export const CHANNELS = {
   'packageImport:close': z.tuple([]),
   // A preview sample's image by hash: the media store's URL when stored, else a data: URL read from the open package
   // (nothing stored), or null. The panel draws samples before the commit stores their images.
-  'packageImport:image': z.tuple([z.string().regex(/^[0-9a-f]{64}$/)])
+  'packageImport:image': z.tuple([z.string().regex(/^[0-9a-f]{64}$/)]),
+
+  // Write cards' From file… (R-043). formats: the readable extensions and the stated limits (SourceFormats).
+  // open: main asks for the file in the system dialog (the renderer never sends a path), reads it in the killable
+  // source reader and returns PickedSource, or null when the dialog is cancelled; a newer open cancels an older read.
+  // A refusal comes back with its message and code only. cancel: stops the open in progress (it rejects as cancelled).
+  'sources:formats': z.tuple([]),
+  'sources:open': z.tuple([]),
+  'sources:cancel': z.tuple([])
 } as const
 
 export type Channel = keyof typeof CHANNELS

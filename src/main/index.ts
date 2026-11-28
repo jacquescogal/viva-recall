@@ -121,13 +121,19 @@ app.whenReady().then(() => {
   // Only vr-media://m/<hash> with a row and a file is served; anything else is 404 (mediaResponse).
   const media = ctx.media
   session.defaultSession.protocol.handle(MEDIA_SCHEME, (request) => mediaResponse(media, request.url, request.method))
-  // In e2e runs no folder or native file dialog opens: the backups folder is recorded, a backup file pick is cancelled
-  // and an image pick answers with the fixture image.
+  // In e2e runs no folder or native file dialog opens: the backups folder is recorded, a backup file pick is cancelled,
+  // an image pick answers with the fixture image and a From file… pick with a small Markdown file.
   registerIpc(
     ctx,
     () => win?.webContents,
     e2e
-      ? { openPath: async (p) => (e2e.blockOpenPath(p), ''), pickDatabaseFile: () => e2e.pickDatabaseFile(), pickImageFile: () => e2e.pickImageFile(), pickPackageFile: () => e2e.pickPackageFile() }
+      ? {
+          openPath: async (p) => (e2e.blockOpenPath(p), ''),
+          pickDatabaseFile: () => e2e.pickDatabaseFile(),
+          pickImageFile: () => e2e.pickImageFile(),
+          pickPackageFile: () => e2e.pickPackageFile(),
+          pickSourceFile: () => e2e.pickSourceFile()
+        }
       : DESKTOP_HOST
   )
   ctx.start()

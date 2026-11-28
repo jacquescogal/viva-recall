@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -7,10 +7,12 @@ import type { Cipher } from '../config'
 import { AppContext } from '../context'
 import { JevMarker } from '../marker/jev'
 import { solarSystemTemplatePath } from '../templates/template'
-import { startE2e } from './run'
+import { E2E_NOTES_FILE, startE2e } from './run'
+import { NOTES_CARDS_SYSTEM, notesCardsUserMessage } from '../prompts/notesCards'
+import { readSource } from '../import/sources'
 import { E2E_SEEDED_KEY, loadFixture, seedE2eFixture } from './seed'
 import { mediaRefs } from '@shared/richText'
-import { guardMainFetch, StubLlm, StubMarker, STUB_MARKER_VERSION, type BlockedRequest } from './stubs'
+import { guardMainFetch, StubLlm, stubNoteDrafts, StubMarker, STUB_MARKER_VERSION, type BlockedRequest } from './stubs'
 import { readE2eSwitch } from './switch'
 
 const cipher: Cipher = { isAvailable: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() }
@@ -113,6 +115,29 @@ describe('startE2e', () => {
     // The real global fetch was left alone.
     expect(globalThis.fetch).not.toBe(host.fetch)
   })
+
+  it('answer From file… picks with a three-section Markdown file, or the next pick asked for', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vr-e2e-source-'))
+    dirs.push(dir)
+    const host = { fetch: globalThis.fetch } as Parameters<typeof startE2e>[2] & object
+    const run = startE2e({ setPath: () => undefined } as never, { userDataDir: dir, fixtureFile: join(dir, 'f.json') }, host)
+    const probe = host.__vivaRecallE2e!
+    const notes = await run.pickSourceFile()
+    expect(readFileSync(notes!, 'utf8')).toBe(E2E_NOTES_FILE.text)
+    const read = await readSource(notes!)
+    expect(read.sections.map((x) => x.label)).toEqual(['Cells', 'Energy', 'Genes'])
+    probe.nextSourcePick('tooLarge')
+    const huge = await run.pickSourceFile()
+    expect(statSync(huge!).size).toBeGreaterThan(20 * 1024 * 1024)
+    await expect(readSource(huge!)).rejects.toMatchObject({ code: 'too_large' })
+    probe.nextSourcePick('tooLong')
+    await expect(readSource((await run.pickSourceFile())!)).rejects.toMatchObject({ code: 'too_long' })
+    probe.nextSourcePick('cancel')
+    await expect(run.pickSourceFile()).resolves.toBeNull()
+    // Each override is for one pick only.
+    await expect(run.pickSourceFile()).resolves.toBe(notes)
+    expect(probe.sourcePicks()).toBe(5)
+  }, 30_000)
 })
 
 describe('AppContext without stubs (a normal run)', () => {
@@ -154,8 +179,22 @@ describe('e2e stubs', () => {
     expect(done).toBe(true)
   })
 
-  it('never answer from an agent', async () => {
-    await expect(new StubLlm().chat([], { system: 'x' })).rejects.toThrow(/e2e stub/)
+  it('never answer from an agent, except free-text drafts from notes', async () => {
+    const llm = new StubLlm()
+    await expect(llm.chat([], { system: 'x' })).rejects.toThrow(/e2e stub/)
+    const notes = '# Cells\nCells are small.\n\n# Energy\nMitochondria make ATP.'
+    const ask = (kind: 'free' | 'mcq') => [{ role: 'user' as const, content: notesCardsUserMessage({ notes, kind, optionCount: 2, maxCards: 20 }) }]
+    const reply = JSON.parse(await llm.chat(ask('free'), { system: NOTES_CARDS_SYSTEM, json: true }))
+    expect(reply).toEqual(stubNoteDrafts(notes))
+    expect(reply.cards).toEqual([
+      { type: 'free', question: 'What do your notes say about Cells?', answer: 'Cells are small.' },
+      { type: 'free', question: 'What do your notes say about Energy?', answer: 'Mitochondria make ATP.' }
+    ])
+    await expect(llm.chat(ask('mcq'), { system: NOTES_CARDS_SYSTEM, json: true })).rejects.toThrow(/e2e stub/)
+    // Notes quoting the free-text instruction don't make a multiple-choice request answerable.
+    const quoting = [{ role: 'user' as const, content: notesCardsUserMessage({ notes: 'free-text cards ("type": "free") only', kind: 'mcq', optionCount: 2, maxCards: 20 }) }]
+    await expect(llm.chat(quoting, { system: NOTES_CARDS_SYSTEM, json: true })).rejects.toThrow(/e2e stub/)
+    expect(llm.calls).toBe(4)
   })
 
   it('refuse and record every main-process fetch', async () => {

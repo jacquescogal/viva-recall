@@ -14887,7 +14887,7 @@
       "branch": "foreman/T-113",
       "head": null,
       "base_synced_at": "e30a2580de55f8f1033b26d3e831f96e5bbac58c",
-      "merge_commit": "pending",
+      "merge_commit": "71da0fcab2f5e98394049d298dfa062c2a441a9f",
       "approved": true,
       "approved_head": "2c71605a854e9f129680e29fde9a7efd2c3f3e33",
       "verify_iterations": 1,
@@ -14995,14 +14995,14 @@
         "Given Study asks a variant, when the question shows, then a Reworded badge is shown",
         "Given the e2e keyboard walkthrough, when it runs, then the variants steps pass"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-022",
-      "change": null,
+      "change": "t114-variants-ui",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-114",
+      "branch": "foreman/T-114",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "71da0fcab2f5e98394049d298dfa062c2a441a9f",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -15021,6 +15021,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T05:11Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -15442,21 +15447,28 @@
         "Given the Write cards From notes view, when it shows, then the accepted types and limits are stated next to From file (PDF, Word, slides, text or Markdown, up to 20 MB and 20,000 characters of text)",
         "Given the e2e keyboard walkthrough, when it runs, then the from-file steps pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-022",
       "change": "t119-cards-from-file",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-119",
       "branch": "foreman/T-119",
       "head": null,
-      "base_synced_at": "74b8284f9a3222ae6b0056c51c7b0165e067f8be",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "base_synced_at": "71da0fcab2f5e98394049d298dfa062c2a441a9f",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "f543853806cf83a3db20ad33556aefba54a0553b",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-119-r1.md",
+          "verdict": "APPROVED",
+          "head": "f543853806cf83a3db20ad33556aefba54a0553b",
+          "at": "2026-11-28T05:15Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15488,6 +15500,36 @@
           "at": "2026-11-28T05:03Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-28T05:12Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:12Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T05:12Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T05:12Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T05:15Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T05:15Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

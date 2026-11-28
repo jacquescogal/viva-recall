@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { validateMcq } from '@shared/mcq'
 import { NOTES_CAPPED_MESSAGE, NOTES_MAX_CHARS, notesTooLongMessage } from '@shared/notes'
+import { sourceLimitsText, type PickedSource, type SourceFormats } from '@shared/sources'
 import type { McqOptionInput, NoteDraft, NotesCardKind } from '@shared/types'
-import { call } from '../api'
+import { ApiError, call } from '../api'
 import { nothingFocused } from './keyboard'
 import { Segmented } from './Segmented'
+import { SourceSections } from './SourceSections'
 import { ErrorNotice } from './ui'
 
 const KINDS: { value: NotesCardKind; label: string }[] = [
@@ -37,9 +39,15 @@ export function noteDraftErrors(d: NoteDraft): string[] {
   return [...(d.question.trim() ? [] : ['Write a question']), ...(d.answer.trim() ? [] : ['Write an answer'])]
 }
 
+/** Where focus goes once a From file… step has re-rendered: From file…, the first section, or the Notes box. */
+type FileFocus = 'file' | 'section' | 'notes'
+
+const plural = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
+
 /**
- * Write cards' From notes view: paste notes, pick the card type, Generate, then review the drafts.
- * Nothing is saved until a draft is kept; kept drafts go into `deckId` through the normal create paths.
+ * Write cards' From notes view: paste notes (or take sections of a file with From file…), pick the card type,
+ * Generate, then review the drafts. Nothing is saved until a draft is kept; kept drafts go into `deckId` through the
+ * normal create paths. A picked file's text lives only in this view's state.
  */
 export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSaved: () => void }) {
   const [notes, setNotes] = useState('')
@@ -62,6 +70,118 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
   const firsts = useRef(new Map<number, HTMLTextAreaElement>())
   const focusAfter = (trigger: Element | null, from: number) => setRefocus({ trigger, order: items.map((it) => it.id), from })
 
+  // From file…: the readable formats (for the limits sentence), the read in progress, the picked file and its refusal.
+  const [formats, setFormats] = useState<SourceFormats | null>(null)
+  const [reading, setReading] = useState(false)
+  const [source, setSource] = useState<PickedSource | null>(null)
+  const [fileError, setFileError] = useState('')
+  const [announcement, setAnnouncement] = useState('')
+  const [fileFocus, setFileFocus] = useState<{ to: FileFocus; trigger: Element | null } | null>(null)
+  // The Notes text Use selected replaced, while its Undo is offered (until Notes is edited, Generate or another pick).
+  const [replaced, setReplaced] = useState<string | null>(null)
+  // Each pick gets a number; Cancel moves it on, so a late answer for an older pick is ignored.
+  const fileRun = useRef(0)
+  const readingRef = useRef(false)
+  const sourceKey = useRef(0)
+  const fileRef = useRef<HTMLButtonElement>(null)
+  const sectionRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let live = true
+    call('sources:formats').then(
+      (f) => live && setFormats(f),
+      () => undefined
+    )
+    return () => {
+      live = false
+      // Leaving Write cards stops a read still running.
+      if (readingRef.current) void call('sources:cancel').catch(() => undefined)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!fileFocus) return
+    setFileFocus(null)
+    const t = fileFocus.trigger
+    // The user has moved on: leave focus where they put it.
+    if (!nothingFocused() && document.activeElement !== t) return
+    const el = fileFocus.to === 'section' ? sectionRef.current : fileFocus.to === 'notes' ? notesRef.current : fileRef.current
+    el?.focus()
+  }, [fileFocus])
+
+  const setReadingNow = (on: boolean) => {
+    readingRef.current = on
+    setReading(on)
+  }
+  const pickFile = async (trigger: Element | null) => {
+    if (readingRef.current || busy) return
+    const n = ++fileRun.current
+    setReadingNow(true)
+    setFileError('')
+    // A new pick drops the earlier file's sections (and their text) and the offer to undo its Use selected.
+    setSource(null)
+    setReplaced(null)
+    setAnnouncement('Reading the file…')
+    try {
+      const picked = await call('sources:open')
+      if (n !== fileRun.current) return
+      if (!picked) {
+        setAnnouncement('No file chosen.')
+        setFileFocus({ to: 'file', trigger })
+        return
+      }
+      sourceKey.current++
+      setSource(picked)
+      setAnnouncement(`${picked.name}: ${plural(picked.sections.length, 'section')}, ${plural(picked.characters, 'character')}. Tick the sections to use.`)
+      setFileFocus({ to: 'section', trigger })
+    } catch (e) {
+      if (n !== fileRun.current) return
+      // Only the refusal's message: main never sends its cause.
+      const message = e instanceof Error ? e.message : String(e)
+      setSource(null)
+      if (e instanceof ApiError && e.code === 'cancelled') setAnnouncement('Reading cancelled.')
+      else {
+        setFileError(message)
+        setAnnouncement('')
+      }
+      setFileFocus({ to: 'file', trigger })
+    } finally {
+      if (n === fileRun.current) setReadingNow(false)
+    }
+  }
+  const cancelRead = (trigger: Element | null) => {
+    fileRun.current++
+    setReadingNow(false)
+    setSource(null)
+    void call('sources:cancel').catch(() => undefined)
+    setAnnouncement('Reading cancelled.')
+    setFileFocus({ to: 'file', trigger })
+  }
+  /**
+   * Use selected: the sections' text replaces the Notes text. Text already there can be brought back with Undo; the
+   * drafts' own Undo (after Discard all) is left alone. The status names no file.
+   */
+  const takeSections = (text: string, count: number, trigger: Element | null) => {
+    const before = notes
+    setNotes(text)
+    setSource(null)
+    if (before.trim()) {
+      setReplaced(before)
+      setAnnouncement(`Notes replaced by ${plural(count, 'section')}. Undo restores what you typed.`)
+    } else {
+      setReplaced(null)
+      setAnnouncement(`Notes filled from ${plural(count, 'section')}.`)
+    }
+    setFileFocus({ to: 'notes', trigger })
+  }
+  const undoReplace = (trigger: Element | null) => {
+    if (replaced === null) return
+    setNotes(replaced)
+    setReplaced(null)
+    setAnnouncement('Your notes are back.')
+    setFileFocus({ to: 'notes', trigger })
+  }
+
   useEffect(() => {
     if (!refocus || saving) return
     setRefocus(null)
@@ -77,6 +197,16 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
     el?.focus()
   }, [refocus, items, saving])
 
+  // After Generate (which disables itself while it runs, dropping focus): the first new draft, or Generate on failure.
+  const [generated, setGenerated] = useState<{ first: number | null } | null>(null)
+  useEffect(() => {
+    if (!generated) return
+    setGenerated(null)
+    if (!nothingFocused() && document.activeElement !== generateRef.current) return
+    const el = generated.first === null ? generateRef.current : firsts.current.get(generated.first)
+    el?.focus()
+  }, [generated])
+
   const tooLong = notes.trim().length > NOTES_MAX_CHARS
   const canGenerate = !busy && !!notes.trim() && !tooLong
 
@@ -84,6 +214,7 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
     if (!canGenerate) return
     const n = ++run.current
     setUndone(null)
+    setReplaced(null)
     setBusy(true)
     setError(undefined)
     setCapped(false)
@@ -91,10 +222,15 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
       const res = await call('notes:generateCards', { notes, kind })
       if (n !== run.current) return
       // New drafts join any not yet kept or discarded, so a second run never loses edits.
-      setItems((list) => [...list, ...res.drafts.map((draft) => ({ id: nextId.current++, draft }))])
+      const added = res.drafts.map((draft) => ({ id: nextId.current++, draft }))
+      setItems((list) => [...list, ...added])
       setCapped(res.capped)
+      setGenerated({ first: added[0]?.id ?? null })
     } catch (e) {
-      if (n === run.current) setError(e)
+      if (n === run.current) {
+        setError(e)
+        setGenerated({ first: null })
+      }
     } finally {
       if (n === run.current) setBusy(false)
     }
@@ -152,8 +288,57 @@ export function NotesDrafts({ deckId, onSaved }: { deckId: string | null; onSave
         <textarea ref={notesRef} value={notes} rows={12} disabled={busy} onChange={(e) => {
             setNotes(e.target.value)
             setUndone(null)
+            setReplaced(null)
           }} placeholder="Paste your notes" />
       </label>
+      {replaced !== null && (
+        <div className="row">
+          <button type="button" className="btn small" aria-label="Undo replacing notes" onClick={(e) => undoReplace(e.currentTarget)}>
+            Undo
+          </button>
+          <span className="small muted">Notes replaced by the file’s sections.</span>
+        </div>
+      )}
+      <div className="row">
+        <button
+          ref={fileRef}
+          type="button"
+          className="btn small"
+          disabled={busy}
+          aria-disabled={reading || undefined}
+          aria-busy={reading || undefined}
+          aria-describedby="from-file-limits"
+          onClick={(e) => void pickFile(e.currentTarget)}
+        >
+          {reading ? 'Reading…' : 'From file…'}
+        </button>
+        {reading && (
+          <button type="button" className="btn small" onClick={(e) => cancelRead(e.currentTarget)}>
+            Cancel
+          </button>
+        )}
+        <span id="from-file-limits" className="small muted from-file-limits">
+          {formats ? sourceLimitsText(formats) : ''}
+        </span>
+      </div>
+      <span className="visually-hidden" role="status">
+        {announcement}
+      </span>
+      {fileError && (
+        <div className="notice bad" role="alert">
+          {fileError}
+        </div>
+      )}
+      {source && (
+        <SourceSections
+          key={sourceKey.current}
+          source={source}
+          limit={NOTES_MAX_CHARS}
+          disabled={busy}
+          firstRef={sectionRef}
+          onUse={(text, count, trigger) => takeSections(text, count, trigger)}
+        />
+      )}
       <div>
         <Segmented name="notes-kind" label="Draft type" value={kind} options={KINDS} disabled={busy} onChange={(k) => {
             setKind(k)

@@ -58,6 +58,7 @@ const EXPECTED_SHOTS = [
   'write-free-text',
   'write-mcq',
   'write-from-notes',
+  'write-from-file',
   'write-radio-focus',
   'study-lobby-forecast-selected',
   'study-lobby',
@@ -1251,9 +1252,10 @@ async function run(theme) {
     await shot(page, theme, 'write-mcq')
     await page.getByRole('radio', { name: 'From notes' }).check()
     await shot(page, theme, 'write-from-notes')
-    // Tab from Notes lands on the checked draft-type option with keyboard (focus-visible) focus, ringed on its segment;
-    // an arrow key moves the selection within the group.
+    // Tab from Notes, past From file…, lands on the checked draft-type option with keyboard (focus-visible) focus,
+    // ringed on its segment; an arrow key moves the selection within the group.
     await page.getByPlaceholder('Paste your notes').click()
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     const focusRing = () =>
       page.evaluate(() => {
@@ -2168,6 +2170,8 @@ async function keyboardWalkthrough(page, theme, app) {
     `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
   )
 
+  await fromFileSteps(page, theme, app, k)
+
   // Section shortcuts leave text fields alone: Shift+Tab out of the Question first.
   await tabTo('Shift+Tab out of the Question', () => document.activeElement instanceof HTMLButtonElement, undefined, { back: true })
 
@@ -2503,6 +2507,101 @@ async function packageImportByKeyboard(page, theme, k) {
 }
 
 /** The keyboard walkthrough on its own fresh app, so the main run's counts and queue are untouched. */
+/** What the e2e From file… pick reads (E2E_NOTES_FILE in src/main/e2e/run.ts): its sections' text. */
+const NOTES_FILE_SECTIONS = {
+  Cells: '# Cells\nCells are the smallest unit of life.',
+  Energy: '# Energy\nMitochondria make ATP for the cell.',
+  Genes: '# Genes\nDNA in the nucleus carries the genes.'
+}
+
+/**
+ * Write cards' From notes, From file… with the keyboard (through the real sources IPC path and the built source
+ * reader): the stated limits, a file over 20 MB and one with too much text refused inline with focus back on From
+ * file… and the notes unchanged, then the three-section .md picked, two sections ticked with Space and Use selected
+ * over typed notes; Undo brings the typed notes back; the same again, then Generate (the e2e generator stub drafts
+ * one card per section) and Discard all. Ends back on Write.
+ */
+async function fromFileSteps(page, theme, app, k) {
+  const { step, tabTo, tabToButton, press } = k
+  const where = `${theme}/keyboard/write cards`
+  await tabTo('Shift+Tab to the Source bar', () => document.activeElement?.matches('input[name="author-source"]'), undefined, { back: true })
+  await press('ArrowRight')
+  await page.waitForFunction(() => document.activeElement?.matches('input[name="author-source"][value="notes"]:checked'))
+  await step('an arrow key on the Source bar opens From notes')
+  const limits = (await page.locator('#from-file-limits').textContent()) ?? ''
+  check(
+    /^(PDF, )?Word, slides, text or Markdown, up to 20 MB and 20,000 characters of text\.$/.test(limits),
+    `${where}: the accepted types and limits are stated next to From file… ("${limits}")`
+  )
+  const TYPED = 'My own notes'
+  await tabTo('Tab to Notes', () => document.activeElement?.matches('textarea[placeholder="Paste your notes"]'))
+  await page.keyboard.type(TYPED)
+  await tabToButton(/^From file…$/)
+  const notesValue = () => page.evaluate(() => document.querySelector('textarea[placeholder="Paste your notes"]')?.value)
+  const alert = page.locator('.notice.bad[role="alert"]')
+  for (const [kind, re, what] of [
+    ['tooLarge', /20 MB/, 'a file over 20 MB'],
+    ['tooLong', /20,000 characters/, 'a file with more than 20,000 characters of text']
+  ]) {
+    await app.evaluate((_e, pick) => globalThis.__vivaRecallE2e.nextSourcePick(pick), kind)
+    await press('Enter')
+    await alert.filter({ hasText: re }).waitFor()
+    await page.waitForFunction(() => document.activeElement?.textContent === 'From file…')
+    const msg = await alert.textContent()
+    check((await notesValue()) === TYPED, `${where}: ${what} is refused inline ("${msg}") and the notes box is unchanged`)
+    await step(`Enter on From file… with ${what}: the refusal, focus back on From file…`)
+  }
+  const want = `${NOTES_FILE_SECTIONS.Cells}\n\n${NOTES_FILE_SECTIONS.Energy}`
+  const useTwo = async (first) => {
+    await press('Enter')
+    await page.waitForFunction(() => document.activeElement?.matches('.source-sections input[type="checkbox"]') && /^Cells/.test(document.activeElement.closest('label')?.textContent ?? ''))
+    await step('Enter on From file… lists the sections, focus on the first')
+    const labels = await page.evaluate(() => [...document.querySelectorAll('.source-sections-list label')].map((l) => l.textContent.split(' (')[0]))
+    check(labels.join() === 'Cells,Energy,Genes', `${where}: the picked .md lists its three sections in order (${labels.join(', ')})`)
+    await press('Space')
+    await tabTo('Tab to the Energy section', () => /^Energy/.test(document.activeElement?.closest('label')?.textContent ?? ''))
+    await press('Space')
+    await page.waitForFunction(() => document.querySelectorAll('.source-sections-list input:checked').length === 2)
+    await step('Space ticks two sections')
+    if (first) await shot(page, theme, 'write-from-file')
+    await tabToButton(/^Use selected$/)
+    await press('Enter')
+    await page.waitForFunction((w) => document.activeElement?.matches('textarea') && document.activeElement.value === w, want)
+    await step('Enter on Use selected replaces the notes, focus in the notes box')
+  }
+  await useTwo(true)
+  await press('Tab')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Undo replacing notes')
+  await step('Tab from the notes box reaches Undo')
+  await press('Enter')
+  await page.waitForFunction((t) => document.activeElement?.matches('textarea') && document.activeElement.value === t, TYPED)
+  await step('Enter on Undo brings the typed notes back, focus in the notes box')
+  await tabToButton(/^From file…$/)
+  await useTwo(false)
+  const generateOn = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Generate' && !b.disabled))
+  check(generateOn, `${where}: Generate is enabled with the two sections in the notes box`)
+  await tabToButton(/^Generate$/)
+  await press('Enter')
+  await page.getByText('2 drafts', { exact: true }).waitFor()
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Draft 1 question')
+  const questions = await page.evaluate(() => [...document.querySelectorAll('[aria-label$=" question"]')].map((t) => t.value))
+  check(
+    questions.join('|') === 'What do your notes say about Cells?|What do your notes say about Energy?',
+    `${where}: Generate drafts a card from each used section (${questions.join(' | ')})`
+  )
+  await step('Enter on Generate shows the drafts, focus in the first draft')
+  await tabToButton(/^Discard all$/)
+  await press('Enter')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Undo')
+  await step('Enter on Discard all, focus on Undo')
+  const picks = await app.evaluate(() => globalThis.__vivaRecallE2e.sourcePicks())
+  check(picks === 4, `${where}: four From file… picks (${picks})`)
+  await tabTo('Shift+Tab to the Source bar', () => document.activeElement?.matches('input[name="author-source"]'), undefined, { back: true })
+  await press('ArrowLeft')
+  await page.waitForFunction(() => document.activeElement?.matches('input[name="author-source"][value="write"]:checked'))
+  await step('an arrow key on the Source bar goes back to Write')
+}
+
 async function keyboardRun(theme) {
   console.log(`\n${theme} (keyboard only)`)
   const { app, page, userData } = await launch()
@@ -2571,12 +2670,6 @@ async function packageImportRun(theme) {
     )
     const picks = await app.evaluate(() => globalThis.__vivaRecallE2e.packagePicks())
     check(picks === 3, `${where}: three file picks (${picks})`)
-    // The built source reader process (out/main/sourceReader.js) reads a presentation for writing cards.
-    const slides = await app.evaluate(() => globalThis.__vivaRecallE2e.readSlides())
-    check(
-      slides.kind === 'pptx' && slides.labels?.join() === 'Slide 1,Slide 2,Slide 3',
-      `${where}: the built source reader reads three slides in order (${JSON.stringify(slides)})`
-    )
     const blocked = await app.evaluate(() => globalThis.__vivaRecallE2e.blocked.length)
     check(blocked === 0, `${where}: no outbound request (${blocked})`)
   } finally {

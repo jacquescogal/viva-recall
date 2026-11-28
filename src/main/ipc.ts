@@ -5,9 +5,11 @@ import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type WebContents } 
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
+import type { PickedSource, SourceFormats } from '@shared/sources'
 import type { AppConfig, BackupOverview, CreateCardOptions, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PackageImportOpened, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
 import { effectiveRetention } from './domain/scheduler'
+import { MAX_SOURCE_BYTES, MAX_SOURCE_CHARACTERS, readSource, SOURCE_EXTENSIONS, SourceError } from './import/sources'
 import { generateMcqOptions } from './services/mcqOptions'
 import { generateCardsFromNotes } from './services/notesCards'
 import { reworkQuestionTurn } from './services/repair'
@@ -25,6 +27,8 @@ export interface IpcHost {
   pickImageFile?: (win: BrowserWindow | null) => Promise<string | null>
   /** Asks for one deck package (.apkg) to import; resolves to its path or null when cancelled. Defaults to DESKTOP_HOST's. */
   pickPackageFile?: (win: BrowserWindow | null) => Promise<string | null>
+  /** Asks for one source file to write cards from (From file…); resolves to its path or null when cancelled. Defaults to DESKTOP_HOST's. */
+  pickSourceFile?: (win: BrowserWindow | null) => Promise<string | null>
 }
 
 export const DESKTOP_HOST: IpcHost = {
@@ -43,12 +47,27 @@ export const DESKTOP_HOST: IpcHost = {
     const opts = { title: 'Import deck package', properties: ['openFile' as const], filters: [{ name: 'Deck package', extensions: ['apkg'] }] }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
+  },
+  pickSourceFile: async (win) => {
+    const extensions = SOURCE_EXTENSIONS.map((e) => e.replace(/^\./, ''))
+    const opts = { title: 'Write cards from a file', properties: ['openFile' as const], filters: [{ name: 'Notes, documents and slides', extensions }] }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
   }
+}
+
+/** What a failed source read shows: a refusal's message and code, never its cause; anything else as a plain failure. */
+export function sourceReadError(e: unknown): SourceError {
+  if (e instanceof SourceError) return new SourceError(e.code, e.message)
+  console.error('Reading a source file failed:', e)
+  return new SourceError('failed', 'This file can’t be read.')
 }
 
 export function buildHandlers(ctx: AppContext, sender: () => WebContents | undefined, host: IpcHost = DESKTOP_HOST) {
   /** The file Restore from file… picked, kept here so the renderer never sends a path. */
   let pickedFile: string | null = null
+  /** The From file… open in progress (dialog or read), which sources:cancel and a newer open abort. */
+  let sourceOpen: AbortController | null = null
   const senderWindow = () => {
     const wc = sender()
     return wc ? BrowserWindow.fromWebContents(wc) : null
@@ -282,7 +301,32 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'packageImport:commit': (options, commit) => ctx.packageImport.commit(options, commit),
     'packageImport:cancel': (token?: string) => ctx.packageImport.cancel(token),
     'packageImport:close': () => ctx.packageImport.close(),
-    'packageImport:image': (hash) => ctx.packageImport.image(hash)
+    'packageImport:image': (hash) => ctx.packageImport.image(hash),
+
+    'sources:formats': (): SourceFormats => ({ extensions: [...SOURCE_EXTENSIONS], maxBytes: MAX_SOURCE_BYTES, maxCharacters: MAX_SOURCE_CHARACTERS }),
+    // The renderer never sends a path: main asks for the file, reads it where it is in the killable reader, and passes
+    // on its name (no folder) and sections. Nothing about the file is kept here once the call settles.
+    'sources:open': async (): Promise<PickedSource | null> => {
+      sourceOpen?.abort()
+      const open = new AbortController()
+      sourceOpen = open
+      try {
+        const path = await (host.pickSourceFile ?? DESKTOP_HOST.pickSourceFile!)(senderWindow())
+        if (!path) return null
+        // A cancel made while the dialog was showing: read nothing, not even the file's size.
+        if (open.signal.aborted) throw new SourceError('cancelled', 'Reading this file was cancelled.')
+        const got = await readSource(path, { signal: open.signal })
+        return { name: basename(path), kind: got.kind, sections: got.sections.map((s) => ({ label: s.label, text: s.text })), characters: got.characters }
+      } catch (e) {
+        throw sourceReadError(e)
+      } finally {
+        if (sourceOpen === open) sourceOpen = null
+      }
+    },
+    'sources:cancel': () => {
+      sourceOpen?.abort()
+      sourceOpen = null
+    }
   } satisfies Handlers
 }
 
