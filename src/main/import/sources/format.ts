@@ -3,7 +3,7 @@
  * everything common to all formats: the file size limit, cleaning the text, dropping empty sections and the
  * character limit. To add a format, write its `extract` and list it in registry.ts.
  */
-import { MAX_SOURCE_CHARACTERS, textTooLong } from './limits'
+import { MAX_SOURCE_CHARACTERS, noText, textTooLong } from './limits'
 import type { SourceKind, SourceSection } from './types'
 import type { XmlTextRun } from './xml'
 
@@ -31,8 +31,9 @@ const MAX_RAW_PER_CHAR = 10
 /**
  * Stops a format once it has produced far more text than the character limit, so a hostile file can't make it build
  * huge strings. The exact limit is checked on the cleaned sections; this guard counts only non-whitespace characters
- * and is a multiple of the limit, so text that shrinks when cleaned is never refused early and a file of nothing but
- * whitespace ends as having no text. A second guard bounds all text kept, whitespace included.
+ * and is a multiple of the limit, so text that shrinks when cleaned is never refused early. A second guard bounds all
+ * text kept, whitespace included; a run of only whitespace is kept as its first character, so whitespace can't make
+ * a file too long, and a file that passes that guard with nothing but whitespace has no text rather than too much.
  */
 export class TextBudget {
   private nonSpace = 0
@@ -52,20 +53,26 @@ export class TextBudget {
     throw textTooLong()
   }
 
-  /** Counts `text`; throws the too-long error past either guard. */
-  add(text: string): void {
-    this.total += text.length
-    for (let i = 0; i < text.length; i++) if (!isWhitespace(text.charCodeAt(i))) this.nonSpace++
-    if (this.nonSpace > this.limit || this.total > this.maxTotal) throw textTooLong()
+  /**
+   * Counts `text` and returns what to keep of it: all of it, or for a run of only whitespace its first character.
+   * Throws the too-long error past either guard (the no-text error if nothing but whitespace was counted).
+   */
+  add(text: string): string {
+    let nonSpace = 0
+    for (let i = 0; i < text.length; i++) if (!isWhitespace(text.charCodeAt(i))) nonSpace++
+    const kept = nonSpace || text.length <= 1 ? text : text[0]
+    this.nonSpace += nonSpace
+    this.total += kept.length
+    if (this.nonSpace > this.limit) throw textTooLong()
+    if (this.total > this.maxTotal) throw this.nonSpace ? textTooLong() : noText()
+    return kept
   }
 }
 
 /** A run's text for keeping: checked against `budget` before it is decoded, then counted. A blank run too long to keep is one space. */
 export function takeText(run: XmlTextRun, budget: TextBudget): string {
-  if (!budget.admit(run)) return ' '
-  const text = run.value()
-  budget.add(text)
-  return text
+  if (!budget.admit(run)) return budget.add(' ')
+  return budget.add(run.value())
 }
 
 /** What `String.prototype.trim` removes (byte-order marks included), as a character code test. */

@@ -19,15 +19,15 @@ export const docxFormat: SourceFormat = {
     const part = await mainPart(archive, 'word/document.xml')
     const blocks: Block[] = []
     let para: string[] | undefined
-    let heading = false
-    // Paragraphs open: a text box's paragraphs sit inside a run of the paragraph that holds it.
-    let depth = 0
+    // Whether each open paragraph is a heading, innermost last: a text box's paragraphs sit inside a run of the
+    // paragraph that holds it, which goes on as itself (a heading or not) after them.
+    const headings: boolean[] = []
     let inRun = 0
     let inText = false
     const flush = (): void => {
       if (!para) return
       const text = para.join('')
-      const label = heading ? headingLabel(text) : ''
+      const label = headings[headings.length - 1] ? headingLabel(text) : ''
       blocks.push(label ? { text, heading: label } : { text })
       para = undefined
     }
@@ -40,16 +40,15 @@ export const docxFormat: SourceFormat = {
             case 'w:p':
               // The text so far of a paragraph holding this one ends here; the rest continues after it.
               flush()
-              depth++
+              headings.push(false)
               para = []
-              heading = false
               break
             case 'w:pStyle':
-              if (HEADING_STYLE.test(attrs.get('w:val') ?? '')) heading = true
+              if (HEADING_STYLE.test(attrs.get('w:val') ?? '') && headings.length) headings[headings.length - 1] = true
               break
             case 'w:outlineLvl': {
               const level = Number(attrs.get('w:val'))
-              if (Number.isInteger(level) && level >= 0 && level <= 8) heading = true
+              if (Number.isInteger(level) && level >= 0 && level <= 8 && headings.length) headings[headings.length - 1] = true
               break
             }
             case 'w:r':
@@ -58,23 +57,24 @@ export const docxFormat: SourceFormat = {
             case 'w:t':
               inText = !selfClosing
               break
+            // Counted like run text, so a flood of them can't grow a paragraph unchecked.
             case 'w:tab':
-              if (inRun && para) para.push('\t')
+              if (inRun && para) para.push(budget.add('\t'))
               break
             case 'w:br':
             case 'w:cr':
-              if (inRun && para) para.push('\n')
+              if (inRun && para) para.push(budget.add('\n'))
               break
             case 'w:noBreakHyphen':
-              if (inRun && para) para.push('-')
+              if (inRun && para) para.push(budget.add('-'))
               break
           }
         },
         close(name) {
           if (name === 'w:p') {
             flush()
-            depth = Math.max(0, depth - 1)
-            if (depth) para = []
+            headings.pop()
+            if (headings.length) para = []
           } else if (name === 'w:r') inRun = Math.max(0, inRun - 1)
           else if (name === 'w:t') inText = false
         },

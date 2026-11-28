@@ -16,12 +16,14 @@ export default defineConfig({
           zstdWorker: resolve('src/main/import/package/zstdWorker.ts'),
           // Run as a worker thread to read, check and plan a deck package import (see session.ts).
           packageWorker: resolve('src/main/import/package/packageWorker.ts'),
-          // Forked as its own process to read a source file for writing cards (see sources/readSource.ts).
+          // Forked as its own process to read a source file for writing cards (see sources/readSource.ts). pdfjs-dist,
+          // a devDependency, is bundled with it (as chunks it loads only for a PDF), so the packaged app needs no copy
+          // of the package.
           sourceReader: resolve('src/main/import/sources/sourceReader.ts')
         },
         // Shared chunks sit next to the entries, not in chunks/: code that finds a script with join(__dirname, …)
-        // (zstdWorker.js, collectionReader.js, packageWorker.js,
-        // sourceReader.js) must see out/main as __dirname wherever it lands.
+        // (zstdWorker.js, collectionReader.js, packageWorker.js, sourceReader.js) must see out/main as __dirname
+        // wherever it lands.
         output: { chunkFileNames: '[name]-[hash].js' }
       }
     }

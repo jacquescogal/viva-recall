@@ -7,7 +7,18 @@ import { fork, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { cantOpen, fileTooLarge, MAX_SOURCE_BYTES, notAFile, readCancelled, readTimedOut, sourceTimeoutMs } from './limits'
+import {
+  cantOpen,
+  fileTooLarge,
+  MAX_SOURCE_BYTES,
+  MEMORY_LIMIT_REACHED,
+  notAFile,
+  readCancelled,
+  readTimedOut,
+  SOURCE_READER_HEAP_MB,
+  SOURCE_READER_MEMORY_MB,
+  sourceTimeoutMs
+} from './limits'
 import { formatFor, unsupportedType } from './registry'
 import type { SourceReaderReply, SourceReaderRequest } from './sourceReader'
 import { SOURCE_ERROR_CODES, SourceError, type SourceText } from './types'
@@ -32,14 +43,21 @@ export interface ReadSourceOptions {
   onStart?: (pid: number) => void
 }
 
-/** The reader's heap limit in MB (V8's old space): far above what a file within the limits needs. */
-export const SOURCE_READER_HEAP_MB = 256
-
 /** What V8 writes to stderr when a heap limit is hit. */
 const OUT_OF_MEMORY = /heap out of memory|out of memory|Allocation failed/i
 
-const outOfMemory = (): SourceError =>
-  new SourceError('too_large', `This file is too large to read: reading it needs more than the ${SOURCE_READER_HEAP_MB} MB of memory allowed.`)
+const outOfMemory = (limitMb: number): SourceError =>
+  new SourceError('too_large', `This file is too large to read: reading it needs more than the ${limitMb} MB of memory allowed.`)
+
+/**
+ * A PDF that fills the reader's heap: a PDF small enough to read only does that by holding a huge amount of text or
+ * of structure, so that is what the message says, rather than a size the user can't see in the file.
+ */
+const pdfOutOfHeap = (): SourceError =>
+  new SourceError(
+    'too_large',
+    `This PDF has too much text or is too complex to read: reading it needs more than the ${SOURCE_READER_HEAP_MB} MB of memory allowed.`
+  )
 
 /**
  * Readers still running. If the app exits mid-read they go with it (one stuck in a parse can't see its parent go);
@@ -78,11 +96,13 @@ const isSourceText = (s: unknown): s is SourceText => {
  * written for the user: an unsupported type or a file over 20 MB without starting a reader; otherwise whatever the
  * reader refused it for, `timeout` if it ran out of time, `cancelled` if `signal` aborted (the reader is killed in
  * both cases, and the call settles once it has exited), `too_large` if the reader ran out of memory, or `failed` if
- * it stopped without answering. On the reader's answer the call settles at once and the reader is killed. A missing
+ * it stopped without answering. On the reader's answer the call settles at once and the reader is killed; it may not
+ * have been reaped yet when the call settles (it is still tracked, and killed if the app exits first). A missing
  * reader script (a broken build) rejects with a plain `Error`.
  */
 export async function readSource(path: string, options: ReadSourceOptions = {}): Promise<SourceText> {
-  if (!formatFor(path)) throw unsupportedType()
+  const format = formatFor(path)
+  if (!format) throw unsupportedType()
   let size: number
   try {
     const s = await stat(path)
@@ -100,10 +120,11 @@ export async function readSource(path: string, options: ReadSourceOptions = {}):
 
   return new Promise<SourceText>((resolve, reject) => {
     // Electron's binary as plain Node, like the deck package collection reader (readCollectionInChild.ts), with its
-    // heap capped so a file that needs too much memory ends the reader, not the app's memory.
+    // heap capped so a file that needs too much memory ends the reader, not the app's memory, and with code
+    // generation from strings (eval, new Function) turned off for everything it runs.
     const child = fork(script, [], {
       execPath: readerExecPath(),
-      execArgv: [`--max-old-space-size=${SOURCE_READER_HEAP_MB}`],
+      execArgv: [`--max-old-space-size=${SOURCE_READER_HEAP_MB}`, '--disallow-code-generation-from-strings'],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       serialization: 'advanced'
@@ -165,7 +186,8 @@ export async function readSource(path: string, options: ReadSourceOptions = {}):
     // settles here, once the reader has exited, so none outlives the call.
     child.once('close', (code, sig) => {
       untrackChild(child)
-      if (OUT_OF_MEMORY.test(stderrTail)) settle({ ok: false, error: outOfMemory() })
+      if (stderrTail.includes(MEMORY_LIMIT_REACHED)) settle({ ok: false, error: outOfMemory(SOURCE_READER_MEMORY_MB) })
+      if (OUT_OF_MEMORY.test(stderrTail)) settle({ ok: false, error: format.kind === 'pdf' ? pdfOutOfHeap() : outOfMemory(SOURCE_READER_HEAP_MB) })
       settle({ ok: false, error: failed(new Error(`source reader exited (${sig ?? code})`)) })
       finish()
     })

@@ -61,9 +61,12 @@ export default async function setup(): Promise<void> {
       }
     }
   })
+  // pdfjs-dist is bundled into the reader, as in the app build (it is a devDependency, which externalizeDepsPlugin
+  // leaves in the bundle).
   await build({
     configFile: false,
     logLevel: 'warn',
+    ssr: { noExternal: ['pdfjs-dist'] },
     build: {
       ssr: resolve(__dirname, '../import/sources/sourceReader.ts'),
       outDir: dirname(TEST_SOURCE_READER),

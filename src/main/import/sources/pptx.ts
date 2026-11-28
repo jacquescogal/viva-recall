@@ -47,7 +47,8 @@ export const pptxFormat: SourceFormat = {
               flush()
               if (!selfClosing) para = []
             } else if (name === 'a:t') inText = !selfClosing
-            else if (name === 'a:br' && para) para.push('\n')
+            // Counted like run text, so a flood of them can't grow a paragraph unchecked.
+            else if (name === 'a:br' && para) para.push(budget.add('\n'))
           },
           close(name) {
             if (name === 'a:p') flush()

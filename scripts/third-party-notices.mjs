@@ -6,7 +6,9 @@
 //   node scripts/third-party-notices.mjs --check  verify licences + that the file is current
 //
 // "Ships" means: runtime `dependencies`, plus devDependencies that Vite
-// bundles into the renderer (BUNDLED below), plus everything they pull in.
+// bundles into the app (BUNDLED below), plus everything they pull in.
+// pdfjs-dist's optional canvas module is neither bundled nor shipped. Code a
+// package embeds from another (EMBEDDED below) gets its own notice.
 // Electron and Chromium are covered by electron-builder, which copies
 // LICENSE.electron.txt and LICENSES.chromium.html into the packaged app.
 
@@ -17,8 +19,49 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(root, 'THIRD_PARTY_NOTICES.md')
 
-// Bundled into the renderer by Vite even though they are devDependencies.
-const BUNDLED = ['react', 'react-dom', 'katex']
+// Bundled by Vite even though they are devDependencies: react, react-dom and
+// katex into the renderer, pdfjs-dist into the source reader (out/main).
+const BUNDLED = ['react', 'react-dom', 'katex', 'pdfjs-dist']
+
+// Optional dependencies of bundled packages that are never loaded or shipped:
+// the source reader refuses pdfjs-dist's native canvas (sourceReader.ts), and
+// the stream polyfill is only needed on Node versions older than Electron's.
+const NOT_SHIPPED = new Set(['@napi-rs/canvas', 'node-readable-to-web-readable-stream'])
+
+// Code compiled into a shipped package's own files rather than depended on, so
+// it has no package of its own to read. `file` (in the `via` package) must hold
+// `marker` with this version, so upgrading `via` fails the check until the
+// entry is updated. The licence text is from the core-js@3.47.0 npm package.
+const EMBEDDED = [
+  {
+    name: 'core-js',
+    version: '3.47.0',
+    license: 'MIT',
+    repository: 'https://github.com/zloirock/core-js',
+    via: 'pdfjs-dist',
+    file: 'legacy/build/pdf.mjs',
+    marker: /__core-js_shared__[\s\S]{0,200}?version: '([^']+)'/,
+    text: `Copyright (c) 2014-2025 Denis Pushkarev, 2025 CoreJS Company
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.`
+  }
+]
 
 // Permissive licences that allow shipping in proprietary software.
 const ALLOWED = new Set([
@@ -77,8 +120,25 @@ function collect() {
       texts: files.map((f) => readFileSync(join(dir, f), 'utf8').trim())
     })
     for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) {
+      if (NOT_SHIPPED.has(dep)) continue
       queue.push([dep, dir])
     }
+  }
+  for (const e of EMBEDDED) {
+    const via = [...seen.entries()].find(([, info]) => info.name === e.via)
+    if (!via) throw new Error(`${e.name} is listed as embedded in ${e.via}, which doesn't ship`)
+    const found = readFileSync(join(via[0], e.file), 'utf8').match(e.marker)?.[1]
+    if (found !== e.version) {
+      throw new Error(`${e.via}/${e.file} embeds ${e.name} ${found ?? '(not found)'}, not ${e.version}: update EMBEDDED`)
+    }
+    seen.set(`embedded:${e.name}`, {
+      name: e.name,
+      version: e.version,
+      license: e.license,
+      repository: e.repository,
+      embeddedIn: `${e.via}@${via[1].version}`,
+      texts: [e.text]
+    })
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
 }
@@ -101,6 +161,7 @@ function render(pkgs) {
   ]
   for (const p of pkgs) {
     lines.push(`## ${p.name}@${p.version}`, '', `Licence: ${p.license}`)
+    if (p.embeddedIn) lines.push(`Embedded in: ${p.embeddedIn}`)
     if (p.repository) lines.push(`Source: ${p.repository.replace(/^git\+/, '')}`)
     lines.push('')
     if (p.texts.length) for (const t of p.texts) lines.push('```text', t, '```', '')

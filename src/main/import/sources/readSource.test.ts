@@ -182,6 +182,21 @@ describe('readSource', () => {
     expect(Date.now() - started).toBeLessThan(20_000)
   }, 30_000)
 
+  it('says a PDF that fills the reader’s heap has too much text or is too complex', async () => {
+    const hog = 'const keep = []; for (;;) keep.push(new Array(1e6).fill(Math.random()))'
+    const err = await withReaderScript(hog, () => refusal(readSource(file('a.pdf', 'x'), { timeoutMs: 30_000 }), 'too_large'))
+    expect(err.message).toBe('This PDF has too much text or is too complex to read: reading it needs more than the 256 MB of memory allowed.')
+  }, 30_000)
+
+  it('runs the reader with code generation from strings turned off', async () => {
+    const probe = `process.once('message', () => {
+      let message = 'eval ran'
+      try { eval('1') } catch { message = 'no eval' }
+      process.send({ ok: false, code: 'damaged', message })
+    })`
+    expect((await withReaderScript(probe, () => refusal(readSource(file('a.txt', 'x')), 'damaged'))).message).toBe('no eval')
+  })
+
   it('refuses hostile entity-filled documents quickly in the capped reader', async () => {
     const doc = docxBytes({ document: documentXml(`<w:p><w:r><w:t>${'&amp;'.repeat(6_300_000)}</w:t></w:r></w:p>`) }, {}, 9)
     const started = Date.now()

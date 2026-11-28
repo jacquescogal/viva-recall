@@ -17,6 +17,15 @@ export const SOURCE_ZIP_LIMITS: PackageLimits = {
 export const MAX_SOURCE_PART_BYTES = 32 * 1024 * 1024
 
 const MB = 1024 * 1024
+/** The source reader's JavaScript heap limit in MB (V8's old space): far above what a file within the limits needs. */
+export const SOURCE_READER_HEAP_MB = 256
+/**
+ * The source reader's whole memory limit in MB (its resident size, buffers outside the heap included, such as a PDF's
+ * decoded streams): the reader stops itself past it.
+ */
+export const SOURCE_READER_MEMORY_MB = 1024
+/** What the source reader writes to stderr when it stops itself at `SOURCE_READER_MEMORY_MB`. */
+export const MEMORY_LIMIT_REACHED = 'source reader: memory limit reached'
 /** Time allowed for any source file, however small. */
 export const SOURCE_BASE_TIMEOUT_MS = 10_000
 /** Extra time per MB of file. */

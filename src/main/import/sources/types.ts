@@ -3,12 +3,12 @@
  * sides of the source reader process: `readSource` (main process) and `sourceReader` (the child).
  */
 
-/** The formats a source can be in. T-118 adds 'pdf'. */
-export type SourceKind = 'txt' | 'md' | 'docx' | 'pptx'
+/** The formats a source can be in. */
+export type SourceKind = 'txt' | 'md' | 'docx' | 'pptx' | 'pdf'
 
-/** One part of a source: a heading's section, a slide, or the whole file. */
+/** One part of a source: a heading's section, a slide, a page, or the whole file. */
 export interface SourceSection {
-  /** Where this text is: a heading's text, "Slide 3", "Whole file" or "Before the first heading". */
+  /** Where this text is: a heading's text, "Slide 3", "Page 2", "Whole file" or "Before the first heading". */
   label: string
   /** The section's text: plain lines separated by "\n", never empty. */
   text: string
@@ -37,7 +37,7 @@ export type SourceErrorCode =
   | 'no_text'
   /** Not a valid file of its type. */
   | 'damaged'
-  /** A valid file using a feature that is never read (a DTD, encryption, an unknown compression method). */
+  /** A valid file using a feature that is never read (a DTD, encryption or a password, an unknown compression method). */
   | 'unsupported'
   /** The reader ran out of time and was stopped. */
   | 'timeout'

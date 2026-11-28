@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { docxFormat } from './docx'
 import { extractSource } from './extract'
+import { TextBudget } from './format'
 import { MAX_SOURCE_BYTES, MAX_SOURCE_CHARACTERS } from './limits'
 import { docxBody, docxBytes, documentXml, pptxBytes, withDeclaredSize } from './testing/fixtures'
 import { countCharacters, SourceError, type SourceErrorCode } from './types'
@@ -150,6 +152,36 @@ describe('.docx', () => {
     expect(got.sections).toEqual([{ label: 'Part A', text: 'Part A\na\tb\nc\nIn the box\nafter' }])
   })
 
+  it('keeps a heading whose paragraph holds a text box before its text', async () => {
+    const body =
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent></w:r>' +
+      '<w:r><w:t>Cells</w:t></w:r></w:p><w:p><w:r><w:t>Small.</w:t></w:r></w:p>'
+    const got = await extractSource(file('boxed.docx', docxBytes({ document: documentXml(body) })))
+    expect(got.sections).toEqual([
+      { label: 'Before the first heading', text: 'Boxed' },
+      { label: 'Cells', text: 'Cells\nSmall.' }
+    ])
+  })
+
+  it('refuses a document of only whitespace as having no text, however much of it there is', async () => {
+    // 9 million spaces in runs short enough to decode: more than the 8 million characters kept in all.
+    const runs = Array.from({ length: 18 }, () => `<w:r><w:t xml:space="preserve">${' '.repeat(500_000)}</w:t></w:r>`).join('')
+    const doc = docxBytes({ document: documentXml(`<w:p>${runs}</w:p>`) }, {}, 9)
+    await refusal(extractSource(file('spaces.docx', doc)), 'no_text')
+    await refusal(extractSource(file('spaces.pptx', pptxBytes([[' '.repeat(500_000)], [' '.repeat(500_000)]]))), 'no_text')
+  })
+
+  it('counts tabs and breaks toward the text kept', async () => {
+    const body = (inner: string): string => `<w:p><w:r>${inner}</w:r></w:p>`
+    const read = (inner: string): Promise<unknown> => {
+      const bytes = docxBytes({ document: documentXml(body(inner)) })
+      return docxFormat.extract({ path: file('tabs.docx', bytes), size: bytes.length, readAll: async () => bytes }, new TextBudget(10, 100))
+    }
+    await refusal(read('<w:tab/><w:br/><w:cr/>'.repeat(40)), 'no_text')
+    await refusal(read('<w:t>x</w:t>' + '<w:tab/>'.repeat(120)), 'too_long')
+    await expect(read('<w:t>x</w:t>' + '<w:tab/>'.repeat(50))).resolves.toBeTruthy()
+  })
+
   it('reads the main document named by the package relationships', async () => {
     const rels =
       '<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="/doc/main.xml"/></Relationships>'
@@ -285,7 +317,7 @@ describe('.pptx', () => {
 describe('any source', () => {
   it('refuses other file types, listing the supported ones', async () => {
     const err = await refusal(extractSource(file('notes.odt', 'x')), 'unsupported_type')
-    expect(err.message).toMatch(/\.txt, \.md, \.docx or \.pptx/)
+    expect(err.message).toMatch(/\.txt, \.md, \.docx, \.pptx or \.pdf/)
   })
 
   it('refuses a folder or a missing file as unopenable', async () => {

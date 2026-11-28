@@ -14995,7 +14995,7 @@
         "Given Study asks a variant, when the question shows, then a Reworded badge is shown",
         "Given the e2e keyboard walkthrough, when it runs, then the variants steps pass"
       ],
-      "state": "proposing",
+      "state": "applying",
       "sprint": "S-022",
       "change": "t114-variants-ui",
       "followup_changes": [],
@@ -15006,7 +15006,7 @@
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -15026,6 +15026,21 @@
           "at": "2026-11-28T05:11Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T05:30Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T05:30Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:34Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -15200,7 +15215,7 @@
       "branch": "foreman/T-116",
       "head": null,
       "base_synced_at": "78e6fda04755c6ad015b8fb6dbea044f67fab9ab",
-      "merge_commit": "pending",
+      "merge_commit": "baa26497f048c6225438dd1c5446e76dad1f5e69",
       "approved": true,
       "approved_head": "e13286017bf894ae7a2512e854c628fb275614f8",
       "verify_iterations": 2,
@@ -15415,21 +15430,28 @@
         "Given a password-protected PDF, when read, then a readable encrypted error is returned",
         "Given the new dependency, when npm run licenses:check runs, then it passes"
       ],
-      "state": "proposing",
+      "state": "done",
       "sprint": "S-022",
       "change": "t118-pdf-extraction",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-118",
       "branch": "foreman/T-118",
       "head": null,
-      "base_synced_at": "d9a04eb8a4564ecb8aae7615dc40d7d4aa087721",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "baa26497f048c6225438dd1c5446e76dad1f5e69",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "85945adf6a9d7d17429a69ae29d80b44a340acfe",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-118-r1.md",
+          "verdict": "APPROVED",
+          "head": "85945adf6a9d7d17429a69ae29d80b44a340acfe",
+          "at": "2026-11-28T05:45Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15446,6 +15468,51 @@
           "at": "2026-11-28T04:47Z",
           "from": "ready",
           "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T05:23Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T05:23Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:33Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T05:41Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T05:41Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T05:41Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T05:41Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T05:45Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T05:45Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

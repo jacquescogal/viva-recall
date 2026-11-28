@@ -74,6 +74,7 @@
     "globals": "^17.14.0",
     "jsdom": "^25.0.1",
     "katex": "^0.19.1",
+    "pdfjs-dist": "5.4.624",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "5.6",
