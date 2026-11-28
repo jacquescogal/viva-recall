@@ -212,8 +212,6 @@ export function CardDetail({
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
-  // A card left in a note by a card type that is no longer supported: shown as a plain card, its text not editable.
-  const unsupported = !!c.note
 
   return (
     <div className={repairing || reworking ? 'with-pane' : undefined}>
@@ -431,15 +429,7 @@ export function CardDetail({
           ))}
         {shown === 'run' && <RunChecks cardId={id} draft={draft} activeVersion={active?.version} />}
         {shown === 'bank' && <Bank cardId={id} />}
-        {shown === 'edit' &&
-          (unsupported ? (
-            <p className="muted unsupported-card-note">
-              This card was made with a card type that is no longer supported, so its text can’t be edited here. It can
-              still be studied, moved or deleted.
-            </p>
-          ) : (
-            <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />
-          ))}
+        {shown === 'edit' && <EditCard card={c} hasSchedule={!!active} onSaved={card.reload} />}
         {shown === 'history' && (
           <History cardId={id} versions={versions.data ?? []} nav={nav} back={back} returnRow={initialTab === 'history' ? returnRow : undefined} />
         )}

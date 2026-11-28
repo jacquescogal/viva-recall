@@ -29,7 +29,7 @@ The user SHALL be able to start an exam of N questions from a deck selection, wi
 - **THEN** no question comes from the archived subdeck or the generating card
 
 ### Requirement: Which cards an exam can use
-An exam SHALL use only ready cards that are not suspended; buried cards SHALL stay eligible. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not manual marking) and have an active check set. An exam SHALL include at most one card of any note. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
+An exam SHALL use only ready cards that are not suspended; buried cards SHALL stay eligible. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not manual marking) and have an active check set. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
 
 #### Scenario: Manual-marking cards are skipped
 - **GIVEN** the chosen deck has a manual-marking free-text card and a multiple-choice card with manual marking set
@@ -47,9 +47,9 @@ An exam SHALL use only ready cards that are not suspended; buried cards SHALL st
 - **THEN** only the buried card is in the exam
 
 #### Scenario: One card per note
-- **GIVEN** the chosen deck's only eligible cards are the two cards of one reverse note
+- **GIVEN** the chosen deck's only eligible cards are two cards asking the same pair of texts both ways
 - **WHEN** an exam of two questions starts
-- **THEN** it has one question
+- **THEN** it has two questions: no card is left out for its text
 
 ### Requirement: Exam progress
 While an exam is running, the system SHALL give each question its position, the question text and, for multiple choice, the options in a random order fixed for that exam. It SHALL also give the exam size, how many questions are answered and, with a time limit, the deadline, so the UI can show "question N of M" and a countdown. Verdicts (or whether an answer is marked), reasons, answer keys and the score SHALL NOT be revealed before the exam is finished.
@@ -686,3 +686,11 @@ On the marking screen, the tally's unanswered count SHALL be followed by the wor
 - **GIVEN** a marking screen with a correct and a wrong answer
 - **WHEN** the user hovers the ✓ mark or the ✗ tally item
 - **THEN** the tooltips read "correct" and "1 wrong"
+
+### Requirement: Exams keep results of deleted cloze and reverse cards
+When the upgrade deletes cloze and reverse cards, every exam that asked one SHALL stay listed and readable with its score, each question's snapshot text, answer, verdict and reason. Appeals on those exam answers SHALL be deleted with the cards' checks. An answer to such a card that was never marked SHALL show that its checks no longer exist.
+
+#### Scenario: Finished exam with a cloze card
+- **GIVEN** a finished exam with a cloze card's question and a free card's question, both marked
+- **WHEN** the upgrade runs and the exam's results are opened
+- **THEN** both questions show their snapshot text, answer and verdict, and the score is unchanged

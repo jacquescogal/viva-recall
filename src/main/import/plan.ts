@@ -1,9 +1,7 @@
-import { validateNoteFields } from '@shared/cardNotes'
-import { parseCloze } from '@shared/cloze'
 import { validateMcq } from '@shared/mcq'
 import { normaliseTags, sortTags, tagKey, TagError, TAGS_PER_CARD_MAX } from '@shared/tags'
 import type { ImportCard, ImportColumn, ImportMapping, ImportOptions, ImportPlan, McqOptions } from '@shared/types'
-import { cleanField, isCloze } from './clean'
+import { cleanField, isCloze, makesReverseCard } from './clean'
 import { ImportFileError, MAX_IMPORT_ROWS, type ParsedFile } from './delimited'
 
 /** What the database already holds, as far as planning an import needs. */
@@ -11,8 +9,6 @@ export interface ExistingCards {
   /** `parent_id` omitted or null: a top-level deck. */
   decks: { id: string; name: string; parent_id?: string | null }[]
   questions: { deck_id: string; question: string }[]
-  /** Cloze notes' passages, once per deck their cards are in; omitted: none. */
-  clozePassages?: { deck_id: string; text: string }[]
 }
 
 export interface PlannedCard extends ImportCard {
@@ -22,8 +18,6 @@ export interface PlannedCard extends ImportCard {
   newDeck?: { parentId: string | null; names: string[] }
   /** Set for a multiple-choice row; the card is saved ready, never queued. */
   mcq?: McqOptions
-  /** Set for a cloze row: `question` is the passage, `answer` the extra, and the note makes `cards` cards. */
-  cloze?: { cards: number }
 }
 
 export interface FullPlan extends ImportPlan {
@@ -178,8 +172,9 @@ export function createDeckResolver(
 }
 
 /**
- * Plans an import without touching the database: maps columns, cleans fields, plans cloze rows as cloze
- * notes, skips invalid and duplicate rows, and resolves decks. Used for both the preview and the commit.
+ * Plans an import without touching the database: maps columns, cleans fields, skips (and counts) cloze rows, which are
+ * not supported, then invalid and duplicate rows, and resolves decks. A row whose note type also makes a reversed card
+ * is imported front to back and its reverse card is counted as skipped. Used for both the preview and the commit.
  */
 export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: ExistingCards): FullPlan {
   const { rows, anki } = parsed
@@ -212,13 +207,10 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   }))
   const decks = createDeckResolver(existing, options.fallbackDeckId)
   const seen = new Set(existing.questions.map((q) => `id:${q.deck_id}\u0000${questionKey(q.question)}`))
-  // Cloze rows are compared by passage, in a key space of their own.
-  for (const p of existing.clozePassages ?? []) seen.add(`cloze:id:${p.deck_id}\u0000${questionKey(p.text)}`)
 
   const cards: PlannedCard[] = []
-  const skipped = { invalid: 0, duplicate: 0 }
-  let clozeNotes = 0
-  let clozeCards = 0
+  const skipped = { invalid: 0, duplicate: 0, cloze: 0 }
+  const skippedCards = { reverse: 0 }
   const invalidLines: number[] = []
   let mediaRemoved = 0
   let shortAnswers = 0
@@ -229,19 +221,18 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
   for (const row of data) {
     const field = (i: number | null) => (i === null ? '' : (row.fields[i] ?? ''))
     const rawQuestion = field(mapping.question)
-    const cloze = isCloze(rawQuestion, anki?.notetypeCol !== undefined ? field(anki.notetypeCol) : undefined)
-    // Cleaning leaves `{{cN::…}}` markup alone, so the cleaned question is the passage.
-    const q = cleanField(rawQuestion, html)
-    const a = cleanField(field(mapping.answer), html)
-    const o = cleanField(cloze ? '' : field(mapping.options ?? null), html)
-    let mcq: McqOptions | undefined
-    let clozeCount = 0
-    // A cloze row's answer is its note's extra, which may be blank; the passage is checked as createCloze checks it.
-    let valid = cloze ? validateNoteFields('cloze', { text: q.text, extra: a.text }).ok : Boolean(q.text && a.text)
-    if (valid && cloze) {
-      const p = parseCloze(q.text)
-      clozeCount = p.ok ? p.numbers.length : 0
+    const notetype = anki?.notetypeCol !== undefined ? field(anki.notetypeCol) : undefined
+    const rawAnswer = field(mapping.answer)
+    // Cloze cards are not supported: such rows are counted, before any other check, and never planned.
+    if (isCloze(rawQuestion, notetype, rawAnswer)) {
+      skipped.cloze++
+      continue
     }
+    const q = cleanField(rawQuestion, html)
+    const a = cleanField(rawAnswer, html)
+    const o = cleanField(field(mapping.options ?? null), html)
+    let mcq: McqOptions | undefined
+    let valid = Boolean(q.text && a.text)
     if (valid && o.text) {
       const texts = o.text.split('\n').map((t) => t.trim()).filter(Boolean)
       const v = validateMcq(q.text, texts.map((text) => ({ text, correct: text === a.text })))
@@ -257,7 +248,7 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     const target = decks.resolve(deckLevels(cleanField(field(mapping.deck), false).text))
     if (target.key === 'fallback') needsFallback = true
 
-    const dupKey = `${cloze ? 'cloze:' : ''}${target.key}\u0000${questionKey(q.text)}`
+    const dupKey = `${target.key}\u0000${questionKey(q.text)}`
     if (seen.has(dupKey)) {
       skipped.duplicate++
       continue
@@ -267,19 +258,15 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     decks.commit(target)
     if (q.mediaRemoved || a.mediaRemoved || (mcq && o.mediaRemoved)) mediaRemoved++
     // The short-answer warning is about auto-marking, which multiple-choice cards never use.
-    // Cloze cards' answers are their hidden text, short by design, so they are left out too.
-    if (!mcq && !cloze && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
+    if (!mcq && a.text.split(/\s+/).filter(Boolean).length <= 2) shortAnswers++
     const tagged = rowTags(field(mapping.tags ?? null))
     for (const t of tagged.tags) tagKeys.add(tagKey(t))
     droppedTags += tagged.dropped
     const card: PlannedCard = { line: row.line, question: q.text, answer: a.text, deckName: target.deckName, deckId: target.deckId, tags: tagged.tags }
     if (target.newDeck) card.newDeck = target.newDeck
     if (mcq) card.mcq = mcq
-    if (cloze) {
-      card.cloze = { cards: clozeCount }
-      clozeNotes++
-      clozeCards += clozeCount
-    }
+    // The row's front-to-back card is planned; the reverse card its note type would also make is not supported.
+    if (makesReverseCard(notetype)) skippedCards.reverse++
     cards.push(card)
   }
 
@@ -288,21 +275,19 @@ export function buildPlan(parsed: ParsedFile, options: ImportOptions, existing: 
     mapping,
     hasHeader,
     anki: anki !== null,
-    toImport: cards.length - clozeNotes + clozeCards,
+    toImport: cards.length,
     skipped,
-    clozeNotes,
-    clozeCards,
+    skippedCards,
     invalidLines,
     newDecks: decks.newDecks(),
     mediaRemoved,
     shortAnswers,
-    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags, cloze }) => ({
+    sample: cards.slice(0, SAMPLE_SIZE).map(({ line, question, answer, deckName, mcq, tags }) => ({
       line,
       question,
       answer,
       deckName,
       ...(mcq ? { options: mcq.options } : {}),
-      ...(cloze ? { clozeCards: cloze.cards } : {}),
       tags: sortTags(tags)
     })),
     needsFallback,

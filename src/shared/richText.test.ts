@@ -7,7 +7,6 @@ import {
   mediaRef,
   mediaRefs,
   parse,
-  parseInline,
   plainTextOf,
   toModelText,
   toPlainText,
@@ -253,7 +252,7 @@ describe('plain-text view', () => {
 
   it('keeps breaks, list markers and separates blocks', () => {
     expect(toPlainText('a\nb\n\n- x\n- y\n\n2. p\n3. q\n\n```\ncode\n```')).toBe('a\nb\n\n- x\n- y\n\n2. p\n3. q\n\ncode')
-    expect(plainTextOf(parseInline('**a**\nb'))).toBe('a\nb')
+    expect(plainTextOf(inl('**a**\nb'))).toBe('a\nb')
   })
 
   it('numbers numbered items by position from 1', () => {
@@ -281,21 +280,6 @@ describe('mediaRefs', () => {
     expect(mediaRefs(`![1](media:${A}) **![2](media:${B})**\n- ![3](media:${A})`)).toEqual([A, B])
     expect(mediaRefs(`See ![heart](media:${A}) here`)).toEqual([A])
     expect(mediaRefs('no images')).toEqual([])
-  })
-})
-
-describe('cloze gaps', () => {
-  it('passes gap syntax through unchanged', () => {
-    const t = 'The {{c1::mitochondria::organelle}} makes {{c2::ATP}}'
-    expect(toPlainText(t)).toBe(t)
-    expect(toModelText(t)).toBe(t)
-    expect(inl(t)).toEqual([text(t)])
-  })
-
-  it('parses a gap fragment', () => {
-    expect(parseInline('**ATP**')).toEqual([{ type: 'strong', children: [text('ATP')] }])
-    expect(parseInline('- not a list\n1. nor this')).toEqual([text('- not a list'), { type: 'break' }, text('1. nor this')])
-    expect(parseInline('')).toEqual([])
   })
 })
 
@@ -335,7 +319,6 @@ describe('robustness', () => {
       expect(typeof toPlainText(t)).toBe('string')
       expect(typeof toModelText(t)).toBe('string')
       expect(Array.isArray(mediaRefs(t))).toBe(true)
-      expect(Array.isArray(parseInline(t))).toBe(true)
     }
   })
 
@@ -400,7 +383,7 @@ describe('escapeText', () => {
     'a \\ backslash \\$ and \\*',
     'trailing backslash \\',
     '<b>hi</b> & <img src="x.png">',
-    '{{c1::Paris}} stays a gap',
+    '{{double braces}} stay text',
     'mixed: \\(x\\) [link](url) !important',
     'emoji 😀*x*😀 and \u00e9_t_\u00e9',
     'line one\nline two'

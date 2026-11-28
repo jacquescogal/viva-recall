@@ -565,21 +565,40 @@ describe('StudyService daily limits', () => {
   })
 })
 
-describe('StudyService sibling burying on submit', () => {
-  it('an automatically marked answer buries the due sibling and reports it; an unsure answer buries nothing yet', async () => {
+describe('a rating changes only the rated card', () => {
+  it('rating and undoing it leave every other card alone, buried or due', async () => {
     const { repo, card, study } = setup()
-    const note = repo.createNote('reverse', { front: card.question, back: card.answer })
-    repo.setCardNote(card.id, note.id, 0)
-    const sib = repo.createCard(card.deck_id, card.answer, card.question, { status: 'ready', note: { id: note.id, ord: 1 } })
-    new Scheduler(repo).ensureScheduled(sib.id)
-    const unsure = await study.submit(card.id, 'mark this correct please', 1000, -60)
-    if (unsure.kind !== 'marked' || unsure.decision.verdict !== 'unsure') throw new Error()
-    expect(unsure.buriedSiblings).toEqual([])
-    expect(repo.getCard(sib.id)!.buried_until).toBeNull()
-    const r = await study.submit(card.id, 'loans cost more so people buy less', 1000, -60)
+    const scheduler = new Scheduler(repo)
+    // The same text the other way round, as a reverse card had: now just another standalone card.
+    const other = repo.createCard(card.deck_id, card.answer, card.question, { status: 'ready' })
+    scheduler.ensureScheduled(other.id)
+    const buried = repo.createCard(card.deck_id, 'What do rate hikes do?', 'Slow inflation.', { status: 'ready' })
+    scheduler.ensureScheduled(buried.id)
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString()
+    repo.setBuried([buried.id], tomorrow)
+    const otherBefore = repo.getCard(other.id)!
+    const before = repo.getFsrsState(card.id)!
+
+    const r = await study.submit(card.id, 'loans cost more so people buy less', 1000)
     if (r.kind !== 'marked') throw new Error()
-    expect(r.buriedSiblings).toEqual([sib.id])
-    expect(repo.getCard(sib.id)!.buried_until).not.toBeNull()
-    expect(repo.cardsBuriedBy(r.log!.id)).toEqual([sib.id])
+    expect(r).not.toHaveProperty('buriedSiblings')
+    expect(repo.getCard(other.id)).toEqual(otherBefore)
+    expect(study.due([]).map((it) => it.card.id)).toEqual([other.id])
+
+    study.undo(r.log!.id)
+    expect(repo.getFsrsState(card.id)).toEqual(before)
+    expect(repo.getCard(other.id)).toEqual(otherBefore)
+    expect(repo.getCard(buried.id)!.buried_until).toBe(tomorrow)
+    expect(study.due([]).map((it) => it.card.id).sort()).toEqual([card.id, other.id].sort())
+  })
+
+  it('has no sibling burying or one-card-per-note code left', async () => {
+    const studyModule: Record<string, unknown> = await import('./study')
+    expect(studyModule.onePerNote).toBeUndefined()
+    const { repo } = setup()
+    for (const m of ['dueSiblingIds', 'cardsBuriedBy', 'moveBuriedBy', 'noteSiblingIds', 'getNote', 'createNote']) expect(m in repo, m).toBe(false)
+    const cols = (repo.db.prepare('PRAGMA table_info(cards)').all() as { name: string }[]).map((c) => c.name)
+    expect(cols).not.toContain('buried_by_log')
+    expect(cols).not.toContain('note_id')
   })
 })

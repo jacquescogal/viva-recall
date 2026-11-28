@@ -302,99 +302,68 @@ describe('CardService import', () => {
     })
   })
 
-  describe('cloze rows', () => {
-    // 2 cloze rows (3 gap numbers) and 1 basic row, as a plain-text note export with header lines.
-    const CLOZE = [
+  describe('cloze and reverse rows', () => {
+    // Plain, cloze and reversed-card rows, as a plain-text note export with header lines.
+    const MIXED = [
       '#separator:tab',
       '#html:true',
       '#notetype column:1',
       '#deck column:2',
       '#tags column:5',
+      'Basic\tBio\tWhat is ATP?\tEnergy currency of cells\tbio',
       'Cloze\tBio\tThe {{c1::nucleus}} holds {{c2::DNA}}\tSee chapter 2\tbio',
-      'Cloze\tBio\t{{c1::Mitochondria}} make ATP\t\tbio cells',
-      'Basic\tBio\tWhat is ATP?\tEnergy currency of cells\tbio'
+      'Basic (and reversed card)\tBio\tMitochondria\tPowerhouse of the cell\tbio cells',
+      'Basic\tBio\tWhat is DNA?\tThe genetic material of cells\tbio'
     ].join('\n')
 
-    it('previews 2 cloze notes making 3 cards plus 1 card, none skipped', () => {
+    it('previews the cards to import, counting the skipped cloze row and reverse card', () => {
       const { cards } = setup()
-      expect(cards.previewImport(CLOZE, {})).toMatchObject({ toImport: 4, clozeNotes: 2, clozeCards: 3, skipped: { invalid: 0, duplicate: 0 } })
+      expect(cards.previewImport(MIXED, {})).toMatchObject({ toImport: 3, skipped: { invalid: 0, duplicate: 0, cloze: 1 }, skippedCards: { reverse: 1 } })
     })
 
-    it('generate mode: 4 cards, the cloze cards share their notes and every card is queued', () => {
-      const { repo, cards, queue } = setup()
-      queue.stop()
-      expect(cards.import(CLOZE, {}, 'generate').imported).toBe(4)
-      const all = repo.listCards()
-      expect(all).toHaveLength(4)
-      expect(all.every((c) => c.status === 'queued' && !c.manual_marking && jobs(repo, c.id) === 1)).toBe(true)
-      const byNote = new Map<string, number[]>()
-      for (const c of all) if (c.note) byNote.set(c.note.id, [...(byNote.get(c.note.id) ?? []), c.note.ord].sort())
-      expect([...byNote.values()].sort()).toEqual([[1], [1, 2]])
-      expect(all.filter((c) => !c.note).map((c) => c.question)).toEqual(['What is ATP?'])
-    })
-
-    it('manual mode: every card is ready, manually marked and scheduled, with nothing queued', () => {
-      const { repo, cards, llm } = setup()
-      cards.import(CLOZE, {}, 'manual')
-      const all = repo.listCards()
-      expect(all).toHaveLength(4)
-      expect(all.every((c) => c.status === 'ready' && c.manual_marking && repo.getFsrsState(c.id) && jobs(repo, c.id) === 0)).toBe(true)
-      expect(all.filter((c) => c.note)).toHaveLength(3)
-      expect(llm.calls).toBe(0)
-    })
-
-    it("keeps the answer field as the note's extra and gives each card the row's tags", () => {
-      const { repo, cards } = setup()
-      cards.import(CLOZE, {}, 'manual')
-      const gapped = repo.listCards().filter((c) => c.note && c.note.ord === 2)
-      expect(gapped).toHaveLength(1)
-      const note = repo.getNote(gapped[0].note!.id)!
-      expect(note.fields).toEqual({ text: 'The {{c1::nucleus}} holds {{c2::DNA}}', extra: 'See chapter 2' })
-      expect(note.cards.map((c) => repo.getCard(c.id)!.tags)).toEqual([['bio'], ['bio']])
-      const q = Object.fromEntries(repo.listCards().map((c) => [c.question, c]))
-      expect(q['The […] holds DNA'].answer).toBe('nucleus')
-      expect(q['[…] make ATP'].tags).toEqual(['bio', 'cells'])
+    it('imports the plain rows and the reversed-card row front to back, in either mode, as standalone cards', () => {
+      for (const mode of ['generate', 'manual'] as const) {
+        const { repo, cards, queue } = setup()
+        queue.stop()
+        expect(cards.import(MIXED, {}, mode).imported).toBe(3)
+        const all = repo.listCards()
+        expect(all.map((c) => [c.question, c.answer]).sort()).toEqual([
+          ['Mitochondria', 'Powerhouse of the cell'],
+          ['What is ATP?', 'Energy currency of cells'],
+          ['What is DNA?', 'The genetic material of cells']
+        ])
+        expect(all.every((c) => c.kind === 'free')).toBe(true)
+        expect(all.every((c) => (mode === 'manual' ? c.status === 'ready' && c.manual_marking : c.status === 'queued' && jobs(repo, c.id) === 1))).toBe(true)
+      }
     })
 
     it('writes tags in one batch per distinct tag list, not per card', () => {
       const { repo, cards } = setup()
       const batch = vi.spyOn(repo, 'insertTagsOn')
       const single = vi.spyOn(repo, 'insertCardTags')
-      cards.import(CLOZE, {}, 'manual')
+      cards.import(MIXED, {}, 'manual')
       expect(single).not.toHaveBeenCalled()
       expect(batch.mock.calls.map(([ids, tags]) => [ids.length, tags])).toEqual([
-        [3, ['bio']],
+        [2, ['bio']],
         [1, ['bio', 'cells']]
       ])
     })
 
-    it('a passage already in the target deck is a duplicate; re-importing the file adds nothing', () => {
+    it('re-importing the file adds nothing and still counts the skipped rows', () => {
       const { repo, cards } = setup()
-      cards.import(CLOZE, {}, 'manual')
-      expect(cards.previewImport(CLOZE, {})).toMatchObject({ toImport: 0, clozeNotes: 0, skipped: { duplicate: 3 } })
-      expect(cards.import(CLOZE, {}, 'manual').imported).toBe(0)
-      expect(repo.listCards()).toHaveLength(4)
+      cards.import(MIXED, {}, 'manual')
+      expect(cards.previewImport(MIXED, {})).toMatchObject({ toImport: 0, skipped: { duplicate: 3, cloze: 1 }, skippedCards: { reverse: 0 } })
+      expect(cards.import(MIXED, {}, 'manual').imported).toBe(0)
+      expect(repo.listCards()).toHaveLength(3)
     })
 
-    it('counts an unclosed gap as invalid with its line', () => {
-      const { cards } = setup()
-      const plan = cards.previewImport('deck,question,answer\nBio,Q1,A1\nBio,The {{c1::nucleus holds DNA,\n', {})
-      expect(plan.skipped.invalid).toBe(1)
-      expect(plan.invalidLines).toEqual([3])
-    })
-
-    it('a failure while saving a cloze card leaves no notes, cards or tags', () => {
+    it('an export of everything imported holds one row per card: no cloze passage and no reverse card', () => {
       const { repo, cards } = setup()
-      const real = repo.createCard.bind(repo)
-      let n = 0
-      vi.spyOn(repo, 'createCard').mockImplementation((...args) => {
-        if (++n === 2) throw new Error('disk full')
-        return real(...args)
-      })
-      expect(() => cards.import(CLOZE, {}, 'generate')).toThrow('disk full')
-      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM cards').get()).toEqual({ n: 0 })
-      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM notes').get()).toEqual({ n: 0 })
-      expect(repo.db.prepare('SELECT COUNT(*) AS n FROM generation_jobs').get()).toEqual({ n: 0 })
+      cards.import(MIXED, {}, 'manual')
+      const { csv, count } = cards.exportCsv(repo.listCards().map((c) => c.id))
+      expect(count).toBe(3)
+      expect(csv).not.toMatch(/\{\{c\d|Powerhouse of the cell,Mitochondria/)
+      expect(csv.trim().split(/\r?\n/)).toHaveLength(4)
     })
   })
 })

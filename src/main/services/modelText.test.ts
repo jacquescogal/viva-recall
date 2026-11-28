@@ -168,18 +168,6 @@ describe('generation with images', () => {
     expect(t.repo.activeCheckSet(t.card.id)!.prompt_version).toBe(GENERATOR_PROMPT_VERSION)
     expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-27.4')
   })
-
-  it('describes images in a cloze card’s derived question and answer', async () => {
-    const t = setup('unused', 'unused')
-    const note = t.repo.createNote('cloze', { text: `The {{c1::${mediaRef(H2, 'organelle')}}} beside ${mediaRef(H, 'cell')} makes ATP`, extra: '' })
-    const card = t.repo.createCard(t.repo.listDecks()[0].id, `The […] beside ${mediaRef(H, 'cell')} makes ATP`, `mitochondria ${mediaRef(H2, 'organelle')}`, {
-      note: { id: note.id, ord: 1 }
-    })
-    t.queue.enqueue(card.id)
-    await drain(t.repo, card.id)
-    expect(t.messages[0]).toContain('<question>\nThe […] beside [Image: cell] makes ATP\n</question>\n<answer_key>\nmitochondria [Image: organelle]\n</answer_key>')
-    expect(t.messages[0]).not.toContain(H)
-  })
 })
 
 describe('agent rewrites keep the card’s images', () => {
@@ -207,24 +195,6 @@ describe('agent rewrites keep the card’s images', () => {
     t.repo.setCardStatus(t.card.id, 'needs_attention', 'Hard to mark')
     const s = await new RepairService(t.repo, () => t.llm, t.cards, t.queue, t.marking).open(t.card.id)
     expect(s.options![0].new_question).toBe('Which heart valve is shown? [Image: graph]')
-  })
-
-  it('repair: a cloze passage fix keeps the passage’s images, and the assistant saw only descriptions', async () => {
-    const passage = `The organ in ${mediaRef(H, 'chest')} is the {{c1::heart}}`
-    const t = setup('unused', 'unused', [
-      options([{ label: 'Clearer', explanation: 'x', action: 'rewrite_question', new_passage: 'The organ shown in [Image: chest] that pumps blood is the {{c1::heart}}' }])
-    ])
-    const note = t.repo.createNote('cloze', { text: passage, extra: `Seen in ${mediaRef(H2, 'scan')}` })
-    t.repo.setCardNote(t.card.id, note.id, 1)
-    t.repo.updateCardText(t.card.id, `The organ in ${mediaRef(H, 'chest')} is the […]`, 'heart')
-    withChecks(t)
-    t.repo.setCardStatus(t.card.id, 'needs_attention', 'Hard to mark')
-    const s = await new RepairService(t.repo, () => t.llm, t.cards, t.queue, t.marking).open(t.card.id)
-    expect(s.options![0].new_passage).toBe(`The organ shown in ${mediaRef(H, 'chest')} that pumps blood is the {{c1::heart}}`)
-    expect(t.systems[0]).toContain('<passage>The organ in [Image: chest] is the {{c1::heart}}</passage>')
-    expect(t.systems[0]).toContain('<extra>Seen in [Image: scan]</extra>')
-    expect(t.systems[0]).not.toContain(H)
-    expect(t.systems[0]).not.toContain(H2)
   })
 
   it('question rework: a reworded draft question keeps its image', async () => {

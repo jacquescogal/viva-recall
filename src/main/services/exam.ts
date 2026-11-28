@@ -36,7 +36,7 @@ export class ExamService {
   ) {}
 
   /**
-   * Starts an exam of up to `size` distinct cards (all eligible cards when there are fewer), at most one per note.
+   * Starts an exam of up to `size` distinct cards (all eligible cards when there are fewer).
    * `selected` follows the study rules: empty = every effectively active deck, subdecks included, archived never.
    */
   async start(selected: string[], size: number, timeLimitMs: number | null = null): Promise<ExamDetail> {
@@ -45,16 +45,11 @@ export class ExamService {
     const startedAt = this.now()
     const pool = this.repo.examCandidates(this.repo.studyDecks(selected))
     if (!pool.length) throw new Error('There are no cards to examine in the chosen decks')
-    // Partial Fisher–Yates: cards are drawn uniformly without replacement until `size` are kept. A card whose note
-    // already has a card in the sample is drawn but not kept, so siblings never share an exam.
+    // Partial Fisher–Yates: cards are drawn uniformly without replacement until `size` are kept.
     const sample: Card[] = []
-    const notes = new Set<string>()
     for (let i = 0; i < pool.length && sample.length < size; i++) {
       const j = i + Math.floor(this.random() * (pool.length - i))
       ;[pool[i], pool[j]] = [pool[j], pool[i]]
-      const note = pool[i].note?.id
-      if (note && notes.has(note)) continue
-      if (note) notes.add(note)
       sample.push(pool[i])
     }
     if (sample.some((c) => c.kind !== 'mcq') && !(await this.profileFactory())) throw new Error(UNCALIBRATED)

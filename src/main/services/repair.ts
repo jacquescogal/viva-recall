@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { validateCheckSet } from '@shared/checkSet'
-import { parseCloze } from '@shared/cloze'
 import {
   FIX_UNFINISHED_REASON,
   REPAIR_ACTIONS,
@@ -14,7 +13,7 @@ import {
 } from '@shared/types'
 import type { Repo } from '../db/repo'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
-import { optionsFeedback, QUESTION_REWORK_KICKOFF, questionReworkContext, REPAIR_KICKOFF, repairContext, type RepairNote } from '../prompts/repair'
+import { optionsFeedback, QUESTION_REWORK_KICKOFF, questionReworkContext, REPAIR_KICKOFF, repairContext } from '../prompts/repair'
 import { withImages } from '../prompts/modelText'
 import type { CardService } from './cards'
 import type { GenerationQueue } from './generation'
@@ -34,18 +33,8 @@ const OptionSchema = z.object({
   check_set: z.unknown().optional()
 })
 
-/** Why a passage can't replace a cloze note's passage, or null when it can: it must parse, with at least one gap. */
-export function passageError(passage: string): string | null {
-  const p = parseCloze(passage)
-  return p.ok ? null : `new_passage is not a valid cloze passage: ${p.errors.join('; ')}`
-}
-
-/**
- * Parses the ```options block. Invalid options are dropped and reported. For a cloze card (`cloze`), correct_answer
- * and rewrite_question need a valid `new_passage`; their new_question and new_answer are dropped.
- * Other cards' options never carry a new_passage.
- */
-export function parseOptions(text: string, hasCheckSet: boolean, cloze = false): { options: RepairOption[] | null; errors: string[] } {
+/** Parses the ```options block. Invalid options are dropped and reported. Options never carry a new_passage. */
+export function parseOptions(text: string, hasCheckSet: boolean): { options: RepairOption[] | null; errors: string[] } {
   if (!text.includes('```options')) return { options: null, errors: [] }
   let raw: any
   try {
@@ -60,18 +49,9 @@ export function parseOptions(text: string, hasCheckSet: boolean, cloze = false):
     const p = OptionSchema.safeParse(o)
     if (!p.success) return errors.push(`option ${i + 1}: ${p.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`)
     const opt = p.data as RepairOption & { check_set?: unknown }
-    const textFix = opt.action === 'correct_answer' || opt.action === 'rewrite_question'
-    if (cloze && textFix) {
-      if (!opt.new_passage) return errors.push(`option ${i + 1}: on a cloze card ${opt.action} needs new_passage (the note's whole new passage)`)
-      const bad = passageError(opt.new_passage)
-      if (bad) return errors.push(`option ${i + 1}: ${bad}`)
-      delete opt.new_question
-      delete opt.new_answer
-    } else {
-      if (opt.action === 'correct_answer' && !opt.new_answer) return errors.push(`option ${i + 1}: correct_answer needs new_answer`)
-      if (opt.action === 'rewrite_question' && !opt.new_question) return errors.push(`option ${i + 1}: rewrite_question needs new_question`)
-      delete opt.new_passage
-    }
+    if (opt.action === 'correct_answer' && !opt.new_answer) return errors.push(`option ${i + 1}: correct_answer needs new_answer`)
+    if (opt.action === 'rewrite_question' && !opt.new_question) return errors.push(`option ${i + 1}: rewrite_question needs new_question`)
+    delete opt.new_passage
     if ((opt.action === 'edit_checks' || opt.action === 'keep_answer') && !hasCheckSet) {
       return errors.push(`option ${i + 1}: ${opt.action} needs an existing check set; this card has none`)
     }
@@ -145,33 +125,6 @@ export class RepairService {
 
   private expiryTimer: ReturnType<typeof setTimeout> | null = null
 
-  /**
-   * Why a passage fix would delete cards of the note (a one-click fix never does; that is a note edit), or null.
-   * Asks `previewCloze`, so it follows however the note derives its cards.
-   */
-  private removesCards(noteId: string, passage: string): string | null {
-    const removed = this.cards.previewCloze(passage, noteId).removed
-    return removed.length ? 'new_passage must keep every gap the passage has: removing one would delete cards; leave that to a note edit' : null
-  }
-
-  /** Drops cloze passage options that would delete cards, reporting them so the assistant corrects them. */
-  private dropDestructivePassages(noteId: string, parsed: { options: RepairOption[] | null; errors: string[] }): void {
-    if (!parsed.options) return
-    const kept = parsed.options.filter((o) => {
-      const bad = o.new_passage ? this.removesCards(noteId, o.new_passage) : null
-      if (bad) parsed.errors.push(`"${o.label}": ${bad}`)
-      return !bad
-    })
-    parsed.options = kept.length ? kept : null
-  }
-
-  /** The card's note with its ordinal, or null for a standalone card (or a note that no longer exists). */
-  private noteOf(card: Card): RepairNote | null {
-    if (!card.note) return null
-    const note = this.repo.getNote(card.note.id)
-    return note ? { kind: note.kind, ord: card.note.ord, fields: note.fields } : null
-  }
-
   /** Returns the card's open session, or starts one with the assistant's diagnosis. */
   async open(cardId: string): Promise<RepairSession> {
     const card = this.repo.getCard(cardId)
@@ -191,22 +144,19 @@ export class RepairService {
   private async turn(s: RepairSession, text: string): Promise<RepairSession> {
     const card = this.repo.getCard(s.card_id)!
     const checkSet = this.repo.activeCheckSet(card.id)
-    const note = this.noteOf(card)
     const system = repairContext({
       card,
       checkSet,
-      ownBank: this.repo.listBank(card.id).filter((b) => b.source !== 'seeded'),
-      note
+      ownBank: this.repo.listBank(card.id).filter((b) => b.source !== 'seeded')
     })
     const transcript = [...s.transcript, { role: 'user' as const, content: text }]
     let options: RepairOption[] | null = null
     for (let attempt = 0; attempt <= MAX_OPTION_RETRIES; attempt++) {
       const reply = await this.llm().chat(transcript, { system })
       transcript.push({ role: 'assistant', content: reply })
-      const parsed = parseOptions(reply, !!checkSet, note?.kind === 'cloze')
-      // The assistant saw images as descriptions: each new question, answer or passage gets its own image references back.
-      parsed.options = parsed.options?.map((o) => withImages(o, { question: [card.question], answer: [card.answer], passage: [note?.kind === 'cloze' ? note.fields.text : null] })) ?? null
-      if (note?.kind === 'cloze') this.dropDestructivePassages(card.note!.id, parsed)
+      const parsed = parseOptions(reply, !!checkSet)
+      // The assistant saw images as descriptions: each new question or answer gets its own image references back.
+      parsed.options = parsed.options?.map((o) => withImages(o, { question: [card.question], answer: [card.answer] })) ?? null
       options = parsed.options
       if (!parsed.errors.length || attempt === MAX_OPTION_RETRIES) break
       transcript.push({ role: 'user', content: optionsFeedback(parsed.errors) })
@@ -232,21 +182,6 @@ export class RepairService {
       })
       this.armExpiry()
       return result
-    }
-    // A cloze card's question and answer come from its note's passage: its text fixes replace the passage.
-    if (option.new_passage && (option.action === 'correct_answer' || option.action === 'rewrite_question')) {
-      const note = this.noteOf(card)
-      if (note?.kind !== 'cloze') throw new Error('This option changes a cloze passage, but the card is not a cloze card')
-      const bad = passageError(option.new_passage) ?? this.removesCards(card.note!.id, option.new_passage)
-      if (bad) throw new Error(bad)
-      fixing('fixing', () => {
-        const r = this.cards.editCloze(card.note!.id, option.new_passage!, note.fields.extra ?? '', true)
-        // A passage that keeps this card's own text leaves its checks; the flagged card is judged again anyway.
-        if (r.unchanged.includes(note.ord)) this.cards.regenerate(card.id)
-      })
-      this.repo.closeRepairSession(sessionId, option.action)
-      this.armExpiry()
-      return { status: 'applied', session: this.repo.getRepairSession(sessionId)!, card: this.repo.getCard(card.id)! }
     }
     switch (option.action) {
       case 'correct_answer':

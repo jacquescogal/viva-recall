@@ -205,69 +205,15 @@ export interface Card {
   buried_until: string | null
   /** Times the card was rated Again in the Review state, by its live schedule (0 without one). See `isLeech`. */
   lapses: number
-  /** The note this card is derived from, or null for a standalone card. See `src/shared/cardNotes.ts`. */
-  note: CardNote | null
   /** The card's tags, sorted by `sortTags` (empty when untagged). Rules in src/shared/tags.ts. */
   tags: string[]
 }
 
-/**
- * A note's kind. 'reverse': fields {front, back}, ord 0 asks front→back, ord 1 back→front. 'cloze': one card per gap
- * number (ord = the number). Cards of a note are always kind 'free'.
- */
+/** A former note kind. Only the model prompts still name it; it goes with their cloze and reverse wording. */
 export type NoteKind = 'reverse' | 'cloze'
 
-/** A note's named text fields (reverse: front, back; cloze: text, extra). Values are trimmed; only a cloze extra may be blank. */
+/** A former note's named text fields. Only the model prompts still name them; they go with their note wording. */
 export type NoteFields = Record<string, string>
-
-/** Where a card sits in its note: `ord` is unique within the note. */
-export interface CardNote {
-  id: string
-  kind: NoteKind
-  ord: number
-}
-
-/** A note row: text shared by its sibling cards, which each keep their own checks, schedule and history. */
-export interface Note {
-  id: string
-  kind: NoteKind
-  fields: NoteFields
-  created_at: string
-  updated_at: string
-}
-
-/** A note with the cards it still has (cards:getNote, cards:editNote), in ord order, each with its tags (sorted by `sortTags`). */
-export interface NoteDetail extends Note {
-  cards: { id: string; ord: number; tags: string[] }[]
-}
-
-/**
- * What saving a note's new fields does to its cards, by ord: `added` get new queued cards, `changed` get the new
- * text and regenerate, `unchanged` are left alone, `removed` are deleted. Each list is ascending.
- */
-export interface NoteCardChanges {
-  added: number[]
-  changed: number[]
-  unchanged: number[]
-  removed: number[]
-}
-
-/**
- * A cloze passage's preview (cards:previewCloze); nothing is saved. `cards` are the cards the passage makes, by ord
- * (= gap number); `passage` has every gap filled in. Without a note every ord is `added`.
- */
-export interface ClozePreview extends NoteCardChanges {
-  cards: { ord: number; question: string; answer: string }[]
-  passage: string
-}
-
-/** The result of a note edit (cards:editCloze; editNote returns its `note`): the note as saved and what happened to its cards. */
-export interface NoteEditResult extends NoteCardChanges {
-  note: NoteDetail
-}
-
-/** The result of cards:editCloze. */
-export type ClozeEditResult = NoteEditResult
 
 /** One card the Library's panel search matched (see `cards:search`). */
 export interface CardSearchHit {
@@ -724,8 +670,6 @@ export interface ImportCard {
   options?: string[]
   /** The row's valid tags (rules in src/shared/tags.ts); empty without a tags column. Sorted in the preview sample. */
   tags: string[]
-  /** Set for a cloze row: the number of cards its note makes. `question` is then the passage and `answer` the extra. */
-  clozeCards?: number
 }
 
 export interface ImportPlan {
@@ -734,12 +678,15 @@ export interface ImportPlan {
   hasHeader: boolean
   /** The file had Anki header lines. */
   anki: boolean
-  /** Every card the import will create, cloze cards included. */
+  /** Every card the import will create. */
   toImport: number
-  skipped: { invalid: number; duplicate: number }
-  /** Cloze rows to import as cloze notes, and the cards they make (part of `toImport`). */
-  clozeNotes: number
-  clozeCards: number
+  /** Rows not imported, by reason. Cloze rows are not supported and are never imported. */
+  skipped: { invalid: number; duplicate: number; cloze: number }
+  /**
+   * Cards of imported rows that are not imported: `reverse`, the back-to-front card of each imported row whose note
+   * type makes a reversed card (the row itself is imported front to back). Reverse cards are not supported.
+   */
+  skippedCards: { reverse: number }
   /** Line numbers of invalid rows (first 20). */
   invalidLines: number[]
   newDecks: string[]

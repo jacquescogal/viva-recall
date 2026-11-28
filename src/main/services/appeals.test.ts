@@ -174,42 +174,6 @@ describe('AppealService', () => {
     expect(repo.activeCheckSet(card.id)!.fix_type).toBe('ambiguous_question')
   })
 
-  /** Puts the setup card in a note as `ord` with a sibling (made through the repo, so nothing is queued). */
-  const inNote = (repo: ReturnType<typeof setup>['repo'], card: ReturnType<typeof setup>['card'], kind: 'reverse' | 'cloze') => {
-    const fields: Record<string, string> = kind === 'reverse' ? { front: card.question, back: card.answer } : { text: '{{c1::Rate hikes}} slow {{c2::inflation}}.', extra: '' }
-    const note = repo.createNote(kind, fields)
-    repo.setCardNote(card.id, note.id, kind === 'reverse' ? 0 : 1)
-    const sibling = repo.createCard(card.deck_id, card.answer, card.question, { note: { id: note.id, ord: kind === 'reverse' ? 1 : 2 } })
-    repo.setCardStatus(sibling.id, 'ready')
-    return { note, sibling }
-  }
-  const jobs = (repo: ReturnType<typeof setup>['repo'], cardId: string) =>
-    (repo.db.prepare('SELECT COUNT(*) AS n FROM generation_jobs WHERE card_id = ?').get(cardId) as { n: number }).n
-
-  it('ambiguous_question on a reverse card updates its note and sibling, keeping the appeal’s checks', async () => {
-    const clarified = 'Trace how a rate hike reduces spending.'
-    const { repo, card, appeals, study, cards } = setup(rules, [
-      proposal({ fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: clarified, check_set: sampleCheckSet() })
-    ])
-    const { note, sibling } = inNote(repo, card, 'reverse')
-    const r = await study.submit(card.id, 'loans cost more')
-    if (r.kind !== 'marked') throw new Error()
-    const a = appeals.open(r.mark.id)
-    await appeals.send(a.id, 'the question was unclear')
-    await appeals.confirm(a.id)
-    const appealChecks = repo.activeCheckSet(card.id)!
-    expect(appealChecks.fix_type).toBe('ambiguous_question')
-    expect(repo.getCard(card.id)!.question).toBe(clarified)
-    expect(jobs(repo, card.id)).toBe(0)
-    expect(cards.getNote(note.id)!.fields).toEqual({ front: clarified, back: card.answer })
-    expect(repo.getCard(sibling.id)).toMatchObject({ question: card.answer, answer: clarified })
-    expect(jobs(repo, sibling.id)).toBe(1)
-
-    // A later note edit keeps the clarified question instead of bringing the old one back.
-    cards.editNote(note.id, { front: clarified, back: 'Borrowing costs more, so spending falls.' }, true)
-    expect(repo.getCard(card.id)!.question).toBe(clarified)
-  })
-
   /** An open appeal on a fresh study mark of the setup card, with `p` stored as its proposal (no agent turn). */
   const withProposal = async (r: ReturnType<typeof setup>, p: object) => {
     const m = await r.study.submit(r.card.id, 'loans cost more')
@@ -219,145 +183,44 @@ describe('AppealService', () => {
     return a
   }
 
-  it('confirm refuses a stored ambiguous_question proposal on a cloze card, changing nothing', async () => {
-    const r = setup(rules, [])
-    inNote(r.repo, r.card, 'cloze')
-    const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: sampleCheckSet() })
-    await expect(r.appeals.confirm(a.id)).rejects.toThrow(/can’t be used on a cloze card/)
+  /** The setup card and the appeal, as they were before a failed confirm. */
+  const unchangedAfterFailure = (r: ReturnType<typeof setup>, appealId: string) => {
     expect(r.repo.getCard(r.card.id)!.question).toBe(r.card.question)
     expect(r.repo.listCheckSets(r.card.id)).toHaveLength(1)
-    expect(r.repo.getAppeal(a.id)!.closed_at).toBeNull()
-  })
-
-  it('a blocked gate on a reverse card reverts its question and leaves the note and sibling alone', async () => {
-    const r = setup({ kp1: ['cost more'], mc1: ['spend more'] }, [])
-    const { note, sibling } = inNote(r.repo, r.card, 'reverse')
-    const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: sampleCheckSet() })
-    const res = await r.appeals.confirm(a.id)
-    expect(res.blocked).toBeTruthy()
-    expect(r.repo.getCard(r.card.id)!.question).toBe(r.card.question)
-    expect(r.cards.getNote(note.id)!.fields).toEqual({ front: r.card.question, back: r.card.answer })
-    expect(r.repo.getCard(sibling.id)).toMatchObject({ question: r.card.answer, answer: r.card.question })
-    expect(jobs(r.repo, sibling.id)).toBe(0)
-    expect(r.repo.getAppeal(a.id)!.closed_at).toBeNull()
-  })
-
-  /** The setup card, its note and sibling, and the appeal, all as they were before a failed confirm. */
-  const unchangedAfterFailure = (r: ReturnType<typeof setup>, noteId: string, siblingId: string, appealId: string) => {
-    expect(r.repo.getCard(r.card.id)!.question).toBe(r.card.question)
-    expect(r.repo.listCheckSets(r.card.id)).toHaveLength(1)
-    expect(r.cards.getNote(noteId)!.fields).toEqual({ front: r.card.question, back: r.card.answer })
-    expect(r.repo.getCard(siblingId)).toMatchObject({ question: r.card.answer, answer: r.card.question })
-    expect(jobs(r.repo, siblingId)).toBe(0)
     expect(r.repo.getAppeal(appealId)!.closed_at).toBeNull()
   }
 
-  it('a marker failure while confirming on a reverse card puts the question back', async () => {
+  it('a blocked gate puts the question back and leaves the appeal open', async () => {
+    const r = setup({ kp1: ['cost more'], mc1: ['spend more'] }, [])
+    const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: sampleCheckSet() })
+    const res = await r.appeals.confirm(a.id)
+    expect(res.blocked).toBeTruthy()
+    unchangedAfterFailure(r, a.id)
+  })
+
+  it('a marker failure while confirming puts the question back', async () => {
     const r = setup(rules, [])
-    const { note, sibling } = inNote(r.repo, r.card, 'reverse')
     const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: sampleCheckSet() })
     r.marker.noul = async () => {
       throw new Error('marker offline')
     }
     await expect(r.appeals.confirm(a.id)).rejects.toThrow(/marker offline/)
-    unchangedAfterFailure(r, note.id, sibling.id, a.id)
+    unchangedAfterFailure(r, a.id)
   })
 
-  it('an invalid check set while confirming on a reverse card puts the question back', async () => {
+  it('an invalid check set while confirming puts the question back', async () => {
     const r = setup(rules, [])
-    const { note, sibling } = inNote(r.repo, r.card, 'reverse')
     const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: { key_points: [] } })
     await expect(r.appeals.confirm(a.id)).rejects.toThrow(/check set is invalid/)
-    unchangedAfterFailure(r, note.id, sibling.id, a.id)
+    unchangedAfterFailure(r, a.id)
   })
 
-  it('a clarified question the note can’t take is refused before anything is saved', async () => {
+  it('answer_key_wrong replaces the card’s own answer and regenerates it', async () => {
     const r = setup(rules, [])
-    const { note, sibling } = inNote(r.repo, r.card, 'reverse')
-    const a = await withProposal(r, { fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: '   ', check_set: sampleCheckSet() })
-    await expect(r.appeals.confirm(a.id)).rejects.toThrow(/front can’t be blank/)
-    expect(r.repo.getCard(r.card.id)!.question).toBe(r.card.question)
-    expect(r.repo.listCheckSets(r.card.id)).toHaveLength(1)
-    expect(r.cards.getNote(note.id)!.fields).toEqual({ front: r.card.question, back: r.card.answer })
-    expect(r.repo.getCard(sibling.id)!.answer).toBe(r.card.question)
-    expect(r.repo.getAppeal(a.id)!.closed_at).toBeNull()
-  })
-
-  /** The setup card as the only card of a cloze note with `text` (one card, so every hidden span is its answer). */
-  const clozeOnly = (r: ReturnType<typeof setup>, text: string) => {
-    const note = r.repo.createNote('cloze', { text, extra: 'x' })
-    r.repo.setCardNote(r.card.id, note.id, 1)
-    return note
-  }
-
-  it('answer_key_wrong on a cloze card replaces the hidden text through the note, keeping the hint, and regenerates', async () => {
-    const r = setup(rules, [])
-    const note = clozeOnly(r, '{{c1::Rate hikes::cause}} slow inflation.')
-    r.repo.updateCardText(r.card.id, '[cause] slow inflation.', 'Rate hikes')
-    const a = await withProposal(r, { fix_type: 'answer_key_wrong', final_verdict: 'correct', explanation: 'x', new_answer: 'Interest rate rises' })
-    await r.appeals.confirm(a.id)
-    expect(r.cards.getNote(note.id)!.fields).toEqual({ text: '{{c1::Interest rate rises::cause}} slow inflation.', extra: 'x' })
-    expect(r.repo.getCard(r.card.id)).toMatchObject({ question: '[cause] slow inflation.', answer: 'Interest rate rises' })
-    expect(jobs(r.repo, r.card.id)).toBe(1)
-    expect(r.repo.getAppeal(a.id)!.closed_at).not.toBeNull()
-  })
-
-  it('answer_key_wrong on a cloze card replaces several hidden texts in order from a "; " answer', async () => {
-    const r = setup(rules, [])
-    const note = clozeOnly(r, '{{c1::Rate hikes}} slow {{c1::inflation}}.')
-    const a = await withProposal(r, { fix_type: 'answer_key_wrong', final_verdict: 'correct', explanation: 'x', new_answer: 'Rate rises; price growth' })
-    await r.appeals.confirm(a.id)
-    expect(r.cards.getNote(note.id)!.fields.text).toBe('{{c1::Rate rises}} slow {{c1::price growth}}.')
-    expect(r.repo.getCard(r.card.id)!.answer).toBe('Rate rises; price growth')
-  })
-
-  it('confirm refuses a cloze answer_key_wrong whose parts don’t match the hidden spans, changing nothing', async () => {
-    const r = setup(rules, [])
-    const { note } = inNote(r.repo, r.card, 'cloze')
-    const a = await withProposal(r, { fix_type: 'answer_key_wrong', final_verdict: 'correct', explanation: 'x', new_answer: 'Interest rate rises' })
-    await expect(r.appeals.confirm(a.id)).rejects.toThrow(/answer_key_wrong can’t be used on this cloze card/)
-    expect(r.cards.getNote(note.id)!.fields.text).toBe('{{c1::Rate hikes}} slow {{c2::inflation}}.')
-    expect(r.repo.getCard(r.card.id)!.answer).toBe(r.card.answer)
-    expect(jobs(r.repo, r.card.id)).toBe(0)
-    expect(r.repo.getAppeal(a.id)!.closed_at).toBeNull()
-  })
-
-  it('a cloze answer_key_wrong that can’t be applied is sent back to the agent', async () => {
-    const { repo, card, appeals, study } = setup(rules, [
-      proposal({ fix_type: 'answer_key_wrong', final_verdict: 'correct', explanation: 'x', new_answer: 'Interest rate rises' }),
-      proposal({ fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'Your card says people buy less.' })
-    ])
-    inNote(repo, card, 'cloze')
-    const r = await study.submit(card.id, 'loans cost more')
-    if (r.kind !== 'marked') throw new Error()
-    const a = appeals.open(r.mark.id)
-    const turn = await appeals.send(a.id, 'my answer key was wrong')
-    expect(turn.appeal.proposal?.fix_type).toBe('learner_wrong')
-    expect(turn.appeal.transcript.some((m) => m.content.includes('answer_key_wrong can’t be used on this cloze card'))).toBe(true)
-  })
-
-  it('answer_key_wrong on a reverse card still updates its note', async () => {
-    const r = setup(rules, [])
-    const { note } = inNote(r.repo, r.card, 'reverse')
     const a = await withProposal(r, { fix_type: 'answer_key_wrong', final_verdict: 'correct', explanation: 'x', new_answer: 'Loans cost more.' })
     await r.appeals.confirm(a.id)
-    expect(r.cards.getNote(note.id)!.fields).toEqual({ front: r.card.question, back: 'Loans cost more.' })
-  })
-
-  it('ambiguous_question is refused on a cloze card and sent back to the agent', async () => {
-    const { repo, card, appeals, study } = setup(rules, [
-      proposal({ fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Clearer?', check_set: sampleCheckSet() }),
-      proposal({ fix_type: 'learner_wrong', final_verdict: 'wrong', explanation: 'Your card says people buy less.' })
-    ])
-    inNote(repo, card, 'cloze')
-    const r = await study.submit(card.id, 'loans cost more')
-    if (r.kind !== 'marked') throw new Error()
-    const a = appeals.open(r.mark.id)
-    const turn = await appeals.send(a.id, 'the question was unclear')
-    expect(turn.appeal.proposal?.fix_type).toBe('learner_wrong')
-    expect(turn.appeal.transcript.some((m) => m.content.includes('can’t be used on a cloze card'))).toBe(true)
-    await appeals.confirm(a.id)
-    expect(repo.getCard(card.id)!.question).toBe(card.question)
+    expect(r.repo.getCard(r.card.id)).toMatchObject({ question: r.card.question, answer: 'Loans cost more.' })
+    expect((r.repo.db.prepare('SELECT COUNT(*) AS n FROM generation_jobs WHERE card_id = ?').get(r.card.id) as { n: number }).n).toBe(1)
   })
 })
 

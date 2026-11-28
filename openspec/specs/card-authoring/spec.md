@@ -354,9 +354,9 @@ Each editor with image fields SHALL have a Preview toggle that, while on, shows 
 - **WHEN** the user turns Preview on
 - **THEN** the preview shows the image loaded from the store, and maths in the Answer drawn as maths
 
-#### Scenario: Cloze preview
+#### Scenario: Gap markup drawn as written
 - **WHEN** Preview is on in Write cards with a Question holding `{{c1::Paris}}`
-- **THEN** the preview shows the text as written, with no gap filled in or highlighted
+- **THEN** the preview shows the text as written, as ordinary text, with nothing filled in or highlighted
 
 ### Requirement: Write cards card types
 The Write cards card type bar SHALL offer exactly two card types, Free text and Multiple choice, as one segmented

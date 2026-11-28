@@ -18,12 +18,9 @@
  * - `![alt](media:<hash>)` is an image: the hash is a SHA-256 as 64 lowercase hex digits; the alt is one line with
  *   no unescaped `[`/`]`. Anything else (a short or uppercase hash) is text. Build references with `mediaRef`.
  *
- * Cloze gaps (`{{cN::…}}`) hold no markers, so they pass through as text. To format the text between or inside gaps,
- * parse each fragment with `parseInline`.
- *
  * The parser is total (it never throws; unpaired markers fall back to text) and linear in the input length.
  *
- * API: `parse` (blocks), `parseInline` (one fragment), `toPlainText`/`plainTextOf` (lists, snippets, search),
+ * API: `parse` (blocks), `toPlainText`/`plainTextOf` (lists, snippets, search),
  * `toModelText` (what the models see), `mediaRefs` (hashes referenced), `mediaRef`, `isMediaHash`, `MEDIA_REF`.
  */
 
@@ -631,19 +628,6 @@ export function parse(text: string): RichBlock[] {
   } catch {
     // Not expected (the parser has no throwing paths); fall back to the source as text.
     return s ? [{ type: 'paragraph', children: [{ type: 'text', text: s }] }] : []
-  }
-}
-
-/**
- * One inline fragment parsed (no blocks: a newline is a `break`, list and fence markers are text). For the text
- * between and inside cloze gaps. Never throws.
- */
-export function parseInline(text: string): RichInline[] {
-  const s = typeof text === 'string' ? text : ''
-  try {
-    return parseInlineRange(s, 0, s.length, null)
-  } catch {
-    return s ? [{ type: 'text', text: s }] : []
   }
 }
 

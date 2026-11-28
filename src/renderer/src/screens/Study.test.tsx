@@ -1340,55 +1340,6 @@ describe('Study leech notice', () => {
   })
 })
 
-describe('Study result of a card still in a note', () => {
-  const clozeCard = mcqCard({ id: 'card-c1', kind: 'free', mcq: null, question: 'The […] makes ATP', answer: 'mitochondria', note: { id: 'note-1', kind: 'cloze', ord: 1 } })
-  const reverseCard = mcqCard({ id: 'card-r', kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse', note: { id: 'note-2', kind: 'reverse', ord: 0 } })
-  const start = (card: Card) => {
-    const api = stubApi({
-      'decks:list': () => [deck()],
-      'decks:stats': () => ({}),
-      'study:stats': () => undefined,
-      'study:forecast': () => undefined,
-      'study:history': () => undefined,
-      'study:dueNext': () => null,
-      'study:due': () => [{ card, due_at: '2026-01-01T00:00:00.000Z' }],
-      'study:submit': (cardId) => ({
-        kind: 'marked',
-        mark: { id: `mark-${cardId}`, results: {} },
-        decision: { verdict: 'correct', subtype: null, reason: 'Right.' },
-        log: { id: `log-${cardId}`, rating: 3 },
-        answerKey: card.answer
-      })
-    })
-    render(<Harness />)
-    return api
-  }
-
-  it('draws a cloze card plainly: its question, then its answer once marked, with no passage and no note fetch', async () => {
-    const user = userEvent.setup()
-    const api = start(clozeCard)
-    await user.click(await screen.findByRole('button', { name: /Start session/ }))
-    await screen.findByText('The […] makes ATP')
-    await user.type(screen.getByPlaceholderText(/Answer from memory/), 'mitochondria')
-    await user.click(screen.getByRole('button', { name: /Submit/ }))
-    await screen.findByRole('button', { name: /Next/ })
-    await waitFor(() => expect(document.querySelector('.answer-text')?.textContent).toBe('mitochondria'))
-    expect(document.querySelector('.study-cloze, .cloze-text, mark')).toBeNull()
-    expect(api.callsTo('cards:getNote')).toEqual([])
-  })
-
-  it('shows no passage for a reverse card', async () => {
-    const user = userEvent.setup()
-    const api = start(reverseCard)
-    await user.click(await screen.findByRole('button', { name: /Start session/ }))
-    await user.type(await screen.findByPlaceholderText(/Answer from memory/), 'Powerhouse')
-    await user.click(screen.getByRole('button', { name: /Submit/ }))
-    await screen.findByRole('button', { name: /Next/ })
-    expect(document.querySelector('.study-cloze, .cloze-text')).toBeNull()
-    expect(api.callsTo('cards:getNote')).toEqual([])
-  })
-})
-
 describe('Study formatted card text', () => {
   const start = (card: Card) => {
     stubApi({

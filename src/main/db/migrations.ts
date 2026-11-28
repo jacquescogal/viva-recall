@@ -1,7 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 
-export type Migration = { id: number; name: string; sql?: string; run?: (db: Database.Database) => void }
+export type Migration = {
+  id: number
+  name: string
+  sql?: string
+  run?: (db: Database.Database) => void
+  /**
+   * Set on a migration that deletes the learner's data. On an existing database it runs only after a pre-migration
+   * backup that was written and checked (see `openDatabase`); `what` completes "Couldn't make a safety backup before …".
+   */
+  destructive?: { what: string }
+}
 
 /** Trims deck names and renames case-insensitive duplicates (oldest keeps its name) so a unique index can be added. */
 function dedupeDeckNames(db: Database.Database): void {
@@ -62,6 +72,64 @@ function allowImportedSource(db: Database.Database): void {
   db.exec('DROP TABLE review_log')
   db.exec('ALTER TABLE review_log_new RENAME TO review_log')
   for (const ix of indexes) db.exec(ix.sql)
+}
+
+/**
+ * Deletes every card of a note (all cloze cards and both cards of every reverse note: the only note kinds) with every
+ * row that names one, then drops `notes` and the card columns `note_id`, `note_ord` and `buried_by_log`. The runner
+ * turns foreign keys off, so nothing cascades: each table is cleared explicitly, in the order `Repo.deleteCard` uses.
+ * Exam answers are snapshots with no foreign keys and are kept, so past exams stay readable; appeals on them go, as
+ * they reference the deleted check sets. `cards` is rebuilt from its current definition (SQLite can't drop a column
+ * with a foreign key or CHECK), so every other column and index any migration added is kept.
+ */
+function removeNoteCards(db: Database.Database): void {
+  db.exec(`
+CREATE TEMP TABLE doomed_cards AS SELECT id FROM cards WHERE note_id IS NOT NULL;
+CREATE TEMP TABLE doomed_marks AS SELECT id FROM marks WHERE card_id IN (SELECT id FROM doomed_cards);
+CREATE TEMP TABLE doomed_check_sets AS SELECT id FROM check_sets WHERE card_id IN (SELECT id FROM doomed_cards);
+CREATE TEMP TABLE doomed_logs AS SELECT id FROM review_log WHERE card_id IN (SELECT id FROM doomed_cards);
+UPDATE cards SET active_check_set_id = NULL WHERE id IN (SELECT id FROM doomed_cards);
+UPDATE review_log SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM doomed_logs) AND id NOT IN (SELECT id FROM doomed_logs);
+DELETE FROM review_log WHERE id IN (SELECT id FROM doomed_logs);
+DELETE FROM repair_sessions WHERE card_id IN (SELECT id FROM doomed_cards) OR check_set_id IN (SELECT id FROM doomed_check_sets);
+DELETE FROM appeals WHERE mark_id IN (SELECT id FROM doomed_marks)
+  OR (exam_id IS NOT NULL AND (exam_id, exam_position) IN (SELECT exam_id, position FROM exam_answers WHERE card_id IN (SELECT id FROM doomed_cards)))
+  OR old_check_set_id IN (SELECT id FROM doomed_check_sets)
+  OR new_check_set_id IN (SELECT id FROM doomed_check_sets);
+DELETE FROM marks WHERE id IN (SELECT id FROM doomed_marks);
+UPDATE check_sets SET parent_id = NULL WHERE parent_id IN (SELECT id FROM doomed_check_sets);
+DELETE FROM check_sets WHERE id IN (SELECT id FROM doomed_check_sets);
+DELETE FROM bank_entries WHERE card_id IN (SELECT id FROM doomed_cards);
+DELETE FROM fsrs_cards WHERE card_id IN (SELECT id FROM doomed_cards);
+DELETE FROM generation_jobs WHERE card_id IN (SELECT id FROM doomed_cards);
+DELETE FROM card_tags WHERE card_id IN (SELECT id FROM doomed_cards);
+DELETE FROM cards WHERE id IN (SELECT id FROM doomed_cards);
+DROP TABLE doomed_cards;
+DROP TABLE doomed_marks;
+DROP TABLE doomed_check_sets;
+DROP TABLE doomed_logs;
+DROP INDEX IF EXISTS cards_note_ord;
+DROP INDEX IF EXISTS cards_buried_by_log;
+`)
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get() as { sql: string }
+  const rebuilt = table.sql
+    .replace(/^CREATE TABLE\s+"?cards"?/i, 'CREATE TABLE cards_new')
+    .replace(/,\s*note_id\s+TEXT\s+REFERENCES\s+notes\s*\(\s*id\s*\)/i, '')
+    .replace(/,\s*note_ord\s+INTEGER\s+CHECK\s*\(\s*\(\s*note_id IS NULL\s*\)\s*=\s*\(\s*note_ord IS NULL\s*\)\s*\)/i, '')
+    .replace(/,\s*buried_by_log\s+TEXT/i, '')
+  if (/note_id|note_ord|buried_by_log|notes/i.test(rebuilt)) throw new Error('cards: could not drop the note columns')
+  const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'cards' AND sql IS NOT NULL").all() as { sql: string }[]
+  const dropped = new Set(['note_id', 'note_ord', 'buried_by_log'])
+  const cols = (db.prepare('PRAGMA table_info(cards)').all() as { name: string }[])
+    .filter((c) => !dropped.has(c.name))
+    .map((c) => `"${c.name}"`)
+    .join(', ')
+  db.exec(rebuilt)
+  db.exec(`INSERT INTO cards_new (${cols}) SELECT ${cols} FROM cards`)
+  db.exec('DROP TABLE cards')
+  db.exec('ALTER TABLE cards_new RENAME TO cards')
+  for (const ix of indexes) db.exec(ix.sql)
+  db.exec('DROP TABLE notes')
 }
 
 /**
@@ -522,5 +590,14 @@ CREATE TABLE media (
     name: 'review_log_imported_source',
     // Review history brought in by a deck package import is logged with source 'imported' (no mark).
     run: allowImportedSource
+  },
+  {
+    id: 23,
+    name: 'remove_note_cards',
+    // Cloze and reverse cards are no longer supported: every card of a note goes, with its history, and so do notes
+    // and the note columns. Destructive: it runs only after a pre-migration backup that was written and checked
+    // (src/main/db/connection.ts).
+    run: removeNoteCards,
+    destructive: { what: 'removing cloze and reverse cards' }
   }
 ]

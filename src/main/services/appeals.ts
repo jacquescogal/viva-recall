@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
-import { replaceHiddenTexts } from '@shared/cloze'
 import { DEFAULT_LEECH } from '@shared/leech'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type Card, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
 import type { ExamAnswerRow, Repo } from '../db/repo'
 import { lapsesOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
@@ -155,11 +154,6 @@ export class AppealService {
       errors = parsed.errors
       // The agent saw images as descriptions: a new question or answer gets its own field's image references back.
       proposal = parsed.proposal && withImages(parsed.proposal, { question: [card.question, disputed.exam_question], answer: [card.answer] })
-      const refused = proposal && refusedOutcome(card, proposal, this.passageOf(card))
-      if (refused) {
-        errors = [refused]
-        proposal = null
-      }
       gate = null
       if (errors.length) {
         if (revision === MAX_AUTO_REVISIONS) break
@@ -199,18 +193,8 @@ export class AppealService {
     /** The disputed answer marked by the new check set, from the save's regression run. */
     let newResults: Record<string, CheckResult> | null = null
 
-    const passage = this.passageOf(card)
-    const refused = refusedOutcome(card, p, passage)
-    if (refused) throw new Error(refused)
-    // A cloze card's corrected answer key is its note's new passage, worked out before anything is saved.
-    const clozePassage = p.fix_type === 'answer_key_wrong' && p.new_answer && passage !== null ? clozeAnswerPassage(passage, p.new_answer) : null
-    if (p.fix_type === 'answer_key_wrong' && card.note?.kind === 'cloze' && !clozePassage) {
-      throw new Error('This answer key can’t be applied to the cloze passage: give one new hidden text per gap, joined by "; "')
-    }
-    // A note card's clarified question must suit its note before anything is saved (throws, changing nothing).
-    if (p.fix_type === 'ambiguous_question' && p.new_question) this.cards.clarifiedNoteFields(card, p.new_question)
     // The gate and the check save read the card's question: it changes first (put back if the checks aren't saved),
-    // and once the checks are saved `clarifyQuestion` brings a reverse card's note and sibling in step.
+    // and once the checks are saved `clarifyQuestion` keeps it.
     const clarifying = p.fix_type === 'ambiguous_question' && !!p.new_question
     if (clarifying) this.repo.updateCardText(card.id, p.new_question!, card.answer)
     /** Puts the old question back: on every path where the new checks are not saved. */
@@ -243,14 +227,7 @@ export class AppealService {
     }
     if (p.fix_type === 'ambiguous_question' && p.new_question) this.cards.clarifyQuestion(card.id, p.new_question)
     if (p.fix_type === 'ambiguous_question') this.repo.flagMarksSuspect(card.id, new Date().toISOString())
-    if (p.fix_type === 'answer_key_wrong' && p.new_answer) {
-      // Only a cloze card has a new passage (checked above, before the checks were saved).
-      if (clozePassage !== null && card.note) {
-        this.cards.editCloze(card.note.id, clozePassage, this.repo.getNote(card.note.id)?.fields.extra ?? '', true)
-      } else {
-        this.cards.editText(card.id, card.question, p.new_answer, true)
-      }
-    }
+    if (p.fix_type === 'answer_key_wrong' && p.new_answer) this.cards.editText(card.id, card.question, p.new_answer, true)
 
     let leech: LeechOutcome = {}
     if (a.exam_id !== null && a.exam_position !== null) {
@@ -268,12 +245,6 @@ export class AppealService {
     this.repo.addBankEntry(card.id, disputed.learner_answer, p.final_verdict, 'appeal')
     this.repo.closeAppeal(appealId, p.fix_type, p.final_verdict, newCheckSetId)
     return { appeal: this.repo.getAppeal(appealId)!, ...leech }
-  }
-
-  /** A cloze card's note passage, or null for other cards (or a cloze note that no longer exists). */
-  private passageOf(card: Card): string | null {
-    if (card.note?.kind !== 'cloze') return null
-    return this.repo.getNote(card.note.id)?.fields.text ?? null
   }
 
   /**
@@ -298,35 +269,6 @@ export class AppealService {
       this.repo.setMarkOverridden(markId)
     }
   }
-}
-
-/**
- * A cloze passage with its answer key replaced: `answer` is split on "; " into one text per hidden span (an answer key
- * joins them with "; "), which replace the spans in order, hints kept. Null when the counts differ or a text can't
- * stand in a gap (see `replaceHiddenTexts`).
- */
-export function clozeAnswerPassage(passage: string, answer: string): string | null {
-  return replaceHiddenTexts(passage, answer.split('; '))
-}
-
-/**
- * Why an outcome can't be applied to this card, or null when it can. A cloze card's question comes from its whole
- * passage, so an appeal can't rewrite it on its own; its answer key can be corrected only when the new answer has one
- * part per hidden span of `passage` (the note's passage), which replace them in order.
- */
-export function refusedOutcome(
-  card: Pick<Card, 'note'>,
-  p: Pick<AppealProposal, 'fix_type'> & { new_answer?: string },
-  passage: string | null = null
-): string | null {
-  if (card.note?.kind !== 'cloze') return null
-  if (p.fix_type === 'ambiguous_question') {
-    return 'ambiguous_question can’t be used on a cloze card: its question comes from the whole passage, so choose another outcome'
-  }
-  if (p.fix_type === 'answer_key_wrong' && (passage === null || clozeAnswerPassage(passage, p.new_answer ?? '') === null)) {
-    return 'answer_key_wrong can’t be used on this cloze card: new_answer must give one new hidden text per gap of the passage, in order and joined by "; " (no "}}" or "::"), so choose another outcome'
-  }
-  return null
 }
 
 /**

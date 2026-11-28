@@ -115,7 +115,7 @@ export class GenerationQueue {
     const since = card.fixing_since
     const current = () => repo.getJobStatus(jobId) === 'generating' && repo.getCard(cardId)?.fixing_since === since
     try {
-      const cs = await generateCheckSet(this.d.llm(), card.question, card.answer, { noteKind: card.note?.kind })
+      const cs = await generateCheckSet(this.d.llm(), card.question, card.answer)
       const row = repo.tx(() => {
         if (!current()) return null
         const previous = repo.activeCheckSet(cardId)

@@ -17,9 +17,8 @@ function planFor(opts: ImportOptions): ImportPlan {
     hasHeader: true,
     anki: false,
     toImport: 1,
-    skipped: { invalid: 0, duplicate: 0 },
-    clozeNotes: 0,
-    clozeCards: 0,
+    skipped: { invalid: 0, duplicate: 0, cloze: 0 },
+    skippedCards: { reverse: 0 },
     invalidLines: [],
     newDecks: ['Bio'],
     mediaRemoved: 0,
@@ -87,29 +86,25 @@ describe('ImportPanel tags column', () => {
   })
 })
 
-describe('ImportPanel rows main plans as cloze notes', () => {
-  /** FILE's card plus two cloze notes making three cards; short answers exclude the cloze cards. */
-  const clozePlan = (opts: ImportOptions): ImportPlan => {
-    const base = planFor(opts)
-    return {
-      ...base,
-      toImport: 4,
-      clozeNotes: 2,
-      clozeCards: 3,
-      sample: [
-        ...base.sample,
-        { line: 3, question: 'The {{c1::nucleus}} holds {{c2::DNA}}', answer: 'See chapter 2', deckName: 'Bio', tags: ['bio'], clozeCards: 2 }
-      ]
-    }
-  }
+describe('ImportPanel cloze rows and reverse cards main skips', () => {
+  const skippedPlan = (opts: ImportOptions): ImportPlan => ({
+    ...planFor(opts),
+    skipped: { invalid: 1, duplicate: 2, cloze: 3 },
+    skippedCards: { reverse: 1 },
+    invalidLines: [9]
+  })
 
-  it('counts every card the import makes, names no cloze notes and draws a cloze row like any row', async () => {
-    await openWithFile(clozePlan, /4 cards/)
-    expect(screen.getByText('4 cards').closest('p')!.textContent).toBe('4 cards to import')
-    expect(screen.queryByText(/cloze/i)).toBeNull()
-    expect(screen.queryByText(/Skipped/)).toBeNull()
-    const cell = screen.getByText('See chapter 2').closest('td')!
-    expect(cell.textContent).toBe('See chapter 2')
-    expect(screen.getByText('The {{c1::nucleus}} holds {{c2::DNA}}')).toBeTruthy()
+  it('lists the skipped cloze rows and reverse cards as not supported, naming no other app', async () => {
+    await openWithFile(skippedPlan, /1 card/)
+    const summary = screen.getByText('1 card').closest('p')!.textContent
+    expect(summary).toBe(
+      '1 card to import · Skipped: 2 duplicates · 1 invalid · 3 cloze rows: cloze cards aren’t supported · 1 reverse card skipped: reverse cards aren’t supported'
+    )
+    expect(document.body.textContent).not.toMatch(/anki/i)
+  })
+
+  it('lists no cloze or reverse skips when there are none', async () => {
+    await openWithFile()
+    expect(screen.queryByText(/cloze|reverse/i)).toBeNull()
   })
 })

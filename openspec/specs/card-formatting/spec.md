@@ -171,17 +171,6 @@ Parsing card text SHALL always succeed, whatever the input, and SHALL take time 
 - **WHEN** many random texts built from marker characters, letters, spaces and newlines are parsed
 - **THEN** every parse returns a result without failing
 
-### Requirement: Cloze gaps pass through
-Cloze gap syntax `{{cN::text}}` and `{{cN::text::hint}}` SHALL not be changed by parsing or by the plain-text and model-text views, and formatting inside a gap's text or around a gap SHALL be read like any other text.
-
-#### Scenario: Gap kept
-- **WHEN** the plain-text and model-text views of "The {{c1::mitochondria::organelle}} makes ATP" are taken
-- **THEN** both are "The {{c1::mitochondria::organelle}} makes ATP"
-
-#### Scenario: Formatting inside a gap
-- **WHEN** the gap text "**ATP**" is parsed as a fragment
-- **THEN** it is the bold "ATP"
-
 ### Requirement: Formatted card display
 Wherever a card's question, answer or multiple-choice option is shown for study or reading (Study, Exam, Exam results and review, Appeal, and the card page's heading and answer), its text SHALL be drawn formatted as the card text is read: paragraphs, line breaks, bold, italic, inline code, code blocks, lists, maths and images. A heading or option SHALL hold only inline content.
 

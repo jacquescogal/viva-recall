@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parse, toPlainText } from '@shared/richText'
-import { cleanField, htmlToSource, imageSources, isCloze } from './clean'
+import { cleanField, htmlToSource, imageSources, isCloze, makesReverseCard } from './clean'
 
 const H = 'a'.repeat(64)
 const media = (names: Record<string, string>) => (src: string) => names[src] ?? null
@@ -57,6 +57,23 @@ describe('isCloze', () => {
   it('detects a cloze notetype', () => {
     expect(isCloze('Plain text', 'Cloze')).toBe(true)
     expect(isCloze('Plain text', 'Basic (and reversed card)')).toBe(false)
+  })
+
+  it('detects cloze deletions in the answer too', () => {
+    expect(isCloze('Which bone?', undefined, 'The {{c1::femur}}')).toBe(true)
+    expect(isCloze('Which bone?', undefined, 'The femur')).toBe(false)
+  })
+})
+
+describe('makesReverseCard', () => {
+  it('matches the reversed-card note type names only', () => {
+    expect(makesReverseCard('Basic (and reversed card)')).toBe(true)
+    expect(makesReverseCard('basic (optional reversed card)')).toBe(true)
+    expect(makesReverseCard('Vocab (and reversed card)')).toBe(true)
+    expect(makesReverseCard('Irreversible reactions')).toBe(false)
+    expect(makesReverseCard('Reverse engineering')).toBe(false)
+    expect(makesReverseCard('Basic')).toBe(false)
+    expect(makesReverseCard(undefined)).toBe(false)
   })
 })
 

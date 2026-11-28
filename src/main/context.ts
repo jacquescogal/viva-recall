@@ -111,7 +111,7 @@ export class AppContext {
     // removes one a backup still needs; then today's daily backup (if none yet, queued after the sweep) and hourly
     // re-checks. Failures are logged, never thrown.
     void this.backups.startDaily()
-    // Images no card, note or exam result uses and not added in the last 24 hours. Never throws.
+    // Images no card or exam result uses and not added in the last 24 hours. Never throws.
     this.media.sweep()
     // Every launch, not just setup, so existing users get the starter deck too. Never blocks startup.
     try {

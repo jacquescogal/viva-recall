@@ -35,19 +35,12 @@ const mount = (card: Partial<Card>) => {
 const LINE = /its answer becomes the new question too/
 
 describe('AppealScreen ambiguous-question proposal', () => {
-  it('says nothing about a reverse card, even for a card still in a reverse note', async () => {
-    mount({ note: { id: 'n', kind: 'reverse', ord: 0 } })
-    await screen.findByText('Energy currency')
-    expect(screen.getByText('What is ATP?')).toBeTruthy()
-    expect(screen.queryByText(LINE)).toBeNull()
-    expect(screen.queryByText(/reverse card/i)).toBeNull()
-  })
-
-  it('says nothing more for a standalone card', async () => {
+  it('says nothing about a reverse card', async () => {
     mount({})
     // The card (from the appeal's context) is shown, so the line would be too.
     await screen.findByText('Energy currency')
     expect(screen.getByText('What is ATP?')).toBeTruthy()
     expect(screen.queryByText(LINE)).toBeNull()
+    expect(screen.queryByText(/reverse card/i)).toBeNull()
   })
 })

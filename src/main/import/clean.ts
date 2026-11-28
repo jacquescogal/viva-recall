@@ -50,9 +50,22 @@ export function cleanField(raw: string, html: boolean): CleanedField {
   return { text: s, mediaRemoved }
 }
 
-/** A cloze note: its notetype says so, or its text has `{{c1::…}}` deletions. Checked before cleaning. */
-export function isCloze(rawQuestion: string, notetype?: string): boolean {
-  return /cloze/i.test(notetype ?? '') || /\{\{c\d+::/i.test(rawQuestion)
+/**
+ * A cloze row (not supported): its notetype says so, or its question or answer has `{{c1::…}}` deletions. Checked
+ * before cleaning.
+ */
+export function isCloze(rawQuestion: string, notetype?: string, rawAnswer = ''): boolean {
+  return /cloze/i.test(notetype ?? '') || CLOZE_MARKUP.test(rawQuestion) || CLOZE_MARKUP.test(rawAnswer)
+}
+const CLOZE_MARKUP = /\{\{c\d+::/i
+
+/**
+ * A row whose note type also makes a reversed card: the reversed-card note type names, "… (and reversed card)" and
+ * "… (optional reversed card)", case-insensitive. Words that merely contain "revers" ("Irreversible reactions") don't
+ * count. The row still imports front to back; only its reverse card is skipped.
+ */
+export function makesReverseCard(notetype?: string): boolean {
+  return /\(\s*(?:and|optional)\s+reversed\s+card\s*\)/i.test(notetype ?? '')
 }
 
 // ---------------------------------------------------------------------------------------------------------------

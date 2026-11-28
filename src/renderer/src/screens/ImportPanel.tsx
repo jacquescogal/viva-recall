@@ -182,8 +182,10 @@ function Preview({
   const { skipped } = plan
   const skips = [
     skipped.duplicate && plural(skipped.duplicate, 'duplicate'),
-    skipped.invalid && `${skipped.invalid.toLocaleString()} invalid`
+    skipped.invalid && `${skipped.invalid.toLocaleString()} invalid`,
+    skipped.cloze && `${plural(skipped.cloze, 'cloze row')}: cloze cards aren’t supported`
   ].filter(Boolean)
+  const reverseSkipped = plan.skippedCards.reverse
   const tagsMapped = plan.mapping.tags != null
   const showFallback = plan.mapping.deck === null || plan.needsFallback || fallbackDeckId !== null
 
@@ -213,6 +215,7 @@ function Preview({
       <p>
         <ImportCount plan={plan} /> to import
         {skips.length > 0 && <span className="muted"> · Skipped: {skips.join(' · ')}</span>}
+        {reverseSkipped > 0 && <span className="muted"> · {plural(reverseSkipped, 'reverse card')} skipped: reverse cards aren’t supported</span>}
       </p>
       {tagsMapped && (
         <p className="small">

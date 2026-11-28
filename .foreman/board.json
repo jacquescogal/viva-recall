@@ -14320,7 +14320,7 @@
       "branch": "foreman/T-109",
       "head": null,
       "base_synced_at": "2d2bd43dad14b984e41650812ec9b1fead72b290",
-      "merge_commit": "pending",
+      "merge_commit": "5f2e414cbc4064565aa2074fca5e900800c25c40",
       "approved": true,
       "approved_head": "ec57ae386fde00a7cca6f923b208f7c58ff1202c",
       "verify_iterations": 1,
@@ -14406,14 +14406,14 @@
         "data-backup"
       ],
       "paths": [
-        "src/main/db/**",
-        "src/main/services/**",
-        "src/main/import/plan.ts",
-        "src/main/import/plan.test.ts",
-        "src/main/import/clean.ts",
+        "src/main/**",
         "src/shared/**",
-        "src/main/ipc.ts",
         "src/preload/**",
+        "src/renderer/src/screens/CardDetail.tsx",
+        "src/renderer/src/screens/ImportPanel.tsx",
+        "src/renderer/src/components/ImageInsert.tsx",
+        "src/renderer/src/api.ts",
+        "e2e/run.mjs",
         "openspec/changes/**"
       ],
       "acceptance": [
@@ -14422,21 +14422,34 @@
         "Given a rated card, when it is undone, then no sibling burying code runs and onePerNote no longer exists",
         "npm test, typecheck, lint and openspec validate --specs --strict pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-022",
-      "change": null,
+      "change": "t110-remove-cloze-reverse-data",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-110",
+      "branch": "foreman/T-110",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "5f2e414cbc4064565aa2074fca5e900800c25c40",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "e9fd7e440d0140bd40632c6e77a9259ac1e46a4c",
+      "verify_iterations": 3,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-110-r1.md",
+          "verdict": "CHANGES_REQUESTED",
+          "head": "5e6e8d3224f0619f6e7ad666adf8eefeb923c1ef",
+          "at": "2026-11-28T03:30Z"
+        },
+        {
+          "path": ".foreman/reviews/T-110-r2.md",
+          "verdict": "APPROVED",
+          "head": "e9fd7e440d0140bd40632c6e77a9259ac1e46a4c",
+          "at": "2026-11-28T03:30Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14448,6 +14461,66 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-27T18:41Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-27T19:04Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-27T19:04Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T03:07Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T03:18Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T03:22Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T03:26Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T03:26Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T03:26Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T03:26Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T03:30Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T03:30Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -14581,7 +14654,7 @@
       "id": "T-113",
       "requirement": "R-041",
       "title": "Study and exams ask fresh variants; marks record the question shown",
-      "description": "Pure pickQuestion(card, variants, isFirstShowing, rng) in src/main/domain. For cards with use_variants on and at least one fresh variant, Study reviews (never a card's first showing) and exam questions pick the original or a NON-stale variant at random; stale variants are never asked. Migration: marks.question_shown. The marker state and appeals use the question as shown; retries in the same session keep the same wording.",
+      "description": "Pure pickQuestion(card, variants, isFirstShowing, rng) in src/main/domain. For cards with use_variants on and at least one fresh variant, Study reviews (never a card's first showing) and exam questions pick the original or a NON-stale variant at random; stale variants are never asked. Migration: marks.question_shown. The marker state and appeals use the question as shown; retries in the same session keep the same wording. Also (from T-110 review): drop the trailing tz argument that study:submit, study:manualRate and study:selfRate still accept but main ignores, in shared/ipc.ts, main/ipc.ts and Study.tsx.",
       "priority": 3,
       "estimate": "M",
       "depends_on": [
@@ -14603,7 +14676,10 @@
         "src/main/services/exam.test.ts",
         "src/main/services/marking.ts",
         "src/main/services/appeals.ts",
-        "src/shared/types.ts"
+        "src/shared/types.ts",
+        "src/shared/ipc.ts",
+        "src/main/ipc.ts",
+        "src/renderer/src/screens/Study.tsx"
       ],
       "acceptance": [
         "Given a new card with variants, when it is first studied, then the original question is shown",

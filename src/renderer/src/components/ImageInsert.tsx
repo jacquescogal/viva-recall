@@ -204,7 +204,7 @@ export function ImageTools({ images }: { images: ImageInsert }) {
 }
 
 /** One field of the preview: its label, then its text drawn formatted. */
-export function PreviewField({ label, text }: { label: string; text: string }) {
+function PreviewField({ label, text }: { label: string; text: string }) {
   return (
     <div className="image-preview-field">
       <span className="image-preview-label small muted">{label}</span>

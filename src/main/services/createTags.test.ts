@@ -10,8 +10,8 @@ import { CardService } from './cards'
 import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
 
-// Write cards gives every card it makes the Tags field's tags: create, createMcq and createReverse take them
-// optionally, as createCloze does, and save them with the card.
+// Write cards gives every card it makes the Tags field's tags: create and createMcq take them optionally and save
+// them with the card.
 
 function setup() {
   const repo = memoryRepo()
@@ -39,16 +39,6 @@ describe('creating cards with tags', () => {
     expect(repo.getCard(c.id)!.tags).toEqual(['bio', 'ch-4'])
   })
 
-  it('createReverse tags both cards of the note', () => {
-    const { cards, deck } = setup()
-    const [a, b] = cards.createReverse(deck.id, 'Front', 'Back', ['bio', 'ch-4'])
-    expect(a.note?.id).toBe(b.note?.id)
-    expect([a.tags, b.tags]).toEqual([
-      ['bio', 'ch-4'],
-      ['bio', 'ch-4']
-    ])
-  })
-
   it('createMcq saves the tags with the card', () => {
     const { cards, deck } = setup()
     expect(cards.createMcq(deck.id, 'When did it end?', OPTIONS, ['history']).tags).toEqual(['history'])
@@ -57,14 +47,13 @@ describe('creating cards with tags', () => {
   it('without tags the cards are untagged, as before', () => {
     const { cards, deck } = setup()
     expect(cards.create(deck.id, 'Q?', 'A.').tags).toEqual([])
-    expect(cards.createReverse(deck.id, 'F', 'B').map((c) => c.tags)).toEqual([[], []])
     expect(cards.createMcq(deck.id, 'When?', OPTIONS).tags).toEqual([])
   })
 
   it('a bad tag saves nothing', () => {
     const { cards, deck, cardCount } = setup()
     expect(() => cards.create(deck.id, 'Q?', 'A.', [LONG])).toThrow(/at most 40 characters/)
-    expect(() => cards.createReverse(deck.id, 'F', 'B', ['has space'])).toThrow(/spaces/)
+    expect(() => cards.create(deck.id, 'Q?', 'A.', ['has space'])).toThrow(/spaces/)
     expect(() => cards.createMcq(deck.id, 'When?', OPTIONS, [LONG])).toThrow(/at most 40 characters/)
     expect(cardCount()).toBe(0)
   })
@@ -75,14 +64,11 @@ describe('creating cards with tags', () => {
     for (const [ch, args] of [
       ['cards:create', [deck.id, 'Q?', 'A.', ['bio']]],
       ['cards:createMcq', [deck.id, 'When?', OPTIONS, ['bio']]],
-      ['cards:createReverse', [deck.id, 'F', 'B', ['bio']]],
       ['cards:create', [deck.id, 'Q?', 'A.']],
-      ['cards:createCloze', [deck.id, 'The {{c1::cell}}', '']],
-      ['cards:createCloze', [deck.id, 'The {{c1::cell}}', '', ['bio']]]
+      ['cards:createMcq', [deck.id, 'When?', OPTIONS]]
     ] as const) {
       expect([ch, CHANNELS[ch].safeParse(args).success]).toEqual([ch, true])
     }
-    expect(handlers['cards:createReverse'](deck.id, 'F', 'B', ['bio']).map((c) => c.tags)).toEqual([['bio'], ['bio']])
     expect(handlers['cards:create'](deck.id, 'Q?', 'A.', ['bio']).tags).toEqual(['bio'])
     expect(handlers['cards:createMcq'](deck.id, 'When?', OPTIONS, ['bio']).tags).toEqual(['bio'])
   })

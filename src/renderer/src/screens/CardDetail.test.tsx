@@ -632,24 +632,16 @@ describe('CardDetail leech notice', () => {
   })
 })
 
-describe('CardDetail notes and tags', () => {
+describe('CardDetail tags and plain cards', () => {
   const free = (over: Partial<Card> = {}) => mcqCard({ kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse of the cell', ...over })
 
-  /**
-   * A fake main process for one card, standalone or still in a note (reverse: ord 0 of note-1 with card-2; cloze: gap
-   * 1 of note-1). The page must draw such a card as a plain card and never read its note.
-   */
-  function fakeMain(opts: { reverse?: boolean; cloze?: boolean; kind?: 'mcq' } = {}) {
+  /** A fake main process for card-1 (and an untouched card-2). */
+  function fakeMain(opts: { kind?: 'mcq' } = {}) {
     const tags = new Map<string, string[]>([
       ['card-1', []],
       ['card-2', []]
     ])
-    const note = opts.cloze ? ({ id: 'note-1', kind: 'cloze', ord: 1 } as const) : opts.reverse ? ({ id: 'note-1', kind: 'reverse', ord: 0 } as const) : null
-    const card = (id: string): Card => {
-      if (opts.kind === 'mcq') return mcqCard()
-      if (opts.cloze) return free({ id, question: 'The […] makes ATP', answer: 'mitochondria', tags: tags.get(id) ?? [], note })
-      return free({ id, tags: tags.get(id) ?? [], note })
-    }
+    const card = (id: string): Card => (opts.kind === 'mcq' ? mcqCard() : free({ id, tags: tags.get(id) ?? [] }))
     const api = stubApi({
       'cards:get': (id) => card(id),
       'checks:versions': () => [],
@@ -667,17 +659,16 @@ describe('CardDetail notes and tags', () => {
     return <CardDetail id={route.id} back={route.back} nav={setRoute} cardsVersion={0} initialTab={route.tab} />
   }
 
-  /** No note line, link, action or editor, and the note was never asked for. */
-  const expectPlain = (api: ReturnType<typeof stubApi>) => {
+  /** No related-cards line, passage or reverse-card action. */
+  const expectPlain = () => {
     expect(screen.queryByText('Related cards')).toBeNull()
     expect(document.querySelector('[data-related-card], .related-cards, .cloze-text, .card-cloze')).toBeNull()
     expect(screen.queryByRole('button', { name: /reverse/i })).toBeNull()
     expect(screen.queryByText(/reverse card/i)).toBeNull()
-    expect(api.callsTo('cards:getNote')).toEqual([])
   }
 
-  it('saves typed tags on Enter on this card only, even when it is in a note, and shows them', async () => {
-    const { api, tags } = fakeMain({ reverse: true })
+  it('saves typed tags on Enter on this card only and shows them', async () => {
+    const { api, tags } = fakeMain()
     const user = userEvent.setup()
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
     const field = (await screen.findByLabelText('Tags')) as HTMLInputElement
@@ -743,30 +734,12 @@ describe('CardDetail notes and tags', () => {
     expect(field.value).toBe('bio ch-4')
   })
 
-  it('draws a reverse card as a plain card: its question and answer, no related cards and no Add reverse card', async () => {
-    const { api } = fakeMain({ reverse: true })
-    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    await screen.findByRole('heading', { name: 'Mitochondria' })
-    expect(document.querySelector('.card-answer .answer-text')?.textContent).toBe('Powerhouse of the cell')
-    await settle()
-    expectPlain(api)
-  })
-
-  it('draws a cloze card as a plain card: its question and answer, no passage and no related cards', async () => {
-    const { api } = fakeMain({ cloze: true })
-    render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    await screen.findByRole('heading', { name: 'The […] makes ATP' })
-    expect(document.querySelector('.card-answer .answer-text')?.textContent).toBe('mitochondria')
-    await settle()
-    expectPlain(api)
-  })
-
   it('offers no Add reverse card for a standalone free-text or a multiple-choice card', async () => {
-    const { api } = fakeMain()
+    fakeMain()
     const { unmount } = render(<Router initial={{ name: 'card', id: 'card-1' }} />)
     await screen.findByRole('heading', { name: 'Mitochondria' })
     await settle()
-    expectPlain(api)
+    expectPlain()
     unmount()
     fakeMain({ kind: 'mcq' })
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
@@ -774,22 +747,9 @@ describe('CardDetail notes and tags', () => {
     expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
   })
 
-  it('says on the Edit card tab of a card in a note that its type is no longer supported, with no editor', async () => {
-    for (const opts of [{ reverse: true }, { cloze: true }]) {
-      const { api } = fakeMain(opts)
-      const { unmount } = render(<Router initial={{ name: 'card', id: 'card-1', tab: 'edit' }} />)
-      expect(await screen.findByText(/card type that is no longer supported/)).toBeTruthy()
-      const panel = screen.getByRole('tabpanel')
-      expect(within(panel).queryByRole('textbox')).toBeNull()
-      expect(within(panel).queryByRole('button')).toBeNull()
-      expect(api.callsTo('cards:getNote')).toEqual([])
-      unmount()
-    }
-  })
-
-  it('shows no reverse-card copy on a flagged card in a note', async () => {
-    const api = stubApi({
-      'cards:get': () => free({ status: 'needs_attention', status_reason: 'Hard to mark', note: { id: 'note-1', kind: 'reverse', ord: 0 } }),
+  it('shows no reverse-card copy on a flagged card', async () => {
+    stubApi({
+      'cards:get': () => free({ status: 'needs_attention', status_reason: 'Hard to mark' }),
       'checks:versions': () => [],
       'decks:list': () => [deck()],
       'decks:stats': () => ({})
@@ -797,7 +757,7 @@ describe('CardDetail notes and tags', () => {
     render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
     expect(await screen.findByText('Hard to mark')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Fix with assistant' })).toBeTruthy()
-    expectPlain(api)
+    expectPlain()
   })
 })
 

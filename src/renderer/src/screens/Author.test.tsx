@@ -355,7 +355,6 @@ describe('AuthorScreen card types and tags', () => {
         ['deck-1', 'Capital of Spain?', 'Madrid', []]
       ])
     )
-    expect(api.callsTo('cards:createReverse')).toEqual([])
   })
 
   it('Tags "bio ch-4" go on three cards in a row and stay in the field', async () => {

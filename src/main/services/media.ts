@@ -86,8 +86,8 @@ export class MediaService {
   }
 
   /**
-   * Removes every image no card question, answer or multiple-choice option, note field, or exam question or option
-   * snapshot references (by `mediaRefs`) whose
+   * Removes every image no card question, answer or multiple-choice option, or exam question or option snapshot
+   * references (by `mediaRefs`) whose
    * latest add is older than MEDIA_SWEEP_GRACE_MS: the row and its file, and hash-named files with no row by file
    * age. Temporary files of interrupted writes older than an hour go too. Other files are left alone. Never throws.
    */
@@ -147,7 +147,7 @@ export class MediaService {
   /** Every hash a stored text references as an image. */
   referencedHashes(): Set<string> {
     const out = new Set<string>()
-    // Strings anywhere in a parsed value: note fields, and multiple-choice options (an array inside an object).
+    // Strings anywhere in a parsed value: multiple-choice options (an array inside an object).
     const scan = (value: unknown, depth = 0): void => {
       if (typeof value === 'string') for (const h of mediaRefs(value)) out.add(h)
       else if (value && typeof value === 'object') {
@@ -159,15 +159,15 @@ export class MediaService {
     for (const t of this.repo.mediaReferenceTexts()) {
       if (t.kind === 'text') scan(t.text)
       else {
-        let fields: unknown
+        let value: unknown
         try {
-          fields = JSON.parse(t.text)
+          value = JSON.parse(t.text)
         } catch {
-          // A note that does not parse keeps whatever it seems to reference.
+          // Text that does not parse keeps whatever it seems to reference.
           scan(t.text)
           continue
         }
-        if (fields && typeof fields === 'object') scan(fields)
+        if (value && typeof value === 'object') scan(value)
         else scan(t.text)
       }
     }

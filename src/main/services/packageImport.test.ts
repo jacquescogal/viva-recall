@@ -91,8 +91,7 @@ describe('PackageImportService', () => {
     expect(cells.parent_id).toBe(bio.id)
     const cards = repo.listCards(cells.id)
     expect(cards).toHaveLength(3)
-    expect(cards.every((c) => c.status === 'ready' && c.manual_marking && c.note === null && c.kind === 'free')).toBe(true)
-    expect(count(repo, 'notes')).toBe(0)
+    expect(cards.every((c) => c.status === 'ready' && c.manual_marking && c.kind === 'free')).toBe(true)
     const atp = cards.find((c) => c.question === 'What is ATP?')!
     const dna = cards.find((c) => c.question === 'What is DNA?')!
     const rna = cards.find((c) => c.question === 'What is RNA?')!
@@ -161,7 +160,7 @@ describe('PackageImportService', () => {
     })
     await expect(service.commit({}, { history: true, mode: 'manual' })).rejects.toThrow('disk on fire')
     expect(calls).toBe(3)
-    for (const table of ['decks', 'cards', 'notes', 'card_tags', 'review_log', 'fsrs_cards']) expect(count(repo, table), table).toBe(0)
+    for (const table of ['decks', 'cards', 'card_tags', 'review_log', 'fsrs_cards']) expect(count(repo, table), table).toBe(0)
     const stored = repo.listMedia()
     expect(stored).toHaveLength(1)
     expect(media.referencedHashes().size).toBe(0)

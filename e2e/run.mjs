@@ -1634,6 +1634,7 @@ async function makeReadyCard(page, deckName, [question, answer]) {
   return card
 }
 
+/** The fixture's formatted card (inactive "Maths" deck): maths and bold in its question, display maths in its answer. */
 const MATHS_PLAIN = 'What is \\frac{a}{b} when a is 6 and b is 3?'
 
 /**

@@ -222,130 +222,38 @@ describe('maturity keeps suspended cards', () => {
   })
 })
 
-describe('sibling burying', () => {
-  /** A reverse note in Bio with two ready free-text cards, each scheduled and due at the given time. */
-  function pair(s: ReturnType<typeof setup>, due0 = '2026-11-23T06:00:00.000Z', due1 = due0) {
-    const note = s.repo.createNote('reverse', { front: 'F', back: 'B' })
-    return [due0, due1].map((due, ord) => {
-      const c = s.repo.createCard(s.deck.id, ord ? 'B' : 'F', ord ? 'F' : 'B', { status: 'ready', note: { id: note.id, ord } })
+describe('ratings and burials of other cards', () => {
+  /** Two ready free-text cards in Bio asking the same pair of texts both ways, each scheduled and due at `due`. */
+  function pair(s: ReturnType<typeof setup>, due = '2026-11-23T06:00:00.000Z') {
+    return ['F', 'B'].map((q, i) => {
+      const c = s.repo.createCard(s.deck.id, q, i ? 'F' : 'B', { status: 'ready' })
       s.scheduler.ensureScheduled(c.id, T15)
       s.repo.setFsrsState(c.id, s.repo.getFsrsState(c.id)!.state, due)
       return c
     })
   }
 
-  it('today’s queue holds one card of a pair, using one new-card slot and holding nothing back', () => {
+  it('every due card is queued and counted, with nothing deferred', () => {
     const s = setup({ newPerDay: 1, reviewsPerDay: 300 })
-    const [a] = pair(s)
+    const [a, b] = pair(s)
     expect(s.queued()).toEqual([a.id])
-    const st = s.stats.stats([], UTC8)
-    expect(st.toStudy).toBe(1)
-    expect(st.heldBack).toEqual({ new: 0, review: 0 })
-    expect(s.stats.forecast([], '2026-11', UTC8).todayHeldBack).toEqual({ new: 0, review: 0 })
+    expect(s.stats.stats([], UTC8).heldBack).toEqual({ new: 1, review: 0 })
+    expect(s.study.due([], undefined, UTC8, { ignoreLimits: true }).map((i) => i.card.id).sort()).toEqual([a.id, b.id].sort())
+    const roomy = setup()
+    pair(roomy)
+    expect(roomy.stats.stats([], UTC8)).toMatchObject({ toStudy: 2, heldBack: { new: 0, review: 0 } })
   })
 
-  it('keeps the earliest-due card of a note, the lower ord on a tie; standalone cards are all kept', () => {
+  it('rating a card buries no other card, and its undo and Easy upgrade leave a card buried by hand buried', () => {
     const s = setup()
-    const [, b] = pair(s, '2026-11-23T06:00:00.000Z', '2026-11-23T05:00:00.000Z')
-    const [c] = pair(s)
-    const lone = s.add()
-    expect(s.queued().sort()).toEqual([b.id, c.id, lone.id].sort())
-  })
-
-  it('today’s queue prefers a note’s due review over its new card, so the new-card limit cannot hide the review', () => {
-    const s = setup({ newPerDay: 0, reviewsPerDay: 300 })
-    const [, b] = pair(s, '2026-11-23T05:00:00.000Z', '2026-11-23T06:00:00.000Z')
-    const st = s.repo.getFsrsState(b.id)!
-    s.repo.setFsrsState(b.id, { ...(st.state as object), state: 2 } as typeof st.state, '2026-11-23T06:00:00.000Z')
+    const [a, b] = pair(s)
+    const r = s.study.manualRate(a.id, 3, 1000)
+    expect(s.repo.getCard(b.id)!.buried_until).toBeNull()
     expect(s.queued()).toEqual([b.id])
-    expect(s.stats.stats([], UTC8).heldBack).toEqual({ new: 0, review: 0 })
-  })
-
-  it('study-ahead and limits-ignored queues also hold one card per note', () => {
-    const s = setup({ newPerDay: 0, reviewsPerDay: 0 })
-    const [a] = pair(s, '2026-11-25T01:00:00.000Z', '2026-11-25T02:00:00.000Z')
-    const [c] = pair(s)
-    expect(s.study.due([], '2026-11-25', UTC8).map((i) => i.card.id)).toEqual([c.id, a.id])
-    expect(s.study.due([], undefined, UTC8, { ignoreLimits: true }).map((i) => i.card.id)).toEqual([c.id])
-  })
-
-  it('rating one card buries its due sibling until the next local day start; it stops counting as due', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    expect(s.stats.stats([], UTC8).due).toBe(2)
-    const r = s.study.manualRate(a.id, 3, 1000, UTC8)
-    expect(r.buriedSiblings).toEqual([b.id])
-    expect(s.repo.getCard(b.id)!.buried_until).toBe(NEXT_MIDNIGHT)
-    expect(s.stats.stats([], UTC8).due).toBe(0)
-    expect(s.queued()).toEqual([])
-    s.setNow(new Date(NEXT_MIDNIGHT))
-    expect(s.queued()).toContain(b.id)
-  })
-
-  it('leaves a sibling due next week, and a suspended sibling, alone', () => {
-    const s = setup()
-    const [a, later] = pair(s, '2026-11-23T06:00:00.000Z', '2026-11-30T06:00:00.000Z')
-    expect(s.study.manualRate(a.id, 3, 1000, UTC8).buriedSiblings).toEqual([])
-    expect(s.repo.getCard(later.id)!.buried_until).toBeNull()
-    const [c, d] = pair(s)
-    s.cards.suspend([d.id], true)
-    expect(s.study.selfRate(c.id, null, 3, 1000, UTC8).buriedSiblings).toEqual([])
-    expect(s.repo.getCard(d.id)).toMatchObject({ suspended: 'user', buried_until: null })
-  })
-
-  it('a standalone card buries nothing', () => {
-    const s = setup()
-    const a = s.add()
-    expect(s.study.manualRate(a.id, 3, 1000, UTC8).buriedSiblings).toEqual([])
-  })
-
-  it('undo unburies the sibling the rating buried; a sibling buried by hand since stays buried', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    const r = s.study.manualRate(a.id, 3, 1000, UTC8)
-    s.study.undo(r.id)
-    expect(s.repo.getCard(b.id)!.buried_until).toBeNull()
-    expect(s.repo.cardsBuriedBy(r.id)).toEqual([])
-    expect(s.queued()).toHaveLength(1)
-
-    const again = s.study.manualRate(a.id, 3, 1000, UTC8)
     s.cards.bury([b.id], UTC8)
-    s.study.undo(again.id)
-    expect(s.repo.getCard(b.id)!.buried_until).toBe(NEXT_MIDNIGHT)
-  })
-
-  it('a rating does not take over a sibling buried by hand, so undo leaves it buried', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    s.cards.bury([b.id], UTC8)
-    const r = s.study.manualRate(a.id, 3, 1000, UTC8)
-    expect(r.buriedSiblings).toEqual([])
-    s.study.undo(r.id)
-    expect(s.repo.getCard(b.id)!.buried_until).toBe(NEXT_MIDNIGHT)
-  })
-
-  it('a manual unbury clears the record, so undo does not touch the card again', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    const r = s.study.manualRate(a.id, 3, 1000, UTC8)
-    s.cards.unbury([b.id])
-    expect(s.repo.cardsBuriedBy(r.id)).toEqual([])
-  })
-
-  it('the Easy upgrade buries nothing more, and undoing it unburies the sibling', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    const r = s.study.manualRate(a.id, 3, 1000, UTC8)
     const easy = s.study.upgradeEasy(r.id)
-    expect(s.repo.cardsBuriedBy(easy.id)).toEqual([b.id])
     s.study.undo(easy.id)
-    expect(s.repo.getCard(b.id)!.buried_until).toBeNull()
-  })
-
-  it('without a tz, burying uses the next UTC day start', () => {
-    const s = setup()
-    const [a, b] = pair(s)
-    expect(s.study.manualRate(a.id, 3, 1000).buriedSiblings).toEqual([b.id])
-    expect(s.repo.getCard(b.id)!.buried_until).toBe('2026-11-24T00:00:00.000Z')
+    expect(s.repo.getCard(b.id)!.buried_until).toBe(NEXT_MIDNIGHT)
+    expect(s.queued()).toEqual([a.id])
   })
 })

@@ -14,7 +14,7 @@ const ms = z.number().int().nonnegative()
 const tz = z.number().int().min(-14 * 60).max(14 * 60)
 
 /**
- * Arguments followed by an optional trailing tz (older callers omit it). A rest element rather than a union of
+ * Arguments followed by an optional trailing tz (callers may omit it). A rest element rather than a union of
  * tuples, so the inferred arguments end in an optional number.
  */
 const withTz = <T extends z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]], null>>(args: T) =>
@@ -169,21 +169,6 @@ export const CHANNELS = {
   'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),
   'cards:editText': z.tuple([id, z.string().min(1), z.string().min(1), z.boolean()]),
-  // Reverse cards (card notes). Deck id, front, back, optional tags: saves a reverse note and its two queued cards; returns them in ord order.
-  'cards:createReverse': z.union([z.tuple([id, z.string().max(100_000), z.string().max(100_000)]), z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList])]),
-  // Standalone free-text card id: it becomes ord 0 of a new reverse note with a queued ord-1 sibling; returns both cards.
-  'cards:addReverse': z.tuple([id]),
-  // Note id; returns NoteDetail (fields and cards in ord order) or null.
-  'cards:getNote': z.tuple([id]),
-  // Note id, its new fields (rules checked in main), keepSchedule; re-derives and regenerates its cards; returns NoteDetail.
-  'cards:editNote': z.tuple([id, z.record(z.string().max(100), z.string().max(100_000)), z.boolean()]),
-  // Cloze cards (src/shared/cloze.ts rules, checked in main). Deck id, passage, extra, optional tags: saves a cloze note and one queued card per gap number; returns them in ord order.
-  // A union, since a zod tuple refuses a missing optional last item: tags may be left out.
-  'cards:createCloze': z.union([z.tuple([id, z.string().max(100_000), z.string().max(100_000)]), z.tuple([id, z.string().max(100_000), z.string().max(100_000), tagList])]),
-  // Passage, optional cloze note id; returns ClozePreview (cards, filled passage, and with a note which ords saving adds, changes, keeps or removes). Saves nothing.
-  'cards:previewCloze': z.tuple([z.string().max(100_000), id.nullable().optional()]),
-  // Cloze note id, passage, extra, keepSchedule; returns ClozeEditResult. Removed gap numbers' cards are deleted.
-  'cards:editCloze': z.tuple([id, z.string().max(100_000), z.string().max(100_000), z.boolean()]),
   'cards:setManual': z.tuple([id, z.boolean()]),
   'cards:delete': z.tuple([id]),
   // Card ids, then the target deck id.
@@ -224,8 +209,8 @@ export const CHANNELS = {
     z.tuple([z.array(id), aheadDate.optional(), tz.optional()]),
     z.tuple([z.array(id), aheadDate.optional(), tz.optional(), z.object({ ignoreLimits: z.boolean().optional() })])
   ]),
-  // thinkMs: question shown → submit, measured in the renderer. The optional trailing tz (the renderer's
-  // getTimezoneOffset(), 0 when omitted) dates the burial of the rated card's siblings until the next local day.
+  // thinkMs: question shown → submit, measured in the renderer. An optional trailing tz is still accepted from the
+  // Study screen and ignored: a rating changes only the rated card.
   'study:submit': withTz(z.tuple([id, z.string(), ms])),
   'study:easy': z.tuple([id]),
   'study:manualRate': withTz(z.tuple([id, grade, ms])),

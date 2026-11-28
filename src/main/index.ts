@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
 import { MEDIA_SCHEME } from '@shared/media'
 import { EVENTS } from '@shared/ipc'
 import type { Cipher } from './config'
@@ -8,6 +8,7 @@ import { startE2e, type E2eRun } from './e2e/run'
 import { readE2eSwitch } from './e2e/switch'
 import { DESKTOP_HOST, registerIpc } from './ipc'
 import { mediaResponse } from './services/media'
+import { openWithSafetyRetry, safetyBackupDialog } from './startup'
 import { storedWindowTheme, windowBackground } from './windowTheme'
 
 let win: BrowserWindow | undefined
@@ -86,9 +87,12 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   e2e?.guardRenderer(session.defaultSession)
-  ctx = new AppContext({
+  const backupsDir = join(app.getPath('userData'), 'backups')
+  // A destructive upgrade needs a checked safety backup first; without one nothing is changed and the learner chooses
+  // Retry or Quit in a native message box (keyboard: Tab or arrows between the buttons, Enter, Esc for Quit).
+  const options: ConstructorParameters<typeof AppContext>[0] = {
     dbFile: join(app.getPath('userData'), 'study.db'),
-    backupsDir: join(app.getPath('userData'), 'backups'),
+    backupsDir,
     mediaDir: join(app.getPath('userData'), 'media'),
     fixturesFile: fixturesFile(),
     solarSystemTemplateFile: solarSystemTemplateFile(),
@@ -103,7 +107,16 @@ app.whenReady().then(() => {
           app.relaunch()
           app.exit(0)
         }
-  })
+  }
+  const opened = openWithSafetyRetry(
+    () => new AppContext(options),
+    (e) => (dialog.showMessageBoxSync(safetyBackupDialog(e, backupsDir)) === 0 ? 'retry' : 'quit')
+  )
+  if (!opened) {
+    app.quit()
+    return
+  }
+  ctx = opened
   e2e?.seed(ctx)
   // Only vr-media://m/<hash> with a row and a file is served; anything else is 404 (mediaResponse).
   const media = ctx.media

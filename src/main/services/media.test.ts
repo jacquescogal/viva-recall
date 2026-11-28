@@ -212,22 +212,23 @@ describe('MediaService.sweep', () => {
     expect(existsSync(join(dir, old))).toBe(false)
   })
 
-  it('keeps images referenced by answers, note fields and exam snapshots; ignores references inside code', () => {
+  it('keeps images referenced by answers and exam snapshots, even in options that do not parse; ignores references inside code', () => {
     const { media, repo, files } = setup()
     const deck = repo.createDeck('Biology')
     const long = new Date(NOW.getTime() - 30 * 24 * HOUR)
-    const [inAnswer, inNote, inExam, inCode, inBrokenNote] = ['a', 'n', 'e', 'c', 'b'].map((t) => media.add(png(t), long))
+    const [inAnswer, inExam, inCode, inBroken] = ['a', 'e', 'c', 'b'].map((t) => media.add(png(t), long))
     repo.createCard(deck.id, 'Q', `See ${mediaRef(inAnswer, 'x')}`)
     repo.createCard(deck.id, `Code: \`${mediaRef(inCode, 'x')}\``, 'A')
     const ts = NOW.toISOString()
-    repo.db.prepare('INSERT INTO notes (id, kind, fields_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('n1', 'reverse', JSON.stringify({ front: 'F', back: mediaRef(inNote, 'y') }), ts, ts)
-    repo.db.prepare('INSERT INTO notes (id, kind, fields_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('n2', 'reverse', `{broken ${mediaRef(inBrokenNote)}`, ts, ts)
-    repo.db.prepare("INSERT INTO exam_sessions (id, decks_json, size, started_at) VALUES ('x1', '[]', 1, ?)").run(ts)
+    repo.db.prepare("INSERT INTO exam_sessions (id, decks_json, size, started_at) VALUES ('x1', '[]', 2, ?)").run(ts)
     repo.db
       .prepare("INSERT INTO exam_answers (exam_id, position, card_id, kind, question, answer_key) VALUES ('x1', 0, 'gone', 'free', ?, 'k')")
       .run(`Q ${mediaRef(inExam)}`)
+    repo.db
+      .prepare("INSERT INTO exam_answers (exam_id, position, card_id, kind, question, answer_key, mcq_json) VALUES ('x1', 1, 'gone', 'mcq', 'Q', 'k', ?)")
+      .run(`{broken ${mediaRef(inBroken)}`)
     expect(media.sweep(NOW).rows).toEqual([inCode])
-    expect(files()).toEqual([inAnswer, inNote, inExam, inBrokenNote].sort())
+    expect(files()).toEqual([inAnswer, inExam, inBroken].sort())
   })
 
   it('keeps images in multiple-choice options (distractors too) and in exam option snapshots', () => {

@@ -23,7 +23,7 @@ export function backupFileName(kind: BackupKind, at: Date, seq = 1): string {
 export function freshBackupPath(dir: string, kind: BackupKind, at: Date): string {
   for (let seq = 1; ; seq++) {
     const p = join(dir, backupFileName(kind, at, seq))
-    if (!existsSync(p) && !existsSync(`${p}.tmp`)) return p
+    if (!existsSync(p) && !existsSync(`${p}.tmp`) && !existsSync(`${p}.failed`)) return p
   }
 }
 
