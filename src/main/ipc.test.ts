@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppContext } from './context'
 import { CHANNELS } from '@shared/ipc'
@@ -9,6 +9,7 @@ import { DEFAULT_FSRS_SETTINGS } from '@shared/types'
 import { DEFAULT_CONFIG } from './config'
 import { buildHandlers, sourceReadError } from './ipc'
 import { SOURCE_EXTENSIONS, SourceError } from './import/sources'
+import { liveSourceReaders } from './import/sources/readSource'
 import { MEDIA_UNSUPPORTED, MediaService } from './services/media'
 import { PackageImportService } from './services/packageImport'
 import { PlannerService } from './services/planner'
@@ -471,13 +472,25 @@ describe('sources channels', () => {
 
   it('a cancel while reading refuses the read as cancelled', async () => {
     const path = file('notes.txt', 'Some notes.')
-    // Cancel just after the dialog answers, while the read is starting (a reader takes far longer to start).
-    const handlers = setup(async () => {
-      setTimeout(() => handlers['sources:cancel'](), 5)
-      return path
-    })
-    const opened = handlers['sources:open']()
-    await expect(opened).rejects.toMatchObject({ code: 'cancelled', message: 'Reading this file was cancelled.' })
+    // The read is held: a reader that, once it has the request, says so through a file and never answers. The cancel
+    // is sent only then, so it always lands mid-read, however slowly the reader starts.
+    const started = join(dirname(path), 'started')
+    const reader = join(dirname(path), 'hold-reader.cjs')
+    writeFileSync(reader, `process.once('message', () => require('node:fs').writeFileSync(${JSON.stringify(started)}, '')); setInterval(() => {}, 1000)`)
+    const saved = process.env.VR_SOURCE_READER
+    process.env.VR_SOURCE_READER = reader
+    try {
+      const handlers = setup(async () => path)
+      const opened = handlers['sources:open']()
+      opened.catch(() => {})
+      await expect.poll(() => existsSync(started), { timeout: 20_000 }).toBe(true)
+      handlers['sources:cancel']()
+      await expect(opened).rejects.toMatchObject({ code: 'cancelled', message: 'Reading this file was cancelled.' })
+    } finally {
+      if (saved === undefined) delete process.env.VR_SOURCE_READER
+      else process.env.VR_SOURCE_READER = saved
+    }
+    await expect.poll(liveSourceReaders, { timeout: 20_000 }).toBe(0)
   }, 30_000)
 
   it('passes on a refusal’s message and code only, and hides any other failure', async () => {
