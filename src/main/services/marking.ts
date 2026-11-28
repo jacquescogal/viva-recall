@@ -103,12 +103,9 @@ export class MarkingService {
   }
 
   /**
-   * Regression gate: mark every bank entry under `draft`. When `compareTo` is given,
-   * also report each entry's verdict under that version.
-   */
-  /**
-   * Marks each bank answer with `draft` (and `compareTo`, for its previous verdict) against `question`, or against the
-   * entry's own `question` when it has one (an appealed answer given to a reworded or earlier question).
+   * Regression gate: marks each bank answer with `draft` against `question`, or against the entry's own `question`
+   * when it has one (an appealed answer given to a reworded or earlier question). When `compareTo` is given, also
+   * reports each entry's verdict under that version.
    */
   async regression(
     question: string,
