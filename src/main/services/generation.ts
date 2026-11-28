@@ -45,12 +45,21 @@ export interface QueueDeps {
   concurrency: () => number
   /** Null: several cards changed at once. */
   onChange: (cardId: string | null) => void
+  /**
+   * Writes a card's reworded questions for a job queued with `variants`, or alone for a self-marked card; never
+   * throws (see VariantService.afterChecks). `wait` marks a card whose call waits for a free slot, so it counts as
+   * in progress.
+   */
+  variants?: { afterChecks(cardId: string): Promise<void>; wait?(cardId: string): void }
 }
 
 /** Background generation queue in the main process. Jobs persist in generation_jobs. */
 export class GenerationQueue {
   private inFlight = new Set<string>()
   private stopped = false
+  /** Self-marked cards whose reworded questions wait for a slot, oldest first; and how many of those calls run. */
+  private variantsOnly: string[] = []
+  private variantsOnlyRunning = 0
 
   constructor(private d: QueueDeps) {}
 
@@ -63,9 +72,10 @@ export class GenerationQueue {
     this.stopped = true
   }
 
-  enqueue(cardId: string): void {
+  /** Queues a card's checks; with `variants` the job also writes its reworded questions once the checks are ready. */
+  enqueue(cardId: string, opts: { variants?: boolean } = {}): void {
     this.d.repo.setCardStatus(cardId, 'queued')
-    this.d.repo.enqueueJob(cardId)
+    this.d.repo.enqueueJob(cardId, opts)
     this.d.onChange(cardId)
     this.pump()
   }
@@ -83,9 +93,30 @@ export class GenerationQueue {
     this.pump()
   }
 
+  /**
+   * Reworded questions alone, for a self-marked card that has no checks to generate: one background generator call
+   * (plus at most one repair), never a check generation. Not persisted, so closing the app first means none are made.
+   */
+  writeVariantsOnly(cardId: string): void {
+    if (this.stopped || !this.d.variants) return
+    this.d.variants.wait?.(cardId)
+    this.variantsOnly.push(cardId)
+    this.pump()
+  }
+
+  /** Starts waiting jobs and self-marked variant calls while fewer than `concurrency` of them run in all. */
   pump(): void {
     if (this.stopped) return
-    const free = this.d.concurrency() - this.inFlight.size
+    const variants = this.d.variants
+    while (variants && this.variantsOnly.length && this.inFlight.size + this.variantsOnlyRunning < this.d.concurrency()) {
+      const cardId = this.variantsOnly.shift()!
+      this.variantsOnlyRunning++
+      variants.afterChecks(cardId).finally(() => {
+        this.variantsOnlyRunning--
+        this.pump()
+      })
+    }
+    const free = this.d.concurrency() - this.inFlight.size - this.variantsOnlyRunning
     if (free <= 0) return
     const jobs = this.d.repo
       .nextQueuedJobs(free + this.inFlight.size)
@@ -93,7 +124,7 @@ export class GenerationQueue {
       .slice(0, free)
     for (const job of jobs) {
       this.inFlight.add(job.id)
-      this.run(job.id, job.card_id)
+      this.run(job.id, job.card_id, job.variants)
         .catch(() => {})
         .finally(() => {
           this.inFlight.delete(job.id)
@@ -102,11 +133,14 @@ export class GenerationQueue {
     }
   }
 
-  private async run(jobId: string, cardId: string): Promise<void> {
+  private async run(jobId: string, cardId: string, variants = false): Promise<void> {
     const { repo } = this.d
     const card = repo.getCard(cardId)
     if (!card) return repo.setJobStatus(jobId, 'failed', 'card deleted')
-    if (isImageOnly(card.answer)) return this.selfMarked(jobId, cardId)
+    if (isImageOnly(card.answer)) {
+      this.selfMarked(jobId, cardId)
+      return this.writeVariants(variants, cardId)
+    }
     repo.setJobStatus(jobId, 'generating')
     repo.setCardStatus(cardId, 'generating')
     this.d.onChange(cardId)
@@ -135,6 +169,7 @@ export class GenerationQueue {
       })
       if (!row || !(await this.assess(cardId, row.id, current))) return this.supersede(jobId)
       repo.setJobStatus(jobId, 'done')
+      await this.writeVariants(variants, cardId)
     } catch (e) {
       const msg = (e as Error).message
       if (!current()) return this.supersede(jobId, msg)
@@ -145,6 +180,14 @@ export class GenerationQueue {
     } finally {
       this.d.onChange(cardId)
     }
+  }
+
+  /**
+   * A job's reworded questions, once its checks are ready (the job is already done, so a restart never writes the
+   * checks again). Never throws: a failure is recorded on the card and never fails it.
+   */
+  private async writeVariants(requested: boolean, cardId: string): Promise<void> {
+    if (requested && this.d.variants) await this.d.variants.afterChecks(cardId)
   }
 
   /**

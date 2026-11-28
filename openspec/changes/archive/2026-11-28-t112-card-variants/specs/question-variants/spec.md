@@ -1,0 +1,136 @@
+## ADDED Requirements
+
+### Requirement: Reworded questions belong to a free-text card
+The system SHALL let a free-text card carry at most TWO reworded questions. Each reworded question SHALL ask for exactly
+the same answer as the card's question, SHALL be marked with the card's own checks (which are written from the
+original question) and SHALL record the prompt version and the question and answer it was written for. Multiple-choice
+cards SHALL have none. There SHALL be no deck setting for reworded questions.
+
+#### Scenario: Multiple-choice card refused
+- **WHEN** reworded questions are requested for a multiple-choice card
+- **THEN** the request is refused with "Only free-text cards can have reworded questions." and no model call is made
+
+#### Scenario: Deleting a card deletes its reworded questions
+- **WHEN** a card with reworded questions is deleted
+- **THEN** its reworded questions are deleted with it
+
+### Requirement: Make reworded questions on demand
+The system SHALL make reworded questions for a card on request with one call to the generator agent, filling up to
+the card's free slots (two minus its fresh reworded questions). When the card already has two fresh reworded
+questions, the request SHALL be refused with a readable message and no model call. New reworded questions SHALL
+replace the card's oldest stale ones when needed to stay within two. Making reworded questions SHALL switch the card's
+"Use reworded questions" setting on.
+
+#### Scenario: One slot left, then none
+- **WHEN** a card has one reworded question and reworded questions are requested twice
+- **THEN** the first request adds one (two in total) and the second is refused with "This card already has two reworded questions. Delete one to make another."
+
+#### Scenario: Stale ones are replaced
+- **WHEN** a card has two stale reworded questions and two are requested
+- **THEN** two fresh ones are made and the stale ones are deleted
+
+### Requirement: One request at a time per card
+The system SHALL make a card's reworded questions with at most one request at a time. While a generator call for
+them is running, or the card's generation job will write them, another request SHALL be refused before any model call
+with "Already making reworded questions for this card.", and the system SHALL say that they are being made so the
+card page can show it.
+
+#### Scenario: Double click
+- **WHEN** reworded questions are requested twice for a card before the first request's generator call returns
+- **THEN** the second request is refused with "Already making reworded questions for this card." and only one generator call is made
+
+#### Scenario: Writing-time job pending
+- **WHEN** a card was written with reworded questions requested and its generation job has not written them yet
+- **THEN** a request from the card page is refused with the same message and the card reports them as being made
+
+### Requirement: Reworded questions are validated
+The system SHALL accept a reworded question only when its wording differs from the card's question, from the card's
+other reworded questions and from the others in the same reply, is at least 3 characters
+and at most the larger of 200 and twice the question's length (never more than 2,000), and uses no image the question
+does not have.
+
+#### Scenario: Equal to the original, repaired
+- **WHEN** the generator's first reply repeats the original question (in different letter case) and its second reply is valid
+- **THEN** the first reply is rejected, the generator is asked once more with the error, and the second reply's reworded questions are saved
+
+### Requirement: Near-duplicates are not rewordings
+Two texts SHALL count as the same wording when their words are the same, ignoring letter case, spacing, punctuation
+and hyphenation, or when they differ only by one added or removed filler word (such as "the", "really" or "then").
+
+#### Scenario: Punctuation only
+- **WHEN** the question is "Why do rate hikes slow inflation" and a reply is "Why do rate hikes slow inflation?"
+- **THEN** the reply is rejected as the same as the original question
+
+#### Scenario: Hyphenation only
+- **WHEN** a reply writes "rate-hikes" where the question has "rate hikes" and is otherwise the same
+- **THEN** the reply is rejected as the same as the original question
+
+#### Scenario: One filler word added
+- **WHEN** a reply only adds "really" to the question
+- **THEN** the reply is rejected as the same as the original question
+
+### Requirement: Reworded questions do not give the answer away
+The system SHALL reject a reworded question that contains the answer's text as whole words, ignoring case and spacing,
+unless the card's question itself already contains it.
+
+#### Scenario: Contains the answer twice
+- **WHEN** both replies contain a reworded question that includes the answer text
+- **THEN** no reworded question is saved and the request fails with a message naming the problem
+
+### Requirement: One repair retry for an invalid reply
+A reply SHALL contain exactly the number of reworded questions asked for. An invalid reply SHALL get one repair retry
+that lists the errors; a second invalid reply SHALL save none and report why.
+
+#### Scenario: Wrong count, repaired
+- **WHEN** two reworded questions are asked for and the first reply has one, and the second reply has two valid ones
+- **THEN** the two from the second reply are saved after exactly two generator calls
+
+### Requirement: Editing a card makes its reworded questions stale
+Changing a card's question or answer SHALL mark every reworded question written for different text stale, with the
+reason, and SHALL keep it. A stale reworded question SHALL NOT be asked until it is rechecked or replaced.
+
+#### Scenario: Answer edited
+- **WHEN** the answer of a card with reworded questions is edited
+- **THEN** its reworded questions are kept and marked stale with "The question or answer was edited after this was written"
+
+### Requirement: Recheck a stale reworded question
+The system SHALL recheck a stale reworded question against the card's current question and answer: first the
+validation rules (no model call when they fail), then one generator call asking whether it still asks for exactly the
+current answer. Rechecking one that is not stale SHALL be refused without a model call.
+
+#### Scenario: Fails validation without a call
+- **WHEN** a stale reworded question now contains the card's edited answer and is rechecked
+- **THEN** it stays stale with the validation reason and no model call is made
+
+### Requirement: Recheck outcome
+When the generator says a rechecked reworded question still matches, it SHALL no longer be stale and SHALL record the
+current question, answer and prompt version. When it says it does not, it SHALL stay stale with the generator's reason.
+
+#### Scenario: Recheck succeeds
+- **WHEN** a stale reworded question is rechecked and the generator says it still matches
+- **THEN** it is no longer stale
+
+#### Scenario: Recheck finds a mismatch
+- **WHEN** a stale reworded question is rechecked and the generator says it no longer matches, giving a reason
+- **THEN** it stays stale and its reason is the generator's reason
+
+### Requirement: Delete a reworded question and the per-card setting
+The system SHALL let the user delete one reworded question, and SHALL keep a per-card "Use reworded questions"
+setting, on by default, that the user can switch off and on. It SHALL only have an effect while the card has a fresh
+reworded question.
+
+#### Scenario: Delete one
+- **WHEN** the user deletes one of a card's two reworded questions
+- **THEN** the card has one left and one free slot
+
+#### Scenario: Switch it off
+- **WHEN** the user switches "Use reworded questions" off for a card
+- **THEN** the card's setting is off and its reworded questions are kept
+
+### Requirement: No hidden reworded-question model calls
+The system SHALL call the generator for reworded questions only when the user asks: at writing time when requested,
+on demand, or on recheck. It SHALL NOT make or recheck them in the background on its own.
+
+#### Scenario: Edit makes no call
+- **WHEN** a card's question is edited
+- **THEN** its reworded questions are marked stale and no reworded-question model call is made

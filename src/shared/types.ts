@@ -209,7 +209,32 @@ export interface Card {
   lapses: number
   /** The card's tags, sorted by `sortTags` (empty when untagged). Rules in src/shared/tags.ts. */
   tags: string[]
+  /** "Use reworded questions" (default on); only has an effect while the card has a fresh `CardVariant`. */
+  use_variants: boolean
+  /** Why reworded questions asked for when the card was written were not made, or null. Cleared when some are made. */
+  variant_error: string | null
 }
+
+/** Most reworded questions a free-text card can have (question-variants spec). */
+export const MAX_CARD_VARIANTS = 2
+
+/** A reworded question of a free-text card, marked with the card's own checks. */
+export interface CardVariant {
+  id: string
+  card_id: string
+  text: string
+  prompt_version: string
+  /** The card question and answer it was written (or last rechecked) for. */
+  source_question: string
+  source_answer: string
+  /** Stale variants are never asked until rechecked or replaced. */
+  stale: boolean
+  stale_reason: string | null
+  created_at: string
+}
+
+/** A recheck's outcome: fresh again, or still stale with the reason. */
+export type VariantRecheckResult = { status: 'fresh'; variant: CardVariant } | { status: 'stale'; variant: CardVariant; reason: string }
 
 /** One card the Library's panel search matched (see `cards:search`). */
 export interface CardSearchHit {
@@ -691,6 +716,11 @@ export type ImportMode = 'manual' | 'generate'
 export interface CreateCardOptions {
   /** Save the card ready and self-marked (manual marking on, scheduled), with no check generation. */
   manual?: boolean
+  /**
+   * Also write MAX_CARD_VARIANTS reworded questions: in the card's generation job after its checks, or (with `manual`)
+   * by one background generator call on its own.
+   */
+  variants?: boolean
 }
 
 export interface ImportColumn {

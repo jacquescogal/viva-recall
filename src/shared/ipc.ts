@@ -4,7 +4,7 @@ import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from './media'
 import { MCQ_OPTION_MAX_CHARS } from './mcq'
 import { NOTES_MAX_CHARS } from './notes'
 import { isCalendarDate } from './dates'
-import { DAILY_LIMIT_MAX, EXAM_BUFFER_MAX, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
+import { DAILY_LIMIT_MAX, EXAM_BUFFER_MAX, MAX_CARD_VARIANTS, MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN } from './types'
 
 const id = z.string().min(1)
 const grade = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
@@ -51,7 +51,7 @@ const packageImportOptions = z.object({
 const tagList = z.array(z.string().max(1000)).max(1000)
 
 /** `cards:create` options (see CreateCardOptions); unknown keys are dropped. */
-const createCardOptions = z.object({ manual: z.boolean().optional() })
+const createCardOptions = z.object({ manual: z.boolean().optional(), variants: z.boolean().optional() })
 
 const mcqOptions = z.array(z.object({ text: z.string().max(MCQ_OPTION_MAX_CHARS), correct: z.boolean() })).max(50)
 
@@ -178,7 +178,7 @@ export const CHANNELS = {
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
   // Deck id, question, answer, optional tags (rules checked in main, saved with the card), then optional
-  // CreateCardOptions ({ manual } saves it self-marked, with no generation).
+  // CreateCardOptions ({ manual } saves it self-marked, with no generation; { variants } also writes reworded questions).
   'cards:create': z.union([
     z.tuple([id, z.string().min(1), z.string().min(1)]),
     z.tuple([id, z.string().min(1), z.string().min(1), tagList]),
@@ -187,6 +187,19 @@ export const CHANNELS = {
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
   'cards:createMcq': z.union([z.tuple([id, z.string(), mcqOptions]), z.tuple([id, z.string(), mcqOptions, tagList])]),
   'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),
+
+  // Reworded questions of a free-text card (question-variants spec). list → CardVariant[]; generate (card, how many,
+  // default 2) → the card's CardVariant[] (refused with a readable message for multiple choice, a full card, or one
+  // whose reworded questions are already being made);
+  // recheck (variant) → VariantRecheckResult; setUse (card, on) → Card.
+  'variants:list': z.tuple([id]),
+  // Whether the card's reworded questions are being made (a generate is refused meanwhile); a change event is sent
+  // when one starts and ends.
+  'variants:inProgress': z.tuple([id]),
+  'variants:generate': z.union([z.tuple([id]), z.tuple([id, z.number().int().min(1).max(MAX_CARD_VARIANTS)])]),
+  'variants:recheck': z.tuple([id]),
+  'variants:delete': z.tuple([id]),
+  'variants:setUse': z.tuple([id, z.boolean()]),
   // Suggests the answer (if missing) and wrong options for a draft; returns McqGeneratedOptions, saves nothing.
   'mcq:generateOptions': z.tuple([mcqGenerateRequest]),
   'cards:regenerate': z.tuple([id]),

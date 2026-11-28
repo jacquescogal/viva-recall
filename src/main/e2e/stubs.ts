@@ -2,6 +2,7 @@ import type { ChatMessage } from '@shared/types'
 import type { ChatOptions, LlmClient } from '../llm/llm'
 import { LlmError } from '../llm/llm'
 import type { Marker, MarkerChecks, MarkerState } from '../marker/marker'
+import { VARIANT_RECHECK_SYSTEM, VARIANTS_SYSTEM } from '../prompts/variants'
 
 export const STUB_MARKER_VERSION = 'e2e-stub-1'
 
@@ -56,11 +57,25 @@ export class StubMarker implements Marker {
   }
 }
 
-/** Generator and appeal agents in e2e runs: never reach a provider, always fail with a clear message. */
+/** Prefixes of the e2e stub's reworded questions, in order. */
+export const STUB_VARIANT_PREFIXES = ['In other words,', 'Put another way,'] as const
+
+/**
+ * Generator and appeal agents in e2e runs: never reach a provider. The reworded-question prompts get a fixed reply
+ * (the question behind each of STUB_VARIANT_PREFIXES; a recheck always still matches); everything else fails with a
+ * clear message.
+ */
 export class StubLlm implements LlmClient {
   calls = 0
-  async chat(_messages: ChatMessage[], _opts: ChatOptions): Promise<string> {
+  async chat(messages: ChatMessage[], opts: ChatOptions): Promise<string> {
     this.calls++
+    const first = messages[0]?.content ?? ''
+    if (opts.system === VARIANTS_SYSTEM) {
+      const question = first.match(/<question>\n([\s\S]*?)\n<\/question>/)?.[1] ?? ''
+      const count = Number(first.match(/Write (\d+) reworded question/)?.[1] ?? 1)
+      return JSON.stringify({ variants: STUB_VARIANT_PREFIXES.slice(0, count).map((p) => `${p} ${question}`) })
+    }
+    if (opts.system === VARIANT_RECHECK_SYSTEM) return JSON.stringify({ same_answer: true, reason: '' })
     throw new LlmError('unavailable', 'e2e stub: the generator and appeal agents are disabled in e2e runs')
   }
 }

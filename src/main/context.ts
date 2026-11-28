@@ -23,6 +23,7 @@ import { RepairService } from './services/repair'
 import { StudyService } from './services/study'
 import { StudyStatsService } from './services/studyStats'
 import { TagService } from './services/tags'
+import { VariantService } from './services/variants'
 import { TemplateSeeder } from './templates/seed'
 
 /** Wires every main-process service together. */
@@ -44,6 +45,8 @@ export class AppContext {
   readonly templates: TemplateSeeder
   readonly backups: BackupService
   readonly tags: TagService
+  /** Reworded questions of free-text cards (question-variants spec). */
+  readonly variants: VariantService
   /** Card images under `mediaDir` (card-media spec). */
   readonly media: MediaService
   /** Deck package (.apkg) import sessions (deck-package-import spec). */
@@ -87,13 +90,15 @@ export class AppContext {
     const leech = pinnedLeech(() => this.config.get().leech!)
     this.scheduler = new Scheduler(this.repo, cardParams(this.repo, () => this.config.get().fsrs!), leechHook(this.repo, leech, opts.onCardChanged))
     this.marking = new MarkingService(this.repo, () => this.marker(), () => this.activeProfile())
+    this.variants = new VariantService(this.repo, () => this.llm('generator'), opts.onCardChanged)
     this.queue = new GenerationQueue({
       repo: this.repo,
       scheduler: this.scheduler,
       marking: this.marking,
       llm: () => this.llm('generator'),
       concurrency: () => this.config.get().generationConcurrency,
-      onChange: opts.onCardChanged
+      onChange: opts.onCardChanged,
+      variants: this.variants
     })
     this.cards = new CardService(this.repo, this.queue, this.marking, this.scheduler, opts.onCardChanged)
     const limits = () => this.config.get().limits

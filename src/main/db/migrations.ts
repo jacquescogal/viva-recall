@@ -601,6 +601,32 @@ CREATE TABLE media (
     destructive: { what: 'removing cloze and reverse cards' }
   },
   {
+    id: 24,
+    name: 'card_variants',
+    // Up to two reworded questions per free-text card (question-variants spec), marked with the card's own checks.
+    // source_question/source_answer are the card text a variant was written (or last rechecked) for; editing the card
+    // marks the others stale (stale_reason says why) and they are never asked until rechecked or replaced.
+    // cards.use_variants is the card's "Use reworded questions" setting; cards.variant_error why the last writing-time
+    // attempt made none. generation_jobs.variants: the job also writes reworded questions after the checks.
+    sql: `
+CREATE TABLE card_variants (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  prompt_version TEXT NOT NULL,
+  source_question TEXT NOT NULL,
+  source_answer TEXT NOT NULL,
+  stale INTEGER NOT NULL DEFAULT 0,
+  stale_reason TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX card_variants_card ON card_variants(card_id, created_at);
+ALTER TABLE cards ADD COLUMN use_variants INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE cards ADD COLUMN variant_error TEXT;
+ALTER TABLE generation_jobs ADD COLUMN variants INTEGER NOT NULL DEFAULT 0;
+`
+  },
+  {
     id: 25,
     name: 'deck_exam_date',
     // A deck's exam date, a local calendar date (YYYY-MM-DD); NULL = none. Advice only (src/main/domain/planner.ts):

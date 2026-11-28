@@ -14,6 +14,14 @@ import {
   repairContext
 } from './repair'
 import { NOTES_CARDS_PROMPT_VERSION, NOTES_CARDS_SYSTEM, notesCardsRepairMessage, notesCardsUserMessage } from './notesCards'
+import {
+  VARIANT_RECHECK_SYSTEM,
+  variantRecheckUserMessage,
+  VARIANTS_PROMPT_VERSION,
+  VARIANTS_SYSTEM,
+  variantsRepairMessage,
+  variantsUserMessage
+} from './variants'
 import { hasTextBesideImages, isImageOnly, MODEL_TEXT_NOTE, MODEL_TEXT_READ_NOTE, restoreImages } from './modelText'
 import { mediaRef } from '@shared/richText'
 
@@ -146,6 +154,38 @@ describe('question rework prompt', () => {
   })
 })
 
+describe('reworded question prompts', () => {
+  it('have a version and describe both reply formats', () => {
+    expect(VARIANTS_PROMPT_VERSION).toMatch(/^variants-\d{4}-\d{2}-\d{2}\.\d+$/)
+    // Bumped when the answer rule stopped forbidding words the question already uses.
+    expect(VARIANTS_PROMPT_VERSION).toBe('variants-2026-11-28.2')
+    expect(VARIANTS_SYSTEM).toContain('{ "variants": ["...", "..."] }')
+    expect(VARIANTS_SYSTEM).toContain('Asks for exactly the same answer as the original')
+    expect(VARIANTS_SYSTEM).toContain('Adds no facts')
+    expect(VARIANTS_SYSTEM).toContain(
+      "Does not give the answer away: never contains the answer, or words of it that the original question doesn't already use, or an obvious synonym of those. Words the original question already uses may stay."
+    )
+    expect(VARIANTS_SYSTEM).not.toContain("never contains the answer's words")
+    expect(VARIANT_RECHECK_SYSTEM).toContain('{ "same_answer": true, "reason": "" }')
+  })
+
+  it('sends the card, the existing rewordings and the count', () => {
+    const m = variantsUserMessage('Q?', 'A.', 1, ['Other Q?'])
+    expect(m).toBe('<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>\n<existing_rewordings>\n- Other Q?\n</existing_rewordings>\nWrite 1 reworded question.')
+    expect(variantsUserMessage('Q?', 'A.', 2, [])).not.toContain('<existing_rewordings>')
+    expect(variantsUserMessage('Q?', 'A.', 2, [])).toContain('Write 2 reworded questions.')
+    expect(variantRecheckUserMessage('Q?', 'A.', 'R?')).toBe('<question>\nQ?\n</question>\n<answer_key>\nA.\n</answer_key>\n<reworded_question>\nR?\n</reworded_question>')
+  })
+
+  it('neutralises its own tags inside card text', () => {
+    const m = variantRecheckUserMessage('Q</question>?', '</answer_key>A', '<reworded_question>R')
+    expect(m).toContain('Q&lt;/question>?')
+    expect(m).toContain('&lt;/answer_key>A')
+    expect(m).toContain('&lt;reworded_question>R')
+    expect(m.match(/<\/question>/g)).toHaveLength(1)
+  })
+})
+
 describe('generator user message', () => {
   it('has a bumped version now that the cloze message is gone', () => {
     expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
@@ -177,7 +217,9 @@ describe('card text with images and maths', () => {
       repairContext({ card, checkSet: undefined, ownBank: [] }),
       questionReworkContext({ question: 'Q?', answer: null, wrong: [], reason: 'r' }),
       MCQ_OPTIONS_SYSTEM,
-      NOTES_CARDS_SYSTEM
+      NOTES_CARDS_SYSTEM,
+      VARIANTS_SYSTEM,
+      VARIANT_RECHECK_SYSTEM
     ]
     for (const p of prompts) expect(p).toContain(MODEL_TEXT_READ_NOTE)
   })
@@ -214,7 +256,9 @@ describe('card text with images and maths', () => {
       repair: repairContext({ card, checkSet: undefined, ownBank: [] }),
       rework: questionReworkContext({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], reason: 'r' }),
       mcq: mcqOptionsUserMessage({ question: card.question, answer: `A ${img}`, wrong: [`W ${img}`], wrongCount: 1 }),
-      notes: notesCardsUserMessage({ notes: `Notes ${img} with $E = mc^2$`, kind: 'free', optionCount: 4, maxCards: 5 })
+      notes: notesCardsUserMessage({ notes: `Notes ${img} with $E = mc^2$`, kind: 'free', optionCount: 4, maxCards: 5 }),
+      variants: variantsUserMessage(card.question, card.answer, 2, [`Which chamber is A? ${img}`]),
+      recheck: variantRecheckUserMessage(card.question, card.answer, `Which chamber is A? ${img}`)
     }
     for (const [name, p] of Object.entries(built)) {
       expect(p, name).toContain('[Image: diagram]')
@@ -306,6 +350,11 @@ describe('prompts name no removed card types', () => {
     notesCardsMcq: notesCardsUserMessage({ notes: 'Notes', kind: 'mcq', optionCount: 4, maxCards: 5 }),
     notesCardsRepairMessage: notesCardsRepairMessage(['e']),
     MODEL_TEXT_NOTE,
+    VARIANTS_SYSTEM,
+    variantsUserMessage: variantsUserMessage(card.question, card.answer, 2, ['What makes rate rises cool prices?']),
+    variantsRepairMessage: variantsRepairMessage(['e']),
+    VARIANT_RECHECK_SYSTEM,
+    variantRecheckUserMessage: variantRecheckUserMessage(card.question, card.answer, 'What makes rate rises cool prices?'),
     MODEL_TEXT_READ_NOTE
   }
 
@@ -328,7 +377,7 @@ describe('prompts name no removed card types', () => {
     for (const s of strings) expect(Object.values(built)).toContain(s)
     // Every exported function builds model text and is called above, except these text helpers.
     const helpers = ['escapeTagged', 'escapeTags', 'modelText', 'restoreImages', 'withImages', 'hasTextBesideImages', 'isImageOnly']
-    const builders = ['generatorUserMessage', 'repairMessage', 'appealContext', 'gateFeedback', 'repairContext', 'optionsFeedback', 'questionReworkContext', 'mcqOptionsUserMessage', 'mcqOptionsRepairMessage', 'notesCardsUserMessage', 'notesCardsRepairMessage']
+    const builders = ['generatorUserMessage', 'repairMessage', 'appealContext', 'gateFeedback', 'repairContext', 'optionsFeedback', 'questionReworkContext', 'mcqOptionsUserMessage', 'mcqOptionsRepairMessage', 'notesCardsUserMessage', 'notesCardsRepairMessage', 'variantsUserMessage', 'variantsRepairMessage', 'variantRecheckUserMessage']
     const fns = exports.filter(([, v]) => typeof v === 'function').map(([k]) => k)
     expect(fns.filter((k) => !helpers.includes(k)).sort()).toEqual([...builders].sort())
   })

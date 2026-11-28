@@ -12,6 +12,7 @@ import type {
   CardSearchHit,
   CardSearchResults,
   CardStatus,
+  CardVariant,
   FixingKind,
   SuspendReason,
   ChatMessage,
@@ -43,6 +44,12 @@ import type { DB } from './connection'
 const now = () => new Date().toISOString()
 const id = () => randomUUID()
 const bool = (v: unknown) => v === 1 || v === true
+
+/** Why a reworded question became stale when its card's text changed. */
+export const VARIANT_EDITED_REASON = 'The question or answer was edited after this was written'
+
+type VariantDbRow = Omit<CardVariant, 'stale'> & { stale: number }
+const variantRow = (r: unknown): CardVariant => ({ ...(r as VariantDbRow), stale: bool((r as VariantDbRow).stale) })
 
 /**
  * Card columns a duplicate copies from its source: everything describing the card itself.
@@ -418,6 +425,8 @@ export class Repo {
     return {
       ...rest,
       manual_marking: bool(r.manual_marking),
+      use_variants: r.use_variants === undefined ? true : bool(r.use_variants),
+      variant_error: r.variant_error ?? null,
       kind: r.kind ?? 'free',
       mcq: options_json ? JSON.parse(options_json) : null,
       lapses: r.lapses ?? 0,
@@ -607,10 +616,22 @@ export class Repo {
       return ids
     })
   }
+  /**
+   * Sets a card's question and answer. Its reworded questions written for other text become stale (kept, with the
+   * reason); this is the one place card text changes, so every edit path is covered.
+   */
   updateCardText(cardId: string, question: string, answer: string): void {
-    this.db
-      .prepare('UPDATE cards SET question = ?, answer = ?, updated_at = ? WHERE id = ?')
-      .run(question, answer, now(), cardId)
+    this.tx(() => {
+      this.db
+        .prepare('UPDATE cards SET question = ?, answer = ?, updated_at = ? WHERE id = ?')
+        .run(question, answer, now(), cardId)
+      this.db
+        .prepare(
+          `UPDATE card_variants SET stale = 1, stale_reason = ?
+           WHERE card_id = ? AND stale = 0 AND (source_question IS NOT ? OR source_answer IS NOT ?)`
+        )
+        .run(VARIANT_EDITED_REASON, cardId, question, answer)
+    })
   }
   /** Inserts a multiple-choice card as ready; its answer is the correct option's text. */
   createMcqCard(deckId: string, question: string, mcq: McqOptions): Card {
@@ -733,6 +754,7 @@ export class Repo {
       this.db.prepare('UPDATE check_sets SET parent_id = NULL WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM check_sets WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(cardId)
+      this.db.prepare('DELETE FROM card_variants WHERE card_id = ?').run(cardId)
       this.db.prepare('DELETE FROM cards WHERE id = ?').run(cardId)
     })
   }
@@ -1513,21 +1535,66 @@ export class Repo {
     })
   }
 
+  // ---------- reworded questions (question-variants spec; VariantService checks the rules) ----------
+  listVariants(cardId: string): CardVariant[] {
+    return this.db.prepare('SELECT * FROM card_variants WHERE card_id = ? ORDER BY created_at, rowid').all(cardId).map(variantRow)
+  }
+  getVariant(variantId: string): CardVariant | undefined {
+    const r = this.db.prepare('SELECT * FROM card_variants WHERE id = ?').get(variantId)
+    return r ? variantRow(r) : undefined
+  }
+  insertVariant(v: { card_id: string; text: string; prompt_version: string; source_question: string; source_answer: string; stale_reason?: string | null }): CardVariant {
+    const variantId = id()
+    this.db
+      .prepare(
+        `INSERT INTO card_variants (id, card_id, text, prompt_version, source_question, source_answer, stale, stale_reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(variantId, v.card_id, v.text, v.prompt_version, v.source_question, v.source_answer, v.stale_reason ? 1 : 0, v.stale_reason ?? null, now())
+    return this.getVariant(variantId)!
+  }
+  /** Marks a variant fresh for the given card text and prompt version. */
+  refreshVariant(variantId: string, source: { question: string; answer: string; prompt_version: string }): void {
+    this.db
+      .prepare('UPDATE card_variants SET stale = 0, stale_reason = NULL, source_question = ?, source_answer = ?, prompt_version = ? WHERE id = ?')
+      .run(source.question, source.answer, source.prompt_version, variantId)
+  }
+  setVariantStaleReason(variantId: string, reason: string): void {
+    this.db.prepare('UPDATE card_variants SET stale = 1, stale_reason = ? WHERE id = ?').run(reason, variantId)
+  }
+  deleteVariant(variantId: string): void {
+    this.db.prepare('DELETE FROM card_variants WHERE id = ?').run(variantId)
+  }
+  setUseVariants(cardId: string, on: boolean): void {
+    this.db.prepare('UPDATE cards SET use_variants = ?, updated_at = ? WHERE id = ?').run(on ? 1 : 0, now(), cardId)
+  }
+  /** Whether a queued or running generation job of the card will also write its reworded questions. */
+  hasPendingVariantJob(cardId: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM generation_jobs WHERE card_id = ? AND variants = 1 AND status IN ('queued', 'generating')")
+      .get(cardId)
+  }
+  setVariantError(cardId: string, error: string | null): void {
+    this.db.prepare('UPDATE cards SET variant_error = ? WHERE id = ?').run(error, cardId)
+  }
+
   // ---------- generation jobs ----------
-  enqueueJob(cardId: string): string {
+  /** Queues a job; `variants`: it also writes reworded questions once the checks are ready. */
+  enqueueJob(cardId: string, opts: { variants?: boolean } = {}): string {
     const t = now()
     const jobId = id()
     this.db
       .prepare(
-        `INSERT INTO generation_jobs (id, card_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)`
+        `INSERT INTO generation_jobs (id, card_id, status, variants, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?, ?)`
       )
-      .run(jobId, cardId, t, t)
+      .run(jobId, cardId, opts.variants ? 1 : 0, t, t)
     return jobId
   }
-  nextQueuedJobs(limit: number): { id: string; card_id: string; attempt: number }[] {
-    return this.db
-      .prepare("SELECT id, card_id, attempt FROM generation_jobs WHERE status = 'queued' ORDER BY created_at LIMIT ?")
-      .all(limit) as any[]
+  nextQueuedJobs(limit: number): { id: string; card_id: string; attempt: number; variants: boolean }[] {
+    const rows = this.db
+      .prepare("SELECT id, card_id, attempt, variants FROM generation_jobs WHERE status = 'queued' ORDER BY created_at LIMIT ?")
+      .all(limit) as { id: string; card_id: string; attempt: number; variants: number }[]
+    return rows.map((j) => ({ ...j, variants: bool(j.variants) }))
   }
   setJobStatus(jobId: string, status: 'queued' | 'generating' | 'done' | 'failed', error: string | null = null): void {
     this.db

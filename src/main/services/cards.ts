@@ -81,7 +81,8 @@ export class CardService {
   /**
    * A queued free-text card, given `tags` (optional; checked before anything is saved) in the same transaction. With
    * `opts.manual` it is saved self-marked instead, as a manual import saves it: ready, manual marking on and scheduled
-   * due now in that transaction, and never queued.
+   * due now in that transaction, and never queued. With `opts.variants` its reworded questions are written too: by its
+   * generation job once the checks are ready, or for a self-marked card by one background generator call on its own.
    */
   create(deckId: string, question: string, answer: string, tags: readonly string[] = [], opts: CreateCardOptions = {}): Card {
     if (!question.trim() || !answer.trim()) throw new Error('question and answer are required')
@@ -93,9 +94,12 @@ export class CardService {
       if (manual) this.scheduler.ensureScheduled(c.id)
       return c
     })
+    const variants = opts.variants === true
     // Enqueue notifies the renderer itself; a self-marked card is not queued, so notify here.
-    if (manual) this.onChange(card.id)
-    else this.queue.enqueue(card.id)
+    if (manual) {
+      this.onChange(card.id)
+      if (variants) this.queue.writeVariantsOnly(card.id)
+    } else this.queue.enqueue(card.id, { variants })
     return this.repo.getCard(card.id)!
   }
 
