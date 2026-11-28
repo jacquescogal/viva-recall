@@ -106,11 +106,11 @@ describe('bounded zstd', () => {
     const GB = 1024 * 1024 * 1024
     /**
      * Time allowed for one refused decode, timed around the decode only (inputs are built first). Measured alone,
-     * these decodes take about 0-150 ms; without the budget they would allocate one 8 MB window per frame or block
-     * (about 1 ms each, see WORK_ALLOWANCE), i.e. tens of seconds for 100,000 frames. 2 s keeps that gap while
-     * leaving room for a loaded full-suite run.
+     * these decodes take about 0-180 ms, and up to about 0.5 s with four full suites at once (once 2.5 s, with
+     * test bundles being rebuilt alongside); without the budget they would allocate one 8 MB window per frame or block
+     * (about 1 ms each, see WORK_ALLOWANCE), i.e. 100 s or more for 100,000 frames. 10 s stays far below that.
      */
-    const DECODE_BUDGET_MS = 2000
+    const DECODE_BUDGET_MS = 10_000
 
     it('refuses at once a 128 MB-window frame of many tiny blocks', async () => {
       const input = tinyBlocks(27, 250_000)
