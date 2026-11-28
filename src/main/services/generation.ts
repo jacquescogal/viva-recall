@@ -1,5 +1,5 @@
 import { validateCheckSet, type CheckSet } from '@shared/checkSet'
-import { FIX_UNFINISHED_REASON, IMAGE_ANSWER_REASON as SHARED_IMAGE_ANSWER_REASON, type ChatMessage } from '@shared/types'
+import { FIX_UNFINISHED_REASON, IMAGE_ANSWER_REASON, type ChatMessage } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { Scheduler } from '../domain/scheduler'
 import { extractJsonObject, type LlmClient } from '../llm/llm'
@@ -13,7 +13,7 @@ export class GenerationError extends Error {}
 export const SUPERSEDED_REASON = 'Superseded: the card changed while its checks were generated'
 
 /** The status reason of a card made self-marked because its answer is only images: there is nothing to write checks from. */
-export const IMAGE_ANSWER_REASON = SHARED_IMAGE_ANSWER_REASON
+export { IMAGE_ANSWER_REASON } from '@shared/types'
 
 /** Generate + validate, with one repair retry that feeds validation errors back. */
 export async function generateCheckSet(llm: LlmClient, question: string, answer: string): Promise<CheckSet> {
