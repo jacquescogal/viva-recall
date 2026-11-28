@@ -197,6 +197,20 @@ describe('readSource', () => {
     expect((await withReaderScript(probe, () => refusal(readSource(file('a.txt', 'x')), 'damaged'))).message).toBe('no eval')
   })
 
+  it('runs the reader with no fetch and no native canvas module', async () => {
+    // The real reader is loaded first, so its lockDown runs; its request handler is then swapped for the probe's.
+    const reader = JSON.stringify(process.env.VR_SOURCE_READER)
+    const probe = `require(${reader})
+    process.removeAllListeners('message')
+    process.once('message', () => {
+      let canvas = 'loaded'
+      try { require('@napi-rs/canvas') } catch (e) { canvas = e.message }
+      process.send({ ok: false, code: 'damaged', message: JSON.stringify({ fetch: typeof fetch, canvas }) })
+    })`
+    const err = await withReaderScript(probe, () => refusal(readSource(file('a.txt', 'x')), 'damaged'))
+    expect(JSON.parse(err.message)).toEqual({ fetch: 'undefined', canvas: "the source reader doesn't load @napi-rs/canvas" })
+  })
+
   it('refuses hostile entity-filled documents quickly in the capped reader', async () => {
     const doc = docxBytes({ document: documentXml(`<w:p><w:r><w:t>${'&amp;'.repeat(6_300_000)}</w:t></w:r></w:p>`) }, {}, 9)
     const started = Date.now()
