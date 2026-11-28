@@ -31,9 +31,9 @@ const BUNDLED = ['react', 'react-dom', 'katex', 'pdfjs-dist']
 const NOT_SHIPPED = new Map([['pdfjs-dist', new Set(['@napi-rs/canvas', 'node-readable-to-web-readable-stream'])]])
 
 // Code compiled into a shipped package's own files rather than depended on, so
-// it has no package of its own to read. `file` (in the `via` package) must hold
-// `marker` with this version, so upgrading `via` fails the check until the
-// entry is updated. The licence text is from the core-js@3.47.0 npm package.
+// it has no package of its own to read. Each of `files` (in the `via` package)
+// must hold `marker` with this version, so upgrading `via` fails the check
+// until the entry is updated. The licence text is from the core-js@3.47.0 npm package.
 const EMBEDDED = [
   {
     name: 'core-js',
@@ -41,7 +41,7 @@ const EMBEDDED = [
     license: 'MIT',
     repository: 'https://github.com/zloirock/core-js',
     via: 'pdfjs-dist',
-    file: 'legacy/build/pdf.mjs',
+    files: ['legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs'],
     marker: /__core-js_shared__[\s\S]{0,200}?version: '([^']+)'/,
     text: `Copyright (c) 2014-2025 Denis Pushkarev, 2025 CoreJS Company
 
@@ -130,9 +130,11 @@ function collect() {
   for (const e of EMBEDDED) {
     const via = [...seen.entries()].find(([, info]) => info.name === e.via)
     if (!via) throw new Error(`${e.name} is listed as embedded in ${e.via}, which doesn't ship`)
-    const found = readFileSync(join(via[0], e.file), 'utf8').match(e.marker)?.[1]
-    if (found !== e.version) {
-      throw new Error(`${e.via}/${e.file} embeds ${e.name} ${found ?? '(not found)'}, not ${e.version}: update EMBEDDED`)
+    for (const file of e.files) {
+      const found = readFileSync(join(via[0], file), 'utf8').match(e.marker)?.[1]
+      if (found !== e.version) {
+        throw new Error(`${e.via}/${file} embeds ${e.name} ${found ?? '(not found)'}, not ${e.version}: update EMBEDDED`)
+      }
     }
     seen.set(`embedded:${e.name}`, {
       name: e.name,
