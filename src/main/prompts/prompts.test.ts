@@ -58,11 +58,11 @@ describe('appeal agent context', () => {
   const card = { id: 'c', question: 'Why do rate hikes slow inflation?', answer: 'Borrowing costs more.' } as unknown as Card
   const checkSet = { version: 2, json: { key_points: [] } } as unknown as CheckSetRow
   const mark = { learner_answer: 'loans cost more', verdict: 'wrong' as const, subtype: null, reason: 'r', results: {} }
-  const build = (o: { questionShown?: string | null; source?: 'study' | 'exam' }) =>
-    appealContext({ card, checkSet, mark: { ...mark, source: o.source }, questionShown: o.questionShown, bank: [], pastAppeals: [] })
+  const build = (o: { questionShown?: string | null; source?: 'study' | 'exam'; kind?: 'reworded' | 'unknown' }) =>
+    appealContext({ card, checkSet, mark: { ...mark, source: o.source }, questionShown: o.questionShown, questionShownKind: o.kind, bank: [], pastAppeals: [] })
 
   it('has a bumped version', () => {
-    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.3')
   })
 
   it('labels the check set as the one used for marking, for study and exam disputes', () => {
@@ -91,9 +91,24 @@ describe('appeal agent context', () => {
   it('a study dispute of a reworded question shows it as asked, then the card question', () => {
     const p = build({ source: 'study', questionShown: 'How do higher interest rates cool prices?' })
     expect(p).toContain('Question as asked:\n<question>How do higher interest rates cool prices?</question>')
-    expect(p).toContain("This is a reworded version of the card's question")
+    expect(p).toContain("This is a rewording or an earlier wording of the card's question.")
     expect(p).toContain(`<current_question>${card.question}</current_question>`)
     expect(p).not.toContain('in the exam')
+  })
+
+  it('a study dispute of a known reworded question says so, and that a confusing rewording is no reason to rewrite the question', () => {
+    const p = build({ source: 'study', questionShown: 'How do higher interest rates cool prices?', kind: 'reworded' })
+    expect(p).toContain("This is a reworded version of the card's question, written to ask for exactly the same answer.")
+    expect(p).toContain("A confusing rewording is not a reason to rewrite the card's question: do not propose ambiguous_question because of it")
+    expect(p).not.toContain('earlier wording')
+    expect(p).toContain(`<current_question>${card.question}</current_question>`)
+  })
+
+  it('a dispute of a question matching no reworded question uses the neutral wording, claims no edit, and keeps the rule', () => {
+    const p = build({ source: 'study', questionShown: 'Why do rate rises slow inflation?', kind: 'unknown' })
+    expect(p).toContain("This is a rewording or an earlier wording of the card's question. If it is a rewording: A confusing rewording is not a reason")
+    expect(p).not.toContain('edited')
+    expect(p).toContain(`<current_question>${card.question}</current_question>`)
   })
 
   it('a study dispute of the card question as it is now shows the card question only', () => {
@@ -258,7 +273,7 @@ describe('card text with images and maths', () => {
   it('bumps every changed prompt version', () => {
     expect(REPAIR_PROMPT_VERSION).toBe('repair-2026-11-28.1')
     expect(GENERATOR_PROMPT_VERSION).toBe('gen-2026-11-28.1')
-    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.1')
+    expect(APPEAL_PROMPT_VERSION).toBe('appeal-2026-11-28.3')
     expect(MCQ_OPTIONS_PROMPT_VERSION).toBe('mcq-2026-11-28.1')
     expect(NOTES_CARDS_PROMPT_VERSION).toBe('notes-2026-11-28.1')
   })

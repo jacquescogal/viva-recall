@@ -106,14 +106,24 @@ export class MarkingService {
    * Regression gate: mark every bank entry under `draft`. When `compareTo` is given,
    * also report each entry's verdict under that version.
    */
-  async regression(question: string, draft: CheckSet, bank: Pick<BankEntry, 'id' | 'answer' | 'expected_verdict' | 'source'>[], compareTo?: CheckSet): Promise<RegressionResult> {
+  /**
+   * Marks each bank answer with `draft` (and `compareTo`, for its previous verdict) against `question`, or against the
+   * entry's own `question` when it has one (an appealed answer given to a reworded or earlier question).
+   */
+  async regression(
+    question: string,
+    draft: CheckSet,
+    bank: (Pick<BankEntry, 'id' | 'answer' | 'expected_verdict' | 'source'> & { question?: string })[],
+    compareTo?: CheckSet
+  ): Promise<RegressionResult> {
     const profile = await this.profileFactory()
     const t = thresholdsOf(profile)
     const marker = this.markerFactory()
     const entries: BankRunEntry[] = await Promise.all(
       bank.map(async (b) => {
-        const now = await markWith(marker, question, draft, b.answer, t)
-        const prev = compareTo ? (await markWith(marker, question, compareTo, b.answer, t)).decision.verdict : undefined
+        const q = b.question ?? question
+        const now = await markWith(marker, q, draft, b.answer, t)
+        const prev = compareTo ? (await markWith(marker, q, compareTo, b.answer, t)).decision.verdict : undefined
         return {
           entry: { id: b.id, answer: b.answer, expected: b.expected_verdict, source: b.source },
           decision: now.decision,

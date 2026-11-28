@@ -61,6 +61,8 @@ const EXPECTED_SHOTS = [
   'write-from-notes',
   'write-from-file',
   'write-radio-focus',
+  'card-variants',
+  'card-variants-stale',
   'study-lobby-forecast-selected',
   'study-lobby',
   'study-history',
@@ -1531,7 +1533,7 @@ async function imageAuthoringChecks(app, page, theme) {
   await page.waitForSelector('h1:text("Write cards")')
   await page.getByRole('radio', { name: 'Write' }).check()
   await page.getByRole('radio', { name: 'Free text' }).check()
-  const question = page.getByLabel('Question')
+  const question = page.getByLabel(/^Question/)
   await question.fill('Which shape is inside the green oval? ')
   await app.evaluate(({ clipboard, nativeImage }, file) => clipboard.writeImage(nativeImage.createFromPath(file)), join(root, 'e2e', 'fixture-shapes.png'))
   await question.focus()
@@ -1784,6 +1786,8 @@ const TAGGED = ['Which organelle makes ATP?', 'The mitochondrion, shown here:']
 const WRITE_TAGS = 'bio ch-4'
 /** The walkthrough's self-marked card (Mark these myself), as question → answer. */
 const SELF_MARKED = ['What does the nucleolus make?', 'Ribosomes.']
+/** The walkthrough's card written with Also make 2 reworded questions (and still self-marked), as question → answer. */
+const WITH_VARIANTS = ['What does the Golgi apparatus do?', 'It packages proteins.']
 
 /** Each fixture card's right answer by question: a free-text card's answer, a multiple-choice card's right option. */
 const ANSWERS = (() => {
@@ -1916,6 +1920,118 @@ function keyboardKit(page, theme) {
   // How the help writes `mod`.
   const modLabel = mod === 'Meta' ? '⌘' : 'Ctrl'
   return { step, tabTo, tabToButton, begin, press, section, focusedText, focusInfo, mod, modLabel }
+}
+
+/**
+ * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Mark these myself
+ * still checked: write a card with Also make 2 reworded questions ticked (the stub generator writes both), open its
+ * card page from the session review, see two (Generate unavailable at the limit), edit the answer, see both stale and
+ * regenerate one. Ends back in Write cards' Question, with the card deleted again (setup) so Study's queue is as before.
+ */
+async function variantsWalkthrough(page, theme, k, inEmptyQuestion) {
+  const { step, tabTo, tabToButton, press, section } = k
+  await k.begin('variants')
+  const where = `${theme}/keyboard/variants`
+  await page.keyboard.type(WITH_VARIANTS[0])
+  await press('Enter')
+  await page.keyboard.type(WITH_VARIANTS[1])
+  const onBox = () =>
+    document.activeElement?.matches('input[type="checkbox"]') && /^Also make 2 reworded questions$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
+  await tabTo('Tab to Also make 2 reworded questions', onBox)
+  await press('Space')
+  await page.waitForFunction(() => document.activeElement?.checked === true)
+  await step('Space checks Also make 2 reworded questions')
+  await tabToButton(/^Submit and write the next/)
+  await press('Enter')
+  await page.waitForFunction(inEmptyQuestion)
+  await step('Enter on Submit saves the card, focus back in Question')
+
+  // Setup read: the card and its two reworded questions, written by one stub generator call in the background.
+  const ofCard = () =>
+    page.evaluate(async (question) => {
+      const cards = await window.api.invoke('cards:list', [undefined])
+      const card = (Array.isArray(cards) ? cards : []).find((c) => c.question === question)
+      if (!card) return null
+      const variants = await window.api.invoke('variants:list', [card.id])
+      return { id: card.id, use: card.use_variants, variants: Array.isArray(variants) ? variants.map((v) => ({ id: v.id, stale: v.stale })) : [] }
+    }, WITH_VARIANTS[0])
+  let saved = await ofCard()
+  for (let n = 0; n < 50 && (saved?.variants.length ?? 0) < 2; n++) {
+    await page.waitForTimeout(100)
+    saved = await ofCard()
+  }
+  check(saved?.variants.length === 2 && saved.use === true, `${where}: the card was saved with two reworded questions and Use reworded questions on (${JSON.stringify(saved)})`)
+  if (!saved) throw new Error('variants walkthrough: the card was not saved')
+
+  // The session review lists it: Tab to its question, Enter opens its card page.
+  await press('Escape')
+  await page.getByText(/^Session review/).waitFor()
+  await tabTo('Tab to the card in the session review', (id) => document.activeElement?.getAttribute('data-card-link') === id, saved.id)
+  await press('Enter')
+  await page.locator('.variants-section').waitFor()
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1')
+  await step('Enter opens the card page')
+  await page.waitForFunction(() => document.querySelectorAll('.variants-section .variant-row').length === 2)
+  const onGenerate = () => !!document.activeElement?.matches('.variants-section button') && /^Generate one more/.test(document.activeElement.textContent ?? '')
+  await tabTo('Tab to Generate one more', onGenerate)
+  const full = await page.evaluate(() => {
+    const el = document.activeElement
+    const reason = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
+    const use = [...document.querySelectorAll('.variants-section label')].find((l) => /Use reworded questions/.test(l.textContent ?? ''))?.querySelector('input')
+    return { disabled: el.getAttribute('aria-disabled'), reason, rows: document.querySelectorAll('.variants-section .variant-row').length, use: use?.checked ?? null }
+  })
+  check(
+    full.rows === 2 && full.disabled === 'true' && full.reason.includes('This card already has two reworded questions. Delete one to make another.') && full.use === true,
+    `${where}: the card page lists two reworded questions, Use reworded questions is on, and Generate is unavailable with the limit as its reason (${JSON.stringify(full)})`
+  )
+  await shot(page, theme, 'card-variants')
+
+  // Edit the answer on the Edit card tab: Tab to the tab list, arrows to Edit card, Tab to the Answer, Enter saves.
+  await tabTo('Tab to the selected tab', () => !!document.activeElement?.matches('[role="tab"][aria-selected="true"]'))
+  for (let n = 0; n < 6 && (await k.focusedText()) !== 'Edit card'; n++) await press('ArrowRight')
+  await page.getByRole('tab', { name: 'Edit card', selected: true }).waitFor()
+  await step('arrow keys select Edit card')
+  await tabTo('Tab to the Answer', () => document.activeElement?.tagName === 'TEXTAREA' && /^Answer/.test(document.activeElement.closest('label')?.textContent ?? ''))
+  await press('End')
+  await page.keyboard.type(' Then ships them.')
+  await press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('.variants-section .variant-row.stale').length === 2)
+  await step('Enter in the Answer saves the edit')
+  const stale = await page.evaluate(() => ({
+    labels: [...document.querySelectorAll('.variants-section .variant-row.stale .badge')].map((b) => b.textContent),
+    recheck: document.querySelectorAll('.variants-section button[aria-label^="Recheck"]').length,
+    regenerate: document.querySelectorAll('.variants-section button[aria-label^="Regenerate"]').length
+  }))
+  check(
+    stale.labels.length === 2 && stale.labels.every((l) => l === 'Stale: the question or answer changed') && stale.recheck === 2 && stale.regenerate === 2,
+    `${where}: after the answer is edited both reworded questions are stale, each with Recheck and Regenerate (${JSON.stringify(stale)})`
+  )
+  await tabToButton(/^Regenerate reworded question 1$/, { back: true })
+  await shot(page, theme, 'card-variants-stale')
+  await press('Enter')
+  await page.waitForFunction(
+    (before) => {
+      const el = document.activeElement
+      const id = el?.getAttribute('data-variant-delete')
+      return !!id && !before.includes(id) && document.querySelectorAll('.variants-section .variant-row.stale').length === 1
+    },
+    saved.variants.map((v) => v.id)
+  )
+  await step('Enter on Regenerate replaces it, focus on the new reworded question’s Delete')
+  const after = await ofCard()
+  const said = await page.evaluate(() => [...document.querySelectorAll('[role="status"]')].map((s) => s.textContent).join('|'))
+  check(
+    after?.variants.length === 2 && after.variants.filter((v) => v.stale).length === 1 && said.includes('Reworded question regenerated'),
+    `${where}: one reworded question was regenerated, the other is still stale, and it was announced (${JSON.stringify({ after, said })})`
+  )
+
+  // Back to Write cards (focus is on a button, so the section key works); delete the card again (setup).
+  await section(2)
+  await page.getByRole('heading', { name: 'Write cards', level: 1 }).waitFor()
+  await page.waitForFunction(inEmptyQuestion)
+  await step('Ctrl+2 returns to Write cards in the Question')
+  await page.evaluate((id) => window.api.invoke('cards:delete', [id]), saved.id)
+  await k.begin('write cards')
 }
 
 /**
@@ -2171,6 +2287,7 @@ async function keyboardWalkthrough(page, theme, app) {
     `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
   )
 
+  await variantsWalkthrough(page, theme, k, inEmptyQuestion)
   await fromFileSteps(page, theme, app, k)
 
   // Section shortcuts leave text fields alone: Shift+Tab out of the Question first.

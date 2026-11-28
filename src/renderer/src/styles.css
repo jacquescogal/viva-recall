@@ -791,6 +791,17 @@ td .badge.leech { margin-left: 4px; }
 }
 /* ---- end Deck package import ---- */
 
+/* ---- Question variants (card page) ---- */
+.variants-section { margin: 12px 0; }
+.variants-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.variant-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.variant-row.stale { border-style: dashed; }
+.variant-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.variant-text .badge { margin-top: 4px; }
+.variant-actions { flex-shrink: 0; }
+.variants-busy { color: var(--warn); }
+/* ---- end Question variants ---- */
+
 /* ---- Write cards: From file… ---- */
 .source-sections { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 0; }
 .source-sections legend { padding: 0 4px; font-weight: 600; }

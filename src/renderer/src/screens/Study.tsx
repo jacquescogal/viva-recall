@@ -570,11 +570,19 @@ export function StudyScreen({
         )}
       </div>
       <div className="panel" ref={cardPanelRef}>
-        {!!item.retry && (
-          <div style={{ marginBottom: 6 }}>
-            <span className="badge warn" title="You missed this card earlier in this session">
-              Retry
-            </span>
+        {(!!item.retry || !!item.variant) && (
+          <div className="row" style={{ marginBottom: 6 }}>
+            {!!item.retry && (
+              <span className="badge warn" title="You missed this card earlier in this session">
+                Retry
+              </span>
+            )}
+            {/* The question below is one of the card's reworded questions (question-variants spec). */}
+            {!!item.variant && (
+              <span className="badge info reworded-badge" title="A reworded version of this card's question, asking for the same answer">
+                Reworded
+              </span>
+            )}
           </div>
         )}
         <RichText className="question" text={item.variant?.text ?? item.card.question} />

@@ -141,7 +141,19 @@ export function AppealScreen({ appealId, onClose: close }: { appealId: string; o
       </div>
       {context.data?.card && m && (
         <Panel>
-          <RichText className="question" text={context.data.card.question} />
+          {context.data.shown ? (
+            // The answer was given to another wording: show it, then the card's question its checks were written for.
+            <div className="appeal-questions">
+              <div className="muted small">
+                Question you were shown ({context.data.shown.kind === 'reworded' ? 'a reworded question' : "a rewording or an earlier wording of your card's question"})
+              </div>
+              <RichText className="question" text={context.data.shown.text} />
+              <div className="muted small">Your card&apos;s question</div>
+              <RichText className="question" text={context.data.card.question} />
+            </div>
+          ) : (
+            <RichText className="question" text={context.data.card.question} />
+          )}
           <div className="grid2">
             <div>
               <div className="muted small">Your card&apos;s answer</div>

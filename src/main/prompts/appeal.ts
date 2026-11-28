@@ -1,7 +1,7 @@
 import type { AppealRow, BankEntry, Card, CheckSetRow, DisputedAnswer, RegressionResult } from '@shared/types'
 import { MODEL_TEXT_NOTE, modelText } from './modelText'
 
-export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-28.1'
+export const APPEAL_PROMPT_VERSION = 'appeal-2026-11-28.3'
 
 export const APPEAL_SYSTEM_BASE = `You are the appeal agent for a flashcard app. A learner disputes how their answer was marked. You talk it through with them and end with exactly one outcome.
 
@@ -52,17 +52,22 @@ export function appealContext(input: {
    * It may be a reworded question, or the card's question before an edit. Null or absent: the card's question.
    */
   questionShown?: string | null
+  /**
+   * What `questionShown` was when it differs from the card's question: one of the card's reworded questions, or not
+   * known (a rewording or an earlier wording; absent means the same).
+   */
+  questionShownKind?: 'reworded' | 'unknown'
   bank: BankEntry[]
   pastAppeals: AppealRow[]
 }): string {
-  const { card, checkSet, mark, questionShown, bank, pastAppeals } = input
+  const { card, checkSet, mark, questionShown, questionShownKind, bank, pastAppeals } = input
   const results = Object.entries(mark.results)
     .map(([id, r]) => `- ${id}: p=${r.p.toFixed(2)} (${r.band})`)
     .join('\n')
   return `${APPEAL_SYSTEM_BASE}
 
 ## This card
-${questionSection(modelText(card.question), questionShown == null ? null : modelText(questionShown), mark.source === 'exam')}
+${questionSection(modelText(card.question), questionShown == null ? null : modelText(questionShown), mark.source === 'exam', questionShownKind)}
 <answer_key>${modelText(card.answer)}</answer_key>
 
 ## Check set used for marking (version ${checkSet.version})
@@ -87,12 +92,15 @@ ${pastAppeals.filter((a) => a.closed_at).map((a) => `- ${a.fix_type}: ${a.propos
  * The question section. A study mark shown the card's own question keeps the plain form; otherwise the question as
  * asked comes first, then the card's question when they differ.
  */
-function questionSection(current: string, asked: string | null, exam: boolean): string {
+function questionSection(current: string, asked: string | null, exam: boolean, kind?: 'reworded' | 'unknown'): string {
   if (asked == null || (!exam && asked === current)) return `<question>${current}</question>`
-  const differs =
-    asked !== current
-      ? `\nThis is a reworded version of the card's question, or the card's question has been edited since. The card's question, which the checks were written for:\n<current_question>${current}</current_question>`
-      : ''
+  const rule =
+    "A confusing rewording is not a reason to rewrite the card's question: do not propose ambiguous_question because of it, and judge the answer against the answer key."
+  const what =
+    kind === 'reworded'
+      ? `This is a reworded version of the card's question, written to ask for exactly the same answer. ${rule}`
+      : `This is a rewording or an earlier wording of the card's question. If it is a rewording: ${rule}`
+  const differs = asked !== current ? `\n${what} The card's question, which the checks were written for:\n<current_question>${current}</current_question>` : ''
   return `Question as asked${exam ? ' in the exam' : ''}:\n<question>${asked}</question>${differs}`
 }
 

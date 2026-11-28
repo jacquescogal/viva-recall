@@ -378,15 +378,24 @@ export class CardService {
   }
 
   /**
-   * Editing question/answer always regenerates checks; the schedule is kept unless reset. A card switched to manual
+   * Editing question/answer regenerates checks; the schedule is kept unless reset. A card switched to manual
    * marking only because its answer was an image goes back to generated checks once the answer has text again.
+   * A self-marked card (manual marking still on) is not regenerated: that would be a model call the learner didn't
+   * ask for. Its checks, written for the old text, stop being active, so turning manual marking off queues new ones.
+   * Either way its reworded questions go stale (updateCardText).
    */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
     this.requireFree(cardId)
     const before = this.repo.getCard(cardId)
     this.repo.updateCardText(cardId, question.trim(), answer.trim())
-    if (before?.manual_marking && before.status_reason === IMAGE_ANSWER_REASON && hasTextBesideImages(answer)) this.repo.setManualMarking(cardId, false)
+    const imageOnly = before?.manual_marking && before.status_reason === IMAGE_ANSWER_REASON
+    if (imageOnly && hasTextBesideImages(answer)) this.repo.setManualMarking(cardId, false)
     if (!keepSchedule && this.repo.getFsrsState(cardId)) this.scheduler.resetSchedule(cardId)
+    if (this.repo.getCard(cardId)?.manual_marking && !imageOnly) {
+      if (before && (before.question !== question.trim() || before.answer !== answer.trim())) this.repo.setActiveCheckSet(cardId, null)
+      this.onChange(cardId)
+      return
+    }
     this.queue.enqueue(cardId)
   }
 
@@ -434,7 +443,7 @@ export class CardService {
   async saveChecks(
     cardId: string,
     draft: unknown,
-    opts: { saveAnyway?: boolean; author?: 'user' | 'appeal_agent'; fixType?: CheckSetRow['fix_type']; extraBank?: { answer: string; expected_verdict: 'correct' | 'wrong' }[] } = {}
+    opts: { saveAnyway?: boolean; author?: 'user' | 'appeal_agent'; fixType?: CheckSetRow['fix_type']; extraBank?: { answer: string; expected_verdict: 'correct' | 'wrong'; question?: string }[] } = {}
   ): Promise<SaveChecksResult> {
     const v = validateCheckSet(draft)
     if (!v.ok) return { status: 'invalid', errors: v.errors }
@@ -443,7 +452,8 @@ export class CardService {
     const active = this.repo.activeCheckSet(cardId)
     const bank = [
       ...this.repo.listBank(cardId),
-      ...(opts.extraBank ?? []).map((b, i) => ({ id: `new${i}`, answer: b.answer, expected_verdict: b.expected_verdict, source: 'appeal' as const }))
+      // An extra entry may name the question it was answered to (see MarkingService.regression).
+      ...(opts.extraBank ?? []).map((b, i) => ({ id: `new${i}`, answer: b.answer, expected_verdict: b.expected_verdict, source: 'appeal' as const, ...(b.question === undefined ? {} : { question: b.question }) }))
     ]
     const regression = await this.marking.regression(card.question, v.value, bank, active?.json)
     if (!regression.passed && !opts.saveAnyway) return { status: 'blocked', regression }

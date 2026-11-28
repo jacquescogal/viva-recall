@@ -496,4 +496,85 @@ describe('appeals on reworded questions', () => {
     expect(systems[0]).toContain(`<question>${card.question}</question>`)
     expect(systems[0]).not.toContain('Question as asked')
   })
+
+  /** Not in the seeded bank, so its marker calls are the disputed entry's. */
+  const DISPUTED = 'borrowing cost more for loans'
+  /** A review card answered with its reworded question; returns the mark and the variant. */
+  const reworded = async (t: ReturnType<typeof setup>) => {
+    const v = t.repo.insertVariant({ card_id: t.card.id, text: 'How do higher interest rates cool prices?', prompt_version: 'v', source_question: t.card.question, source_answer: t.card.answer })
+    t.scheduler.apply(t.card.id, 3, 'manual', null, new Date(Date.now() - 86_400_000))
+    const r = await t.study.submit(t.card.id, DISPUTED, null, v.id)
+    if (r.kind !== 'marked') throw new Error()
+    return { mark: r.mark, v }
+  }
+  /** Records the question each marker call was given, by learner answer. */
+  const spyQuestions = (marker: KeywordMarker) => {
+    const seen: { question: string; answer: string }[] = []
+    const noul = marker.noul.bind(marker)
+    marker.noul = async (state, checks) => {
+      seen.push({ question: state.question, answer: state.learner_answer })
+      return noul(state, checks)
+    }
+    return seen
+  }
+
+  it('a reworded question is named as one, with the rule that a confusing rewording is no reason to rewrite the question', async () => {
+    const t = setup(rules, ['Can you say more?'])
+    const { mark, v } = await reworded(t)
+    const a = t.appeals.open(mark.id)
+    expect(t.appeals.context(a).shown).toEqual({ text: v.text, kind: 'reworded' })
+    await t.appeals.send(a.id, 'The question confused me')
+    expect(t.systems[0]).toContain("This is a reworded version of the card's question, written to ask for exactly the same answer.")
+    expect(t.systems[0]).toContain("A confusing rewording is not a reason to rewrite the card's question")
+  })
+
+  it('an answer to a question matching no reworded question gets the neutral wording, with no edit claim', async () => {
+    const t = setup(rules, ['Can you say more?'])
+    const r = await t.study.submit(t.card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    t.repo.updateCardText(t.card.id, 'Why do interest rate hikes slow inflation?', t.card.answer)
+    const a = t.appeals.open(r.mark.id)
+    expect(t.appeals.context(a).shown).toEqual({ text: t.card.question, kind: 'unknown' })
+    await t.appeals.send(a.id, 'I said it')
+    expect(t.systems[0]).toContain("This is a rewording or an earlier wording of the card's question. If it is a rewording: A confusing rewording")
+    expect(t.systems[0]).not.toContain('edited since')
+  })
+
+  it('the original question gives no shown question', async () => {
+    const t = setup(rules, [])
+    const r = await t.study.submit(t.card.id, 'loans cost more')
+    if (r.kind !== 'marked') throw new Error()
+    expect(t.appeals.context(t.appeals.open(r.mark.id)).shown).toBeNull()
+  })
+
+  it('the gate and the confirm regression mark the disputed answer against the reworded question, the bank against the card question', async () => {
+    const t = setup(rules, [proposal({ fix_type: 'paraphrase_rejected', final_verdict: 'wrong', explanation: 'x', check_set: sampleCheckSet() })])
+    const { mark, v } = await reworded(t)
+    const seen = spyQuestions(t.marker)
+    const a = t.appeals.open(mark.id)
+    const turn = await t.appeals.send(a.id, 'paraphrase!')
+    expect(turn.gate?.passed).toBe(true)
+    const disputed = seen.filter((s) => s.answer === DISPUTED)
+    expect(disputed.length).toBeGreaterThan(0)
+    expect(disputed.every((s) => s.question === v.text)).toBe(true)
+    expect(seen.filter((s) => s.answer !== DISPUTED).every((s) => s.question === t.card.question)).toBe(true)
+    seen.length = 0
+    const done = await t.appeals.confirm(a.id)
+    expect(done.blocked).toBeUndefined()
+    const atSave = seen.filter((s) => s.answer === DISPUTED)
+    expect(atSave.length).toBeGreaterThan(0)
+    expect(atSave.every((s) => s.question === v.text)).toBe(true)
+  })
+
+  it('a proposal that rewrites the question gates the disputed answer against the new question', async () => {
+    const t = setup(rules, [
+      proposal({ fix_type: 'ambiguous_question', final_verdict: 'wrong', explanation: 'x', new_question: 'Why do rate hikes reduce spending?', check_set: sampleCheckSet() })
+    ])
+    const { mark } = await reworded(t)
+    const seen = spyQuestions(t.marker)
+    await t.appeals.send(t.appeals.open(mark.id).id, 'unclear')
+    const disputed = seen.filter((s) => s.answer === DISPUTED)
+    expect(disputed.length).toBeGreaterThan(0)
+    expect(disputed.every((s) => s.question === 'Why do rate hikes reduce spending?')).toBe(true)
+  })
 })

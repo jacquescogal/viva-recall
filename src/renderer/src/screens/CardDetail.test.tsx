@@ -2,7 +2,7 @@ import { StrictMode, useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { AppealRow, Card, ReviewLogRow } from '@shared/types'
+import { IMAGE_ANSWER_REASON, type AppealRow, type Card, type ReviewLogRow } from '@shared/types'
 import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
@@ -890,5 +890,53 @@ describe('CardDetail formatted text', () => {
     mount({})
     await screen.findByRole('heading', { level: 1 })
     expect(document.querySelector('.card-answer')).toBeNull()
+  })
+})
+
+describe('CardDetail announcements and self-marked edits', () => {
+  const free = (over: Partial<Card> = {}) => mcqCard({ kind: 'free', mcq: null, question: 'Mitochondria', answer: 'Powerhouse of the cell', ...over })
+  const mount = (card: Card) => {
+    const api = stubApi({
+      'cards:get': () => card,
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:setTags': () => undefined,
+      'cards:editText': () => undefined,
+      'variants:list': () => [],
+      'variants:inProgress': () => false
+    })
+    return api
+  }
+
+  it('the same announcement twice in a row is a new node in the status line, so it is read again', async () => {
+    mount(free())
+    const user = userEvent.setup()
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
+    const field = (await screen.findByLabelText('Tags')) as HTMLInputElement
+    const status = screen.getByRole('status', { name: '' })
+    await user.click(field)
+    await user.keyboard('bio{Enter}')
+    await waitFor(() => expect(status.textContent).toBe('Tags saved'))
+    const first = status.firstChild
+    await user.keyboard(' ch-4{Enter}')
+    await waitFor(() => expect(status.firstChild).not.toBe(first))
+    expect(status.textContent).toBe('Tags saved')
+  })
+
+  it('a self-marked card saves its edit with Save and says no model call is made', async () => {
+    mount(free({ manual_marking: true }))
+    const user = userEvent.setup()
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
+    expect(await screen.findByText(/saving makes no model call/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save and regenerate' })).toBeNull()
+    await user.type(screen.getByLabelText(/^Answer/), '!')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+  })
+
+  it('a card self-marked because its answer is an image keeps Save and regenerate', async () => {
+    mount(free({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON }))
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
+    expect(await screen.findByRole('button', { name: 'Save and regenerate' })).toBeTruthy()
   })
 })

@@ -215,6 +215,9 @@ export interface Card {
   variant_error: string | null
 }
 
+/** Why a card whose answer is only images is self-marked (set by generation; cleared when the answer regains text). */
+export const IMAGE_ANSWER_REASON = 'This answer is an image, so you mark it yourself'
+
 /** Most reworded questions a free-text card can have (question-variants spec). */
 export const MAX_CARD_VARIANTS = 2
 
@@ -353,6 +356,16 @@ export interface MarkRow {
   answer_ms: number | null
   /** The question the answer was given to (a reworded question or the card's question); null for older marks. */
   question_shown: string | null
+}
+
+/**
+ * The question an appealed answer was given to, when it differs from the card's question. `reworded`: it is one of
+ * the card's current reworded questions. `unknown`: it matches none of them, so it was either a reworded question
+ * since deleted or an earlier wording of the card's question (marks don't record which).
+ */
+export interface ShownQuestion {
+  text: string
+  kind: 'reworded' | 'unknown'
 }
 
 /** What an appeal disputes, from a study mark or an exam answer (exam answers have no subtype). */

@@ -253,3 +253,37 @@ describe('agent rewrites keep the card’s images', () => {
     expect(t.systems.at(-1)).not.toContain(H)
   })
 })
+
+describe('editing a self-marked card', () => {
+  const jobs = (t: ReturnType<typeof setup>) => (t.repo.db.prepare('SELECT count(*) AS n FROM generation_jobs WHERE card_id = ?').get(t.card.id) as { n: number }).n
+
+  it('editing the question or answer queues no job, makes no model call, and makes its reworded questions stale', async () => {
+    const t = setup('Which valve is this?', 'The mitral valve')
+    withChecks(t)
+    await t.cards.setManual(t.card.id, true)
+    t.repo.insertVariant({ card_id: t.card.id, text: 'Name this valve.', prompt_version: 'v', source_question: t.card.question, source_answer: t.card.answer })
+    const before = jobs(t)
+    t.cards.editText(t.card.id, t.card.question, 'The mitral valve, on the left', true)
+    t.cards.editText(t.card.id, 'Which heart valve is this?', 'The mitral valve, on the left', true)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(jobs(t)).toBe(before)
+    expect(t.llm.calls).toBe(0)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status: 'ready', question: 'Which heart valve is this?' })
+    expect(t.repo.listVariants(t.card.id).every((v) => v.stale)).toBe(true)
+    // Its old checks no longer fit the text: turning manual marking off queues new ones.
+    expect(t.repo.activeCheckSet(t.card.id)).toBeUndefined()
+    await t.cards.setManual(t.card.id, false)
+    expect(jobs(t)).toBe(before + 1)
+  })
+
+  it('a card self-marked because its answer was an image still queues one job when the answer regains text', async () => {
+    const t = setup('Which valve is this?', mediaRef(H, 'mitral valve'))
+    t.queue.enqueue(t.card.id)
+    await drain(t.repo, t.card.id)
+    const before = jobs(t)
+    t.cards.editText(t.card.id, t.card.question, `The mitral valve ${mediaRef(H, 'mitral valve')}`, true)
+    expect(jobs(t)).toBe(before + 1)
+    await drain(t.repo, t.card.id)
+    expect(t.llm.calls).toBe(1)
+  })
+})

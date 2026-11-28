@@ -156,10 +156,18 @@ describe('Study session reworded questions', () => {
           ...(k === 0 ? { variant: { id: 'v1', text: 'Reworded 1?' } } : {})
         }))
     })
+    const reworded = () => screen.queryByText('Reworded', { selector: '.badge' })
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Reworded 1?')
+    expect(reworded()).toBeTruthy()
     await answerAndNext(user, 'Reworded 1?')
     expect(screen.queryByText('Question 1?')).toBeNull()
+    await screen.findByText('Question 2?')
+    // The card's own question: no badge.
+    expect(reworded()).toBeNull()
     await answerAndNext(user, 'Question 2?')
+    await screen.findByText('Reworded 1?')
+    expect(reworded()).toBeTruthy()
     // The retry keeps the same wording.
     await answerAndNext(user, 'Reworded 1?')
     expect(api.callsTo('study:submit').map(([id, , , variant]) => [id, variant])).toEqual([

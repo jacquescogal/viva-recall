@@ -9,6 +9,7 @@ import { DeckPicker, useDecks } from '../components/DeckPicker'
 import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
+import { VariantsList } from '../components/VariantsList'
 import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
@@ -165,7 +166,9 @@ export function CardDetail({
   })
   // Suspend and bury are direct toggles: their buttons stay enabled (a press while busy is ignored), so focus stays
   // on the pressed button as its label changes, and `announce` says what happened.
-  const [announce, setAnnounce] = useState('')
+  // `n` counts announcements, so the same text twice in a row is a new node in the live region and is read again.
+  const [announced, setAnnounced] = useState<{ text: string; n: number }>({ text: '', n: 0 })
+  const setAnnounce = (text: string) => setAnnounced((a) => ({ text, n: a.n + 1 }))
   const suspend = useAction(async (on: boolean) => {
     await call('cards:suspend', [id], on)
     card.reload()
@@ -259,7 +262,7 @@ export function CardDetail({
         </button>
       </div>
       <span className="visually-hidden" role="status">
-        {announce}
+        {announced.text && <span key={announced.n}>{announced.text}</span>}
       </span>
       {panel === 'move' && (
         <div className="row card-action-panel" ref={moveRef} onKeyDownCapture={listEscapeCloses(closePanel)}>
@@ -317,6 +320,7 @@ export function CardDetail({
           }}
         />
       </div>
+      {!isMcq && <VariantsList card={c} cardsVersion={cardsVersion} onChanged={card.reload} announce={setAnnounce} />}
       {!isMcq && c.status === 'ready' && c.manual_marking && c.status_reason && <div className="notice info">{c.status_reason}</div>}
       {!isMcq && flagged(c) && (
         <div className="notice bad spread">

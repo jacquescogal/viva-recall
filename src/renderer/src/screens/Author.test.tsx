@@ -271,6 +271,7 @@ describe('AuthorScreen keyboard', () => {
       screen.getByRole('button', { name: 'Preview' }),
       screen.getByLabelText('Tags'),
       screen.getByRole('checkbox', { name: 'Mark these myself' }),
+      screen.getByRole('checkbox', { name: 'Also make 2 reworded questions' }),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
     ])
@@ -749,6 +750,72 @@ describe('AuthorScreen images', () => {
     expect(document.activeElement).toBe(insert)
     submitButton.focus()
     await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', []]]))
+  })
+})
+
+describe('AuthorScreen Also make 2 reworded questions', () => {
+  const mount = () => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'cards:createMcq': () => ({})
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const box = () => screen.queryByRole('checkbox', { name: 'Also make 2 reworded questions' }) as HTMLInputElement | null
+  const writeFree = async (user: ReturnType<typeof userEvent.setup>, q: string, a: string) => {
+    await user.type(screen.getByLabelText('Question'), q)
+    await user.keyboard('{Enter}')
+    await user.keyboard(a)
+    await user.keyboard('{Enter}')
+  }
+
+  it('starts unchecked beside Mark these myself, with the cost note', async () => {
+    mount()
+    expect(box()!.checked).toBe(false)
+    expect(box()!.closest('.write-sticky-options')).toBeTruthy()
+    const note = screen.getByText('one more model call per card')
+    expect(box()!.getAttribute('aria-describedby')).toBe(note.id)
+    expect(screen.getByRole('checkbox', { name: 'Also make 2 reworded questions', description: 'one more model call per card' })).toBe(box())
+  })
+
+  it('checked: cards are sent with { variants: true }, the box stays checked and is hidden for multiple choice', async () => {
+    const { api, user } = mount()
+    await user.click(box()!)
+    await writeFree(user, 'Q1?', 'A1')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toHaveLength(1))
+    await writeFree(user, 'Q2?', 'A2')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toHaveLength(2))
+    expect(api.callsTo('cards:create')).toEqual([
+      ['deck-1', 'Q1?', 'A1', [], { variants: true }],
+      ['deck-1', 'Q2?', 'A2', [], { variants: true }]
+    ])
+    expect(box()!.checked).toBe(true)
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    expect(box()).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Free text' }))
+    expect(box()!.checked).toBe(true)
+  })
+
+  it('with Mark these myself too, both flags are sent', async () => {
+    const { api, user } = mount()
+    await user.click(box()!)
+    await user.click(screen.getByRole('checkbox', { name: 'Mark these myself' }))
+    await writeFree(user, 'Q?', 'A.')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', [], { manual: true, variants: true }]]))
+  })
+
+  it('unchecked, the plain 4-argument call is made', async () => {
+    const { api, user } = mount()
+    await writeFree(user, 'Q?', 'A.')
     await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', []]]))
   })
 })

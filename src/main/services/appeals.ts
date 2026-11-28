@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CheckSetSchema, validateCheckSet } from '@shared/checkSet'
 import { DEFAULT_LEECH } from '@shared/leech'
-import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult } from '@shared/types'
+import { CHECK_EDITING_FIX_TYPES, FIX_TYPES, type AppealProposal, type CheckResult, type AppealRow, type DisputedAnswer, type LeechOutcome, type RegressionResult, type ShownQuestion } from '@shared/types'
 import type { ExamAnswerRow, Repo } from '../db/repo'
 import { lapsesOutcome, withPinned, type LeechSource } from '../domain/leech'
 import { ratingForVerdict, type Scheduler } from '../domain/scheduler'
@@ -102,13 +102,21 @@ export class AppealService {
     return this.repo.openExamAppeal(examId, position) ?? this.repo.createAppeal(null, q.check_set_id!, { examId, position })
   }
 
-  /** The disputed answer (from the mark or the exam answer), its card and the check set it was marked against. */
+  /**
+   * The disputed answer (from the mark or the exam answer), its card, the check set it was marked against, and the
+   * question shown when it differs from the card's question (see ShownQuestion).
+   */
   context(a: AppealRow) {
     const disputed = this.disputed(a)
     const card = this.repo.getCard(disputed.card_id)
     if (!card) throw new Error('card not found')
     const checkSet = this.repo.getCheckSet(a.old_check_set_id ?? disputed.check_set_id)!
-    return { disputed, card, checkSet }
+    const text = disputed.question_shown
+    const shown: ShownQuestion | null =
+      text == null || text === card.question
+        ? null
+        : { text, kind: this.repo.listVariants(card.id).some((v) => v.text === text) ? 'reworded' : 'unknown' }
+    return { disputed, card, checkSet, shown }
   }
 
   private disputed(a: AppealRow): Disputed {
@@ -136,12 +144,13 @@ export class AppealService {
   async send(appealId: string, text: string): Promise<AppealTurn> {
     const a = this.repo.getAppeal(appealId)
     if (!a || a.closed_at) throw new Error('appeal is not open')
-    const { disputed, card, checkSet } = this.context(a)
+    const { disputed, card, checkSet, shown } = this.context(a)
     const system = appealContext({
       card,
       checkSet,
       mark: disputed,
       questionShown: disputed.question_shown,
+      questionShownKind: shown?.kind,
       bank: this.repo.listBank(card.id),
       pastAppeals: this.repo.listAppealsForCard(card.id)
     })
@@ -164,7 +173,7 @@ export class AppealService {
         continue
       }
       if (!proposal?.check_set) break
-      gate = await this.gate(card.id, card.question, proposal, disputed.learner_answer)
+      gate = await this.gate(card.id, card.question, proposal, disputed.learner_answer, disputed.question_shown)
       if (gate.passed || revision === MAX_AUTO_REVISIONS) break
       transcript.push({ role: 'user', content: gateFeedback(gate) })
     }
@@ -172,12 +181,15 @@ export class AppealService {
     return { appeal: this.repo.getAppeal(appealId)!, gate, proposalErrors: errors }
   }
 
-  /** The disputed answer joins the bank with the proposal's verdict for the gate run. */
-  private async gate(cardId: string, question: string, p: AppealProposal, disputed: string) {
+  /**
+   * The disputed answer joins the bank with the proposal's verdict for the gate run, marked against the question it
+   * was given to (`shown`), unless the proposal rewrites the question.
+   */
+  private async gate(cardId: string, question: string, p: AppealProposal, disputed: string, shown: string | null) {
     const draft = CheckSetSchema.parse(p.check_set)
     const bank = [
       ...this.repo.listBank(cardId),
-      { id: 'disputed', answer: disputed, expected_verdict: p.final_verdict, source: 'appeal' as const }
+      { id: 'disputed', answer: disputed, expected_verdict: p.final_verdict, source: 'appeal' as const, ...disputedQuestion(p, shown) }
     ]
     return this.marking.regression(p.new_question ?? question, draft, bank, this.repo.activeCheckSet(cardId)?.json)
   }
@@ -211,7 +223,7 @@ export class AppealService {
           saveAnyway: opts.saveAnyway,
           author: 'appeal_agent',
           fixType: p.fix_type,
-          extraBank: [{ answer: disputed.learner_answer, expected_verdict: p.final_verdict }]
+          extraBank: [{ answer: disputed.learner_answer, expected_verdict: p.final_verdict, ...disputedQuestion(p, disputed.question_shown) }]
         })
       } catch (e) {
         revert()
@@ -272,6 +284,14 @@ export class AppealService {
       this.repo.setMarkOverridden(markId)
     }
   }
+}
+
+/**
+ * The question the gate marks the disputed answer against, as a bank entry's `question`: the question shown, unless
+ * the proposal rewrites the question (then the run's question, the new one). Nothing when no question was recorded.
+ */
+function disputedQuestion(p: AppealProposal, shown: string | null): { question?: string } {
+  return p.new_question || shown == null ? {} : { question: shown }
 }
 
 /**

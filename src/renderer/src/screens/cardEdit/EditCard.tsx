@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { IMAGE_ANSWER_REASON } from '@shared/types'
 import { call } from '../../api'
 import { ImageTools, useImageInsert } from '../../components/ImageInsert'
 import { isHeldEnter, keyAction } from '../../components/keyboard'
@@ -16,6 +17,9 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
     onSaved()
   })
   const changed = q !== card.question || a !== card.answer
+  // A card the learner marks themselves is saved with no model call (an image-only answer's card is regenerated once
+  // its answer has text again).
+  const selfMarked = card.manual_marking && card.status_reason !== IMAGE_ANSWER_REASON
   const qRef = useRef<HTMLTextAreaElement>(null)
   const aRef = useRef<HTMLTextAreaElement>(null)
   // The Write cards keys: Enter in Question goes to Answer, Enter in Answer saves; Shift+Enter is a new line.
@@ -54,12 +58,16 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
             <Segmented name="edit-schedule" label="Schedule" value={keep ? 'keep' : 'reset'} options={SCHEDULE_CHOICES} onChange={(v) => setKeep(v === 'keep')} />
           </div>
         )}
-        <p className="small muted">Saving regenerates the checks as a new version.</p>
+        <p className="small muted">
+          {selfMarked
+            ? 'You mark this card yourself, so saving makes no model call. New checks are written if you turn manual marking off.'
+            : 'Saving regenerates the checks as a new version.'}
+        </p>
         <ErrorNotice error={save.error} />
         <div className="row">
           {/* Held (still focusable) while an image is being added, so the save can't miss it. */}
           <button className="btn primary" disabled={!changed || save.busy} aria-disabled={images.busy || undefined} onClick={() => !images.busy && save.run()}>
-            Save and regenerate
+            {selfMarked ? 'Save' : 'Save and regenerate'}
           </button>
         </div>
       </div>

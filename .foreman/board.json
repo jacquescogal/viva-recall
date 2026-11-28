@@ -14995,21 +14995,28 @@
         "Given Study asks a variant, when the question shows, then a Reworded badge is shown",
         "Given the e2e keyboard walkthrough, when it runs, then the variants steps pass"
       ],
-      "state": "applying",
+      "state": "done",
       "sprint": "S-022",
       "change": "t114-variants-ui",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-114",
       "branch": "foreman/T-114",
       "head": null,
-      "base_synced_at": "71da0fcab2f5e98394049d298dfa062c2a441a9f",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 1,
+      "base_synced_at": "1f3dee9a98ad79c0304291313250c0b476c7aaf3",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "e9bf595f33f95312c703c7b3d5160abe086770f6",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-114-r1.md",
+          "verdict": "APPROVED",
+          "head": "e9bf595f33f95312c703c7b3d5160abe086770f6",
+          "at": "2026-11-28T06:05Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15041,6 +15048,36 @@
           "at": "2026-11-28T05:34Z",
           "from": "verifying",
           "to": "applying"
+        },
+        {
+          "at": "2026-11-28T06:00Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T06:00Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T06:00Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T06:00Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T06:05Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T06:05Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -15438,7 +15475,7 @@
       "branch": "foreman/T-118",
       "head": null,
       "base_synced_at": "baa26497f048c6225438dd1c5446e76dad1f5e69",
-      "merge_commit": "pending",
+      "merge_commit": "1f3dee9a98ad79c0304291313250c0b476c7aaf3",
       "approved": true,
       "approved_head": "85945adf6a9d7d17429a69ae29d80b44a340acfe",
       "verify_iterations": 2,

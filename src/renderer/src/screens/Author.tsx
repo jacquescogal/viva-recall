@@ -51,6 +51,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [tagsText, setTagsText] = useState('')
   // Mark these myself: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
   const [selfMark, setSelfMark] = useState(false)
+  // Also make 2 reworded questions: free-text cards ask for them when saved (one more model call each). Kept like Tags.
+  const [variants, setVariants] = useState(false)
   // The status line after a save (set only by a self-marked save, cleared by any other). `n` counts saves, so each
   // self-marked save puts a new text node in the live region and is announced again, even with the same text.
   const [saved, setSaved] = useState<{ text: string; n: number }>({ text: '', n: 0 })
@@ -94,7 +96,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
       pane({ type: 'submit' })
     } else {
       // Options only when there is one to send, so a plain card is the same 4-argument call as before.
-      if (selfMark) await call('cards:create', deckId!, question, answer, tags, { manual: true })
+      const opts = { ...(selfMark && { manual: true }), ...(variants && { variants: true }) }
+      if (selfMark || variants) await call('cards:create', deckId!, question, answer, tags, opts)
       else await call('cards:create', deckId!, question, answer, tags)
       setAnswer('')
       if (selfMark) announceSaved(SELF_MARKED_SAVED)
@@ -271,6 +274,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 {mode === 'free' && (
                   <div className="row write-sticky-options">
                     <StickyOption label="Mark these myself" checked={selfMark} onChange={setSelfMark} />
+                    <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description="one more model call per card" />
                   </div>
                 )}
               </div>

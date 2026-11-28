@@ -20,13 +20,14 @@ const appeal: AppealRow = {
   closed_at: null
 }
 
-const mount = (card: Partial<Card>) => {
+const mount = (card: Partial<Card>, shown: { text: string; kind: 'reworded' | 'unknown' } | null = null) => {
   stubApi({
     'appeals:get': () => appeal,
     'appeals:context': () => ({
       mark: { source: 'study', learner_answer: 'Energy', verdict: 'wrong', subtype: null, reason: 'x', results: {} },
       card: mcqCard({ kind: 'free', mcq: null, question: 'ATP?', answer: 'Energy currency', ...card }),
-      old: null
+      old: null,
+      shown
     })
   })
   render(<AppealScreen appealId="a" onClose={vi.fn()} />)
@@ -42,5 +43,27 @@ describe('AppealScreen ambiguous-question proposal', () => {
     expect(screen.getByText('What is ATP?')).toBeTruthy()
     expect(screen.queryByText(LINE)).toBeNull()
     expect(screen.queryByText(/reverse card/i)).toBeNull()
+  })
+})
+
+describe('AppealScreen question shown', () => {
+  it('shows only the card question when the answer was given to it', async () => {
+    mount({})
+    await screen.findByText('Energy currency')
+    expect(screen.getByText('ATP?')).toBeTruthy()
+    expect(screen.queryByText(/Question you were shown/)).toBeNull()
+  })
+
+  it('shows a reworded question as shown, labelled, then the card question', async () => {
+    mount({}, { text: 'What does the cell spend for energy?', kind: 'reworded' })
+    expect(await screen.findByText('Question you were shown (a reworded question)')).toBeTruthy()
+    expect(screen.getByText('What does the cell spend for energy?')).toBeTruthy()
+    expect(screen.getByText("Your card's question")).toBeTruthy()
+    expect(screen.getByText('ATP?')).toBeTruthy()
+  })
+
+  it('labels a question matching no reworded question neutrally', async () => {
+    mount({}, { text: 'What is ATP for?', kind: 'unknown' })
+    expect(await screen.findByText("Question you were shown (a rewording or an earlier wording of your card's question)")).toBeTruthy()
   })
 })

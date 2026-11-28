@@ -235,11 +235,13 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
     'appeals:context': (appealId) => {
       const appeal = ctx.repo.getAppeal(appealId)
       if (!appeal) throw new Error('appeal not found')
-      const { disputed, card } = ctx.appeals.context(appeal)
+      const { disputed, card, shown } = ctx.appeals.context(appeal)
       const { card_id: _card, check_set_id: _cs, ...mark } = disputed
       return {
         mark: mark satisfies DisputedAnswer,
         card,
+        // The question the answer was given to, when it differs from the card's question.
+        shown,
         old: appeal.old_check_set_id ? (ctx.repo.getCheckSet(appeal.old_check_set_id) ?? null) : null
       }
     },
