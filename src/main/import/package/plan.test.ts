@@ -120,9 +120,14 @@ describe('buildPackagePlan: text and media', () => {
     const field = media.map((m) => `<img src="${m.name}">`).join('')
     const c = contents({ notes: [note(1, ['Q', field])], cards: [card(1, 0)], media })
     const images = await inspectPackageMedia(c)
-    const start = performance.now()
+    // CPU time of the plan alone, which other processes competing for the CPU barely change, unlike wall time (about
+    // 5x longer with four full suites running at once, load average 16 on 4 cores). Measured: about 180 ms alone,
+    // about 230 ms with four suites at once. A per-image scan of the inspected images would be quadratic: about 2 s
+    // or more of CPU for 20,000.
+    const cpu = process.cpuUsage()
     const p = plan(c, {}, empty, images)
-    expect(performance.now() - start).toBeLessThan(1000)
+    const { user, system } = process.cpuUsage(cpu)
+    expect((user + system) / 1000).toBeLessThan(1000)
     expect(p.images).toHaveLength(n)
     expect(p.cards[0].images).toHaveLength(n)
   })

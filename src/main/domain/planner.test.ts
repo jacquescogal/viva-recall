@@ -296,16 +296,20 @@ describe('planExam: grouped projection', () => {
 
   it('plans 50,000 cards for an exam a year out well within a main-process call', () => {
     const cards = mixedDeck(50_000, 42)
+    // CPU time, not wall time: other processes competing for the CPU (several full suites at once) stretch wall time
+    // unevenly between the two runs, enough to make the fast one look less than 3x faster.
     const time = (fn: () => unknown): number => {
-      const t = performance.now()
+      const t = process.cpuUsage()
       fn()
-      return performance.now() - t
+      const { user, system } = process.cpuUsage(t)
+      return (user + system) / 1000
     }
     let p = planExam(input({ cards, examDate: '2027-11-28' }))
     const fast = time(() => (p = planExam(input({ cards, examDate: '2027-11-28' }))))
     const slow = time(() => referencePlanExam(input({ cards, examDate: '2027-11-28' })))
-    // Measured 135-185 ms against about 1.3 s for the per-card reference on a busy 4-core dev container (about 8x).
-    // Compared with the reference rather than a wall-clock budget, so a loaded CI machine slows both alike.
+    // Measured in CPU time: about 275 ms against about 1.6 s for the per-card reference (about 6x), alone and with four
+    // full suites running at once (load average 16 on 4 cores) alike. Compared with the reference rather than a fixed
+    // budget, so a slower machine slows both alike; a per-card plan would be no faster than the reference.
     expect(fast * 3).toBeLessThan(slow)
     expect(p.status).toBe('upcoming')
     expect(p.expectedReviewsPerDay).toBeGreaterThan(0)
