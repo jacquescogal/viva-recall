@@ -44,6 +44,9 @@ const packageImportOptions = z.object({
 /** Tags as sent; only sizes are bounded here, the tag rules (src/shared/tags.ts) are checked in main so errors are readable. */
 const tagList = z.array(z.string().max(1000)).max(1000)
 
+/** `cards:create` options (see CreateCardOptions); unknown keys are dropped. */
+const createCardOptions = z.object({ manual: z.boolean().optional() })
+
 const mcqOptions = z.array(z.object({ text: z.string().max(MCQ_OPTION_MAX_CHARS), correct: z.boolean() })).max(50)
 
 const optionText = z.string().max(MCQ_OPTION_MAX_CHARS)
@@ -160,8 +163,13 @@ export const CHANNELS = {
   // Deck id (none = every deck), then options; effectively archived decks' cards are left out unless includeArchived.
   'cards:list': z.union([z.tuple([id.optional()]), z.tuple([id.optional(), z.object({ includeArchived: z.boolean().optional() })])]),
   'cards:get': z.tuple([id]),
-  // Deck id, question, answer, optional tags (rules checked in main, saved with the card).
-  'cards:create': z.union([z.tuple([id, z.string().min(1), z.string().min(1)]), z.tuple([id, z.string().min(1), z.string().min(1), tagList])]),
+  // Deck id, question, answer, optional tags (rules checked in main, saved with the card), then optional
+  // CreateCardOptions ({ manual } saves it self-marked, with no generation).
+  'cards:create': z.union([
+    z.tuple([id, z.string().min(1), z.string().min(1)]),
+    z.tuple([id, z.string().min(1), z.string().min(1), tagList]),
+    z.tuple([id, z.string().min(1), z.string().min(1), tagList, createCardOptions])
+  ]),
   // Option rules (count, blanks, duplicates, one correct) are checked in main so errors are readable.
   'cards:createMcq': z.union([z.tuple([id, z.string(), mcqOptions]), z.tuple([id, z.string(), mcqOptions, tagList])]),
   'cards:editMcq': z.tuple([id, z.string(), mcqOptions]),

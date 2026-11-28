@@ -1743,6 +1743,8 @@ const WRITTEN = ['What does a ribosome build?', 'Proteins.']
 /** The walkthrough's tagged card (question, answer before its image) and its tags. */
 const TAGGED = ['Which organelle makes ATP?', 'The mitochondrion, shown here:']
 const WRITE_TAGS = 'bio ch-4'
+/** The walkthrough's self-marked card (Mark these myself), as question → answer. */
+const SELF_MARKED = ['What does the nucleolus make?', 'Ribosomes.']
 
 /** Each fixture card's right answer by question: a free-text card's answer, a multiple-choice card's right option. */
 const ANSWERS = (() => {
@@ -2099,6 +2101,35 @@ async function keyboardWalkthrough(page, theme, app) {
   check(
     saved.length === 1 && saved[0].note === null && saved[0].tags.join(' ') === WRITE_TAGS && new RegExp(`^${TAGGED[1]} ?${TRAILING_REF.source}`).test(saved[0].answer),
     `${theme}/keyboard/write cards: one standalone card with the tags ${WRITE_TAGS} and the image in its answer was saved (${JSON.stringify(saved)})`
+  )
+
+  // A self-marked card: Question, Enter, Answer; Tab to Mark these myself (after Tags), Space checks it; Tab to Submit,
+  // Enter saves it, the status line says it is self-marked and focus is back in the Question.
+  await page.keyboard.type(SELF_MARKED[0])
+  await press('Enter')
+  await page.keyboard.type(SELF_MARKED[1])
+  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Mark these myself$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
+  await tabTo('Tab to Mark these myself', onSelfMark)
+  await press('Space')
+  await page.waitForFunction(() => document.activeElement?.checked === true)
+  await step('Space checks Mark these myself')
+  await tabToButton(/^Submit and write the next/)
+  await press('Enter')
+  await page.getByRole('status').filter({ hasText: 'Saved as self-marked: no checks will be generated.' }).waitFor()
+  await page.waitForFunction(inEmptyQuestion)
+  await step('Enter on Submit saves the self-marked card, focus back in Question')
+  // Check what was saved (ready, manually marked, due now, never queued), then delete it again (setup, as above).
+  const selfMarked = await page.evaluate(async (question) => {
+    const cards = await window.api.invoke('cards:list', [undefined])
+    const mine = (Array.isArray(cards) ? cards : []).filter((c) => c.question === question)
+    const due = mine.length ? await window.api.invoke('study:due', [[mine[0].deck_id], undefined, new Date().getTimezoneOffset(), { ignoreLimits: true }]) : []
+    const out = mine.map((c) => ({ status: c.status, manual: c.manual_marking, due: Array.isArray(due) && due.some((i) => i.card.id === c.id) }))
+    for (const c of mine) await window.api.invoke('cards:delete', [c.id])
+    return out
+  }, SELF_MARKED[0])
+  check(
+    selfMarked.length === 1 && selfMarked[0].status === 'ready' && selfMarked[0].manual === true && selfMarked[0].due === true,
+    `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
   )
 
   // Section shortcuts leave text fields alone: Shift+Tab out of the Question first.

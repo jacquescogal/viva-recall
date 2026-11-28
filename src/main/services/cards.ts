@@ -5,6 +5,7 @@ import type {
   Card,
   CardSearchResults,
   CheckSetRow,
+  CreateCardOptions,
   McqOptionInput,
   ImportMode,
   ImportOptions,
@@ -36,6 +37,9 @@ export const PACKAGE_CHANGED = 'Your decks or scheduling settings changed while 
 
 const sameSettings = (a: FsrsSettings, b: FsrsSettings): boolean =>
   a.desiredRetention === b.desiredRetention && a.maximumInterval === b.maximumInterval && a.enableFuzz === b.enableFuzz
+
+/** A free-text card saved for self-marking: ready, manual marking on, never queued (Write cards and manual imports). */
+const MANUAL_READY = { status: 'ready', manualMarking: true } as const
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
@@ -73,16 +77,24 @@ export class CardService {
     private now: () => Date = () => new Date()
   ) {}
 
-  /** A queued free-text card, given `tags` (optional; checked before anything is saved) in the same transaction. */
-  create(deckId: string, question: string, answer: string, tags: readonly string[] = []): Card {
+  /**
+   * A queued free-text card, given `tags` (optional; checked before anything is saved) in the same transaction. With
+   * `opts.manual` it is saved self-marked instead, as a manual import saves it: ready, manual marking on and scheduled
+   * due now in that transaction, and never queued.
+   */
+  create(deckId: string, question: string, answer: string, tags: readonly string[] = [], opts: CreateCardOptions = {}): Card {
     if (!question.trim() || !answer.trim()) throw new Error('question and answer are required')
     const tagList = normaliseTags(tags)
+    const manual = opts.manual === true
     const card = this.repo.tx(() => {
-      const c = this.repo.createCard(deckId, question.trim(), answer.trim())
+      const c = this.repo.createCard(deckId, question.trim(), answer.trim(), manual ? MANUAL_READY : {})
       if (tagList.length) this.repo.insertCardTags(c.id, tagList)
+      if (manual) this.scheduler.ensureScheduled(c.id)
       return c
     })
-    this.queue.enqueue(card.id)
+    // Enqueue notifies the renderer itself; a self-marked card is not queued, so notify here.
+    if (manual) this.onChange(card.id)
+    else this.queue.enqueue(card.id)
     return this.repo.getCard(card.id)!
   }
 
@@ -210,7 +222,7 @@ export class CardService {
           }
           deckId = parentId!
         }
-        const manual = mode === 'manual' ? ({ status: 'ready', manualMarking: true } as const) : {}
+        const manual = mode === 'manual' ? MANUAL_READY : {}
         let cardId: string
         if (c.mcq) {
           cardId = this.repo.createMcqCard(deckId, c.question, c.mcq).id

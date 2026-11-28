@@ -643,6 +643,12 @@ export interface ImportOptions {
 
 export type ImportMode = 'manual' | 'generate'
 
+/** Options for creating a free-text card (`cards:create`); every flag is optional, so older callers omit them. */
+export interface CreateCardOptions {
+  /** Save the card ready and self-marked (manual marking on, scheduled), with no check generation. */
+  manual?: boolean
+}
+
 export interface ImportColumn {
   index: number
   /** Header row value or Anki `#columns` name, if any. */

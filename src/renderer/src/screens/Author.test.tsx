@@ -6,7 +6,7 @@ import { stubApi } from '../testing/api'
 import type { Card } from '@shared/types'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
-import { AuthorScreen } from './Author'
+import { AuthorScreen, SELF_MARKED_SAVED } from './Author'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -270,6 +270,7 @@ describe('AuthorScreen keyboard', () => {
       screen.getByRole('button', { name: 'Insert image…' }),
       screen.getByRole('button', { name: 'Preview' }),
       screen.getByLabelText('Tags'),
+      screen.getByRole('checkbox', { name: 'Mark these myself' }),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
     ])
@@ -411,6 +412,141 @@ describe('AuthorScreen card types and tags', () => {
     await user.type(tags(), '{Enter}')
     await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', ['bio']]]))
     await vi.waitFor(() => expect(focused()).toBe(screen.getByLabelText('Question')))
+  })
+})
+
+describe('AuthorScreen Mark these myself', () => {
+  const focused = () => document.activeElement as HTMLElement
+  const mount = () => {
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'cards:createMcq': () => ({})
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    return { api, user: userEvent.setup() }
+  }
+  const box = () => screen.queryByRole('checkbox', { name: 'Mark these myself' }) as HTMLInputElement | null
+  const writeFree = async (user: ReturnType<typeof userEvent.setup>, q: string, a: string) => {
+    await user.type(screen.getByLabelText('Question'), q)
+    await user.keyboard('{Enter}')
+    await user.keyboard(a)
+    await user.keyboard('{Enter}')
+  }
+
+  it('starts unchecked with the background hint; checked, it changes the hint', async () => {
+    const { user } = mount()
+    expect(box()!.checked).toBe(false)
+    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    await user.click(box()!)
+    expect(screen.getByText('You mark these cards yourself; no checks are generated.')).toBeTruthy()
+    expect(screen.queryByText('Checks are generated in the background.')).toBeNull()
+  })
+
+  it('checked: three cards in a row are sent self-marked with their tags, and the box stays checked across a type switch', async () => {
+    const { api, user } = mount()
+    await user.type(screen.getByLabelText('Tags'), 'bio')
+    await user.click(box()!)
+    for (const n of [1, 2, 3]) {
+      await writeFree(user, `Q${n}?`, `A${n}`)
+      await vi.waitFor(() => expect(api.callsTo('cards:create')).toHaveLength(n))
+    }
+    expect(api.callsTo('cards:create')).toEqual([1, 2, 3].map((n) => ['deck-1', `Q${n}?`, `A${n}`, ['bio'], { manual: true }]))
+    expect(box()!.checked).toBe(true)
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    await user.click(screen.getByRole('radio', { name: 'Free text' }))
+    expect(box()!.checked).toBe(true)
+  })
+
+  it('after a self-marked save the status line says so and focus is back in the empty Question', async () => {
+    const { user } = mount()
+    await user.click(box()!)
+    await writeFree(user, 'Q?', 'A.')
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved as self-marked: no checks will be generated.'))
+    expect(focused()).toBe(screen.getByLabelText('Question'))
+    expect((focused() as HTMLTextAreaElement).value).toBe('')
+    // A save that is not self-marked clears it.
+    await user.click(box()!)
+    await writeFree(user, 'Q2?', 'A2')
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(''))
+  })
+
+  it('each self-marked save in a row is announced again: the live region gets a new text node', async () => {
+    const { api, user } = mount()
+    await user.click(box()!)
+    const status = screen.getByRole('status')
+    const added: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) added.push(n.textContent ?? '')
+    })
+    observer.observe(status, { childList: true, subtree: true, characterData: true })
+    await writeFree(user, 'Q1?', 'A1')
+    await vi.waitFor(() => expect(status.textContent).toBe(SELF_MARKED_SAVED))
+    const first = status.firstChild
+    await writeFree(user, 'Q2?', 'A2')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toHaveLength(2))
+    await vi.waitFor(() => expect(status.firstChild).not.toBe(first))
+    observer.disconnect()
+    // The same live region, the same text, but added twice (once per save).
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status.textContent).toBe(SELF_MARKED_SAVED)
+    expect(added.filter((t) => t === SELF_MARKED_SAVED)).toHaveLength(2)
+  })
+
+  it('Enter on the focused checkbox submits a valid card and is blocked by the form guard for an invalid one', async () => {
+    const { api, user } = mount()
+    // Invalid: no answer yet. Enter on the box saves nothing and leaves it unchanged.
+    await user.type(screen.getByLabelText('Question'), 'Q?')
+    box()!.focus()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:create')).toEqual([])
+    expect(box()!.checked).toBe(false)
+    // Valid: Enter on the (checked) box submits it self-marked.
+    await user.type(screen.getByLabelText(/^Answer/), 'A.')
+    box()!.focus()
+    await user.keyboard(' ')
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', [], { manual: true }]]))
+  })
+
+  it('unchecked: the card is sent as before, with no options', async () => {
+    const { api, user } = mount()
+    await writeFree(user, 'Q?', 'A.')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', []]]))
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('is hidden for multiple choice, which saves as usual, and is back (still checked) for free text', async () => {
+    const { api, user } = mount()
+    await user.click(box()!)
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    expect(box()).toBeNull()
+    await user.type(screen.getByLabelText('Question'), 'When did it end?')
+    await user.type(screen.getByLabelText('Answer'), '1945')
+    await user.type(screen.getByLabelText('Wrong option 1'), '1918')
+    await user.click(screen.getByRole('button', { name: /Submit and write the next/ }))
+    await vi.waitFor(() => expect(api.callsTo('cards:createMcq')).toHaveLength(1))
+    expect(api.callsTo('cards:createMcq')[0]).toHaveLength(4)
+    expect(api.callsTo('cards:create')).toEqual([])
+    expect(screen.getByRole('status').textContent).toBe('')
+    await user.click(screen.getByRole('radio', { name: 'Free text' }))
+    expect(box()!.checked).toBe(true)
+  })
+
+  it('is reached by Tab from Tags and toggled with Space', async () => {
+    const { user } = mount()
+    screen.getByLabelText('Tags').focus()
+    await user.tab()
+    expect(focused()).toBe(box())
+    await user.keyboard(' ')
+    expect(box()!.checked).toBe(true)
   })
 })
 

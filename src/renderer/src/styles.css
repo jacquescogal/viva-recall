@@ -684,6 +684,14 @@ td .badge.leech { margin-left: 4px; }
 .write-tags-error { color: var(--bad); }
 /* ---- end Write cards tags ---- */
 
+/* ---- Write cards sticky options (T-108) ----
+   Tags and the options kept for the next cards (components/StickyOption.tsx), side by side when they fit. */
+.write-sticky { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; }
+.write-sticky > .write-tags { flex: 0 1 auto; min-width: 16em; }
+.write-sticky .write-tags input[type='text'] { width: 32em; max-width: 100%; }
+.write-sticky-options { padding-bottom: 6px; }
+/* ---- end Write cards sticky options ---- */
+
 /* ---- Formatted card text (T-096) ----
    components/RichText.tsx: paragraphs, lists, code, KaTeX maths and maths errors (images are drawn
    by MediaImage, styled under Card images). KaTeX's own stylesheet (katex.min.css) is imported in main.tsx. */

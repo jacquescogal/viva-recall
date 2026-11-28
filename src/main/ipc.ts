@@ -5,7 +5,7 @@ import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type WebContents } 
 import { CHANNELS, EVENTS, type Args, type Channel, type IpcError } from '@shared/ipc'
 import { validateCheckSet } from '@shared/checkSet'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE } from '@shared/media'
-import type { AppConfig, BackupOverview, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PackageImportOpened, PickedBackupFile } from '@shared/types'
+import type { AppConfig, BackupOverview, CreateCardOptions, DisputedAnswer, McqGeneratedOptions, NotesGenerated, PackageImportOpened, PickedBackupFile } from '@shared/types'
 import type { AppContext } from './context'
 import { effectiveRetention } from './domain/scheduler'
 import { generateMcqOptions } from './services/mcqOptions'
@@ -130,7 +130,7 @@ export function buildHandlers(ctx: AppContext, sender: () => WebContents | undef
 
     'cards:list': (deckId?: string, opts?: { includeArchived?: boolean }) => ctx.repo.listCards(deckId, opts),
     'cards:get': (cardId) => ctx.repo.getCard(cardId) ?? null,
-    'cards:create': (deckId: string, q: string, a: string, tags?: string[]) => ctx.cards.create(deckId, q, a, tags),
+    'cards:create': (deckId: string, q: string, a: string, tags?: string[], opts?: CreateCardOptions) => ctx.cards.create(deckId, q, a, tags, opts),
     'cards:createMcq': (deckId: string, q: string, options: Args<'cards:createMcq'>[2], tags?: string[]) => ctx.cards.createMcq(deckId, q, options, tags),
     'cards:editMcq': (cardId, q, options) => ctx.cards.editMcq(cardId, q, options),
     'mcq:generateOptions': (request): Promise<McqGeneratedOptions> => generateMcqOptions(ctx.llm('generator'), request),

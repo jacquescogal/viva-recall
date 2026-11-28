@@ -9,6 +9,7 @@ import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from '../componen
 import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../components/McqOptionsEditor'
 import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
+import { StickyOption } from '../components/StickyOption'
 import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { flagged } from '../libraryFilter'
@@ -25,6 +26,9 @@ const CARD_MODES = [
   { value: 'mcq', label: 'Multiple choice' }
 ] as const
 type CardMode = (typeof CARD_MODES)[number]['value']
+
+/** The status line after a free-text card is saved with Mark these myself checked. */
+export const SELF_MARKED_SAVED = 'Saved as self-marked: no checks will be generated.'
 
 /** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
 const inProgress = (c: Card) => !!c.fixing || c.status === 'queued' || c.status === 'generating'
@@ -45,6 +49,12 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [mode, setMode] = useState<CardMode>('free')
   // Kept across cards and card types until the user changes it.
   const [tagsText, setTagsText] = useState('')
+  // Mark these myself: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
+  const [selfMark, setSelfMark] = useState(false)
+  // The status line after a save (set only by a self-marked save, cleared by any other). `n` counts saves, so each
+  // self-marked save puts a new text node in the live region and is announced again, even with the same text.
+  const [saved, setSaved] = useState<{ text: string; n: number }>({ text: '', n: 0 })
+  const announceSaved = (text: string) => setSaved((s) => ({ text, n: s.n + 1 }))
   // Write one card at a time, or draft cards from pasted notes.
   const [source, setSource] = useState<'write' | 'notes'>('write')
   const [mcq, setMcq] = useState(() => newDraft(mcqRows))
@@ -80,9 +90,13 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
       await call('cards:createMcq', deckId!, question, toInputs(mcq), tags)
       setMcq(newDraft(mcqRows))
       pane({ type: 'submit' })
+      announceSaved('')
     } else {
-      await call('cards:create', deckId!, question, answer, tags)
+      // Options only when there is one to send, so a plain card is the same 4-argument call as before.
+      if (selfMark) await call('cards:create', deckId!, question, answer, tags, { manual: true })
+      else await call('cards:create', deckId!, question, answer, tags)
       setAnswer('')
+      announceSaved(selfMark ? SELF_MARKED_SAVED : '')
     }
     setQuestion('')
     qRef.current?.focus()
@@ -229,25 +243,33 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 />
               )}
               <ImageTools images={images} />
-              <div className="field write-tags">
-                <label>
-                  Tags
-                  <input
-                    type="text"
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    onKeyDown={onTagsKey}
-                    placeholder="Space-separated, e.g. bio ch-4 · kept for the next cards"
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={tagIssue ? true : undefined}
-                    aria-describedby={tagIssue ? 'write-tags-error' : undefined}
-                  />
-                </label>
-                {tagIssue && (
-                  <span id="write-tags-error" className="small write-tags-error" role="alert">
-                    {tagIssue}
-                  </span>
+              <div className="write-sticky">
+                <div className="field write-tags">
+                  <label>
+                    Tags
+                    <input
+                      type="text"
+                      value={tagsText}
+                      onChange={(e) => setTagsText(e.target.value)}
+                      onKeyDown={onTagsKey}
+                      placeholder="Space-separated, e.g. bio ch-4 · kept for the next cards"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={tagIssue ? true : undefined}
+                      aria-describedby={tagIssue ? 'write-tags-error' : undefined}
+                    />
+                  </label>
+                  {tagIssue && (
+                    <span id="write-tags-error" className="small write-tags-error" role="alert">
+                      {tagIssue}
+                    </span>
+                  )}
+                </div>
+                {/* Options kept for the next cards, beside Tags. Multiple-choice cards never generate checks, so self-marking is free text only. */}
+                {mode === 'free' && (
+                  <div className="row write-sticky-options">
+                    <StickyOption label="Mark these myself" checked={selfMark} onChange={setSelfMark} />
+                  </div>
                 )}
               </div>
               <ErrorNotice error={submit.error} />
@@ -267,8 +289,12 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     <span className="muted small">Multiple-choice cards need no generated checks.</span>
                   )
                 ) : (
-                  <span className="muted small">Checks are generated in the background.</span>
+                  <span className="muted small">{selfMark ? 'You mark these cards yourself; no checks are generated.' : 'Checks are generated in the background.'}</span>
                 )}
+                {/* Always rendered, so the live region exists before its text changes; the keyed child is new per save. */}
+                <span className="small write-saved" role="status">
+                  {saved.text && <span key={saved.n}>{saved.text}</span>}
+                </span>
               </div>
             </form>
         </Panel>

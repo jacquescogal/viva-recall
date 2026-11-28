@@ -14254,21 +14254,28 @@
         "Given an older caller sending 3 or 4 arguments to cards:create, when called, then it behaves as before (queued for generation)",
         "npm test, typecheck, lint and npm run e2e pass"
       ],
-      "state": "ready",
+      "state": "done",
       "sprint": "S-022",
-      "change": null,
+      "change": "t108-manual-marking-option",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-108",
+      "branch": "foreman/T-108",
       "head": null,
-      "base_synced_at": null,
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
-      "verify_iterations": 0,
+      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "aed4864b7f305ecfbf38a058fdf0f2e239bd0c6b",
+      "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-108-r1.md",
+          "verdict": "APPROVED",
+          "head": "aed4864b7f305ecfbf38a058fdf0f2e239bd0c6b",
+          "at": "2026-11-28T04:09Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -14280,6 +14287,56 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T03:57Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T03:57Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:02Z",
+          "from": "verifying",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:07Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:07Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T04:07Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T04:07Z",
+          "from": "syncing_base",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T04:09Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T04:09Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },
@@ -14564,7 +14621,7 @@
       "branch": "foreman/T-111",
       "head": null,
       "base_synced_at": "6a8d51f74cf3b97619d98516e385598cd6d9dfbd",
-      "merge_commit": "pending",
+      "merge_commit": "23be2ab1e17fa54986215f68ef65bfef0130c154",
       "approved": true,
       "approved_head": "4f780b86f3e172f93ac0e8010d72b29194564e5e",
       "verify_iterations": 1,
@@ -14668,18 +14725,18 @@
         "Given a stale variant, when recheck succeeds, then it is no longer stale; when the generator says it no longer matches, it stays stale with the reason",
         "Given the generator returns a variant equal to the original or containing the answer, when validated, then it is rejected (one repair retry)"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-022",
-      "change": null,
+      "change": "t112-card-variants",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-112",
+      "branch": "foreman/T-112",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -14694,6 +14751,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:03Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:03Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -14856,18 +14928,18 @@
         "Given a plan, when apply is called, then the deck's new_per_day equals the suggestion and the queue uses it",
         "Given suspended cards in the deck, when planned, then they are not counted"
       ],
-      "state": "ready",
+      "state": "applying",
       "sprint": "S-022",
-      "change": null,
+      "change": "t115-exam-planner",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-115",
+      "branch": "foreman/T-115",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -14882,6 +14954,26 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:01Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:01Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:06Z",
+          "from": "verifying",
+          "to": "applying"
         }
       ]
     },
@@ -14968,18 +15060,18 @@
         "Given a child that hangs (test hook), when the time limit passes, then it is killed and a timeout error returned",
         "Given an aborted read, when abort fires, then the child is killed and a cancelled error returned"
       ],
-      "state": "ready",
+      "state": "verifying",
       "sprint": "S-022",
-      "change": null,
+      "change": "t117-source-extraction",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-117",
+      "branch": "foreman/T-117",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -14994,6 +15086,21 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:02Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:02Z",
+          "from": "applying",
+          "to": "verifying"
         }
       ]
     },
@@ -15120,7 +15227,7 @@
       "id": "T-120",
       "requirement": "R-044",
       "title": "Image adding: focus and pending-state polish",
-      "description": "ImageInsert refocuses the field only if focus is still on the field, the body or the Insert button. 'Adding image\u2026' clears when the target field is gone. Submit is disabled while an add is pending. A second paste during an add is announced as ignored. MediaImage retries a previously failed hash when shown again.",
+      "description": "ImageInsert refocuses the field only if focus is still on the field, the body or the Insert button. 'Adding image\u2026' clears when the target field is gone. Submit is disabled while an add is pending. A second paste during an add is announced as ignored. MediaImage retries a previously failed hash when shown again. Also (from T-108 review): in Author.tsx clear the 'Saved as self-marked' status when a submit starts, so a failed save never shows a stale success line next to the error.",
       "priority": 4,
       "estimate": "S",
       "depends_on": [
@@ -15208,18 +15315,18 @@
         "Given a restored backup, when the app next opens, then the restore notice shows on the opening screen",
         "Given a card auto-set to manual for an image-only answer, when text is added to the answer, then manual marking is cleared and generation queued"
       ],
-      "state": "ready",
+      "state": "in_review",
       "sprint": "S-022",
-      "change": null,
+      "change": "t121-backup-prompt-hardening",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-121",
+      "branch": "foreman/T-121",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "23be2ab1e17fa54986215f68ef65bfef0130c154",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
-      "verify_iterations": 0,
+      "verify_iterations": 1,
       "review_rounds": 0,
       "resolve_attempts": 0,
       "reviews": [],
@@ -15234,6 +15341,36 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T03:43Z",
+          "from": "ready",
+          "to": "proposing"
+        },
+        {
+          "at": "2026-11-28T04:01Z",
+          "from": "proposing",
+          "to": "applying"
+        },
+        {
+          "at": "2026-11-28T04:01Z",
+          "from": "applying",
+          "to": "verifying"
+        },
+        {
+          "at": "2026-11-28T04:06Z",
+          "from": "verifying",
+          "to": "archiving"
+        },
+        {
+          "at": "2026-11-28T04:06Z",
+          "from": "archiving",
+          "to": "syncing_base"
+        },
+        {
+          "at": "2026-11-28T04:06Z",
+          "from": "syncing_base",
+          "to": "in_review"
         }
       ]
     },
@@ -15241,7 +15378,7 @@
       "id": "T-122",
       "requirement": "R-044",
       "title": "Harden deck package import after S-021 reviews",
-      "description": "From S-021 reviews. Service: PackageImportService.open refuses while a commit runs (a new open after leaving and returning mid-commit must not end the committing worker). Commit cost: prepare the imported-card and history insert statements once per import; compute questionKey in the package worker and send it with each card. Tests: imported lapses count toward leech status. IPC: optional-only zod tuples accept [] (cards:list with no args). UI: Library's post-import setExpanded uses a functional update; the package panel shows the closed state whenever the latest image request closed the session; the app announcement region clears before setting so identical summaries re-announce. Import planning: memoise deckPathMap (src/main/import/plan.ts) so path building is linear for deep chains.",
+      "description": "From S-021 reviews. Service: PackageImportService.open refuses while a commit runs (a new open after leaving and returning mid-commit must not end the committing worker). Commit cost: prepare the imported-card and history insert statements once per import; compute questionKey in the package worker and send it with each card. Tests: imported lapses count toward leech status. IPC: optional-only zod tuples accept [] (cards:list with no args). UI: Library's post-import setExpanded uses a functional update; the package panel shows the closed state whenever the latest image request closed the session; the app announcement region clears before setting so identical summaries re-announce. Import planning: memoise deckPathMap (src/main/import/plan.ts) so path building is linear for deep chains. Also (from T-121 verify): add an App test that the Library restore notice is not re-announced on a second Library visit. Also (from T-108 review): package import's manual-ready state uses MANUAL_READY from cards.ts.",
       "priority": 4,
       "estimate": "M",
       "depends_on": [
