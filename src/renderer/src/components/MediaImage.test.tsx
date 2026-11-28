@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MediaImage, MediaSourceContext } from './MediaImage'
+import { MediaImage, MediaSourceContext, mediaStored } from './MediaImage'
 
 const HASH = 'ab'.repeat(32)
 
@@ -70,5 +70,34 @@ describe('MediaImage', () => {
       </MediaSourceContext.Provider>
     )
     expect(screen.getByRole('img', { name: 'Image not shown in the preview' }).textContent).toBe('Image not shown in the preview')
+  })
+
+  it('tries a hash that failed earlier again when it is shown again, and the image loads', () => {
+    const OTHER = 'cd'.repeat(32)
+    const { rerender } = render(<MediaImage hash={HASH} alt="x" />)
+    fireEvent.error(screen.getByRole('img', { name: 'x' }))
+    expect(screen.getByRole('img', { name: 'Missing image: x' })).toBeTruthy()
+    rerender(<MediaImage hash={OTHER} alt="x" />)
+    rerender(<MediaImage hash={HASH} alt="x" />)
+    const img = screen.getByRole('img', { name: 'x' }) as HTMLImageElement
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toBe(`vr-media://m/${HASH}`)
+    // It loads this time: no placeholder comes back.
+    fireEvent.load(img)
+    expect(screen.queryByRole('img', { name: 'Missing image: x' })).toBeNull()
+  })
+
+  it('keeps the placeholder on unrelated re-renders, and tries again once the same image is stored again', () => {
+    const HASH2 = 'ef'.repeat(32)
+    const { rerender } = render(<MediaImage hash={HASH2} alt="x" />)
+    fireEvent.error(screen.getByRole('img', { name: 'x' }))
+    rerender(<MediaImage hash={HASH2} alt="x" />)
+    expect(screen.getByRole('img', { name: 'Missing image: x' }).tagName).toBe('SPAN')
+    act(() => mediaStored('12'.repeat(32)))
+    expect(screen.getByRole('img', { name: 'Missing image: x' }).tagName).toBe('SPAN')
+    act(() => mediaStored(HASH2))
+    const img = screen.getByRole('img', { name: 'x' }) as HTMLImageElement
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toBe(`vr-media://m/${HASH2}`)
   })
 })

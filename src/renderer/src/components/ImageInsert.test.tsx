@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MEDIA_MAX_BYTES, MEDIA_TOO_LARGE, MEDIA_UNSUPPORTED } from '@shared/media'
 import { ipcError, stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
-import { ImageTools, useImageInsert } from './ImageInsert'
+import { IMAGE_ADD_IGNORED, ImageTools, useImageInsert } from './ImageInsert'
 
 const HASH = 'ab'.repeat(32)
 const OTHER = 'cd'.repeat(32)
@@ -238,5 +238,163 @@ describe('busy', () => {
     expect(api.callsTo('media:add')).toHaveLength(1)
     await act(async () => release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(REF))
+  })
+
+  it('announces a second paste, drop or Insert image… during an add as ignored, each time, in the polite status line', async () => {
+    let release: (v: string) => void = () => {}
+    const { api, user } = mount({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const q = field('Question')
+    paste(q, [png()])
+    await settle()
+    const live = screen.getByText('Adding image…').parentElement!
+    expect(live.getAttribute('aria-live')).toBe('polite')
+    const added: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) added.push(n.textContent ?? '')
+    })
+    observer.observe(live, { childList: true, subtree: true })
+    paste(q, [png()])
+    await settle()
+    expect(live.textContent).toBe(IMAGE_ADD_IGNORED)
+    drop(field('Answer'), [png()])
+    await user.click(screen.getByRole('button', { name: 'Insert image…' }))
+    await settle()
+    observer.disconnect()
+    expect(added.filter((t) => t === IMAGE_ADD_IGNORED)).toHaveLength(3)
+    expect(api.callsTo('media:add')).toHaveLength(1)
+    expect(api.callsTo('media:pickImage')).toEqual([])
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(q.value).toBe(REF))
+    expect(live.textContent).toBe('Image added to Question.')
+  })
+})
+
+describe('focus after an add', () => {
+  const pending = () => {
+    let release: (v: string) => void = () => {}
+    const stubs = { 'media:add': () => new Promise<string>((r) => (release = r)) }
+    return { stubs, release: (v: string) => release(v) }
+  }
+
+  it('is not pulled back when the user Tabbed to another control during the add', async () => {
+    const p = pending()
+    const { user } = mount(p.stubs)
+    const q = field('Question')
+    await user.click(q)
+    paste(q, [png()])
+    await settle()
+    await user.tab()
+    const answer = field('Answer')
+    expect(document.activeElement).toBe(answer)
+    await act(async () => p.release(HASH))
+    await vi.waitFor(() => expect(q.value).toBe(REF))
+    await settle()
+    expect(document.activeElement).toBe(answer)
+    // The caret still went after the reference, for when the user comes back.
+    expect(q.selectionStart).toBe(REF.length)
+  })
+
+  it('is not pulled back from a control outside the editor (e.g. Preview)', async () => {
+    const p = pending()
+    const { user } = mount(p.stubs)
+    paste(field('Answer'), [png()])
+    await settle()
+    const toggle = screen.getByRole('button', { name: 'Preview' })
+    toggle.focus()
+    await user.keyboard('{Enter}')
+    await act(async () => p.release(HASH))
+    await vi.waitFor(() => expect(field('Answer').value).toBe(REF))
+    await settle()
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('goes into the field when focus is still there or on nothing (the body)', async () => {
+    const p = pending()
+    mount(p.stubs)
+    const a = field('Answer')
+    paste(a, [png()])
+    await settle()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => p.release(HASH))
+    await vi.waitFor(() => expect(a.value).toBe(REF))
+    expect(document.activeElement).toBe(a)
+    expect([a.selectionStart, a.selectionEnd]).toEqual([REF.length, REF.length])
+  })
+
+  it('is not pulled back to the field when the control the user moved to is removed (focus fell to the body)', async () => {
+    let release: (v: string) => void = () => {}
+    stubApi({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    function WithRemovable() {
+      const [q, setQ] = useState('')
+      const [shown, setShown] = useState(true)
+      const qRef = useRef<HTMLTextAreaElement>(null)
+      const images = useImageInsert([{ key: 'q', label: 'Question', ref: qRef, value: q, set: setQ }])
+      return (
+        <div>
+          <textarea aria-label="Question" ref={qRef} value={q} onChange={(e) => setQ(e.target.value)} {...images.bind('q')} />
+          {shown && (
+            <button type="button" onClick={() => setShown(false)}>
+              Goes away
+            </button>
+          )}
+          <ImageTools images={images} />
+        </div>
+      )
+    }
+    render(<WithRemovable />)
+    const user = userEvent.setup()
+    const q = field('Question')
+    await user.click(q)
+    paste(q, [png()])
+    await settle()
+    await user.tab()
+    const gone = screen.getByRole('button', { name: 'Goes away' })
+    expect(document.activeElement).toBe(gone)
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('button', { name: 'Goes away' })).toBeNull()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(q.value).toBe(REF))
+    await settle()
+    expect(document.activeElement).toBe(document.body)
+    expect(q.selectionStart).toBe(REF.length)
+  })
+})
+
+describe('target field gone', () => {
+  it('inserts nothing and clears "Adding image…" when the field is removed during the add', async () => {
+    let release: (v: string) => void = () => {}
+    stubApi({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    function OneOrTwo() {
+      const [two, setTwo] = useState(true)
+      const [q, setQ] = useState('')
+      const [a, setA] = useState('')
+      const qRef = useRef<HTMLTextAreaElement>(null)
+      const aRef = useRef<HTMLTextAreaElement>(null)
+      const images = useImageInsert([
+        { key: 'q', label: 'Question', ref: qRef, value: q, set: setQ },
+        ...(two ? [{ key: 'a', label: 'Answer', ref: aRef, value: a, set: setA }] : [])
+      ])
+      return (
+        <div>
+          <textarea aria-label="Question" ref={qRef} value={q} onChange={(e) => setQ(e.target.value)} {...images.bind('q')} />
+          {two && <textarea aria-label="Answer" ref={aRef} value={a} onChange={(e) => setA(e.target.value)} {...images.bind('a')} />}
+          <button type="button" onClick={() => setTwo(false)}>
+            One field
+          </button>
+          <ImageTools images={images} />
+        </div>
+      )
+    }
+    render(<OneOrTwo />)
+    paste(field('Answer'), [png()])
+    expect(await screen.findByText('Adding image…')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'One field' }))
+    await act(async () => release(HASH))
+    await settle()
+    expect(screen.queryByText('Adding image…')).toBeNull()
+    expect(field('Question').value).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

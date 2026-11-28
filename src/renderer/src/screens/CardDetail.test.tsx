@@ -1,5 +1,5 @@
 import { StrictMode, useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppealRow, Card, ReviewLogRow } from '@shared/types'
@@ -430,6 +430,74 @@ describe('CardDetail from the keyboard', () => {
     // Esc does nothing here: the form and its text stay.
     await user.keyboard('{Escape}')
     expect(screen.getByLabelText('Answer')).toBeTruthy()
+  })
+
+  it('holds Save and regenerate (aria-disabled, focus kept) while an image is being added to Edit card', async () => {
+    let release: (v: string) => void = () => {}
+    const HASH = 'ab'.repeat(32)
+    const { api, user } = mount({ 'cards:editText': () => undefined, 'media:add': () => new Promise<string>((r) => (release = r)) }, { initialTab: 'edit' })
+    const a = (await screen.findByLabelText('Answer')) as HTMLTextAreaElement
+    a.focus()
+    a.setSelectionRange(a.value.length, a.value.length)
+    fireEvent.paste(a, { clipboardData: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'i.png', { type: 'image/png' })], types: ['Files'] } })
+    await settle()
+    await user.keyboard(' x{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editText')).toHaveLength(0)
+    const save = screen.getByRole('button', { name: 'Save and regenerate' })
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    save.focus()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editText')).toHaveLength(0)
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(a.value).toBe(`1945 x![](media:${HASH})`))
+    expect(document.activeElement).toBe(save)
+    expect(save.getAttribute('aria-disabled')).toBeNull()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editText')).toEqual([['card-1', 'When did it end?', `1945 x![](media:${HASH})`, true]])
+  })
+
+  it('holds the multiple-choice Save (aria-disabled, focus kept) while an image is being added, then saves', async () => {
+    let release: (v: string) => void = () => {}
+    const HASH = 'ab'.repeat(32)
+    const { api, user } = mount(
+      { 'cards:get': () => mcqCard(), 'cards:editMcq': () => undefined, 'media:add': () => new Promise<string>((r) => (release = r)) },
+      { initialTab: 'edit' }
+    )
+    const q = (await screen.findByLabelText('Question')) as HTMLTextAreaElement
+    q.focus()
+    q.setSelectionRange(q.value.length, q.value.length)
+    await user.keyboard(' x ')
+    fireEvent.paste(q, { clipboardData: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'i.png', { type: 'image/png' })], types: ['Files'] } })
+    await settle()
+    // Enter on the last option row with a valid, changed draft would save: held.
+    const last = screen.getByDisplayValue('1918') as HTMLInputElement
+    last.focus()
+    await user.clear(last)
+    await user.type(last, '1918{Enter}')
+    await settle()
+    // Enter on the filled last row added a row; Enter on that empty row submits a valid draft: held.
+    expect((document.activeElement as HTMLInputElement).value).toBe('')
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editMcq')).toHaveLength(0)
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save.getAttribute('aria-disabled')).toBe('true')
+    save.focus()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editMcq')).toHaveLength(0)
+    expect(document.activeElement).toBe(save)
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(q.value).toBe(`When did it end? x ![](media:${HASH})`))
+    expect(document.activeElement).toBe(save)
+    expect(save.getAttribute('aria-disabled')).toBeNull()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:editMcq')).toHaveLength(1)
+    expect(api.callsTo('cards:editMcq')[0][1]).toBe(`When did it end? x ![](media:${HASH})`)
   })
 
   it('moves from the multiple-choice question to the first option on Enter', async () => {

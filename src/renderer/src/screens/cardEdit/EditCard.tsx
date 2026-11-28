@@ -31,7 +31,7 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
     e.preventDefault()
     if (!a.trim()) return
     if (!q.trim()) qRef.current?.focus()
-    else if (changed && !save.busy) save.run()
+    else if (changed && !save.busy && !images.busy) save.run()
   }
   const images = useImageInsert([
     { key: 'question', label: 'Question', ref: qRef, value: q, set: setQ },
@@ -57,7 +57,8 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
         <p className="small muted">Saving regenerates the checks as a new version.</p>
         <ErrorNotice error={save.error} />
         <div className="row">
-          <button className="btn primary" disabled={!changed || save.busy} onClick={() => save.run()}>
+          {/* Held (still focusable) while an image is being added, so the save can't miss it. */}
+          <button className="btn primary" disabled={!changed || save.busy} aria-disabled={images.busy || undefined} onClick={() => !images.busy && save.run()}>
             Save and regenerate
           </button>
         </div>

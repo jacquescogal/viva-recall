@@ -14733,7 +14733,7 @@
       "branch": "foreman/T-112",
       "head": null,
       "base_synced_at": "55284aaa3769759cc45ede426e98476d4d884493",
-      "merge_commit": "pending",
+      "merge_commit": "54aec47e0362a1b2cedf084ef6db4f2f1d3ac532",
       "approved": true,
       "approved_head": "3a88dc3fe7b8d8b7199dfd054368adc101ca47b5",
       "verify_iterations": 1,
@@ -14879,14 +14879,14 @@
         "Given a mark with a variant shown, when it is appealed, then the agent prompt holds the variant text",
         "Given a card with use_variants off, when it is studied or examined, then the original question is always shown"
       ],
-      "state": "ready",
+      "state": "proposing",
       "sprint": "S-022",
-      "change": null,
+      "change": "t113-ask-variants",
       "followup_changes": [],
-      "worktree": null,
-      "branch": null,
+      "worktree": ".foreman/worktrees/T-113",
+      "branch": "foreman/T-113",
       "head": null,
-      "base_synced_at": null,
+      "base_synced_at": "54aec47e0362a1b2cedf084ef6db4f2f1d3ac532",
       "merge_commit": null,
       "approved": false,
       "approved_head": null,
@@ -14905,6 +14905,11 @@
           "from": "backlog",
           "to": "ready",
           "note": "approved in S-022"
+        },
+        {
+          "at": "2026-11-28T04:45Z",
+          "from": "ready",
+          "to": "proposing"
         }
       ]
     },
@@ -15429,21 +15434,28 @@
         "Given a second paste during an add, then a polite message says it was ignored",
         "Given a MediaImage whose hash failed earlier, when it renders again after the file exists, then the image loads"
       ],
-      "state": "in_review",
+      "state": "done",
       "sprint": "S-022",
       "change": "t120-image-adding-polish",
       "followup_changes": [],
       "worktree": ".foreman/worktrees/T-120",
       "branch": "foreman/T-120",
       "head": null,
-      "base_synced_at": "55284aaa3769759cc45ede426e98476d4d884493",
-      "merge_commit": null,
-      "approved": false,
-      "approved_head": null,
+      "base_synced_at": "54aec47e0362a1b2cedf084ef6db4f2f1d3ac532",
+      "merge_commit": "pending",
+      "approved": true,
+      "approved_head": "78dc0de579d81ae779afab90f9f6e91d75e022bb",
       "verify_iterations": 2,
       "review_rounds": 0,
       "resolve_attempts": 0,
-      "reviews": [],
+      "reviews": [
+        {
+          "path": ".foreman/reviews/T-120-r1.md",
+          "verdict": "APPROVED",
+          "head": "78dc0de579d81ae779afab90f9f6e91d75e022bb",
+          "at": "2026-11-28T04:47Z"
+        }
+      ],
       "blocked_reason": null,
       "history": [
         {
@@ -15495,6 +15507,16 @@
           "at": "2026-11-28T04:41Z",
           "from": "syncing_base",
           "to": "in_review"
+        },
+        {
+          "at": "2026-11-28T04:47Z",
+          "from": "in_review",
+          "to": "merging"
+        },
+        {
+          "at": "2026-11-28T04:47Z",
+          "from": "merging",
+          "to": "done"
         }
       ]
     },

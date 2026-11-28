@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { stubApi } from '../testing/api'
+import { ipcError, stubApi } from '../testing/api'
 import type { Card } from '@shared/types'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
@@ -499,6 +499,29 @@ describe('AuthorScreen Mark these myself', () => {
     expect(added.filter((t) => t === SELF_MARKED_SAVED)).toHaveLength(2)
   })
 
+  it('the status line is cleared as a save starts, so a failed save shows only its error', async () => {
+    let fail = false
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => (fail ? ipcError('Disk full') : {})
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const user = userEvent.setup()
+    await user.click(box()!)
+    await writeFree(user, 'Q1?', 'A1')
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(SELF_MARKED_SAVED))
+    fail = true
+    await writeFree(user, 'Q2?', 'A2')
+    expect(await screen.findByText(/Disk full/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
   it('Enter on the focused checkbox submits a valid card and is blocked by the form guard for an invalid one', async () => {
     const { api, user } = mount()
     // Invalid: no answer yet. Enter on the box saves nothing and leaves it unchanged.
@@ -595,5 +618,137 @@ describe('AuthorScreen images', () => {
     await vi.waitFor(() => expect(answer.value).toBe(`Like this:${REF}`))
     expect(document.activeElement).toBe(answer)
     expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('Submit is held (aria-disabled, still focused) while an image is being added, then saves the card with it', async () => {
+    let release: (v: string) => void = () => {}
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'media:add': () => new Promise<string>((r) => (release = r))
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const user = userEvent.setup()
+    const answer = screen.getByLabelText(/^Answer/) as HTMLTextAreaElement
+    await user.type(screen.getByLabelText('Question'), 'Which shape?')
+    await user.type(answer, 'This: ')
+    fireEvent.paste(answer, { clipboardData: { files: [png()], types: ['Files'] } })
+    await settle()
+    // Enter in the Answer would submit: held.
+    await user.keyboard('{Enter}')
+    const submitButton = screen.getByRole('button', { name: /Submit and write the next/ }) as HTMLButtonElement
+    expect(submitButton.getAttribute('aria-disabled')).toBe('true')
+    expect(submitButton.disabled).toBe(false)
+    submitButton.focus()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(api.callsTo('cards:create')).toEqual([])
+    expect(document.activeElement).toBe(submitButton)
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(answer.value).toBe(`This: ${REF}`))
+    // Focus stayed where the user put it.
+    expect(document.activeElement).toBe(submitButton)
+    expect(submitButton.getAttribute('aria-disabled')).toBeNull()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Which shape?', `This: ${REF}`, []]]))
+  })
+
+  it('an image meant for the Answer is dropped, with "Adding image…" cleared, when the card type changes first', async () => {
+    let release: (v: string) => void = () => {}
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'media:add': () => new Promise<string>((r) => (release = r))
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const user = userEvent.setup()
+    fireEvent.paste(screen.getByLabelText(/^Answer/), { clipboardData: { files: [png()], types: ['Files'] } })
+    expect(await screen.findByText('Adding image…')).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: 'Multiple choice' }))
+    await act(async () => release(HASH))
+    await settle()
+    expect(screen.queryByText('Adding image…')).toBeNull()
+    expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('Shift+Tab out of the Question during an add: focus stays on the card type bar when the add finishes', async () => {
+    let release: (v: string) => void = () => {}
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'media:add': () => new Promise<string>((r) => (release = r))
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const user = userEvent.setup()
+    const question = screen.getByLabelText('Question') as HTMLTextAreaElement
+    await vi.waitFor(() => expect(document.activeElement).toBe(question))
+    fireEvent.paste(question, { clipboardData: { files: [png()], types: ['Files'] } })
+    await settle()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    const typeBar = screen.getByRole('radio', { name: 'Free text' })
+    expect(document.activeElement).toBe(typeBar)
+    await act(async () => release(HASH))
+    await vi.waitFor(() => expect(question.value).toBe(REF))
+    await settle()
+    expect(document.activeElement).toBe(typeBar)
+  })
+
+  it('the Submit hold is released after a failed add and after a cancelled Insert image…', async () => {
+    let settleAdd: (v: unknown) => void = () => {}
+    let settlePick: (v: unknown) => void = () => {}
+    const api = stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'cards:since': () => [],
+      'cards:create': () => ({}),
+      'media:add': () => new Promise((r) => (settleAdd = r)),
+      'media:pickImage': () => new Promise((r) => (settlePick = r))
+    })
+    render(
+      <StrictMode>
+        <AuthorScreen nav={vi.fn()} cardsVersion={0} mcqRows={3} />
+      </StrictMode>
+    )
+    const user = userEvent.setup()
+    const answer = screen.getByLabelText(/^Answer/) as HTMLTextAreaElement
+    await user.type(screen.getByLabelText('Question'), 'Q?')
+    await user.type(answer, 'A.')
+    const submitButton = screen.getByRole('button', { name: /Submit and write the next/ })
+    // A failed add.
+    fireEvent.paste(answer, { clipboardData: { files: [png()], types: ['Files'] } })
+    await settle()
+    expect(submitButton.getAttribute('aria-disabled')).toBe('true')
+    await act(async () => settleAdd(ipcError('Disk full')))
+    expect((await screen.findByRole('alert')).textContent).toContain('Disk full')
+    expect(submitButton.getAttribute('aria-disabled')).toBeNull()
+    // A cancelled pick.
+    const insert = screen.getByRole('button', { name: 'Insert image…' })
+    insert.focus()
+    await user.keyboard('{Enter}')
+    await settle()
+    expect(submitButton.getAttribute('aria-disabled')).toBe('true')
+    await act(async () => settlePick(null))
+    await settle()
+    expect(submitButton.getAttribute('aria-disabled')).toBeNull()
+    expect(document.activeElement).toBe(insert)
+    submitButton.focus()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', []]]))
   })
 })

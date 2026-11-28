@@ -85,18 +85,19 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const canSubmit = !generating && !!deckId && !tagIssue && cardReady
 
   const submit = useAction(async () => {
+    // Cleared as the save starts, so a failed save never shows the last save's line next to its error.
+    announceSaved('')
     const tags = tagRead.tags ?? []
     if (mode === 'mcq') {
       await call('cards:createMcq', deckId!, question, toInputs(mcq), tags)
       setMcq(newDraft(mcqRows))
       pane({ type: 'submit' })
-      announceSaved('')
     } else {
       // Options only when there is one to send, so a plain card is the same 4-argument call as before.
       if (selfMark) await call('cards:create', deckId!, question, answer, tags, { manual: true })
       else await call('cards:create', deckId!, question, answer, tags)
       setAnswer('')
-      announceSaved(selfMark ? SELF_MARKED_SAVED : '')
+      if (selfMark) announceSaved(SELF_MARKED_SAVED)
     }
     setQuestion('')
     qRef.current?.focus()
@@ -206,7 +207,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
               className="col"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (canSubmit && !submit.busy) submit.run()
+                // Held while an image is being added, so the card can't be saved without it.
+                if (canSubmit && !submit.busy && !images.busy) submit.run()
               }}
             >
               <div className="field">
@@ -274,7 +276,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
               </div>
               <ErrorNotice error={submit.error} />
               <div className="row">
-                <button className="btn primary" type="submit" disabled={submit.busy || !canSubmit}>
+                <button className="btn primary" type="submit" disabled={submit.busy || !canSubmit} aria-disabled={images.busy || undefined}>
                   Submit and write the next<Kbd>↵</Kbd>
                 </button>
                 {cards.length > 0 && (

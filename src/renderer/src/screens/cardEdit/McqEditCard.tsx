@@ -75,7 +75,7 @@ export function McqEditCard({
         </label>
         <McqOptionsEditor
           ref={optionsRef}
-          onSubmit={() => canSave && save.run()}
+          onSubmit={() => canSave && !images.busy && save.run()}
           question={q}
           draft={draft}
           onChange={setDraft}
@@ -96,7 +96,8 @@ export function McqEditCard({
         <ImageTools images={images} />
         <ErrorNotice error={save.error} />
         <div className="row">
-          <button className="btn primary" disabled={!canSave} onClick={() => save.run()}>
+          {/* Held (still focusable) while an image is being added, so the save can't miss it. */}
+          <button className="btn primary" disabled={!canSave} aria-disabled={images.busy || undefined} onClick={() => !images.busy && save.run()}>
             Save
           </button>
           {errors.length ? <McqHint errors={errors} /> : <span className="small muted">Saving keeps the schedule and review history.</span>}
