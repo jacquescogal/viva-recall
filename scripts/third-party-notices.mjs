@@ -23,10 +23,12 @@ const OUT = join(root, 'THIRD_PARTY_NOTICES.md')
 // katex into the renderer, pdfjs-dist into the source reader (out/main).
 const BUNDLED = ['react', 'react-dom', 'katex', 'pdfjs-dist']
 
-// Optional dependencies of bundled packages that are never loaded or shipped:
-// the source reader refuses pdfjs-dist's native canvas (sourceReader.ts), and
-// the stream polyfill is only needed on Node versions older than Electron's.
-const NOT_SHIPPED = new Set(['@napi-rs/canvas', 'node-readable-to-web-readable-stream'])
+// Optional dependencies of bundled packages that are never loaded or shipped,
+// by the package that depends on them (the same name reached from any other
+// package still ships): the source reader refuses pdfjs-dist's native canvas
+// (sourceReader.ts), and the stream polyfill is only needed on Node versions
+// older than Electron's.
+const NOT_SHIPPED = new Map([['pdfjs-dist', new Set(['@napi-rs/canvas', 'node-readable-to-web-readable-stream'])]])
 
 // Code compiled into a shipped package's own files rather than depended on, so
 // it has no package of its own to read. `file` (in the `via` package) must hold
@@ -119,8 +121,9 @@ function collect() {
       repository: typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url,
       texts: files.map((f) => readFileSync(join(dir, f), 'utf8').trim())
     })
+    const notShipped = NOT_SHIPPED.get(pkg.name)
     for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) {
-      if (NOT_SHIPPED.has(dep)) continue
+      if (notShipped?.has(dep)) continue
       queue.push([dep, dir])
     }
   }
