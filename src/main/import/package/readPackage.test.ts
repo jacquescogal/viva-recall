@@ -1086,10 +1086,12 @@ describe('readPackage: newer format', () => {
 
   describe('decoding worker', () => {
     /**
-     * Longest gap allowed between this thread's ticks: a blocked thread stalls for seconds, while a loaded machine's
-     * timer jitter stays well under this.
+     * Longest gap allowed between this thread's ticks. A decode on this thread couldn't be stopped by its time limit
+     * (the timer needs this thread), so it would stall the thread for the whole bomb: about 150 s. A free thread's
+     * gaps are a few ms alone, but other processes' turns stretch them: up to 282 ms seen with four suites and four
+     * CPU burners on 4 cores. 2 s keeps a wide margin on both sides.
      */
-    const MAX_TICK_GAP_MS = 250
+    const MAX_TICK_GAP_MS = 2000
     /** Calls `fn`, returning its result and the longest gap between this thread's 5 ms ticks meanwhile. */
     async function withTicks<T>(fn: () => Promise<T>): Promise<{ result: T; maxGap: number }> {
       let last = Date.now()
