@@ -47,6 +47,32 @@ const mount = (stubs: Parameters<typeof stubApi>[0] = {}) => {
 const paste = (el: HTMLElement, files: File[]) => fireEvent.paste(el, { clipboardData: { files, types: files.length ? ['Files'] : ['text/plain'] } })
 const drop = (el: HTMLElement, files: File[]) => fireEvent.drop(el, { dataTransfer: { files, types: ['Files'] } })
 
+/**
+ * A media:add stub that answers only when released. An add reads the file before it calls the store (jsdom's
+ * FileReader takes two setImmediate turns), so a test waits for `reached()` before it releases the add or checks
+ * what happens while it is pending, rather than hoping one macrotask was enough. Releasing an add that has not
+ * reached the store yet throws instead of silently doing nothing.
+ */
+function heldAdd() {
+  let answer: ((hash: string) => void) | undefined
+  let reach: () => void = () => {}
+  const reachedStore = new Promise<void>((r) => (reach = r))
+  return {
+    stubs: {
+      'media:add': () =>
+        new Promise<string>((r) => {
+          answer = r
+          reach()
+        })
+    },
+    reached: () => act(() => reachedStore),
+    release: (hash: string) => {
+      if (!answer) throw new Error('media:add has not been called yet')
+      answer(hash)
+    }
+  }
+}
+
 describe('useImageInsert paste and drop', () => {
   it('a pasted PNG is stored and its reference inserted at the caret, replacing the selection, caret after it', async () => {
     const { api, user } = mount()
@@ -195,32 +221,32 @@ describe('Preview', () => {
 
 describe('typing while an image is being added', () => {
   it('keeps what was typed and puts the reference at the caret as it is when the store answers', async () => {
-    let release: (v: string) => void = () => {}
-    const { user } = mount({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    const { user } = mount(held.stubs)
     const q = field('Question')
     await user.type(q, 'ab')
     q.setSelectionRange(1, 1)
     paste(q, [png()])
-    await settle()
+    await held.reached()
     // The field stays editable: typing goes in at the caret while the add is pending.
     await user.type(q, 'XY', { initialSelectionStart: 1, initialSelectionEnd: 1 })
     expect(q.value).toBe('aXYb')
     expect(q.readOnly).toBe(false)
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(`aXY${REF}b`))
     expect(q.selectionStart).toBe(3 + REF.length)
   })
 
   it('a caret moved during the add (text typed earlier in the field) still gets the reference where the caret is', async () => {
-    let release: (v: string) => void = () => {}
-    const { user } = mount({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    const { user } = mount(held.stubs)
     const q = field('Question')
     await user.type(q, 'one two')
     paste(q, [png()])
-    await settle()
+    await held.reached()
     await user.type(q, 'zero ', { initialSelectionStart: 0, initialSelectionEnd: 0 })
     expect(q.value).toBe('zero one two')
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(`zero ${REF}one two`))
     // Nothing typed was lost or split.
     expect(q.value.replace(REF, '')).toBe('zero one two')
@@ -229,23 +255,24 @@ describe('typing while an image is being added', () => {
 
 describe('busy', () => {
   it('ignores a second image while one is being added', async () => {
-    let release: (v: string) => void = () => {}
-    const { api } = mount({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    const { api } = mount(held.stubs)
     const q = field('Question')
     paste(q, [png()])
     paste(q, [png()])
+    await held.reached()
     await settle()
     expect(api.callsTo('media:add')).toHaveLength(1)
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(REF))
   })
 
   it('announces a second paste, drop or Insert image… during an add as ignored, each time, in the polite status line', async () => {
-    let release: (v: string) => void = () => {}
-    const { api, user } = mount({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    const { api, user } = mount(held.stubs)
     const q = field('Question')
     paste(q, [png()])
-    await settle()
+    await held.reached()
     const live = screen.getByText('Adding image…').parentElement!
     expect(live.getAttribute('aria-live')).toBe('polite')
     const added: string[] = []
@@ -263,18 +290,14 @@ describe('busy', () => {
     expect(added.filter((t) => t === IMAGE_ADD_IGNORED)).toHaveLength(3)
     expect(api.callsTo('media:add')).toHaveLength(1)
     expect(api.callsTo('media:pickImage')).toEqual([])
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(REF))
     expect(live.textContent).toBe('Image added to Question.')
   })
 })
 
 describe('focus after an add', () => {
-  const pending = () => {
-    let release: (v: string) => void = () => {}
-    const stubs = { 'media:add': () => new Promise<string>((r) => (release = r)) }
-    return { stubs, release: (v: string) => release(v) }
-  }
+  const pending = heldAdd
 
   it('is not pulled back when the user Tabbed to another control during the add', async () => {
     const p = pending()
@@ -282,7 +305,7 @@ describe('focus after an add', () => {
     const q = field('Question')
     await user.click(q)
     paste(q, [png()])
-    await settle()
+    await p.reached()
     await user.tab()
     const answer = field('Answer')
     expect(document.activeElement).toBe(answer)
@@ -298,7 +321,7 @@ describe('focus after an add', () => {
     const p = pending()
     const { user } = mount(p.stubs)
     paste(field('Answer'), [png()])
-    await settle()
+    await p.reached()
     const toggle = screen.getByRole('button', { name: 'Preview' })
     toggle.focus()
     await user.keyboard('{Enter}')
@@ -313,7 +336,7 @@ describe('focus after an add', () => {
     mount(p.stubs)
     const a = field('Answer')
     paste(a, [png()])
-    await settle()
+    await p.reached()
     ;(document.activeElement as HTMLElement | null)?.blur()
     expect(document.activeElement).toBe(document.body)
     await act(async () => p.release(HASH))
@@ -323,8 +346,8 @@ describe('focus after an add', () => {
   })
 
   it('is not pulled back to the field when the control the user moved to is removed (focus fell to the body)', async () => {
-    let release: (v: string) => void = () => {}
-    stubApi({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    stubApi(held.stubs)
     function WithRemovable() {
       const [q, setQ] = useState('')
       const [shown, setShown] = useState(true)
@@ -347,14 +370,14 @@ describe('focus after an add', () => {
     const q = field('Question')
     await user.click(q)
     paste(q, [png()])
-    await settle()
+    await held.reached()
     await user.tab()
     const gone = screen.getByRole('button', { name: 'Goes away' })
     expect(document.activeElement).toBe(gone)
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('button', { name: 'Goes away' })).toBeNull()
     expect(document.activeElement).toBe(document.body)
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await vi.waitFor(() => expect(q.value).toBe(REF))
     await settle()
     expect(document.activeElement).toBe(document.body)
@@ -364,8 +387,8 @@ describe('focus after an add', () => {
 
 describe('target field gone', () => {
   it('inserts nothing and clears "Adding image…" when the field is removed during the add', async () => {
-    let release: (v: string) => void = () => {}
-    stubApi({ 'media:add': () => new Promise<string>((r) => (release = r)) })
+    const held = heldAdd()
+    stubApi(held.stubs)
     function OneOrTwo() {
       const [two, setTwo] = useState(true)
       const [q, setQ] = useState('')
@@ -389,9 +412,12 @@ describe('target field gone', () => {
     }
     render(<OneOrTwo />)
     paste(field('Answer'), [png()])
-    expect(await screen.findByText('Adding image…')).toBeTruthy()
+    // Removed only once the add has read the file and reached the store, so it is the store's answer that finds the
+    // field gone (releasing before then would answer nothing and leave the add pending for good).
+    await held.reached()
+    expect(screen.getByText('Adding image…')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'One field' }))
-    await act(async () => release(HASH))
+    await act(async () => held.release(HASH))
     await settle()
     expect(screen.queryByText('Adding image…')).toBeNull()
     expect(field('Question').value).toBe('')
