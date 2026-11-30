@@ -84,7 +84,7 @@ export function DeckHeader({
 
   return (
     <div className="deck-header" ref={header}>
-      <div className="spread">
+      <div className="deck-header-top">
         <div className="deck-header-title">
           {crumbs ? <BreadcrumbTitle crumbs={crumbs} onNavigate={onNavigate} /> : <h1>All decks</h1>}
           {badge && (
