@@ -249,23 +249,6 @@ export function App() {
         </div>
       </nav>
       <main className="main" ref={mainRef}>
-        {route.name === 'library' && restoreNotice && (
-          <div className="notice warn backups-restore-notice app-restore-notice">
-            <p id="app-restore-notice">
-              {missingImagesText(restoreNotice.missingImages)} (restored {fmtDate(restoreNotice.at)}). Cards that use them show a missing-image
-              placeholder.
-            </p>
-            <button
-              className="btn"
-              aria-describedby="app-restore-notice"
-              aria-disabled={dismissRestore.busy || undefined}
-              onClick={() => void (dismissRestore.busy || dismissRestore.run())}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-        {route.name === 'library' && dismissRestore.error != null && <ErrorNotice error={dismissRestore.error} />}
         {route.name === 'library' && (
           <LibraryScreen
             nav={setRoute}
@@ -280,6 +263,27 @@ export function App() {
             focusCard={route.focusCard}
             defaultLimits={config.data.limits}
             leechThreshold={leechThreshold}
+            notice={
+              <>
+                {restoreNotice && (
+                  <div className="notice warn backups-restore-notice app-restore-notice">
+                    <p id="app-restore-notice">
+                      {missingImagesText(restoreNotice.missingImages)} (restored {fmtDate(restoreNotice.at)}). Cards that use them show a missing-image
+                      placeholder.
+                    </p>
+                    <button
+                      className="btn"
+                      aria-describedby="app-restore-notice"
+                      aria-disabled={dismissRestore.busy || undefined}
+                      onClick={() => void (dismissRestore.busy || dismissRestore.run())}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+                {dismissRestore.error != null && <ErrorNotice error={dismissRestore.error} />}
+              </>
+            }
           />
         )}
         {route.name === 'author' && <AuthorScreen nav={setRoute} cardsVersion={cardsVersion} mcqRows={config.data.mcqDefaultOptions} />}

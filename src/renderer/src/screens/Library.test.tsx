@@ -445,6 +445,15 @@ describe('Library from the keyboard', () => {
     await user.keyboard('{Enter}')
     expect(nav).toHaveBeenCalledWith({ name: 'library' })
   })
+
+  it('clears the flash when another deck is chosen, not before', async () => {
+    const { nav, user } = keyboardSetup({ flash: 'Imported 2 cards' })
+    await screen.findByRole('status')
+    await settle()
+    expect(nav).not.toHaveBeenCalled()
+    await user.click(within(item('Chemistry')).getAllByRole('button').at(-1)!)
+    await waitFor(() => expect(nav).toHaveBeenCalledWith({ name: 'library' }))
+  })
 })
 
 describe('Library suspend and bury', () => {

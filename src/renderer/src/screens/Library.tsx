@@ -343,7 +343,8 @@ export function LibraryScreen({
   onImportDone,
   focusCard,
   defaultLimits,
-  leechThreshold = DEFAULT_LEECH.threshold
+  leechThreshold = DEFAULT_LEECH.threshold,
+  notice
 }: {
   nav: Nav
   cardsVersion: number
@@ -368,6 +369,8 @@ export function LibraryScreen({
   defaultLimits: DailyLimits
   /** The saved leech threshold: leech rows get a badge, and "Leeches only" lists them. */
   leechThreshold?: number
+  /** An app notice shown at the top of the content pane, beside the deck panel (the restore notice). */
+  notice?: ReactNode
 }) {
   // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
   const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
@@ -521,6 +524,17 @@ export function LibraryScreen({
     focusFlash.current = false
     landOn(flashRef.current)
   })
+  // A flash is about the deck it was shown on: choosing another deck clears it. Keyed on the chosen deck (not the
+  // resolved one, which reads All decks for a moment while a deck an import just made is loading).
+  const flashShown = useRef<{ flash: string; deckId: string | null } | null>(null)
+  useEffect(() => {
+    if (!flash) {
+      flashShown.current = null
+      return
+    }
+    if (flashShown.current?.flash !== flash) flashShown.current = { flash, deckId: filters.deckId }
+    else if (flashShown.current.deckId !== filters.deckId) nav({ name: 'library' })
+  }, [flash, filters.deckId]) // eslint-disable-line react-hooks/exhaustive-deps
   // A summary shown with focusFlash (a deck package import's, see onImportDone) takes focus once it renders.
   useEffect(() => {
     if (focusFlashOnShow && flash && flashRef.current) landOn(flashRef.current)
@@ -596,6 +610,7 @@ export function LibraryScreen({
         onOpenCard={(hit) => openCard(hit.id, hit.deck_id)}
       />
       <div className="library-pane">
+        {notice}
         <DeckHeader
           deckId={current}
           decks={decks ?? []}
