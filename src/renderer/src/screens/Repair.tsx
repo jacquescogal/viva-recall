@@ -17,6 +17,29 @@ const ACTION_HINT: Record<RepairOption['action'], string> = {
   manual_marking: 'You rate your own answers for this card'
 }
 
+/**
+ * A chat's state before its first turn has arrived: a centred loading line while it is asked for, or the failure at
+ * the top with Try again. Try again only ever runs when pressed: a failed opening is never retried on its own, since
+ * every try is a model call.
+ */
+function ChatStart({ loading, error, label, onRetry }: { loading: boolean; error: unknown; label: string; onRetry: () => void }) {
+  if (loading)
+    return (
+      <div className="repair-loading muted" role="status">
+        {label}
+      </div>
+    )
+  if (!error) return null
+  return (
+    <div className="notice bad spread repair-start-error" role="alert">
+      <span>{error instanceof Error ? error.message : String(error)}</span>
+      <button className="btn small" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  )
+}
+
 /** A focused button that a busy state disabled: keyboard focus is effectively lost there. */
 const disabledFocus = (el: Element | null) => el instanceof HTMLButtonElement && el.disabled
 
@@ -136,15 +159,19 @@ export function RepairChat({
           Close
         </button>
       </div>
-      <div className="chat" ref={chatRef}>
-        {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role}`}>
-            {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
-          </div>
-        ))}
-        {busy && <div className="msg assistant muted">{open.busy ? 'Looking at this card…' : 'Thinking…'}</div>}
-      </div>
-      <ErrorNotice error={open.error || send.error || apply.error} />
+      {session ? (
+        <div className="chat" ref={chatRef}>
+          {messages.map((m, i) => (
+            <div key={i} className={`msg ${m.role}`}>
+              {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
+            </div>
+          ))}
+          {busy && <div className="msg assistant muted">Thinking…</div>}
+        </div>
+      ) : (
+        <ChatStart loading={open.busy} error={open.error} label="Looking at this card…" onRetry={() => void open.run()} />
+      )}
+      <ErrorNotice error={send.error || apply.error} />
 
       {session && !session.closed_at && session.options && (
         <div className="col repair-options">
@@ -293,15 +320,19 @@ export function QuestionReworkChat({
           Close
         </button>
       </div>
-      <div className="chat" ref={chatRef}>
-        {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role}`}>
-            {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
-          </div>
-        ))}
-        {turn.busy && <div className="msg assistant muted">{started ? 'Thinking…' : 'Looking at this question…'}</div>}
-      </div>
-      <ErrorNotice error={turn.error} />
+      {started ? (
+        <div className="chat" ref={chatRef}>
+          {messages.map((m, i) => (
+            <div key={i} className={`msg ${m.role}`}>
+              {m.role === 'assistant' ? <Formatted text={m.content.replace(/```options[\s\S]*?```/, '').trim()} /> : m.content}
+            </div>
+          ))}
+          {turn.busy && <div className="msg assistant muted">Thinking…</div>}
+        </div>
+      ) : (
+        <ChatStart loading={turn.busy} error={turn.error} label="Looking at this question…" onRetry={() => void turn.run([])} />
+      )}
+      {started && <ErrorNotice error={turn.error} />}
       {tooLong && <div className="notice warn small">{tooLong}</div>}
 
       {options && !turn.busy && (
@@ -326,11 +357,6 @@ export function QuestionReworkChat({
         </div>
       )}
 
-      {!started && !!turn.error && !turn.busy && (
-        <button className="btn small" onClick={() => turn.run([])}>
-          Try again
-        </button>
-      )}
       {started && (
         <form
           className="row"
