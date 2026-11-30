@@ -20,7 +20,7 @@ export function SessionSummaryView({
   session: SessionRecord
   nav: Nav
   onBack: () => void
-  /** More controls beside Back (the Study screen's Undo rating). */
+  /** More controls beside Back (the Study screen's Undo last answer). */
   actions?: ReactNode
   /** The index of the missed card link to focus when shown (coming back from that card's page). */
   focusMissed?: number

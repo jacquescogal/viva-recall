@@ -443,10 +443,10 @@ On a card's Edit card tab, Enter in Question SHALL move focus to Answer and Ente
 - **THEN** a newline is inserted and nothing is saved
 
 ### Requirement: Card page options form uses the writing keys
-On a multiple-choice card's Options tab, Enter in a non-empty Question SHALL move focus to the first option, and Enter in the option rows SHALL follow the Write cards rules, saving the card when the draft is valid and changed.
+On a multiple-choice card's Edit card tab, Enter in a non-empty Question SHALL move focus to the first option, and Enter in the option rows SHALL follow the Write cards rules, saving the card when the draft is valid and changed.
 
 #### Scenario: Enter from the question
-- **WHEN** the user presses Enter in the Question of a multiple-choice card's Options tab
+- **WHEN** the user presses Enter in the Question of a multiple-choice card's Edit card tab
 - **THEN** focus moves to the Answer option row and no newline is inserted
 
 ### Requirement: Exam review keys
@@ -803,7 +803,7 @@ While Accept thresholds is working, Discard SHALL be marked unavailable and igno
 - **THEN** Discard is marked unavailable, the result stays shown, and the thresholds are then accepted
 
 ### Requirement: Study undo shortcut
-In a study session and on its summary, Ctrl+Z (⌘Z on macOS) with no Shift or Alt SHALL do what the Undo rating control does, when no text field has focus and no dialog is open. A held (auto-repeated) key and a key that is part of an IME composition SHALL do nothing. The control SHALL show the key, and the shortcuts help SHALL list it under Study.
+In a study session and on its summary, Ctrl+Z (⌘Z on macOS) with no Shift or Alt SHALL do what the Undo last answer control does, when no text field has focus and no dialog is open. A held (auto-repeated) key and a key that is part of an IME composition SHALL do nothing. The control SHALL show the key, and the shortcuts help SHALL list it under Study.
 
 #### Scenario: Undo from the result
 - **WHEN** a card's rating is recorded, focus is on its result actions, and the user presses Ctrl+Z (⌘Z on macOS)
@@ -811,7 +811,7 @@ In a study session and on its summary, Ctrl+Z (⌘Z on macOS) with no Shift or A
 
 #### Scenario: Key hint and help
 - **WHEN** a study session is shown, or the user opens the shortcuts help
-- **THEN** the Undo rating control shows Ctrl+Z (⌘Z on macOS), and the help's Study group lists it
+- **THEN** the Undo last answer control shows Ctrl+Z (⌘Z on macOS), and the help's Study group lists it
 
 #### Scenario: With Shift
 - **WHEN** the user presses Ctrl+Shift+Z (⌘⇧Z on macOS)
@@ -851,10 +851,10 @@ Before a study card is answered, "Bury" and "Suspend" SHALL be Tab-reachable in 
 - **THEN** "Bury" and "Suspend" were each reached, and the card is suspended
 
 ### Requirement: Study undo control announces its state
-The Undo rating control SHALL be described by its "Undo stops at a disputed answer" reason while that shows, and a refused undo, bury or suspend SHALL be announced as an alert.
+The Undo last answer control SHALL be described by its "Undo stops at a disputed answer" reason while that shows, and a refused undo, bury or suspend SHALL be announced as an alert.
 
 #### Scenario: Refused undo
-- **WHEN** the user chooses Undo rating and the undo is refused
+- **WHEN** the user chooses Undo last answer and the undo is refused
 - **THEN** the error is shown in an alert
 
 #### Scenario: Stop reason
@@ -865,7 +865,7 @@ The Undo rating control SHALL be described by its "Undo stops at a disputed answ
 While an undo, bury or suspend request is in flight, Next, Enter, Submit, the number keys and the result's other actions SHALL do nothing, so the session cannot move on from a card the request is about to change.
 
 #### Scenario: Enter during an undo
-- **WHEN** a rated card's result shows, the user chooses Undo rating, and presses Enter on Next before the undo finishes
+- **WHEN** a rated card's result shows, the user chooses Undo last answer, and presses Enter on Next before the undo finishes
 - **THEN** the session does not move on, and the same card is shown unanswered once the undo finishes
 
 ### Requirement: Study undo key is left alone when nothing can be undone

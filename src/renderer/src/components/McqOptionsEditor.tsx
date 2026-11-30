@@ -30,7 +30,7 @@ export type McqOptionsEditorHandle = { focus: (index: number) => void }
  * generator agent). Enter moves through the rows (see `enterInOption`); `onSubmit`, when given, is
  * called when Enter should submit the card. While Generate is busy the screen is told through
  * `onBusyChange` so it can lock its question and submit; an unclear-question decline offers
- * "Fix with assistant" through `onFixQuestion`.
+ * "Fix with assistant" through `onFixQuestion`, which reads "Close assistant" (and closes it) while the chat is open.
  */
 export const McqOptionsEditor = forwardRef<
   McqOptionsEditorHandle,
@@ -44,10 +44,12 @@ export const McqOptionsEditor = forwardRef<
     onBusyChange?: (busy: boolean) => void
     /** Opens the question rework chat for an unclear-question decline; `opener` is the "Fix with assistant" button. */
     onFixQuestion?: (context: QuestionReworkContext, opener: HTMLElement) => void
-    /** True while that chat is open. */
+    /** True while that chat is open: the button then reads "Close assistant" and calls `onCloseFix`. */
     fixing?: boolean
+    /** Closes the question rework chat. */
+    onCloseFix?: () => void
   }
->(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing }, ref) {
+>(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing, onCloseFix }, ref) {
   const inputs = useRef(new Map<number, HTMLInputElement>())
   const generateRef = useRef<HTMLButtonElement>(null)
   const fixRef = useRef<HTMLButtonElement>(null)
@@ -199,8 +201,14 @@ export const McqOptionsEditor = forwardRef<
       {unclear !== null && onFixQuestion ? (
         <div className="notice bad spread">
           <span>{(generate.error as Error).message}</span>
-          <button ref={fixRef} type="button" className="btn primary small" disabled={fixing} onClick={(e) => onFixQuestion(reworkContext(question, draft, unclear), e.currentTarget)}>
-            {fixing ? 'Assistant open' : 'Fix with assistant'}
+          <button
+            ref={fixRef}
+            type="button"
+            className="btn primary small"
+            aria-expanded={!!fixing}
+            onClick={(e) => (fixing ? onCloseFix?.() : onFixQuestion(reworkContext(question, draft, unclear), e.currentTarget))}
+          >
+            {fixing ? 'Close assistant' : 'Fix with assistant'}
           </button>
         </div>
       ) : (

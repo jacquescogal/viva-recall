@@ -346,7 +346,7 @@ When option generation is declined because the question is too unclear, the fail
 - **THEN** the failure has no `mcq_unclear_question` code and no Fix with assistant is offered
 
 ### Requirement: Unclear questions offer Fix with assistant
-When generating options fails because the question is too unclear, the editor's error SHALL offer "Fix with assistant", on Write cards and in multiple-choice card detail. It SHALL open the question rework chat for the draft, given the draft's question, its answer and wrong options, and the generator's reason. This is the only assistant multiple-choice card detail offers.
+When generating options fails because the question is too unclear, the editor's error SHALL offer "Fix with assistant", on Write cards and in multiple-choice card detail. It SHALL open the question rework chat for the draft, given the draft's question, its answer and wrong options, and the generator's reason. This is the only assistant multiple-choice card detail offers. While the chat is open the button SHALL read "Close assistant" and pressing it SHALL close the chat.
 
 #### Scenario: Unclear error offers the assistant
 - **WHEN** the user presses Generate and the generator declines because the question is unclear
@@ -355,6 +355,11 @@ When generating options fails because the question is too unclear, the editor's 
 #### Scenario: Chat starts from the question and reason
 - **WHEN** the user clicks Fix with assistant
 - **THEN** the question rework chat opens and its first message, about the question and the generator's reason, arrives without the user typing anything
+
+#### Scenario: Close the chat from its button
+- **GIVEN** the question rework chat is open
+- **WHEN** the user presses "Close assistant"
+- **THEN** the chat closes and the button reads "Fix with assistant" again
 
 ### Requirement: Using a reworded question
 Choosing a reworded question in the question rework chat SHALL put it in the draft's question, close the chat and clear the error, leaving the rows as they were and saving nothing, so Generate can be pressed again. Editing the question SHALL also clear a shown generation error.

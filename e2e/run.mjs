@@ -1292,13 +1292,13 @@ async function run(theme) {
     await answerFree(page, "It makes ATP, the cell's energy currency.")
     await shot(page, theme, 'study-correct')
     await next(page)
-    // Card 2, unanswered: the session tools row has Undo rating (card 1 is undoable), Bury and Suspend.
+    // Card 2, unanswered: the session tools row has Undo last answer (card 1 is undoable), Bury and Suspend.
     const tools = await page.evaluate(() =>
       [...document.querySelectorAll('.study-session-tools button')].map((b) => `${b.textContent.trim()}${b.disabled ? ' (disabled)' : ''}`)
     )
     check(
-      tools.length === 3 && /^Undo rating/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
-      `${theme}/study-session-tools: the tools row holds Undo rating, Bury and Suspend, all enabled (${tools.join(', ')})`
+      tools.length === 3 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
+      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury and Suspend, all enabled (${tools.join(', ')})`
     )
     await shot(page, theme, 'study-session-tools')
     // 2: free text, a misconception: comes back later as a Retry.
@@ -2335,7 +2335,7 @@ async function keyboardWalkthrough(page, theme, app) {
     if (state === 'free' && answered > 0 && !typingChecked) {
       typingChecked = true
       const before = await progressAndQuestion()
-      const undoable = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /^Undo rating/.test(b.textContent ?? '') && !b.disabled))
+      const undoable = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /^Undo last answer/.test(b.textContent ?? '') && !b.disabled))
       await press(`${k.mod}+z`)
       await page.waitForTimeout(200)
       const after = await progressAndQuestion()

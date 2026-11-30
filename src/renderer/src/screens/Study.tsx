@@ -848,7 +848,7 @@ function UndoControl({
         aria-describedby={stopped ? reasonId : undefined}
         onClick={onUndo}
       >
-        Undo rating<Kbd>{UNDO_HINT}</Kbd>
+        Undo last answer<Kbd>{UNDO_HINT}</Kbd>
       </button>
       {stopped && (
         <span className="small muted" id={reasonId}>

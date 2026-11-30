@@ -292,7 +292,7 @@ describe('CardDetail from the keyboard', () => {
     expect(document.activeElement).toBe(dup)
   })
 
-  it('opens the repair assistant with focus in its reply box; Esc closes it and focus returns', async () => {
+  it('opens the repair assistant with focus in its reply box; Close assistant or Esc closes it and focus returns', async () => {
     const { user } = mount({
       'cards:get': () => freeCard({ status: 'needs_attention', status_reason: 'Hard to mark' }),
       'repair:open': () => ({ id: 's', card_id: 'card-1', check_set_id: null, transcript: [{ role: 'assistant', content: 'The answer is vague.' }], options: null, applied_action: null, created_at: '', closed_at: null })
@@ -303,12 +303,19 @@ describe('CardDetail from the keyboard', () => {
     const box = await screen.findByPlaceholderText('Ask a question or describe what you want…')
     await waitFor(() => expect(document.activeElement).toBe(box))
     expect((fix as HTMLButtonElement).disabled).toBe(false)
+    expect(fix.textContent).toBe('Close assistant')
+    expect(fix.getAttribute('aria-expanded')).toBe('true')
 
-    // Pressing the opener again goes back into the chat.
+    // Pressing the opener again closes the chat, with focus staying on it.
     fix.focus()
     await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(box)
+    expect(screen.queryByPlaceholderText('Ask a question or describe what you want…')).toBeNull()
+    expect(document.activeElement).toBe(fix)
+    expect(fix.textContent).toBe('Fix with assistant')
 
+    await user.keyboard('{Enter}')
+    const again = await screen.findByPlaceholderText('Ask a question or describe what you want…')
+    await waitFor(() => expect(document.activeElement).toBe(again))
     await user.keyboard('{Escape}')
     expect(reworkHeading()).toBeNull()
     expect(document.activeElement).toBe(fix)
@@ -549,9 +556,9 @@ describe('CardDetail suspend and bury', () => {
     expect(screen.queryByText('Suspended', { selector: '.badge' })).toBeNull()
   })
 
-  it('Bury until tomorrow buries the card in the local time zone; Unbury ends it, focus kept', async () => {
+  it('Bury buries the card in the local time zone; Unbury ends it, focus kept', async () => {
     const { api, user } = mountCard()
-    const button = await screen.findByRole('button', { name: 'Bury until tomorrow' })
+    const button = await screen.findByRole('button', { name: 'Bury' })
     button.focus()
     await user.keyboard('{Enter}')
     expect(api.callsTo('cards:bury')).toEqual([[['card-1'], new Date().getTimezoneOffset()]])
@@ -559,7 +566,7 @@ describe('CardDetail suspend and bury', () => {
     expect(document.activeElement).toBe(button)
     expect(screen.getByText(/^Buried until /)).toBeTruthy()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(button.textContent).toBe('Bury until tomorrow'))
+    await waitFor(() => expect(button.textContent).toBe('Bury'))
     expect(api.callsTo('cards:unbury')).toEqual([[['card-1']]])
     expect(screen.queryByText(/^Buried until /)).toBeNull()
   })
@@ -568,7 +575,7 @@ describe('CardDetail suspend and bury', () => {
     mountCard({ suspended: 'leech', buried_until: new Date(Date.now() - 86_400_000).toISOString() })
     expect(await screen.findByText('Suspended (leech)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Unsuspend' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Bury until tomorrow' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bury' })).toBeTruthy()
     expect(screen.queryByText(/^Buried until /)).toBeNull()
   })
 })
@@ -608,10 +615,14 @@ describe('CardDetail leech notice', () => {
     expect(api.callsTo('repair:open')[0]).toEqual(['card-1'])
     expect(screen.getByRole('heading', { name: 'Fix with assistant' })).toBeTruthy()
     expect(fix.getAttribute('aria-expanded')).toBe('true')
-    // Pressing it again goes back into the chat; Esc closes the chat with focus back on it.
+    // It reads Close assistant now, and pressing it closes the chat with focus kept on it; Esc does the same.
+    expect(fix.textContent).toBe('Close assistant')
     fix.focus()
     await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(await box())
+    expect(screen.queryByRole('heading', { name: 'Fix with assistant' })).toBeNull()
+    expect(document.activeElement).toBe(fix)
+    await user.keyboard('{Enter}')
+    await waitFor(async () => expect(document.activeElement).toBe(await box()))
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('heading', { name: 'Fix with assistant' })).toBeNull()
     expect(document.activeElement).toBe(fix)
@@ -634,10 +645,10 @@ describe('CardDetail leech notice', () => {
     expect(screen.queryByText(/This card has lapsed/)).toBeNull()
   })
 
-  it('a multiple-choice leech offers Edit options, which selects the Options tab', async () => {
+  it('a multiple-choice leech offers Edit card, which selects the Edit card tab', async () => {
     const { user } = mount(mcqCard({ lapses: 9 }), { leechThreshold: 8 })
-    await user.click(await screen.findByRole('button', { name: 'Edit options' }))
-    expect(screen.getByRole('tab', { name: 'Options' }).getAttribute('aria-selected')).toBe('true')
+    await user.click(await screen.findByRole('button', { name: 'Edit card' }))
+    expect(screen.getByRole('tab', { name: 'Edit card' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('button', { name: 'Fix with assistant' })).toBeNull()
   })
 

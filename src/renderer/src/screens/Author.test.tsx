@@ -240,6 +240,15 @@ describe('AuthorScreen keyboard', () => {
     expect(reworkHeading()).toBeNull()
     expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
 
+    // While the chat is open the button reads Close assistant, and closes it.
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(focused().closest('.repair-pane')).toBeTruthy())
+    const close = screen.getByRole('button', { name: 'Close assistant' })
+    expect(close.getAttribute('aria-expanded')).toBe('true')
+    await user.click(close)
+    expect(reworkHeading()).toBeNull()
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
+
     // With the chat closed, Esc ends the session as before.
     await user.keyboard('{Escape}')
     expect(await screen.findByText(/Session review/)).toBeTruthy()

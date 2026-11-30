@@ -624,7 +624,7 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* ---- end Settings backups: missing images ---- */
 
 /* ---- Study undo (T-071) ----
-   The session tools row under the study progress bar: Undo rating, its reason when undo stops, and its error. */
+   The session tools row under the study progress bar: Undo last answer, its reason when undo stops, and its error. */
 .study-session-tools { justify-content: flex-end; margin: -2px 0 8px; }
 .study-session-tools .notice { margin: 0; }
 /* ---- end Study undo ---- */

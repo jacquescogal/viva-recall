@@ -21,7 +21,8 @@ const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 const MCQ_TABS = ['options', 'history', 'appeals'] as const
 type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number]
 const TAB_LABEL: Record<Tab, string> = {
-  options: 'Options',
+  // A multiple-choice card's editor: named like a free-text card's.
+  options: 'Edit card',
   checks: 'Checks',
   run: 'Run checks',
   bank: 'Regression bank',
@@ -198,11 +199,11 @@ export function CardDetail({
   }
 
   /**
-   * The flagged and leech notices' "Fix with assistant": it stays enabled while the chat is open (so focus never drops
-   * to the page), and pressing it again goes to the chat.
+   * The flagged and leech notices' "Fix with assistant": a toggle that reads "Close assistant" while the chat is open
+   * and then closes it, keeping focus on the button.
    */
   const fixWithAssistant = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (repairing) return paneRef.current?.querySelector<HTMLElement>('input')?.focus()
+    if (repairing) return setRepairing(false)
     chatOpener.current = e.currentTarget
     setRepairing(true)
   }
@@ -249,7 +250,7 @@ export function CardDetail({
           {c.suspended ? 'Unsuspend' : 'Suspend'}
         </button>
         <button className="btn small" onClick={() => !bury.busy && bury.run(!buried)}>
-          {buried ? 'Unbury' : 'Bury until tomorrow'}
+          {buried ? 'Unbury' : 'Bury'}
         </button>
         <button className="btn small" onClick={togglePanel('move')} aria-expanded={panel === 'move'}>
           Move to…
@@ -331,7 +332,7 @@ export function CardDetail({
             </span>
           </span>
           <button className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
-            {repairing ? 'Assistant open' : 'Fix with assistant'}
+            {repairing ? 'Close assistant' : 'Fix with assistant'}
           </button>
         </div>
       )}
@@ -347,11 +348,11 @@ export function CardDetail({
           </span>
           {isMcq ? (
             <button className="btn" onClick={() => setTab('options')}>
-              Edit options
+              Edit card
             </button>
           ) : (
             <button ref={leechFix} className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
-              {repairing ? 'Assistant open' : 'Fix with assistant'}
+              {repairing ? 'Close assistant' : 'Fix with assistant'}
             </button>
           )}
         </div>
@@ -412,6 +413,7 @@ export function CardDetail({
             }}
             onQuestionEdit={() => pane({ type: 'questionEdit' })}
             fixing={reworking}
+            onCloseFix={() => pane({ type: 'close' })}
           />
         )}
         {shown === 'checks' &&

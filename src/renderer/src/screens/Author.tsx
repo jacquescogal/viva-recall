@@ -73,8 +73,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const aRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const optionsRef = useRef<McqOptionsEditorHandle>(null)
-  // "Fix with assistant" disables itself while the chat is open, so the chat can't find it as the focused element:
-  // the editor hands it over when pressed, and the chat returns focus to it on close.
+  // "Fix with assistant" (reading "Close assistant" while the chat is open) is handed over by the editor when pressed,
+  // and the chat returns focus to it on close.
   const chatOpener = useRef<HTMLElement | null>(null)
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
@@ -248,6 +248,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     pane({ type: 'open', rework: context })
                   }}
                   fixing={reworking}
+                  onCloseFix={() => pane({ type: 'close' })}
                 />
               )}
               <ImageTools images={images} />
