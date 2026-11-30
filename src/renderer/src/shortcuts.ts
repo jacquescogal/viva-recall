@@ -50,7 +50,7 @@ const CARD_PAGE = block('Card page', [
   ['Home End', 'Tabs: first / last tab'],
   ['↵', 'Edit card: Question goes to the answer · Answer saves'],
   ['Esc', 'Close the move, duplicate or delete panel, or the assistant'],
-  [IMAGE_PASTE_KEYS, 'Edit card or Options: paste an image at the caret (the reference goes into the text)']
+  [IMAGE_PASTE_KEYS, 'Edit card: paste an image at the caret (the reference goes into the text)']
 ])
 
 const WRITE_CARDS = block('Write cards', [
