@@ -6,7 +6,7 @@ import { ipcError, stubApi } from '../testing/api'
 import type { Card } from '@shared/types'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
-import { AuthorScreen, SELF_MARKED_SAVED } from './Author'
+import { AuthorScreen, SELF_MARKED_SAVED, SUBMIT_COST_NOTE } from './Author'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -62,10 +62,11 @@ describe('AuthorScreen hints', () => {
     return api
   }
 
-  it('Free text: shows only the background-generation hint, and Shift+Enter still adds a new line', async () => {
+  it('Free text: shows only the model-call note, and Shift+Enter still adds a new line', async () => {
     const api = mount()
     const user = userEvent.setup()
-    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    expect(screen.getByText(SUBMIT_COST_NOTE)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Submit and write the next/ }).getAttribute('aria-describedby')).toBe(screen.getByText(SUBMIT_COST_NOTE).id)
     expect(screen.queryByText(/keep writing|Shift\+/)).toBeNull()
 
     const question = screen.getByLabelText('Question') as HTMLTextAreaElement
@@ -441,13 +442,13 @@ describe('AuthorScreen Mark these myself', () => {
     await user.keyboard('{Enter}')
   }
 
-  it('starts unchecked with the background hint; checked, it changes the hint', async () => {
+  it('starts unchecked with the model-call note; checked, it changes the hint', async () => {
     const { user } = mount()
     expect(box()!.checked).toBe(false)
-    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    expect(screen.getByText(SUBMIT_COST_NOTE)).toBeTruthy()
     await user.click(box()!)
     expect(screen.getByText('You mark these cards yourself; no checks are generated.')).toBeTruthy()
-    expect(screen.queryByText('Checks are generated in the background.')).toBeNull()
+    expect(screen.queryByText(SUBMIT_COST_NOTE)).toBeNull()
   })
 
   it('checked: three cards in a row are sent self-marked with their tags, and the box stays checked across a type switch', async () => {

@@ -10,7 +10,7 @@ import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../compo
 import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { StickyOption } from '../components/StickyOption'
-import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import { ErrorNotice, ModelCallNote, Panel, useAction, useAsync } from '../components/ui'
 import { draftErrors, newDraft, toInputs } from '../mcqDraft'
 import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
@@ -26,6 +26,9 @@ const CARD_MODES = [
   { value: 'mcq', label: 'Multiple choice' }
 ] as const
 type CardMode = (typeof CARD_MODES)[number]['value']
+
+/** Beside Submit for a free-text card that gets generated checks: what Submit asks for, and what it costs. */
+export const SUBMIT_COST_NOTE = "Submitting asks the check generator for this card's checks (one model call per card)."
 
 /** The status line after a free-text card is saved with Mark these myself checked. */
 export const SELF_MARKED_SAVED = 'Saved as self-marked: no checks will be generated.'
@@ -280,7 +283,13 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
               </div>
               <ErrorNotice error={submit.error} />
               <div className="row">
-                <button className="btn primary" type="submit" disabled={submit.busy || !canSubmit} aria-disabled={images.busy || undefined}>
+                <button
+                  className="btn primary"
+                  type="submit"
+                  disabled={submit.busy || !canSubmit}
+                  aria-disabled={images.busy || undefined}
+                  aria-describedby={mode === 'free' && !selfMark ? 'write-submit-cost' : undefined}
+                >
                   Submit and write the next<Kbd>↵</Kbd>
                 </button>
                 {cards.length > 0 && (
@@ -295,7 +304,11 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     <span className="muted small">Multiple-choice cards need no generated checks.</span>
                   )
                 ) : (
-                  <span className="muted small">{selfMark ? 'You mark these cards yourself; no checks are generated.' : 'Checks are generated in the background.'}</span>
+                  selfMark ? (
+                    <span className="muted small">You mark these cards yourself; no checks are generated.</span>
+                  ) : (
+                    <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
+                  )
                 )}
                 {/* Always rendered, so the live region exists before its text changes; the keyed child is new per save. */}
                 <span className="small write-saved" role="status">

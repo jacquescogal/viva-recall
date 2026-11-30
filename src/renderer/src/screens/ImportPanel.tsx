@@ -5,9 +5,9 @@ import { toPlainText } from '@shared/richText'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { useInlinePanel } from '../components/keyboard'
-import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import { ErrorNotice, ModelCallNote, Panel, useAction, useAsync } from '../components/ui'
 import { syncFallback, type ImportDefaults } from '../deckPane'
-import { PackageImport } from './PackageImport'
+import { IMPORT_COST_NOTE, PackageImport } from './PackageImport'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -119,7 +119,12 @@ export function ImportPanel({
               <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
                 Import as manual
               </button>
-              <button className="btn primary" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('generate')}>
+              <button
+                className="btn primary"
+                disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading}
+                aria-describedby="import-generate-cost"
+                onClick={() => run.run('generate')}
+              >
                 Import &amp; generate checks
               </button>
               {plan.needsFallback && (
@@ -127,7 +132,8 @@ export function ImportPanel({
               )}
             </div>
             <p className="small muted">
-              Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
+              <ModelCallNote id="import-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Manual cards are
+              ready to study now and you rate yourself. Multiple-choice rows are always ready to study and need no checks.
             </p>
             <ErrorNotice error={run.error} />
           </>

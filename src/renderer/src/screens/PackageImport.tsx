@@ -15,6 +15,10 @@ import { DeckPicker } from '../components/DeckPicker'
 import { landOn } from '../components/keyboard'
 import { MediaSourceContext } from '../components/MediaImage'
 import { RichText } from '../components/RichText'
+import { ModelCallNote } from '../components/ui'
+
+/** Beside Import & generate checks (here and in the CSV / text import): what it asks for, and what it costs. */
+export const IMPORT_COST_NOTE = "Import & generate checks asks the check generator for each free-text card's checks (one model call per card)."
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
@@ -492,14 +496,20 @@ function PackagePreview({
         <button className="btn" disabled={disabled} aria-disabled={busy || undefined} onClick={() => !busy && onCommit('manual')}>
           Import as manual
         </button>
-        <button className="btn primary" disabled={disabled} aria-disabled={busy || undefined} onClick={() => !busy && onCommit('generate')}>
+        <button
+          className="btn primary"
+          disabled={disabled}
+          aria-disabled={busy || undefined}
+          aria-describedby="package-generate-cost"
+          onClick={() => !busy && onCommit('generate')}
+        >
           Import &amp; generate checks
         </button>
         {plan.needsFallback && <span className="small muted">Choose a deck for notes without one.</span>}
       </div>
       <p className="small muted">
-        Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per
-        card.
+        <ModelCallNote id="package-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Manual cards are
+        ready to study now and you rate yourself.
       </p>
     </div>
   )

@@ -9,7 +9,10 @@ import { LimitSettings, LIMIT_RANGE_ERROR } from '../components/LimitSettings'
 import { SchedulingSettings } from '../components/SchedulingSettings'
 import { LeechSettings, LEECH_RANGE_ERROR } from '../components/LeechSettings'
 import { focusableIn, landOn } from '../components/keyboard'
-import { ErrorNotice, Panel, useAction } from '../components/ui'
+import { ErrorNotice, ModelCallNote, Panel, useAction } from '../components/ui'
+
+/** Beside Test connections: what it sends, and what it costs. */
+export const TEST_COST_NOTE = 'Testing sends one short request to the marker and to each agent (one model call each).'
 
 const MARKER_KINDS: readonly { value: MarkerKind; label: string }[] = [
   { value: 'jev', label: 'Jev (TypeSafe API) · recommended' },
@@ -313,7 +316,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     <Panel
       title="Connection test"
       actions={
-        <button className="btn" aria-disabled={test.busy || undefined} onClick={runTest}>
+        <button className="btn" aria-disabled={test.busy || undefined} aria-describedby={tests ? undefined : 'settings-test-cost'} onClick={runTest}>
           {test.busy ? 'Testing…' : 'Test connections'}
         </button>
       }
@@ -322,7 +325,11 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         {testStatus}
       </p>
       <ErrorNotice error={test.error} />
-      {!tests && <p className="muted">Sends one tiny request to the marker and to each agent.</p>}
+      {!tests && (
+        <p>
+          <ModelCallNote id="settings-test-cost">{TEST_COST_NOTE}</ModelCallNote>
+        </p>
+      )}
       {tests && (
         <table>
           <tbody>

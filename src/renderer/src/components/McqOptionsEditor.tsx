@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { mcqUnclearReason } from '@shared/mcq'
 import type { QuestionReworkContext } from '@shared/types'
 import { call } from '../api'
@@ -15,7 +15,12 @@ import {
   type McqDraft
 } from '../mcqDraft'
 import { isHeldEnter, keyAction, nothingFocused } from './keyboard'
-import { ErrorNotice, useAction } from './ui'
+import { ErrorNotice, ModelCallNote, useAction } from './ui'
+
+/** Beside Generate: what it asks for, and what it costs. */
+export const GENERATE_COST_NOTE = 'Generate asks the check generator to suggest options for the empty rows (one model call).'
+/** Added to the note while Generate is unavailable for want of a question or an empty row. */
+export const GENERATE_NEEDS = 'Write a question and leave a row empty to use it.'
 
 export type McqOptionsEditorHandle = { focus: (index: number) => void }
 
@@ -49,6 +54,7 @@ export const McqOptionsEditor = forwardRef<
   // Set when Generate is pressed: the ids of the rows it may fill, so focus can follow the result.
   const generating = useRef<number[] | null>(null)
   const [focusId, setFocusId] = useState<number | null>(null)
+  const costId = useId()
   const latest = useRef(draft)
   latest.current = draft
   const latestQuestion = useRef(question)
@@ -180,11 +186,15 @@ export const McqOptionsEditor = forwardRef<
           type="button"
           className="btn small"
           disabled={busy || !request}
-          title={request ? 'Fill the empty rows with suggested options' : 'Write a question and leave a row empty to generate'}
+          aria-describedby={costId}
           onClick={() => generate.run()}
         >
           {busy ? 'Generating…' : 'Generate'}
         </button>
+        <ModelCallNote id={costId}>
+          {GENERATE_COST_NOTE}
+          {!request && !busy && ` ${GENERATE_NEEDS}`}
+        </ModelCallNote>
       </div>
       {unclear !== null && onFixQuestion ? (
         <div className="notice bad spread">

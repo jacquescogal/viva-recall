@@ -44,6 +44,19 @@ export function Prob({ r }: { r: CheckResult }) {
   )
 }
 
+/**
+ * The one way a control that makes a model call says so, shown beside it: what pressing it asks for and how many model
+ * calls that is, e.g. "Submitting asks the check generator for this card's checks (one model call per card)." Give it
+ * an `id` and point the control's aria-describedby at it, so the cost is read with the control.
+ */
+export function ModelCallNote({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <span id={id} className="small muted model-call-note">
+      {children}
+    </span>
+  )
+}
+
 export function ErrorNotice({ error }: { error: unknown }) {
   if (!error) return null
   return <div className="notice bad">{error instanceof Error ? error.message : String(error)}</div>
