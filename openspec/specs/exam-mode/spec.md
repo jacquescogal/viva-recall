@@ -586,7 +586,7 @@ When the draft saved on the way out of a question fails to save, the learner SHA
 - **THEN** nothing is saved and the question is still unanswered on the review step
 
 ### Requirement: Reviewing exam questions after the results
-The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" for an unanswered question) and reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
+The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" for an unanswered question), the reason when there is one, and the correct answer. The progress tracker SHALL show the position among the questions being reviewed. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
 
 #### Scenario: Step through a finished exam
 - **GIVEN** a finished exam of 3 questions

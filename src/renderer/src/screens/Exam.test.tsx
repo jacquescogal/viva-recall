@@ -503,6 +503,9 @@ describe('Reviewing a finished exam and disputing answers', () => {
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
     expect(screen.getByRole('heading', { name: 'Exam review' })).toBeTruthy()
     expect(trigger().textContent).toMatch(/Question 1 of 2/)
+    // The bar follows the position in the review: question 1 of 2 is half way.
+    expect(bar().getAttribute('aria-valuenow')).toBe('1')
+    expect(fill()).toBe('50%')
     const one = within(panel())
     expect(one.getByText('Q1?')).toBeTruthy()
     expect(one.getByText('in 1918')).toBeTruthy()
@@ -510,14 +513,15 @@ describe('Reviewing a finished exam and disputing answers', () => {
     expect(one.getByText('Not the right year.')).toBeTruthy()
     expect(one.getByText('1945')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(trigger().textContent).toMatch(/Question 2 of 2/)
+    expect(fill()).toBe('100%')
     // Multiple choice: the chosen (and here correct) option is marked; nothing can be chosen.
     expect(panel().querySelector('.mcq-choice.correct.chosen')?.textContent).toMatch(/1945 · your answer · correct answer/)
     await user.click(trigger())
     await user.click(options()[0])
     expect(trigger().textContent).toMatch(/Question 1 of 2/)
-    await user.click(screen.getByRole('button', { name: 'Back to results' }))
+    await user.click(screen.getByRole('button', { name: /^Back to results/ }))
     expect(await screen.findByText('Exam results')).toBeTruthy()
   })
 
@@ -551,7 +555,7 @@ describe('Reviewing a finished exam and disputing answers', () => {
     const { user } = await openPast(mixed())
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
     expect(screen.getByRole('button', { name: 'Dispute' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
     expect(screen.getByText(/can't be disputed/)).toBeTruthy()
   })
@@ -663,9 +667,9 @@ describe('Keyboard use in exams', () => {
 
   it('in review, Previous, Next and the navigator also put focus on the question heading', async () => {
     const { user } = await openReview(three())
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(document.activeElement).toBe(heading('Q2?'))
-    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    await user.click(screen.getByRole('button', { name: /^Previous/ }))
     expect(document.activeElement).toBe(heading('Q1?'))
     await user.click(trigger())
     await user.click(options()[2])

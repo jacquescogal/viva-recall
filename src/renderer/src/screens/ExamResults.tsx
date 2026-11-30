@@ -238,13 +238,14 @@ export function ExamReviewView({
       <div className="spread">
         <h1 style={{ margin: 0 }}>Exam review</h1>
         <span className="row" style={{ gap: 6 }}>
-          <span className="exam-score small">Score {scoreText(exam)}</span>
+          <span className="exam-review-score">Score {scoreText(exam)}</span>
           <button className="btn" onClick={onBack}>
-            Back to results
+            Back to results<Kbd>Esc</Kbd>
           </button>
         </span>
       </div>
-      <SessionProgress done={results.filter((x) => x.answered).length} current={position + 1} total={exam.size} label="Exam progress">
+      {/* Reviewing, the bar shows how far through the questions this is, not how many were answered. */}
+      <SessionProgress done={position + 1} current={position + 1} total={exam.size} label="Exam progress">
         <QuestionNavigator items={results} current={position} onJump={onPosition} />
       </SessionProgress>
       <div className="panel exam-reviewed">
@@ -304,10 +305,10 @@ export function ExamReviewView({
         <ErrorNotice error={dispute.error} />
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn" disabled={position === 0} onClick={() => onPosition(position - 1)}>
-            Previous
+            Previous<Kbd>←</Kbd>
           </button>
           <button className="btn" disabled={position === last} onClick={() => onPosition(position + 1)}>
-            Next
+            Next<Kbd>→</Kbd>
           </button>
           {r.disputable && (
             <button ref={disputeRef} className="btn" disabled={dispute.busy} onClick={() => dispute.run(r.position)}>

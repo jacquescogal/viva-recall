@@ -414,6 +414,8 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .exam-results dt { color: var(--muted); }
 .exam-results dd { margin: 0; }
 .exam-reviewed .question { margin-bottom: 8px; }
+/* The review header's score: plain text at the size of the buttons beside it. */
+.exam-review-score { font-weight: 600; font-variant-numeric: tabular-nums; }
 .exam-reviewed-facts { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 13px; }
 .exam-reviewed-facts dt { color: var(--muted); }
 .exam-reviewed-facts dd { margin: 0; }
