@@ -58,9 +58,11 @@ require(${JSON.stringify(process.env.VR_SOURCE_READER)})
   )
 })
 afterAll(() => rmSync(work, { recursive: true, force: true }))
+// A read settles on the reader's answer, before the reader has exited: start each test with none left running. The
+// wait is for that event; its timeout only bounds a reader that never goes.
 beforeEach(async () => {
-  await expect.poll(liveSourceReaders).toBe(0)
-})
+  await expect.poll(liveSourceReaders, { timeout: 30_000 }).toBe(0)
+}, 60_000)
 
 let n = 0
 function file(name: string, content: Uint8Array): string {
@@ -276,18 +278,13 @@ describe('hostile .pdf files in the reader process', () => {
 
   it('reads a PDF in place, writing nothing to the temporary folder', async () => {
     const temp = mkdtempSync(join(work, 'tmp-'))
-    const saved = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP }
-    Object.assign(process.env, { TMPDIR: temp, TEMP: temp, TMP: temp })
-    try {
-      const path = file('notes.pdf', textPdf([['In place']]))
-      expect((await readSource(path)).sections).toEqual([{ label: 'Page 1', text: 'In place' }])
-      expect(readdirSync(temp)).toEqual([])
-      expect(readdirSync(join(path, '..'))).toEqual(['notes.pdf'])
-    } finally {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete process.env[k]
-        else process.env[k] = v
-      }
-    }
-  })
+    const path = file('notes.pdf', textPdf([['In place']]))
+    // Not timed: the hang guard as its limit, so a reader slow to start on a loaded machine isn't refused as too slow.
+    const got = await withEnv({ TMPDIR: temp, TEMP: temp, TMP: temp }, () => readSource(path, { timeoutMs: HANG_GUARD_MS }))
+    expect(got.sections).toEqual([{ label: 'Page 1', text: 'In place' }])
+    // The read settles on the reader's answer; look once the reader has exited, so nothing it does after is missed.
+    await expect.poll(liveSourceReaders, { timeout: HANG_GUARD_MS }).toBe(0)
+    expect(readdirSync(temp)).toEqual([])
+    expect(readdirSync(join(path, '..'))).toEqual(['notes.pdf'])
+  }, TIMED_TEST_MS)
 })
