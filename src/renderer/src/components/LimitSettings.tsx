@@ -57,11 +57,11 @@ export function LimitSettings({ value, onChange }: { value: DailyLimits; onChang
   }
   return (
     <Panel title="Daily limits">
-      <p className="muted">
+      <p className="small muted">
         How many new cards and reviews each deck puts into a day&apos;s study. These apply to every deck without its own limits;
         set a deck&apos;s own under Study options in the Library.
       </p>
-      <div className="grid2 limit-settings">
+      <div className="limit-settings">
         <LimitField label="New cards per day" text={text.newPerDay} onText={update('newPerDay')} />
         <LimitField label="Reviews per day" text={text.reviewsPerDay} onText={update('reviewsPerDay')} />
       </div>

@@ -218,7 +218,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
 
   const markerStep = (
     <Panel title="Marker">
-      <p className="muted">The marker answers each yes/no check about your answers. Jev is a paid hosted API; Laya is open source and runs on your machine.</p>
+      <p className="small muted">The marker answers each yes/no check about your answers. Jev is a paid hosted API; Laya is open source and runs on your machine.</p>
       <div>
         <Segmented name="marker-kind" label="Marker" value={cfg.marker.kind} options={MARKER_KINDS} onChange={(kind) => setCfg({ ...cfg, marker: { ...cfg.marker, kind } })} />
       </div>
@@ -268,7 +268,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
 
   const agentsStep = (
     <Panel title="LLM agents">
-      <p className="muted">
+      <p className="small muted">
         The check generator writes yes/no checks from each card. The appeal agent talks disputes through with you. Any OpenAI-compatible
         endpoint works, including Gemini&apos;s free tier.
       </p>
@@ -291,6 +291,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
       <label style={{ marginTop: 10, maxWidth: 240 }}>
         Concurrent generations
         <input
+          className="number-field"
           type="number"
           min={1}
           max={8}
@@ -371,7 +372,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
 
   if (mode === 'settings') {
     return (
-      <div>
+      <div className="settings-screen">
         <h1>Settings</h1>
         {/* Applies on pick; not part of the saved app config, so Save settings isn't needed. */}
         <Panel title="Appearance">

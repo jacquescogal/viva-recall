@@ -62,6 +62,11 @@ p { margin: 6px 0; }
 .grow { flex: 1; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Every whole-number field (components/NumberField.tsx, and the few plain ones) is this wide. */
+input.number-field { width: 8em; max-width: 100%; }
+/* Settings: section intros and help text are small muted lines, all wrapped at one measure. */
+.settings-screen { --help-width: 72ch; }
+.settings-screen .panel p.small, .settings-screen .panel .small.muted { max-width: var(--help-width); }
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 /* Fields set their own size: inside a <label> (12px caption text) inherited type would shrink them. */
@@ -619,8 +624,7 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* ---- end Settings keyboard ---- */
 
 /* ---- Settings backups (T-069) ---- */
-.backups-keep { max-width: 420px; }
-.backups-keep input { max-width: 120px; }
+.backups-keep { align-items: flex-start; }
 .backups-actions { margin: 10px 0 4px; }
 .backups-status { min-height: 1.4em; margin: 0 0 6px; }
 .backups-failure .notice { margin: 8px 0; }
@@ -659,7 +663,7 @@ td .badge.suspension { margin-left: 4px; }
 
 /* ---- Daily limit controls (T-078) ----
    Settings' Daily limits fields, and the deck header's Study options form and limits line. */
-.limit-settings { max-width: 480px; }
+.limit-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
 .limit-error { color: var(--bad); }
 .deck-options { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .form-panel.deck-options { display: block; }
@@ -667,21 +671,18 @@ td .badge.suspension { margin-left: 4px; }
 .deck-options p { margin: 0; }
 .deck-option { display: flex; flex-direction: column; gap: 4px; }
 .deck-option .row { flex-wrap: wrap; }
-.deck-option-value { width: 7em; }
 /* ---- end Daily limit controls ---- */
 
 /* ---- Scheduling settings (T-081) ----
    Settings' Scheduling section; its fields stay narrow, each with its explanation under it. */
-.scheduling-settings { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+.scheduling-settings { display: flex; flex-direction: column; gap: 12px; }
 .scheduling-settings p { margin: 4px 0 0; }
-.scheduling-settings input[type='number'] { max-width: 10em; }
 /* ---- end Scheduling settings ---- */
 
 /* ---- Leeches (T-076) ----
    Settings' Leeches panel, the Library's Leech badge and the card page and Study leech notices. */
-.leech-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; max-width: 480px; }
+.leech-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; }
 .leech-settings > div { display: flex; flex-direction: column; gap: 4px; }
-.leech-settings input[type='number'] { width: 7em; }
 .badge.leech { font-size: 11px; padding: 0 6px; background: var(--bad-bg); color: var(--bad); border-color: transparent; }
 td .badge.leech { margin-left: 4px; }
 .leech-notice { margin: 8px 0; }

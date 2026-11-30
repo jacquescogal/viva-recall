@@ -32,13 +32,13 @@ export function NumberField({
   error: string | null
   /** Ids of other text that describes the field (a hint), tied to it along with the error. */
   describedBy?: string
-  /** On the input. */
+  /** On the input, beside `number-field` (the one width every number field has). */
   className?: string
 }) {
   const errorId = useId()
   const input = (
     <input
-      className={className}
+      className={className ? `number-field ${className}` : 'number-field'}
       type="number"
       inputMode="numeric"
       min={min}

@@ -88,12 +88,13 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
   const restoreNotice = noticeDismissed ? null : (overview.data?.restoreNotice ?? null)
   return (
     <Panel title="Backups">
-      <p className="muted">
+      <p className="small muted">
         Copies of your study data are kept on this computer: one a day, one when you quit, and one before each update.
       </p>
       <label className="backups-keep">
         Keep daily backups for (days)
         <input
+          className="number-field"
           type="number"
           min={KEEP_DAYS_MIN}
           max={KEEP_DAYS_MAX}

@@ -27,7 +27,7 @@ export function LeechSettings({ value, onChange }: { value: Leech | undefined; o
   }
   return (
     <Panel title="Leeches">
-      <p className="muted">
+      <p className="small muted">
         A card you keep forgetting after you have learned it is a leech: it is usually worded badly. Leeches are marked in the Library and
         on their card page, where the assistant can help you fix them.
       </p>
