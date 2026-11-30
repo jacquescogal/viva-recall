@@ -649,11 +649,16 @@ describe('readPackage', () => {
     it('refuses as damaged, within its time limit, a schema table fanned out on page 1', async () => {
       const path = endlessSchemaPackage()
       const pids: number[] = []
-      const started = Date.now()
-      const err = await refusal(readPackage(path, {}, { tempDir: temp, collectionTimeoutMs: 3000, onReaderStart: (pid) => pids.push(pid) }))
+      const timing = fromReaderStart()
+      const onReaderStart = (pid: number): void => {
+        pids.push(pid)
+        timing.onReaderStart()
+      }
+      const err = await refusal(readPackage(path, {}, { tempDir: temp, collectionTimeoutMs: 3000, onReaderStart }))
       expect(err.code).toBe('damaged')
       expect(err.message).toMatch(/takes too long to read/)
-      expect(Date.now() - started).toBeLessThan(8000)
+      // From the reader's start, which comes after its 3 s limit has started; without the limit it would never end.
+      expect(timing.elapsed()).toBeLessThan(8000)
       expect(pids).toHaveLength(1)
       expect(alive(pids[0])).toBe(false)
       tempIsEmpty()
