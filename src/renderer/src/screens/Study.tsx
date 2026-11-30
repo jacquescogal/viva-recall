@@ -331,8 +331,10 @@ export function StudyScreen({
     e.preventDefault()
     runUndo()
   })
-  const undoControl = queue && (
+  // Small in the session tools row, full size beside the summary's Back: one button size per row.
+  const undoControl = (small: boolean) => queue && (
     <UndoControl
+      small={small}
       canUndo={canUndo}
       busy={undoBusy}
       stopped={!!undoTop?.disputed}
@@ -468,7 +470,7 @@ export function StudyScreen({
         session={session!}
         nav={nav}
         onBack={backToLobby}
-        actions={undoControl}
+        actions={undoControl(false)}
         focusMissed={missedReturn.current?.session === session ? missedReturn.current.index : undefined}
       />
     )
@@ -562,7 +564,7 @@ export function StudyScreen({
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
       {/* Session-level actions, outside the result's action row (its arrow keys and default focus). */}
       <div className="row study-session-tools">
-        {undoControl}
+        {undoControl(true)}
         {!result && setAsideButtons(true)}
         {!!setAside.error && (
           <div role="alert">
@@ -825,12 +827,15 @@ function HeldBackNote({ heldBack, selected, decks }: { heldBack: { new: number; 
 }
 
 function UndoControl({
+  small,
   canUndo,
   busy,
   stopped,
   error,
   onUndo
 }: {
+  /** In a toolbar row (`.btn.small`), or a row of main-flow buttons (`.btn`). */
+  small: boolean
   canUndo: boolean
   busy: boolean
   /** The newest answer was disputed: undo stops there. */
@@ -842,7 +847,7 @@ function UndoControl({
   return (
     <>
       <button
-        className="btn small"
+        className={`btn${small ? ' small' : ''}`}
         disabled={!canUndo}
         aria-disabled={busy || undefined}
         aria-describedby={stopped ? reasonId : undefined}
