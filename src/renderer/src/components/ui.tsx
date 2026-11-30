@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import type { Band, CardStatus, CheckResult, FixingKind, Verdict, VerdictSubtype } from '@shared/types'
 import { parseInline, type Span } from '../inlineFormat'
 
@@ -80,6 +80,45 @@ export function Panel({ title, children, actions }: { title?: ReactNode; childre
       )}
       {children}
     </div>
+  )
+}
+
+/**
+ * An inline form or tool panel (the Library's Import, Rename, Move, Study options, Exam planner…): a `.panel` with an
+ * h2 title and its dismiss button (Cancel for a form, Close for a tool) at the top right. The panel's own actions
+ * (Save, Move…) go at its bottom. `dismissBusy` keeps the dismiss button focusable but inert (aria-disabled).
+ */
+export function FormPanel({
+  title,
+  titleTip,
+  dismiss,
+  onDismiss,
+  dismissBusy,
+  className,
+  children
+}: {
+  title: ReactNode
+  /** The title's tooltip, e.g. a deck's full path when the title shortens it. */
+  titleTip?: string
+  dismiss: 'Cancel' | 'Close'
+  onDismiss: () => void
+  dismissBusy?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <section className={`panel form-panel${className ? ` ${className}` : ''}`} aria-labelledby={id}>
+      <div className="form-panel-head">
+        <h2 id={id} title={titleTip}>
+          {title}
+        </h2>
+        <button type="button" className="btn small" aria-disabled={dismissBusy || undefined} onClick={() => !dismissBusy && onDismiss()}>
+          {dismiss}
+        </button>
+      </div>
+      {children}
+    </section>
   )
 }
 

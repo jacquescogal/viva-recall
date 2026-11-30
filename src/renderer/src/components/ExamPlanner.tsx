@@ -4,7 +4,7 @@ import { daysBetween } from '@shared/dates'
 import type { Deck, ExamPlan } from '@shared/types'
 import { call } from '../api'
 import { landOn, nothingFocused } from './keyboard'
-import { ErrorNotice, useAction } from './ui'
+import { ErrorNotice, FormPanel, useAction } from './ui'
 
 /** The figures are optimistic (every showing rated Good); said plainly next to them. */
 export const OPTIMISM_NOTE = 'Assumes you get every review right, so expect more reviews and lower recall than this.'
@@ -145,10 +145,7 @@ export function ExamPlanner({ deck, path, onDone }: { deck: Deck; path: string; 
   const canSet = !!draft && draft !== examDate && !busy
   const id = `exam-planner-${deck.id}`
   return (
-    <div className="deck-form deck-options exam-planner" role="group" aria-label={`Exam planner for ${path}`}>
-      <span className="small" title={path}>
-        Exam planner for “{shortPath(path)}”
-      </span>
+    <FormPanel title={`Exam planner for “${shortPath(path)}”`} titleTip={path} dismiss="Close" onDismiss={onDone} className="deck-options exam-planner">
       <form
         className="row"
         onSubmit={(e) => {
@@ -200,11 +197,6 @@ export function ExamPlanner({ deck, path, onDone }: { deck: Deck; path: string; 
         </button>
       )}
       <ErrorNotice error={save.error || apply.error || planError} />
-      <div className="row">
-        <button className="btn small" type="button" onClick={onDone}>
-          Close
-        </button>
-      </div>
-    </div>
+    </FormPanel>
   )
 }

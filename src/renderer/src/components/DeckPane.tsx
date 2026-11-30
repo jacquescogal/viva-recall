@@ -11,7 +11,7 @@ import { LIMIT_RANGE_ERROR, LIMITS_EXPLAINED, parseDailyLimit } from './LimitSet
 import { NumberField } from './NumberField'
 import { FUTURE_ONLY, parseRetentionPct, RETENTION_PCT_MAX, RETENTION_PCT_MIN, RETENTION_RANGE_ERROR, retentionPct } from './SchedulingSettings'
 import { Segmented } from './Segmented'
-import { ConfirmPanel, ErrorNotice, useAction, useAsync } from './ui'
+import { ConfirmPanel, ErrorNotice, FormPanel, useAction, useAsync } from './ui'
 import { WorkloadLine } from './WorkloadEstimate'
 
 /** The deck action form open in the pane header ("newdeck" is All decks' only one; "options" is Study options; "planner" the Exam planner). */
@@ -281,17 +281,14 @@ function CreateForm({ parent, onCreated, onCancel }: { parent: { id: string; pat
   const [name, setName] = useState('')
   const create = useAction(async () => onCreated(await call('decks:create', name.trim(), parent?.id ?? null)))
   return (
-    <>
+    <FormPanel title={parent ? `New subdeck in “${shortPath(parent.path)}”` : 'New top-level deck'} titleTip={parent?.path} dismiss="Cancel" onDismiss={onCancel}>
       <form
-        className="row deck-form"
+        className="row"
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim() && !create.busy) create.run()
         }}
       >
-        <span className="small" title={parent?.path}>
-          {parent ? `New subdeck in “${shortPath(parent.path)}”:` : 'New top-level deck:'}
-        </span>
         <input
           className="grow"
           value={name}
@@ -302,12 +299,9 @@ function CreateForm({ parent, onCreated, onCancel }: { parent: { id: string; pat
         <button className="btn small primary" type="submit" disabled={create.busy || !name.trim()}>
           Create
         </button>
-        <button className="btn small" type="button" onClick={onCancel}>
-          Cancel
-        </button>
       </form>
       <ErrorNotice error={create.error} />
-    </>
+    </FormPanel>
   )
 }
 
@@ -318,27 +312,21 @@ function RenameForm({ deck, path, onDone }: { deck: Deck; path: string; onDone: 
     onDone()
   })
   return (
-    <>
+    <FormPanel title={`Rename “${shortPath(path)}”`} titleTip={path} dismiss="Cancel" onDismiss={onDone}>
       <form
-        className="row deck-form"
+        className="row"
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim() && !rename.busy) rename.run()
         }}
       >
-        <span className="small" title={path}>
-          Rename “{shortPath(path)}” to
-        </span>
         <input className="grow" value={name} onChange={(e) => setName(e.target.value)} aria-label={`New name for ${path}`} />
         <button className="btn small primary" type="submit" disabled={rename.busy || !name.trim()}>
           Save
         </button>
-        <button className="btn small" type="button" onClick={onDone}>
-          Cancel
-        </button>
       </form>
       <ErrorNotice error={rename.error} />
-    </>
+    </FormPanel>
   )
 }
 
@@ -346,28 +334,23 @@ function MoveForm({ deck, facts, onMoved, onCancel }: { deck: Deck; facts: DeckF
   const [target, setTarget] = useState<string | null>(deck.parent_id)
   const move = useAction(async () => onMoved(await call('decks:move', deck.id, target)))
   return (
-    <>
+    <FormPanel title={`Move “${shortPath(facts.path)}”`} titleTip={facts.path} dismiss="Cancel" onDismiss={onCancel}>
       <form
-        className="row deck-form"
+        className="row"
         onSubmit={(e) => {
           e.preventDefault()
           if (target !== deck.parent_id && !move.busy) move.run()
         }}
       >
-        <span className="small" title={facts.path}>
-          Move “{shortPath(facts.path)}” to
-        </span>
+        <span className="small">Move it to</span>
         {/* A deck can't move into itself or any of its subdecks. */}
         <DeckPicker mode="single" topLevel value={target} onChange={setTarget} exclude={facts.notTargets} />
         <button className="btn small primary" type="submit" disabled={move.busy || target === deck.parent_id}>
           Move
         </button>
-        <button className="btn small" type="button" onClick={onCancel}>
-          Cancel
-        </button>
       </form>
       <ErrorNotice error={move.error} />
-    </>
+    </FormPanel>
   )
 }
 
@@ -595,19 +578,16 @@ function StudyOptionsForm({ deck, decks, path, defaults, onDone }: { deck: Deck;
   const got = inherited.data
   const from = got?.from ? decks.find((d) => d.id === got.from) : undefined
   return (
-    <>
+    <FormPanel title={`Study options for “${shortPath(path)}”`} titleTip={path} dismiss="Cancel" onDismiss={onDone}>
       <form
         ref={form}
-        className="deck-form deck-options"
+        className="deck-options"
         aria-label={`Study options for ${path}`}
         onSubmit={(e) => {
           e.preventDefault()
           if (!blocked && !save.busy) save.run()
         }}
       >
-        <span className="small" title={path}>
-          Study options for “{shortPath(path)}”
-        </span>
         <LimitRow name={`${id}-new`} label="New cards per day" fallback={defaults.newPerDay} value={newCards} onChange={setNewCards} />
         <LimitRow name={`${id}-reviews`} label="Reviews per day" fallback={defaults.reviewsPerDay} value={reviews} onChange={setReviews} />
         <p className="small muted">{LIMITS_EXPLAINED}</p>
@@ -636,12 +616,9 @@ function StudyOptionsForm({ deck, decks, path, defaults, onDone }: { deck: Deck;
           <button className="btn small primary" type="submit" disabled={save.busy || blocked}>
             Save
           </button>
-          <button className="btn small" type="button" onClick={onDone}>
-            Cancel
-          </button>
         </div>
       </form>
       <ErrorNotice error={save.error} />
-    </>
+    </FormPanel>
   )
 }
