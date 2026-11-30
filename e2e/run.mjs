@@ -100,6 +100,7 @@ const EXPECTED_SHOTS = [
   'library-package-error',
   'exam-setup',
   'exam-past-exams',
+  'exam-results-review',
   'study-manual-rating',
   'setup-wizard',
   'calibration'
@@ -714,6 +715,8 @@ async function examReviewChecks(page, theme, free) {
     `${theme}: review mode shows the correct answer, and no empty row (${facts.map((f, i) => `${f}: ${values[i]}`).join(' | ')})`
   )
   check((await dispute.count()) === (free > 0 ? 1 : 0), `${theme}: review offers Dispute on a free-text answer only (${free} free text, on ${shown})`)
+  // The finished exam's review of a question: score, tracker, facts and its Previous / Next / Dispute row.
+  await shot(page, theme, 'exam-results-review')
   if (free === 0) await shot(page, theme, 'exam-review-dispute')
   if (free > 0) {
     await dispute.click()
