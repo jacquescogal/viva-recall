@@ -15,6 +15,7 @@ import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, isTypingTarget, Kbd, keyAction, MAC, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { choiceKey, RESULT_GUARD_MS } from '../keys'
 import { requeue, unrequeue, withoutCard, type QueueItem } from '../studyQueue'
+import { MOD, shortcutKeys } from '../shortcuts'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -47,7 +48,7 @@ type Result = Returns<'study:submit'>
  */
 type Undoable = { logId: string | null; cardId: string; index: number; entries: number; requeued: boolean; disputed: boolean }
 
-const UNDO_HINT = MAC ? '⌘Z' : 'Ctrl+Z'
+const UNDO_HINT = shortcutKeys(`${MOD}+Z`, MAC)
 
 /** Taking the current card out of the session: bury it until tomorrow, or suspend it. */
 type SetAside = 'bury' | 'suspend'

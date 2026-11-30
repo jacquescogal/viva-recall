@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { classifyKey, isMac, moveIndex, type KeyAction } from '../keys'
 
 export const MAC = isMac()
+/** Written as the shortcuts help writes `MOD+↵` (shortcutKeys): ⌘↵ on macOS, Ctrl+↵ elsewhere. */
 export const CONFIRM_HINT = MAC ? '⌘↵' : 'Ctrl+↵'
 
 /** Inline key hint shown inside a button label. */
