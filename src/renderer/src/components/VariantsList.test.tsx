@@ -21,9 +21,17 @@ const variant = (id: string, over: Partial<CardVariant> = {}): CardVariant => ({
 })
 const edited = { stale: true, stale_reason: 'The question or answer was edited after this was written' }
 
-/** Mounts the section over a mutable list of variants; `busy` is what variants:inProgress says. */
-function mount(start: CardVariant[], opts: { busy?: boolean; stubs?: ApiStubs; card?: { use_variants?: boolean; variant_error?: string | null } } = {}) {
-  const state = { variants: [...start], busy: !!opts.busy, next: 9 }
+type MountState = { variants: CardVariant[]; busy: boolean; next: number }
+
+/**
+ * Mounts the section over a mutable list of variants; `busy` is what variants:inProgress says. `stubs` replace the
+ * default ones, and can be made from the mutable state.
+ */
+function mount(
+  start: CardVariant[],
+  opts: { busy?: boolean; stubs?: ApiStubs | ((state: MountState) => ApiStubs); card?: { use_variants?: boolean; variant_error?: string | null } } = {}
+) {
+  const state: MountState = { variants: [...start], busy: !!opts.busy, next: 9 }
   const api = stubApi({
     'variants:list': () => state.variants,
     'variants:inProgress': () => state.busy,
@@ -41,7 +49,7 @@ function mount(start: CardVariant[], opts: { busy?: boolean; stubs?: ApiStubs; c
       return { status: 'fresh', variant: v }
     },
     'variants:setUse': () => ({}),
-    ...opts.stubs
+    ...(typeof opts.stubs === 'function' ? opts.stubs(state) : opts.stubs)
   })
   const onChanged = vi.fn()
   const announced: string[] = []
@@ -139,6 +147,44 @@ describe('VariantsList', () => {
     expect(screen.getAllByText(VARIANT_STALE_LABEL)).toHaveLength(1)
     await waitFor(() => expect(document.activeElement?.getAttribute('data-variant-delete')).toBe('v9'))
     expect(status().textContent).toBe('Reworded question regenerated')
+  })
+
+  it('focuses the new one’s Delete even when a reload started during Regenerate lands with the action’s end', async () => {
+    // A change event mid-action (main announces the delete) starts a reload whose list is read before the new one
+    // exists. Here its answer arrives with the generate's, so both land in one render as the action ends: the focus
+    // must wait for the reload that follows the action, not take the older list's word that there is no new one.
+    let answerGenerate = () => {}
+    let answerReload = () => {}
+    let holdList = false
+    const m = mount([variant('v1', edited), variant('v2', edited)], {
+      stubs: (state) => ({
+        'variants:list': () => {
+          if (!holdList) return state.variants
+          holdList = false
+          const read = [...state.variants]
+          return new Promise<CardVariant[]>((resolve) => (answerReload = () => resolve(read)))
+        },
+        'variants:generate': () =>
+          new Promise<CardVariant[]>((resolve) => {
+            answerGenerate = () => {
+              state.variants.push(variant(`v${state.next++}`))
+              resolve(state.variants)
+            }
+          })
+      })
+    })
+    await screen.findByText('Reworded v2?')
+    await m.user.click(screen.getByRole('button', { name: 'Regenerate reworded question 2' }))
+    await waitFor(() => expect(m.api.callsTo('variants:generate')).toHaveLength(1))
+    holdList = true
+    await m.changed()
+    await waitFor(() => expect(holdList).toBe(false))
+    await act(async () => {
+      answerReload()
+      answerGenerate()
+    })
+    await screen.findByText('Reworded v9?')
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-variant-delete')).toBe('v9'))
   })
 
   it('a Recheck that makes it fresh announces it and moves focus to its Delete', async () => {

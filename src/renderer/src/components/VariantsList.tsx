@@ -41,11 +41,13 @@ export function VariantsList({
   /** Says an outcome in the page's polite status line. */
   announce: (text: string) => void
 }) {
+  // Counts finished actions; each one's end reloads the list, and its focus waits for that reload (see below).
   const [n, setN] = useState(0)
+  const actionsDone = useRef(0)
   const state = useAsync(
     async () => {
       const [variants, inProgress] = await Promise.all([call('variants:list', card.id), call('variants:inProgress', card.id)])
-      return { variants, inProgress }
+      return { variants, inProgress, afterActions: n }
     },
     [card.id, cardsVersion, n]
   )
@@ -53,6 +55,8 @@ export function VariantsList({
   const [working, setWorking] = useState<string | null>(null)
   const [error, setError] = useState<unknown>()
   const pendingFocus = useRef<FocusTarget>(null)
+  /** The `afterActions` a list must have been read with to place `pendingFocus`: the reload that ends its action. */
+  const focusAfter = useRef(0)
   // Set synchronously on press, so a second press before React re-renders can't start a second (paid) request.
   const inFlight = useRef(false)
   const sectionRef = useRef<HTMLElement>(null)
@@ -74,10 +78,12 @@ export function VariantsList({
   const callBusy = !!state.data?.inProgress || (working !== null && working !== 'delete' && working !== 'toggle')
 
   // Once the list has reloaded after an action, place focus, but only if it is still in this section or on nothing in
-  // particular: a call that finishes after the user moved on must not take focus back.
+  // particular: a call that finishes after the user moved on must not take focus back. Only a list read after the
+  // action ended counts: a reload a change event started mid-action may have read the list before the action's last
+  // step (Regenerate's new one), and can land in the same render as the action's end.
   useEffect(() => {
     const target = pendingFocus.current
-    if (!target || state.loading || working !== null) return
+    if (!target || state.loading || working !== null || (state.data?.afterActions ?? -1) < focusAfter.current) return
     pendingFocus.current = null
     const at = document.activeElement
     if (!nothingFocused() && !(at && sectionRef.current?.contains(at))) return
@@ -106,7 +112,8 @@ export function VariantsList({
     } finally {
       inFlight.current = false
       setWorking(null)
-      setN((x) => x + 1)
+      focusAfter.current = ++actionsDone.current
+      setN(actionsDone.current)
     }
   }
 
