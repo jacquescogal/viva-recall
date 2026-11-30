@@ -234,7 +234,7 @@ The next due date SHALL be computed from the same decks, deck states and time zo
 - **THEN** the next due date is that January day, as the forecast counts those cards too
 
 ### Requirement: Constant forecast panel size
-The Forecast panel SHALL keep the same size across months, selections and loading. The "Next due →" button SHALL keep one width whether enabled, disabled or loading. The selected-day detail area SHALL always be shown, at a fixed height sized for its largest state, and SHALL be blank, with no placeholder text, when no day is selected.
+The Forecast panel SHALL keep the same size across months, selections and loading. The "Next due →" button SHALL keep one width whether enabled, disabled or loading. The selected-day detail area SHALL always be shown, at a fixed height sized for its largest state, and SHALL say only "Select a day to see what's due" when no day is selected (blank while loading).
 
 #### Scenario: Selecting a day
 - **WHEN** no day is selected and the user selects a future day with cards due, then today
@@ -242,7 +242,7 @@ The Forecast panel SHALL keep the same size across months, selections and loadin
 
 #### Scenario: Nothing selected
 - **WHEN** no day is selected
-- **THEN** the detail area shows no text but keeps its height
+- **THEN** the detail area reads "Select a day to see what's due" and keeps its height
 
 #### Scenario: Next due becomes unavailable
 - **WHEN** the user moves from a month with later cards to one with none

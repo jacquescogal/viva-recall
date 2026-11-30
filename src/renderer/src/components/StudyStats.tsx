@@ -160,14 +160,18 @@ function DetailNote({ text }: { text: string }) {
   )
 }
 
+/** What the detail area says while no day is selected. */
+export const SELECT_DAY_HINT = "Select a day to see what's due"
+
 /**
  * The selected day's detail. Every state has the same three fixed-height lines, so the Forecast
- * panel's height never changes; with nothing selected they are blank and hidden from assistive tech.
+ * panel's height never changes; with nothing selected the first says what to do (`hint`), and while loading they
+ * are blank and hidden from assistive tech.
  */
-function DayDetail({ head, decks, action }: { head?: React.ReactNode; decks?: React.ReactNode; action?: React.ReactNode }) {
+function DayDetail({ head, decks, action, hint }: { head?: React.ReactNode; decks?: React.ReactNode; action?: React.ReactNode; hint?: string }) {
   return (
-    <div className="cal-detail" data-testid="cal-detail" aria-hidden={head === undefined || undefined}>
-      <div className="spread cal-detail-head">{head ?? '\u00a0'}</div>
+    <div className="cal-detail" data-testid="cal-detail" aria-hidden={(head === undefined && !hint) || undefined}>
+      <div className="spread cal-detail-head">{head ?? (hint ? <span className="muted">{hint}</span> : '\u00a0')}</div>
       <div className="small muted cal-detail-decks">{decks ?? '\u00a0'}</div>
       <div className="cal-detail-action">{action}</div>
     </div>
@@ -424,7 +428,7 @@ export function ForecastCalendar({
           }
         />
       ) : (
-        <DayDetail />
+        <DayDetail hint={SELECT_DAY_HINT} />
       )}
     </Panel>
   )
