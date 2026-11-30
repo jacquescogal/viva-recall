@@ -120,7 +120,7 @@ When a result is shown and Next is available, Next SHALL have focus, so Enter mo
 - **THEN** Next has focus if it is available
 
 ### Requirement: No default rating
-When a result needs the user to rate (unsure verdict, manual marking, or marker error), no action SHALL be activated by Enter until the user moves focus with the arrow keys or presses a rating key.
+When a result needs the user to rate (unsure verdict, self-marking, or marker error), no action SHALL be activated by Enter until the user moves focus with the arrow keys or presses a rating key.
 
 #### Scenario: Unsure verdict
 - **WHEN** an unsure verdict is shown and the user presses Enter without first pressing an arrow or number key
@@ -134,7 +134,7 @@ When a result needs the user to rate (unsure verdict, manual marking, or marker 
 Wherever rating buttons are shown, keys 1, 2, 3 and 4 SHALL apply Again, Hard, Good and Easy respectively. Number keys SHALL do nothing when no rating buttons are shown or while a text field has focus, except while a multiple-choice card is being answered, where they choose an option instead.
 
 #### Scenario: Rate with a number key
-- **WHEN** a manual-marking result is shown and the user presses 3
+- **WHEN** a self-marked result is shown and the user presses 3
 - **THEN** Good is recorded and Next appears with focus
 
 #### Scenario: No rating buttons

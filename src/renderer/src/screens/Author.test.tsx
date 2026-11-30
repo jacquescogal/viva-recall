@@ -287,7 +287,7 @@ describe('AuthorScreen keyboard', () => {
       screen.getByRole('button', { name: 'Insert image…' }),
       screen.getByRole('button', { name: 'Preview' }),
       screen.getByLabelText('Tags'),
-      screen.getByRole('checkbox', { name: 'Mark these myself' }),
+      screen.getByRole('checkbox', { name: 'Self-marked' }),
       screen.getByRole('checkbox', { name: 'Also make 2 reworded questions' }),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
@@ -433,7 +433,7 @@ describe('AuthorScreen card types and tags', () => {
   })
 })
 
-describe('AuthorScreen Mark these myself', () => {
+describe('AuthorScreen Self-marked', () => {
   const focused = () => document.activeElement as HTMLElement
   const mount = () => {
     const api = stubApi({
@@ -450,7 +450,7 @@ describe('AuthorScreen Mark these myself', () => {
     )
     return { api, user: userEvent.setup() }
   }
-  const box = () => screen.queryByRole('checkbox', { name: 'Mark these myself' }) as HTMLInputElement | null
+  const box = () => screen.queryByRole('checkbox', { name: 'Self-marked' }) as HTMLInputElement | null
   const writeFree = async (user: ReturnType<typeof userEvent.setup>, q: string, a: string) => {
     await user.type(screen.getByLabelText('Question'), q)
     await user.keyboard('{Enter}')
@@ -795,7 +795,7 @@ describe('AuthorScreen Also make 2 reworded questions', () => {
     await user.keyboard('{Enter}')
   }
 
-  it('starts unchecked beside Mark these myself, with the cost note', async () => {
+  it('starts unchecked beside Self-marked, with the cost note', async () => {
     mount()
     expect(box()!.checked).toBe(false)
     expect(box()!.closest('.write-sticky-options')).toBeTruthy()
@@ -822,10 +822,10 @@ describe('AuthorScreen Also make 2 reworded questions', () => {
     expect(box()!.checked).toBe(true)
   })
 
-  it('with Mark these myself too, both flags are sent', async () => {
+  it('with Self-marked too, both flags are sent', async () => {
     const { api, user } = mount()
     await user.click(box()!)
-    await user.click(screen.getByRole('checkbox', { name: 'Mark these myself' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Self-marked' }))
     await writeFree(user, 'Q?', 'A.')
     await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', [], { manual: true, variants: true }]]))
   })

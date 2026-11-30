@@ -639,7 +639,7 @@ export function StudyScreen({
               {!submit.busy && <Kbd>↵</Kbd>}
             </button>
             {choices && <span className="small muted">Press 1–{choices.length} to choose, then ↵</span>}
-            {!choices && item.card.manual_marking && <span className="small muted">Manual marking: you&apos;ll rate yourself.</span>}
+            {!choices && item.card.manual_marking && <span className="small muted">Self-marked: you&apos;ll rate yourself.</span>}
           </div>
         )}
         <ErrorNotice error={submit.error} />

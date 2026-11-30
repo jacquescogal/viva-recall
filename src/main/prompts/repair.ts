@@ -30,7 +30,7 @@ End every message that proposes fixes with an options block of 1–4 options, be
   {"label": "...", "explanation": "...", "action": "edit_checks", "check_set": { ...full replacement check set... }},
   {"label": "Keep my answer", "explanation": "...", "action": "keep_answer"},
   {"label": "...", "explanation": "...", "action": "regenerate"},
-  {"label": "Mark this card myself", "explanation": "...", "action": "manual_marking"}
+  {"label": "Make this card self-marked", "explanation": "...", "action": "manual_marking"}
 ]}
 \`\`\`
 

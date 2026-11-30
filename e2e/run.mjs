@@ -1636,7 +1636,7 @@ async function imageAuthoringChecks(app, page, theme) {
 
 /**
  * Makes cards studyable (setup, through the API): the e2e generator always fails, so once it has, each card gets a
- * one-point check set naming its answer's first word (saved as a user edit) and manual marking is toggled: off makes a
+ * one-point check set naming its answer's first word (saved as a user edit) and self-marking is toggled: off makes a
  * card with passing checks ready, on schedules a ready card, and off again leaves it ready and scheduled with its
  * checks.
  */
@@ -1668,7 +1668,7 @@ async function makeReady(page, ids) {
       const saved = await window.api.invoke('checks:save', [c.id, checks, true])
       if (saved?.status !== 'saved') throw new Error(`checks:save: ${JSON.stringify(saved)}`)
       await window.api.invoke('cards:setManual', [c.id, false])
-      // Switching manual marking on for a ready card schedules it; off again keeps it ready with its checks.
+      // Switching self-marking on for a ready card schedules it; off again keeps it ready with its checks.
       await window.api.invoke('cards:setManual', [c.id, true])
       await window.api.invoke('cards:setManual', [c.id, false])
     }
@@ -1801,7 +1801,7 @@ const WRITTEN = ['What does a ribosome build?', 'Proteins.']
 /** The walkthrough's tagged card (question, answer before its image) and its tags. */
 const TAGGED = ['Which organelle makes ATP?', 'The mitochondrion, shown here:']
 const WRITE_TAGS = 'bio ch-4'
-/** The walkthrough's self-marked card (Mark these myself), as question → answer. */
+/** The walkthrough's self-marked card (Self-marked), as question → answer. */
 const SELF_MARKED = ['What does the nucleolus make?', 'Ribosomes.']
 /** The walkthrough's card written with Also make 2 reworded questions (and still self-marked), as question → answer. */
 const WITH_VARIANTS = ['What does the Golgi apparatus do?', 'It packages proteins.']
@@ -1940,7 +1940,7 @@ function keyboardKit(page, theme) {
 }
 
 /**
- * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Mark these myself
+ * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Self-marked
  * still checked: write a card with Also make 2 reworded questions ticked (the stub generator writes both), open its
  * card page from the session review, see two (Generate unavailable at the limit), edit the answer, see both stale and
  * regenerate one. Ends back in Write cards' Question, with the card deleted again (setup) so Study's queue is as before.
@@ -2275,22 +2275,22 @@ async function keyboardWalkthrough(page, theme, app) {
     `${theme}/keyboard/write cards: one standalone card with the tags ${WRITE_TAGS} and the image in its answer was saved (${JSON.stringify(saved)})`
   )
 
-  // A self-marked card: Question, Enter, Answer; Tab to Mark these myself (after Tags), Space checks it; Tab to Submit,
+  // A self-marked card: Question, Enter, Answer; Tab to Self-marked (after Tags), Space checks it; Tab to Submit,
   // Enter saves it, the status line says it is self-marked and focus is back in the Question.
   await page.keyboard.type(SELF_MARKED[0])
   await press('Enter')
   await page.keyboard.type(SELF_MARKED[1])
-  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Mark these myself$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
-  await tabTo('Tab to Mark these myself', onSelfMark)
+  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Self-marked$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
+  await tabTo('Tab to Self-marked', onSelfMark)
   await press('Space')
   await page.waitForFunction(() => document.activeElement?.checked === true)
-  await step('Space checks Mark these myself')
+  await step('Space checks Self-marked')
   await tabToButton(/^Submit and write the next/)
   await press('Enter')
   await page.getByRole('status').filter({ hasText: 'Saved as self-marked: no checks will be generated.' }).waitFor()
   await page.waitForFunction(inEmptyQuestion)
   await step('Enter on Submit saves the self-marked card, focus back in Question')
-  // Check what was saved (ready, manually marked, due now, never queued), then delete it again (setup, as above).
+  // Check what was saved (ready, self-marked, due now, never queued), then delete it again (setup, as above).
   const selfMarked = await page.evaluate(async (question) => {
     const cards = await window.api.invoke('cards:list', [undefined])
     const mine = (Array.isArray(cards) ? cards : []).filter((c) => c.question === question)
@@ -2301,7 +2301,7 @@ async function keyboardWalkthrough(page, theme, app) {
   }, SELF_MARKED[0])
   check(
     selfMarked.length === 1 && selfMarked[0].status === 'ready' && selfMarked[0].manual === true && selfMarked[0].due === true,
-    `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
+    `${theme}/keyboard/write cards: one self-marked card was saved ready, self-marked and due (${JSON.stringify(selfMarked)})`
   )
 
   await variantsWalkthrough(page, theme, k, inEmptyQuestion)
@@ -2532,7 +2532,7 @@ async function keyboardWalkthrough(page, theme, app) {
   await step('Ctrl+1 opens the Library')
 
   // Deck package import with keys alone (the dialog stubbed to pick E2E_PACKAGE): the preview's counts, mapping and
-  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as manual with history.
+  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as self-marked with history.
   await k.begin('package import')
   await packageImportByKeyboard(page, theme, k)
   // Exam planner on "Exam practice" (its cards are still unstarted: the exam left their schedules alone).
@@ -2699,12 +2699,12 @@ async function packageImportByKeyboard(page, theme, k) {
 
   await tabTo('Tab to Bring review history', () => document.activeElement?.closest('label')?.textContent.trim() === 'Bring review history')
   check(await page.evaluate(() => document.activeElement.checked), `${where}: Bring review history is on by default`)
-  await tabToButton(/^Import as manual$/)
+  await tabToButton(/^Import as self-marked$/)
   await press('Enter')
   const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
   await flash.waitFor()
   await page.waitForFunction(() => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.startsWith('Imported 2 cards'))
-  await step('Enter on Import as manual imports, focus on the summary')
+  await step('Enter on Import as self-marked imports, focus on the summary')
   const summary = await flash.textContent()
   check(/3 review history entries kept/.test(summary) && /1 image/.test(summary), `${where}: the summary reports the cards and their history ("${summary}")`)
   check(!(await namesOtherApp(page)), `${where}: no shown text names another app after the import`)
@@ -2866,7 +2866,7 @@ async function packageImportRun(theme) {
     await page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' }).waitFor()
     await packagePreviewChecks(page, where)
     await page.getByLabel('Bring review history').uncheck()
-    await page.getByRole('button', { name: 'Import as manual' }).click()
+    await page.getByRole('button', { name: 'Import as self-marked' }).click()
     const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
     await flash.waitFor()
     const summary = await flash.textContent()

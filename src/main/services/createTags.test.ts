@@ -11,7 +11,7 @@ import { GenerationQueue } from './generation'
 import { MarkingService } from './marking'
 
 // Write cards gives every card it makes the Tags field's tags: create and createMcq take them optionally and save
-// them with the card. Its "Mark these myself" option asks create for a self-marked card ({ manual: true }).
+// them with the card. Its "Self-marked" option asks create for a self-marked card ({ manual: true }).
 
 function setup() {
   const repo = memoryRepo()
@@ -76,7 +76,7 @@ describe('creating cards with tags', () => {
 })
 
 describe('creating a self-marked card', () => {
-  it('{ manual: true } saves it ready, manually marked, due now and with its tags, and queues no generation', () => {
+  it('{ manual: true } saves it ready, self-marked, due now and with its tags, and queues no generation', () => {
     const { repo, cards, deck, jobCount } = setup()
     const before = Date.now()
     const c = cards.create(deck.id, 'Q?', 'A.', ['bio'], { manual: true })

@@ -610,10 +610,10 @@ describe('CardDetail leech notice', () => {
     const chips = document.querySelector('.card-chips') as HTMLElement
     const actions = document.querySelector('.card-actions') as HTMLElement
     expect(chips.querySelector('button')).toBeNull()
-    expect(within(chips).getByText('Manual')).toBeTruthy()
+    expect(within(chips).getByText('Self-marked', { selector: '.badge' })).toBeTruthy()
     expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suspend', 'Bury', 'Move to…', 'Duplicate', 'Delete'])
     const marking = regenerate.closest('.card-marking') as HTMLElement
-    expect(within(marking).getByRole('checkbox', { name: 'Manual marking (I rate myself)' })).toBeTruthy()
+    expect(within(marking).getByRole('checkbox', { name: 'Self-marked' })).toBeTruthy()
     expect(document.querySelector('.card-answer')!.compareDocumentPosition(marking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Regenerate checks says what it costs, read with the button.
     expect(screen.getByRole('button', { name: 'Regenerate checks', description: REGENERATE_COST_NOTE })).toBe(regenerate)

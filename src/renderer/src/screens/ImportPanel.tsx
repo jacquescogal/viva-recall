@@ -122,7 +122,7 @@ export function ImportPanel({
           <>
             <div className="row mt-3">
               <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
-                Import as manual
+                Import as self-marked
               </button>
               <button
                 className="btn primary"
@@ -137,8 +137,8 @@ export function ImportPanel({
               )}
             </div>
             <p className="small muted">
-              <ModelCallNote id="import-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Manual cards are
-              ready to study now and you rate yourself. Multiple-choice rows are always ready to study and need no checks.
+              <ModelCallNote id="import-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Self-marked cards are
+              ready to study now, and you rate your own answers. Multiple-choice rows are always ready to study and need no checks.
             </p>
             <ErrorNotice error={run.error} />
           </>
@@ -264,7 +264,7 @@ function Preview({
       {plan.shortAnswers > 0 && (
         <div className="notice warn small">
           {plan.shortAnswers === 1 ? '1 answer is' : `${plan.shortAnswers.toLocaleString()} answers are`} 1–2 words. Auto-marking will likely flag{' '}
-          {plan.shortAnswers === 1 ? 'it' : 'them'}; importing as manual suits {plan.shortAnswers === 1 ? 'it' : 'them'} better.
+          {plan.shortAnswers === 1 ? 'it' : 'them'}; importing as self-marked suits {plan.shortAnswers === 1 ? 'it' : 'them'} better.
         </div>
       )}
 

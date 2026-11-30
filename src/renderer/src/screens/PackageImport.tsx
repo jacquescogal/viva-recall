@@ -494,7 +494,7 @@ function PackagePreview({
 
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn" disabled={disabled} aria-disabled={busy || undefined} onClick={() => !busy && onCommit('manual')}>
-          Import as manual
+          Import as self-marked
         </button>
         <button
           className="btn primary"
@@ -508,8 +508,8 @@ function PackagePreview({
         {plan.needsFallback && <span className="small muted">Choose a deck for notes without one.</span>}
       </div>
       <p className="small muted">
-        <ModelCallNote id="package-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Manual cards are
-        ready to study now and you rate yourself.
+        <ModelCallNote id="package-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Self-marked cards are
+        ready to study now, and you rate your own answers.
       </p>
     </div>
   )

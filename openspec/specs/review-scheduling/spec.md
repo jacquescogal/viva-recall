@@ -68,11 +68,11 @@ After a `correct` verdict, the system SHALL offer an optional one-tap "Easy" upg
 - **WHEN** the verdict is `wrong` with subtype `incomplete`
 - **THEN** the review is logged with rating Again
 
-### Requirement: Manual self-rating
-For cards with manual marking on, the system SHALL show the user's answer next to the card's answer key and ask the user to choose Again, Hard, Good, or Easy. The chosen rating SHALL go to FSRS directly.
+### Requirement: Self-rating of self-marked cards
+For cards with self-marking on, the system SHALL show the user's answer next to the card's answer key and ask the user to choose Again, Hard, Good, or Easy. The chosen rating SHALL go to FSRS directly.
 
-#### Scenario: Manual card review
-- **WHEN** the user answers a manual-marking card and picks Hard
+#### Scenario: Self-marked card review
+- **WHEN** the user answers a self-marked card and picks Hard
 - **THEN** FSRS applies Hard and no marker call is made
 
 ### Requirement: Append-only review log
@@ -150,8 +150,8 @@ The system SHALL time each study answer from when the question is shown until th
 - **WHEN** an unsure answer took 25 seconds, and the user then spends 10 seconds before self-rating it
 - **THEN** the review-log entry records about 25 seconds
 
-#### Scenario: Manual card
-- **WHEN** a manual-marking card's question is shown for 20 seconds before submit
+#### Scenario: Self-marked card
+- **WHEN** a self-marked card's question is shown for 20 seconds before submit
 - **THEN** the review-log entry for the user's rating records about 20 seconds
 
 ### Requirement: Selected decks include their subdecks

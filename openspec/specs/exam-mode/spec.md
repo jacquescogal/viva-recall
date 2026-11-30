@@ -29,10 +29,10 @@ The user SHALL be able to start an exam of N questions from a deck selection, wi
 - **THEN** no question comes from the archived subdeck or the generating card
 
 ### Requirement: Which cards an exam can use
-An exam SHALL use only ready cards that are not suspended; buried cards SHALL stay eligible. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not manual marking) and have an active check set. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
+An exam SHALL use only ready cards that are not suspended; buried cards SHALL stay eligible. Multiple-choice cards SHALL always be eligible. Free-text cards SHALL be eligible only when they are marked automatically (not self-marked) and have an active check set. If the sample includes a free-text card and the active marker is not calibrated, starting SHALL fail with the message study uses and save nothing.
 
-#### Scenario: Manual-marking cards are skipped
-- **GIVEN** the chosen deck has a manual-marking free-text card and a multiple-choice card with manual marking set
+#### Scenario: Self-marked cards are skipped
+- **GIVEN** the chosen deck has a self-marked free-text card and a multiple-choice card with self-marking set
 - **WHEN** an exam starts
 - **THEN** the free-text card is not in the exam and the multiple-choice card can be
 

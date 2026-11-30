@@ -310,7 +310,7 @@ export function CardDetail({
         <div className="row card-marking">
           <label className="inline">
             <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-            Manual marking (I rate myself)
+            Self-marked
           </label>
           <button
             className="btn small"

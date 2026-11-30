@@ -65,7 +65,7 @@ The assistant MAY say the user's answer looks factually wrong, but SHALL present
 Nothing SHALL change until the user clicks an option. Applying SHALL work as follows:
 - `correct_answer` and `rewrite_question` update the card (keeping the schedule) and regenerate its checks.
 - `regenerate` regenerates the checks.
-- `manual_marking` turns manual marking on.
+- `manual_marking` turns self-marking on.
 - `keep_answer` saves a new check-set version with the accuracy warnings cleared, then reruns the markability test.
 - `edit_checks` is applied as described in "Applying an edit_checks option".
 

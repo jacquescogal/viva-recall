@@ -530,7 +530,7 @@ describe('App deck package import summary', () => {
   async function importAway(user: ReturnType<typeof userEvent.setup>, commits: ((v: unknown) => void)[]) {
     await user.click(await screen.findByRole('button', { name: /^Import$/ }))
     await user.click(await screen.findByRole('button', { name: 'Choose deck package…' }))
-    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as self-marked' }))
     await user.keyboard('{Control>}2{/Control}')
     await screen.findByRole('heading', { name: 'Write cards' })
     const finish = commits[commits.length - 1]
@@ -598,7 +598,7 @@ describe('App deck package import summary', () => {
     mount()
     await user.click(await screen.findByRole('button', { name: /^Import$/ }))
     await user.click(await screen.findByRole('button', { name: 'Choose deck package…' }))
-    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as self-marked' }))
     await user.keyboard('{Control>}2{/Control}')
     await screen.findByRole('heading', { name: 'Write cards' })
     await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
@@ -609,7 +609,7 @@ describe('App deck package import summary', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/still being committed/)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose deck package…' })))
     await act(async () => commits[0](DONE))
-    const flash = await screen.findByText(/^Imported 2 cards · marked manually · 3 review history entries kept/)
+    const flash = await screen.findByText(/^Imported 2 cards · marked as self-marked · 3 review history entries kept/)
     expect(flash.closest('[role="status"]')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: 'All decks' })).toBeTruthy()
   })
@@ -629,7 +629,7 @@ describe('App deck package import summary', () => {
     mount()
     await user.click(await screen.findByRole('button', { name: /^Import$/ }))
     await user.click(screen.getByRole('button', { name: 'Choose deck package…' }))
-    await user.click(await screen.findByRole('button', { name: 'Import as manual' }))
+    await user.click(await screen.findByRole('button', { name: 'Import as self-marked' }))
     // Leave for Write cards mid-commit and start typing a draft.
     await user.keyboard('{Control>}2{/Control}')
     const question = (await screen.findByLabelText('Question')) as HTMLTextAreaElement
@@ -640,11 +640,11 @@ describe('App deck package import summary', () => {
     expect(screen.getByRole('heading', { name: 'Write cards' })).toBeTruthy()
     expect((screen.getByLabelText('Question') as HTMLTextAreaElement).value).toBe('A draft in progress')
     expect(document.activeElement).toBe(screen.getByLabelText('Question'))
-    expect(screen.getByTestId('app-announcement').textContent).toMatch(/^Deck package import finished\. Imported 2 cards · marked manually · 3 review history entries kept/)
+    expect(screen.getByTestId('app-announcement').textContent).toMatch(/^Deck package import finished\. Imported 2 cards · marked as self-marked · 3 review history entries kept/)
     expect(screen.queryByText(/^Imported 2 cards/)).toBeNull()
 
     await user.click(within(await sidebar()).getByRole('button', { name: 'Library' }))
-    const flash = await screen.findByText(/^Imported 2 cards · marked manually · 3 review history entries kept/)
+    const flash = await screen.findByText(/^Imported 2 cards · marked as self-marked · 3 review history entries kept/)
     expect(flash.closest('[role="status"]')).toBeTruthy()
   })
 })

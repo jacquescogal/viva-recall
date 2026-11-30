@@ -251,7 +251,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           </div>
           <div className="notice warn small">
             Experimental. Out of the box, Laya credits very few correct answers on our calibration set, so calibration will likely
-            warn and many reviews will need manual marking or appeals. Use Jev for reliable auto-marking.
+            warn and many reviews will need self-marking or appeals. Use Jev for reliable auto-marking.
           </div>
           <div className="notice info small">
             Viva Recall does not install Laya. Run it yourself, for example on Apple Silicon:

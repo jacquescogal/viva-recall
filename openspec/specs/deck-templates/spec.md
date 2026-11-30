@@ -74,7 +74,7 @@ When the app starts, the system SHALL seed the bundled Solar System template unl
 - **THEN** the app still starts, nothing is created, and seeding is not recorded so a later start can retry
 
 ### Requirement: Seeded cards are study-ready without generation
-Each seeded card SHALL be a ready free-text card with manual marking off, an active check set at version 1 taken from the template (author `generator`, prompt version `template:solar-system@<format version>`, markability passed), its test answers stored as `seeded` regression-bank entries, and a fresh review schedule. Seeding SHALL NOT enqueue a generation job or call the generator. The template file SHALL be found in both development and packaged builds.
+Each seeded card SHALL be a ready free-text card with self-marking off, an active check set at version 1 taken from the template (author `generator`, prompt version `template:solar-system@<format version>`, markability passed), its test answers stored as `seeded` regression-bank entries, and a fresh review schedule. Seeding SHALL NOT enqueue a generation job or call the generator. The template file SHALL be found in both development and packaged builds.
 
 #### Scenario: Seeded cards are ready
 - **WHEN** the app starts on a fresh install
