@@ -9,10 +9,9 @@ describe('SuspensionBadge', () => {
     expect(buriedUntilLabel(new Date(2026, 10, 30, 0, 0).toISOString(), now)).toBe(new Date(2026, 10, 30).toLocaleDateString())
   })
   it('labels the suspension reason', () => {
-    expect(suspendedLabel({ suspended: 'user' }, 'page')).toBe('Suspended')
-    expect(suspendedLabel({ suspended: 'leech' }, 'page')).toBe('Suspended (leech)')
-    expect(suspendedLabel({ suspended: 'leech' }, 'row')).toBe('Suspended (leech)')
-    expect(suspendedLabel({ suspended: null }, 'row')).toBeNull()
+    expect(suspendedLabel({ suspended: 'user' })).toBe('Suspended')
+    expect(suspendedLabel({ suspended: 'leech' })).toBe('Suspended (leech)')
+    expect(suspendedLabel({ suspended: null })).toBeNull()
   })
   it('shows a current burial and hides an ended one', () => {
     const { rerender } = render(<SuspensionBadge card={{ suspended: null, buried_until: new Date(2026, 10, 28).toISOString() }} variant="page" now={now} />)

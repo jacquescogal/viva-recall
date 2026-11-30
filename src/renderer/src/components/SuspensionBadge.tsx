@@ -10,9 +10,9 @@ export function buriedUntilLabel(until: string, now: number = Date.now()): strin
   tomorrow.setDate(tomorrow.getDate() + 1)
   return localDate(end) === localDate(tomorrow) ? 'tomorrow' : end.toLocaleDateString()
 }
-
+/** The suspension badge's text (the same on a card page and a Library row), or null when the card is not suspended. */
 /** The suspension badge's text, or null when the card is not suspended. */
-export function suspendedLabel(c: Pick<Card, 'suspended'>, variant: 'page' | 'row'): string | null {
+export function suspendedLabel(c: Pick<Card, 'suspended'>): string | null {
   if (!c.suspended) return null
   return c.suspended === 'leech' ? 'Suspended (leech)' : 'Suspended'
 }
@@ -22,7 +22,7 @@ export function suspendedLabel(c: Pick<Card, 'suspended'>, variant: 'page' | 'ro
  * (or a date); on a Library row the same suspension badge and the short "Buried". An ended burial shows none.
  */
 export function SuspensionBadge({ card, variant, now }: { card: Pick<Card, 'suspended' | 'buried_until'>; variant: 'page' | 'row'; now?: number }) {
-  const suspended = suspendedLabel(card, variant)
+  const suspended = suspendedLabel(card)
   const buried = isBuried(card, now)
   return (
     <>
