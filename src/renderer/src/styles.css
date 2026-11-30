@@ -311,6 +311,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 /* Before a chat's first turn: the loading line centred in the pane, or the failure with Try again at the top. */
 .repair-loading { flex: 1; display: grid; place-items: center; text-align: center; }
 .repair-start-error { margin: 0; }
+.repair-start-error > .btn { flex: none; white-space: nowrap; }
 @media (max-width: 1180px) {
   .with-pane { display: block; }
   .repair-pane {
