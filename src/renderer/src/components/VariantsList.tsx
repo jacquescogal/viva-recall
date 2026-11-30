@@ -10,7 +10,7 @@ export const VARIANTS_LIMIT_MESSAGE = 'This card already has two reworded questi
 /** Shown while a model call for the card's reworded questions runs, waits, or the writing-time job will make them. */
 export const VARIANTS_BUSY_MESSAGE = 'Making reworded questions for this card… Generate, Recheck and Regenerate come back when it finishes.'
 export const VARIANTS_COST_NOTE = 'Generate one more, Recheck and Regenerate each ask the check generator about one reworded question (one model call each).'
-export const VARIANT_STALE_LABEL = 'Stale: the question or answer changed'
+export const VARIANT_STALE_LABEL = 'Out of date: question or answer changed'
 /** The stale reason main records when the card's question or answer is edited (repo's VARIANT_EDITED_REASON). */
 const EDITED_REASON = 'The question or answer was edited after this was written'
 
@@ -23,7 +23,7 @@ type FocusTarget = { to: 'generate' } | { to: 'delete'; id: string } | { to: 'ne
 type Outcome = { text: string; focus: FocusTarget }
 
 /**
- * The card page's Question variants section (question-variants spec): the card's reworded questions, Generate one
+ * The card page's Reworded questions section (question-variants spec): the card's reworded questions, Generate one
  * more, Delete, the "Use reworded questions" toggle, and Recheck / Regenerate for stale ones. It follows `cardsVersion`
  * (bumped by every card change event), so a call finishing anywhere updates it. Buttons that make a model call stay
  * focusable while unavailable (aria-disabled, described by the reason). Nothing here navigates.
@@ -169,7 +169,7 @@ export function VariantsList({
     <section className="panel variants-section" ref={sectionRef} aria-labelledby={headingId}>
       <div className="spread" style={{ marginBottom: 4 }}>
         <h3 id={headingId} style={{ margin: 0 }}>
-          Question variants
+          Reworded questions
         </h3>
         <span className="small muted">
           {variants.length} of {MAX_CARD_VARIANTS}

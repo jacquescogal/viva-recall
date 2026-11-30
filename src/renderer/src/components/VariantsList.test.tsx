@@ -84,6 +84,7 @@ describe('VariantsList', () => {
     const { api, user } = mount([variant('v1'), variant('v2')])
     expect(await screen.findByText('Reworded v1?')).toBeTruthy()
     expect(screen.getByText('Reworded v2?')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Reworded questions' })).toBeTruthy()
     expect(screen.getByText(VARIANTS_COST_NOTE)).toBeTruthy()
     expect((screen.getByRole('checkbox', { name: 'Use reworded questions' }) as HTMLInputElement).checked).toBe(true)
     const gen = generateButton()

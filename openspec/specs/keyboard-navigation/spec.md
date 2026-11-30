@@ -1081,17 +1081,17 @@ After applying, focus SHALL move to the planner panel's status message; after Cl
 - **WHEN** the deck has an exam date and the user Tabs to Clear and presses Enter
 - **THEN** the date field is empty and focused, and "Exam date cleared." is announced
 
-### Requirement: Question variants section by keyboard
-Every control of the card page's Question variants section SHALL be reachable with Tab, with a visible focus ring.
+### Requirement: Reworded questions section by keyboard
+Every control of the card page's Reworded questions section SHALL be reachable with Tab, with a visible focus ring.
 Unavailable Generate, Recheck and Regenerate buttons SHALL stay focusable, say they are unavailable, and point to the
 reason, so a keyboard user can find out why.
 
 #### Scenario: Unavailable Generate is reachable
 - **GIVEN** a card page with two fresh reworded questions
-- **WHEN** the user Tabs through the Question variants section
+- **WHEN** the user Tabs through the Reworded questions section
 - **THEN** Generate one more is reached, reports itself unavailable and is described by the limit message
 
-### Requirement: Question variants focus after actions
+### Requirement: Reworded questions focus after actions
 After Generate, focus SHALL stay on Generate. After Delete or Regenerate,
 focus SHALL go to Generate, or to the new reworded question's Delete after Regenerate. After a Recheck that makes it
 fresh, focus SHALL go to that reworded question's Delete. Focus SHALL only be moved when it is still in the section or
@@ -1108,8 +1108,8 @@ announced in a polite status line.
 - **WHEN** the call finishes
 - **THEN** focus stays where the user moved it
 
-### Requirement: Question variants presses and announcements
-The same outcome twice in a row in the Question variants section SHALL be announced again. A second press of a
+### Requirement: Reworded questions presses and announcements
+The same outcome twice in a row in the Reworded questions section SHALL be announced again. A second press of a
 button before its first request has started SHALL make no second request.
 
 #### Scenario: Double press

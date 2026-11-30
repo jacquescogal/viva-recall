@@ -2003,7 +2003,7 @@ async function variantsWalkthrough(page, theme, k, inEmptyQuestion) {
     regenerate: document.querySelectorAll('.variants-section button[aria-label^="Regenerate"]').length
   }))
   check(
-    stale.labels.length === 2 && stale.labels.every((l) => l === 'Stale: the question or answer changed') && stale.recheck === 2 && stale.regenerate === 2,
+    stale.labels.length === 2 && stale.labels.every((l) => l === 'Out of date: question or answer changed') && stale.recheck === 2 && stale.regenerate === 2,
     `${where}: after the answer is edited both reworded questions are stale, each with Recheck and Regenerate (${JSON.stringify(stale)})`
   )
   await tabToButton(/^Regenerate reworded question 1$/, { back: true })
