@@ -165,7 +165,7 @@ The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside 
 
 #### Scenario: Suspend one card from the keyboard
 - **WHEN** the learner selects a row with Space, Tabs to "Suspend" and presses Enter
-- **THEN** the card is suspended, its row shows a "suspended" badge and the flash reads "Suspended 1 card"
+- **THEN** the card is suspended, its row shows a "Suspended" badge and the flash reads "Suspended 1 card"
 
 #### Scenario: Nothing selected
 - **WHEN** no rows are selected

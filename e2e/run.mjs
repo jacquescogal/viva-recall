@@ -670,8 +670,8 @@ async function notAnsweredChecks(app, page, theme) {
   const progress = await page.locator('.session-progress-text').textContent()
   const notAnswered = await page.getByRole('img', { name: '2 not answered' }).count()
   check(
-    labels.filter((l) => l === 'not answered').length === 2 && labels.filter((l) => l === 'correct').length === 1,
-    `${theme}: the 2 unanswered questions show "not answered" and the answered one its mark (${labels.join(', ')})`
+    labels.filter((l) => l === 'Not answered').length === 2 && labels.filter((l) => l === 'Correct').length === 1,
+    `${theme}: the 2 unanswered questions show "Not answered" and the answered one its mark (${labels.join(', ')})`
   )
   check(glyphs.length === 2 && glyphs.every((g) => g === '–'), `${theme}: not-answered marks are a muted – (${glyphs.join(' ')})`)
   check(progress === '1 of 1 answers marked', `${theme}: marking progress counts only the answered question ("${progress}")`)
@@ -682,10 +682,10 @@ async function notAnsweredChecks(app, page, theme) {
   await page.getByRole('button', { name: /See results/ }).click()
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
   const badges = await page.locator('.exam-results .badge').allTextContents()
-  const muted = await page.locator('.exam-results .badge.muted', { hasText: 'not answered' }).count()
+  const muted = await page.locator('.exam-results .badge.muted', { hasText: 'Not answered' }).count()
   check(
-    muted === 2 && !badges.includes('wrong'),
-    `${theme}: results show the 2 unanswered questions as a muted "not answered", not wrong (${badges.join(', ')})`
+    muted === 2 && !badges.includes('Wrong'),
+    `${theme}: results show the 2 unanswered questions as a muted "Not answered", not wrong (${badges.join(', ')})`
   )
 }
 
@@ -1416,7 +1416,7 @@ async function suspensionChecks(page, theme) {
   await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
   const rows = await page.locator('button.card-link').allTextContents()
   const rowBadge = await page.locator('tbody .badge.suspension').allTextContents()
-  check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
+  check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'Suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
   await shot(page, theme, 'library-suspended')
   await page.getByRole('checkbox', { name: 'Suspended only' }).uncheck()
 }
@@ -2134,7 +2134,7 @@ async function keyboardWalkthrough(page, theme, app) {
     await page.getByRole('status').filter({ hasText: flash }).waitFor()
     await page.waitForFunction((text) => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.includes(text), flash)
     await step(`Enter on ${action} shows "${flash}" with focus on it`)
-    const want = action === 'Suspend' ? 'suspended' : null
+    const want = action === 'Suspend' ? 'Suspended' : null
     const rowBadge = () =>
       page.evaluate((id) => document.querySelector(`[data-card-link="${id}"]`)?.closest('tr')?.querySelector('.badge.suspension')?.textContent ?? null, cardId)
     let badge = await rowBadge()

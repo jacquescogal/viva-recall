@@ -126,7 +126,7 @@ export function CardTable({
             {deckNames && (
               <td className="muted" title={deckNames.get(c.deck_id)}>
                 {shortPath(deckLabels?.get(c.deck_id) ?? deckNames.get(c.deck_id) ?? '')}
-                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">archived</span>}
+                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">Archived</span>}
               </td>
             )}
             <td>

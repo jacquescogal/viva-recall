@@ -10,7 +10,7 @@ import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { VariantsList } from '../components/VariantsList'
-import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, sentenceCase, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTags, EditCard, McqEditCard } from './cardEdit'
@@ -231,9 +231,9 @@ export function CardDetail({
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
-        {active && <span className="badge">checks v{active.version}</span>}
+        {active && <span className="badge">Checks v{active.version}</span>}
         {isMcq ? (
-          <span className="badge">multiple choice</span>
+          <span className="badge">Multiple choice</span>
         ) : (
           <>
             <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
@@ -834,7 +834,7 @@ function Bank({ cardId }: { cardId: string }) {
               <tr key={b.id}>
                 <td>{b.answer}</td>
                 <td>
-                  <span className={`badge ${b.expected_verdict === 'correct' ? 'ok' : 'bad'}`}>{b.expected_verdict}</span>
+                  <span className={`badge ${b.expected_verdict === 'correct' ? 'ok' : 'bad'}`}>{sentenceCase(b.expected_verdict)}</span>
                 </td>
                 <td className="small muted">{b.source}</td>
                 <td>
@@ -913,8 +913,8 @@ function History({ cardId, versions, nav, back, returnRow }: TabProps & { versio
                     <td className="small">{m.learner_answer}</td>
                     <td>
                       <VerdictBadge verdict={m.verdict} subtype={m.subtype} />
-                      {m.overridden && <div className="badge warn">overridden</div>}
-                      {m.suspect && <div className="badge warn">suspect: question changed</div>}
+                      {m.overridden && <div className="badge warn">Overridden</div>}
+                      {m.suspect && <div className="badge warn">Suspect: question changed</div>}
                     </td>
                     <td>{m.check_set_id ? `v${vnum(m.check_set_id)}` : <span className="muted">—</span>}</td>
                     {ids.map((i) => (
@@ -998,7 +998,7 @@ function Appeals({ cardId, nav, back, returnRow }: TabProps) {
               <td>
                 <span className="badge">{a.exam_id ? 'Exam' : 'Study'}</span>
               </td>
-              <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">open</span>}</td>
+              <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">Open</span>}</td>
               <td className="small">{a.proposal?.explanation}</td>
               <td className="small">{a.new_check_set_id ? 'new version' : '—'}</td>
               <td>

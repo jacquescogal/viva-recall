@@ -11,7 +11,7 @@ describe('SuspensionBadge', () => {
   it('labels the suspension reason', () => {
     expect(suspendedLabel({ suspended: 'user' }, 'page')).toBe('Suspended')
     expect(suspendedLabel({ suspended: 'leech' }, 'page')).toBe('Suspended (leech)')
-    expect(suspendedLabel({ suspended: 'leech' }, 'row')).toBe('suspended (leech)')
+    expect(suspendedLabel({ suspended: 'leech' }, 'row')).toBe('Suspended (leech)')
     expect(suspendedLabel({ suspended: null }, 'row')).toBeNull()
   })
   it('shows a current burial and hides an ended one', () => {

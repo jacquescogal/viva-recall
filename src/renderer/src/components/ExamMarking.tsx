@@ -6,7 +6,7 @@ import { call, on } from '../api'
 import { snippet } from '../exam'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from './keyboard'
 import { SessionProgress } from './SessionProgress'
-import { ErrorNotice, useAction } from './ui'
+import { ErrorNotice, sentenceCase, useAction } from './ui'
 
 export type MarkState = 'marking' | 'correct' | 'wrong' | 'unsure' | 'not_answered' | 'failed'
 
@@ -137,13 +137,13 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
                 <span className="qnav-num">{r.position + 1}</span>
                 <span className="exam-marking-q">{snippet(toPlainText(r.question), 90)}</span>
                 {st === 'marking' ? (
-                  <span className="exam-mark pending">marking…</span>
+                  <span className="exam-mark pending">Marking…</span>
                 ) : (
                   <span
                     className={`exam-mark settled ${MARKS[st].cls}`}
                     role="img"
-                    aria-label={MARKS[st].label}
-                    title={st === 'failed' ? (r.mark_error ?? MARKS[st].label) : MARKS[st].label}
+                    aria-label={sentenceCase(MARKS[st].label)}
+                    title={st === 'failed' ? (r.mark_error ?? sentenceCase(MARKS[st].label)) : sentenceCase(MARKS[st].label)}
                   >
                     {MARKS[st].glyph}
                   </span>

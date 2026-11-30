@@ -2,15 +2,22 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { Band, CardStatus, CheckResult, FixingKind, Verdict, VerdictSubtype } from '@shared/types'
 import { parseInline, type Span } from '../inlineFormat'
 
-/** A card's status, or "Fixing…"/"Regenerating…" while a repair assistant fix is processed. */
+/** `s` with its first letter capitalised: badges and labels are sentence case ("Not answered", "Multiple choice"). */
+export const sentenceCase = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s)
+
+/**
+ * A card's status when it needs a look: "Queued", "Generating…", "Needs attention", "Failed", or "Fixing…" /
+ * "Regenerating…" while a repair assistant fix is processed. Ready is the normal state and shows nothing, apart from
+ * a small "Manual" badge on a card the learner marks themselves.
+ */
 export function StatusBadge({ status, manual, fixing }: { status: CardStatus; manual?: boolean; fixing?: FixingKind | null }) {
   if (fixing) return <span className="badge info">{fixing === 'regenerating' ? 'Regenerating…' : 'Fixing…'}</span>
-  const map: Record<CardStatus, [string, string]> = {
-    queued: ['info', 'queued'],
-    generating: ['info', 'generating…'],
-    ready: ['ok', manual ? 'ready · manual' : 'ready'],
-    needs_attention: ['bad', 'needs attention'],
-    failed: ['bad', 'failed']
+  if (status === 'ready') return manual ? <span className="badge manual">Manual</span> : null
+  const map: Record<Exclude<CardStatus, 'ready'>, [string, string]> = {
+    queued: ['info', 'Queued'],
+    generating: ['info', 'Generating…'],
+    needs_attention: ['bad', 'Needs attention'],
+    failed: ['bad', 'Failed']
   }
   const [cls, label] = map[status]
   return (
@@ -25,7 +32,7 @@ export function VerdictBadge({ verdict, subtype }: { verdict: Verdict; subtype?:
   const cls = verdict === 'correct' ? 'ok' : verdict === 'wrong' ? 'bad' : 'warn'
   return (
     <span className={`badge ${cls}`}>
-      {verdict}
+      {sentenceCase(verdict)}
       {subtype && subtype !== 'unsure_checks' && subtype !== 'marker_instruction' ? ` · ${subtype.replace('_', ' ')}` : ''}
     </span>
   )

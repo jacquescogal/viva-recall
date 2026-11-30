@@ -250,17 +250,17 @@ The exam screens SHALL follow the study keyboard conventions. On setup, Enter SH
 - **THEN** the setup screen is shown
 
 ### Requirement: Exam results screen
-The results screen SHALL show the exam's score out of its size, its date, its decks ("All decks" when none were chosen), and for each question the question, the learner's answer ("not answered" when there is none), the correct answer, the verdict and the reason. An unanswered question SHALL show a muted "not answered" badge in place of the verdict, here and when reviewing the questions, and SHALL still count as wrong in the score. Questions flagged to come back to SHALL be marked as flagged.
+The results screen SHALL show the exam's score out of its size, its date, its decks ("All decks" when none were chosen), and for each question the question, the learner's answer ("Not answered" when there is none), the correct answer, the verdict and the reason. An unanswered question SHALL show a muted "Not answered" badge in place of the verdict, here and when reviewing the questions, and SHALL still count as wrong in the score. Questions flagged to come back to SHALL be marked as flagged.
 
 #### Scenario: Results of an exam with an unanswered question
 - **GIVEN** a finished exam of 3 with 2 answers, 1 correct
 - **WHEN** its results are shown
-- **THEN** the score reads 1 / 3 and the unanswered question shows "not answered" as the answer, a muted "not answered" badge instead of a wrong verdict, and the correct answer
+- **THEN** the score reads 1 / 3 and the unanswered question shows "Not answered" as the answer, a muted "Not answered" badge instead of a wrong verdict, and the correct answer
 
 #### Scenario: Reviewing an unanswered question
 - **GIVEN** a finished exam of 2 with 1 question left unanswered
 - **WHEN** the learner reviews that question from the results
-- **THEN** it shows a muted "not answered" badge, not wrong, and the score still reads 1 / 2 with the unanswered question counted as wrong
+- **THEN** it shows a muted "Not answered" badge, not wrong, and the score still reads 1 / 2 with the unanswered question counted as wrong
 
 #### Scenario: Flagged question in the results
 - **GIVEN** a finished exam where question 2 was flagged
@@ -268,7 +268,7 @@ The results screen SHALL show the exam's score out of its size, its date, its de
 - **THEN** question 2 shows a flagged mark
 
 ### Requirement: Past exams list
-The Exam screen SHALL list past exams newest first with their date, decks and score, or "in progress" for a running exam. A finished exam with answers not marked yet SHALL show "· N not marked" beside its score. Opening a finished exam with no unmarked answers SHALL show its saved results; opening one with unmarked answers SHALL mark them and show the marking screen. Opening a running exam SHALL resume it at its first unanswered question, or at the review step when every question is answered.
+The Exam screen SHALL list past exams newest first with their date, decks and score, or "In progress" for a running exam. A finished exam with answers not marked yet SHALL show "· N not marked" beside its score. Opening a finished exam with no unmarked answers SHALL show its saved results; opening one with unmarked answers SHALL mark them and show the marking screen. Opening a running exam SHALL resume it at its first unanswered question, or at the review step when every question is answered.
 
 #### Scenario: Open a past exam
 - **GIVEN** a finished exam in the past-exams list
@@ -397,7 +397,7 @@ Until the exam is submitted, the learner SHALL be able to go back to any answere
 - **THEN** the saved answer stays and question 2 is still answered
 
 ### Requirement: Review step before submitting
-Finishing SHALL first show a review step listing every question with its number, a snippet, its status (answered or unanswered, and flagged) and a short preview of the saved answer. Selecting a question SHALL go back to it with its answer editable. A "Submit exam" button SHALL end the exam and show the marking screen; while the submit is being sent, the screen SHALL show that it is busy. The review step SHALL NOT open with focus on "Submit exam", so a stray Enter can't submit.
+Finishing SHALL first show a review step listing every question with its number, a snippet, its status ("Answered" or "Unanswered", and "⚑ Flagged") and a short preview of the saved answer. Selecting a question SHALL go back to it with its answer editable. A "Submit exam" button SHALL end the exam and show the marking screen; while the submit is being sent, the screen SHALL show that it is busy. The review step SHALL NOT open with focus on "Submit exam", so a stray Enter can't submit.
 
 #### Scenario: Review lists every question
 - **GIVEN** a 5-question exam with 3 answered and 1 of them flagged
@@ -446,22 +446,22 @@ When marking an answer fails at submit, the exam SHALL stay submitted and the fa
 - **THEN** the marking screen shows only those answers being marked, and the score is updated
 
 ### Requirement: Live marking screen
-Submitting an exam, from the review step or when its time runs out, SHALL show a marking screen listing every question with its number, a snippet and its state: "marking…" while its answer is being marked, then its mark (✓ correct, ✗ wrong, ? unsure), or a muted "not answered" mark (–), not ✗, if it was not answered. The progress bar SHALL fill by the marked answers out of the answered ones ("N of A answers marked"), with a running tally that counts unanswered questions separately.
+Submitting an exam, from the review step or when its time runs out, SHALL show a marking screen listing every question with its number, a snippet and its state: "Marking…" while its answer is being marked, then its mark (✓ correct, ✗ wrong, ? unsure), or a muted "Not answered" mark (–), not ✗, if it was not answered. The progress bar SHALL fill by the marked answers out of the answered ones ("N of A answers marked"), with a running tally that counts unanswered questions separately.
 
 #### Scenario: Marks arrive one by one
 - **GIVEN** an exam of 3 free-text questions, all answered
 - **WHEN** the exam is submitted and the first answer's mark arrives as correct
-- **THEN** the marking screen shows question 1 as ✓ and questions 2 and 3 as "marking…", and the bar is 1/3 filled with "1 of 3 answers marked"
+- **THEN** the marking screen shows question 1 as ✓ and questions 2 and 3 as "Marking…", and the bar is 1/3 filled with "1 of 3 answers marked"
 
 #### Scenario: Multiple-choice and unanswered questions resolve at once
 - **GIVEN** an exam with an answered multiple-choice question, an unanswered question and an answered free-text question
 - **WHEN** the exam is submitted
-- **THEN** the marking screen shows the multiple-choice question with its mark and the unanswered question as "not answered" straight away, and only the free-text question as "marking…"
+- **THEN** the marking screen shows the multiple-choice question with its mark and the unanswered question as "Not answered" straight away, and only the free-text question as "Marking…"
 
 #### Scenario: Unanswered question is not shown as wrong
 - **GIVEN** a submitted exam of 3 questions with 1 left unanswered
 - **WHEN** the marking screen shows
-- **THEN** that question shows the "not answered" mark, not ✗, and the progress text reads out of the 2 answered questions
+- **THEN** that question shows the "Not answered" mark, not ✗, and the progress text reads out of the 2 answered questions
 
 #### Scenario: Not-answered tally and score
 - **GIVEN** a submitted exam of 3 questions with 2 answered correctly and 1 left unanswered
@@ -471,7 +471,7 @@ Submitting an exam, from the review step or when its time runs out, SHALL show a
 #### Scenario: Nothing was answered
 - **GIVEN** a submitted exam with no question answered
 - **WHEN** the marking screen shows
-- **THEN** every question shows "not answered", the progress reads "No answers to mark", and See results can be pressed
+- **THEN** every question shows "Not answered", the progress reads "No answers to mark", and See results can be pressed
 
 ### Requirement: Opening the results from the marking screen
 Once no answer is being marked, the marking screen SHALL offer "See results", which opens the results screen. Until then "See results" SHALL NOT be available. Enter SHALL open the results when nothing else has focus.
@@ -497,7 +497,7 @@ An answer whose marking failed SHALL show a failure mark ("!") with a Retry acti
 #### Scenario: Retry one answer
 - **GIVEN** question 2 failed to mark and the marker works again
 - **WHEN** the user presses its Retry
-- **THEN** question 2 shows "marking…" and then its mark, and no other answer is marked again
+- **THEN** question 2 shows "Marking…" and then its mark, and no other answer is marked again
 
 #### Scenario: Retry all failed
 - **GIVEN** two answers failed to mark
@@ -536,7 +536,7 @@ Each answer marked, or failed, after submit SHALL be reported to every listener 
 - **THEN** that question is reported as being marked and has no verdict yet
 
 ### Requirement: Marking continues away from the screen
-Marking SHALL continue when the learner leaves the marking screen. Opening the exam again SHALL show the marking screen in its current state: answers marked meanwhile show their marks, answers still being marked show "marking…" and are not marked twice.
+Marking SHALL continue when the learner leaves the marking screen. Opening the exam again SHALL show the marking screen in its current state: answers marked meanwhile show their marks, answers still being marked show "Marking…" and are not marked twice.
 
 #### Scenario: Leave and come back
 - **GIVEN** an exam is being marked with one answer marked and two still marking
@@ -552,7 +552,7 @@ If loading the marker profile fails while marking a submitted exam, the error SH
 - **THEN** the free-text answer is unmarked with the error "Database is locked", and the multiple-choice answer is marked
 
 ### Requirement: Reduced motion on the marking screen
-With the system setting to reduce motion, the marking screen SHALL play no non-essential animation: marks SHALL appear without animating, "marking…" SHALL NOT pulse, and the progress bar SHALL change without a transition.
+With the system setting to reduce motion, the marking screen SHALL play no non-essential animation: marks SHALL appear without animating, "Marking…" SHALL NOT pulse, and the progress bar SHALL change without a transition.
 
 #### Scenario: Reduce motion
 - **GIVEN** the system asks for reduced motion
@@ -586,7 +586,7 @@ When the draft saved on the way out of a question fails to save, the learner SHA
 - **THEN** nothing is saved and the question is still unanswered on the review step
 
 ### Requirement: Reviewing exam questions after the results
-The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" if unanswered), any reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
+The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "Not answered" if unanswered), any reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
 
 #### Scenario: Step through a finished exam
 - **GIVEN** a finished exam of 3 questions
@@ -601,7 +601,7 @@ The results screen of a finished exam SHALL offer "Review questions", which SHAL
 #### Scenario: Unanswered question in review
 - **GIVEN** the review mode on a question the learner left unanswered
 - **WHEN** it is shown
-- **THEN** it shows "not answered" in place of a verdict, and as its answer
+- **THEN** it shows "Not answered" in place of a verdict, and as its answer
 
 #### Scenario: Review tracker follows the position
 - **GIVEN** the review mode of a finished exam of 4 questions, on question 2
@@ -690,7 +690,7 @@ On the marking screen, the tally's unanswered count SHALL be followed by the wor
 #### Scenario: Not-answered tally in words
 - **GIVEN** a submitted exam with 2 questions left unanswered
 - **WHEN** the marking screen shows
-- **THEN** the tally item reads "– 2 not answered" with the tooltip "2 not answered", and each – mark has the tooltip "not answered"
+- **THEN** the tally item reads "– 2 not answered" with the tooltip "2 not answered", and each – mark has the tooltip "Not answered"
 
 #### Scenario: Tooltips on the other marks
 - **GIVEN** a marking screen with a correct and a wrong answer

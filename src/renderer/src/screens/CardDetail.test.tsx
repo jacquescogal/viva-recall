@@ -73,7 +73,7 @@ describe('CardDetail while a fix is processed', () => {
   it('offers the fix again once the card needs attention', async () => {
     mountCard({ status_reason: "Fix didn't finish" })
     expect(await screen.findByRole('button', { name: 'Fix with assistant' })).toBeTruthy()
-    expect(screen.getByText('needs attention')).toBeTruthy()
+    expect(screen.getByText('Needs attention')).toBeTruthy()
     expect(screen.getByText(/Fix didn't finish/)).toBeTruthy()
   })
 
@@ -811,7 +811,7 @@ describe('CardDetail tags and plain cards', () => {
     unmount()
     fakeMain({ kind: 'mcq' })
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    await screen.findByText('multiple choice')
+    await screen.findByText('Multiple choice')
     expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
   })
 

@@ -56,7 +56,7 @@ export function SessionSummaryView({
         title={
           <>
             Session complete · {s.reviewed} card{s.reviewed === 1 ? '' : 's'} · {fmtDuration(s.ms)}
-            {session.aheadTo && <span className="badge info" style={{ marginLeft: 8 }}>ahead to {fmtDay(session.aheadTo)}</span>}
+            {session.aheadTo && <span className="badge info" style={{ marginLeft: 8 }}>Ahead to {fmtDay(session.aheadTo)}</span>}
           </>
         }
       >

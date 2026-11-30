@@ -501,9 +501,9 @@ describe('Library suspend and bury', () => {
   it('rows show suspended and current burial badges, none for an ended burial', async () => {
     bulkSetup()
     await screen.findByRole('button', { name: 'What is an ion?' })
-    expect(within(row('What is an ion?')).getByText('suspended')).toBeTruthy()
-    expect(within(row('What is a mole?')).getByText('buried')).toBeTruthy()
-    expect(within(row('What is a bond?')).queryByText(/buried|suspended/)).toBeNull()
+    expect(within(row('What is an ion?')).getByText('Suspended')).toBeTruthy()
+    expect(within(row('What is a mole?')).getByText('Buried')).toBeTruthy()
+    expect(within(row('What is a bond?')).queryByText(/buried|suspended/i)).toBeNull()
   })
 
   it('the bulk buttons are disabled with nothing selected', async () => {

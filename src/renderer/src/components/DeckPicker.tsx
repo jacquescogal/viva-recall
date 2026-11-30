@@ -5,6 +5,7 @@ import type { Deck } from '@shared/types'
 import { call, on } from '../api'
 import { pickerMark } from '../deckStates'
 import { focusableIn, MAC } from './keyboard'
+import { sentenceCase } from './ui'
 
 type Common = {
   /** Offer "Create deck “…”" when the search matches no deck name. */
@@ -277,7 +278,7 @@ export function DeckPicker(props: Single | Multi) {
           <span className={props.mode === 'single' && !props.value && !props.topLevel ? 'muted' : ''} title={props.mode === 'single' && props.value ? paths.get(props.value) : undefined}>
             {label}
             {props.mode === 'single' && props.value && byId.get(props.value) && pickerMark(byId.get(props.value)!) === 'archived' && (
-              <span className="badge state">archived</span>
+              <span className="badge state">Archived</span>
             )}
           </span>
         ) : (
@@ -285,7 +286,7 @@ export function DeckPicker(props: Single | Multi) {
             {selected.map((id) => (
               <span key={id} className={`chip ${byId.get(id) && pickerMark(byId.get(id)!) ? `deck-${pickerMark(byId.get(id)!)}` : ''}`} title={paths.get(id)}>
                 {shortPath(paths.get(id) ?? '…')}
-                {byId.get(id) && pickerMark(byId.get(id)!) === 'archived' && <span className="badge state">archived</span>}
+                {byId.get(id) && pickerMark(byId.get(id)!) === 'archived' && <span className="badge state">Archived</span>}
                 <span
                   role="button"
                   aria-label={`Remove ${paths.get(id) ?? 'deck'}`}
@@ -347,7 +348,7 @@ export function DeckPicker(props: Single | Multi) {
                 >
                   {props.mode === 'multi' && <input type="checkbox" readOnly checked={selected.includes(d.id)} tabIndex={-1} />}
                   <span className="grow">{text}</span>
-                  {mark && <span className="badge state">{mark}</span>}
+                  {mark && <span className="badge state">{sentenceCase(mark)}</span>}
                   {props.showDue && stats[d.id]?.due ? <span className="badge info">{stats[d.id].due} due</span> : null}
                 </div>
               )

@@ -240,6 +240,7 @@ pre { white-space: pre-wrap; margin: 0; }
 /* Deck states: inactive decks are dimmed (still selectable); archived ones are marked when listed. */
 .picker-row.deck-inactive > .grow, .chip.deck-inactive { opacity: 0.6; }
 .picker-row.deck-archived > .grow, .chip.deck-archived { opacity: 0.6; font-style: italic; }
+.badge.manual { font-size: 11px; padding: 0 6px; color: var(--muted); }
 .badge.state { font-size: 11px; padding: 0 6px; color: var(--muted); }
 .badge.state.archived { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
 .deck-state-control { display: inline-flex; align-items: center; gap: 6px; }

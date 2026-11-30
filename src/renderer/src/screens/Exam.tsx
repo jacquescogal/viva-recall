@@ -451,8 +451,8 @@ function ExamRun({ exam, initialPosition, onDone }: { exam: ExamDetail; initialP
                     <span className="exam-review-q">{snippet(toPlainText(x.question), 90)}</span>
                     <span className={`exam-review-a${x.answer === null ? ' muted' : ''}`}>{x.answer === null ? 'No answer' : snippet(x.choices ? toPlainText(x.answer) : x.answer, 90)}</span>
                   </span>
-                  {x.flagged && <span className="badge warn">⚑ flagged</span>}
-                  <span className={`badge${x.answered ? ' info' : ''}`}>{x.answered ? 'answered' : 'unanswered'}</span>
+                  {x.flagged && <span className="badge warn">⚑ Flagged</span>}
+                  <span className={`badge${x.answered ? ' info' : ''}`}>{x.answered ? 'Answered' : 'Unanswered'}</span>
                 </button>
               </li>
             ))}

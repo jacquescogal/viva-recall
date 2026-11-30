@@ -110,16 +110,17 @@ describe('App', () => {
     const nav = await sidebar()
     const row = async (q: string) => (await screen.findByText(q)).closest('tr')!
     await waitFor(async () => expect(within(await row('Being fixed?')).getByText('Fixing…')).toBeTruthy())
-    expect(within(await row('Being fixed?')).queryByText('needs attention')).toBeNull()
+    expect(within(await row('Being fixed?')).queryByText('Needs attention')).toBeNull()
     expect(within(await row('Being fixed?')).queryByText('Hard to mark')).toBeNull()
-    expect(within(await row('Imported?')).getByText('queued')).toBeTruthy()
+    expect(within(await row('Imported?')).getByText('Queued')).toBeTruthy()
     expect(within(nav).getByRole('button', { name: /Library/ }).textContent).toBe('Library1 !')
     expect(screen.getByText(/1 card needs attention/)).toBeTruthy()
 
     list = list.map((c) => (c.id === 'b' ? { ...c, status: 'ready', status_reason: null, fixing: null, fixing_since: null } : c))
     act(() => api.emit(EVENTS.cardsChanged, 'b'))
-    await waitFor(async () => expect(within(await row('Being fixed?')).getByText('ready')).toBeTruthy())
-    expect(within(await row('Being fixed?')).queryByText('Fixing…')).toBeNull()
+    // Ready is the normal state: the row's status badge goes, and nothing says it needs attention.
+    await waitFor(async () => expect(within(await row('Being fixed?')).queryByText('Fixing…')).toBeNull())
+    expect((await row('Being fixed?')).querySelector('.badge')).toBeNull()
   })
 
   it("Study options' Use default choices show the new defaults after Settings are saved", async () => {

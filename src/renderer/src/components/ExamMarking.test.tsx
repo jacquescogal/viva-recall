@@ -71,13 +71,13 @@ function setup(initial: Row[], stubs: Parameters<typeof stubApi>[0] = {}) {
 describe('ExamMarkingView', () => {
   it('shows multiple choice marked at once and free text as marking…, then flips each as its mark arrives', async () => {
     const { mark } = setup([{ kind: 'mcq', verdict: 'correct' }, { marking: true }, { marking: true }])
-    expect(marks()).toEqual(['correct', 'marking…', 'marking…'])
+    expect(marks()).toEqual(['Correct', 'Marking…', 'Marking…'])
     expect(bar().getAttribute('aria-valuenow')).toBe('1')
     expect(bar().getAttribute('aria-valuetext')).toBe('1 of 3 answers marked')
     expect(seeResults().disabled).toBe(true)
 
     await mark([{ kind: 'mcq', verdict: 'correct' }, { verdict: 'wrong' }, { marking: true }], 1)
-    expect(marks()).toEqual(['correct', 'wrong', 'marking…'])
+    expect(marks()).toEqual(['Correct', 'Wrong', 'Marking…'])
     expect(bar().getAttribute('aria-valuenow')).toBe('2')
     expect(screen.getByText('2 of 3 answers marked')).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 correct' })).toBeTruthy()
@@ -85,14 +85,14 @@ describe('ExamMarkingView', () => {
     expect(seeResults().disabled).toBe(true)
 
     await mark([{ kind: 'mcq', verdict: 'correct' }, { verdict: 'wrong' }, { verdict: 'unsure' }], 2)
-    expect(marks()).toEqual(['correct', 'wrong', 'unsure'])
+    expect(marks()).toEqual(['Correct', 'Wrong', 'Unsure'])
     expect(screen.getByRole('img', { name: '1 unsure' })).toBeTruthy()
     expect(seeResults().disabled).toBe(false)
   })
 
   it('shows an unanswered question as not answered (–, not ✗) and counts progress out of the answered questions', async () => {
     const { mark } = setup([{ marking: true }, UNANSWERED, { marking: true }])
-    expect(marks()).toEqual(['marking…', 'not answered', 'marking…'])
+    expect(marks()).toEqual(['Marking…', 'Not answered', 'Marking…'])
     const mark2 = rows()[1].querySelector('.exam-mark')!
     expect(mark2.textContent).toBe('–')
     expect(mark2.classList.contains('muted')).toBe(true)
@@ -112,7 +112,7 @@ describe('ExamMarkingView', () => {
     const user = userEvent.setup()
     const { mark, onResults } = setup([{ verdict: 'correct' }, UNANSWERED, { marking: true }])
     await mark([{ verdict: 'correct' }, UNANSWERED, { verdict: 'correct' }], 2)
-    expect(marks()).toEqual(['correct', 'not answered', 'correct'])
+    expect(marks()).toEqual(['Correct', 'Not answered', 'Correct'])
     expect(bar().getAttribute('aria-valuenow')).toBe('2')
     expect(screen.getByText('2 of 2 answers marked')).toBeTruthy()
     const tally = screen.getAllByRole('img').filter((el) => el.classList.contains('exam-tally-item'))
@@ -127,7 +127,7 @@ describe('ExamMarkingView', () => {
     expect(screen.getByText('No answers to mark')).toBeTruthy()
     expect(bar().getAttribute('aria-valuetext')).toBe('No answers to mark')
     expect(screen.queryByText(/answers marked/)).toBeNull()
-    expect(marks()).toEqual(['not answered', 'not answered'])
+    expect(marks()).toEqual(['Not answered', 'Not answered'])
     expect(screen.getByRole('img', { name: '2 not answered' })).toBeTruthy()
     expect(seeResults().disabled).toBe(false)
   })
@@ -163,7 +163,7 @@ describe('ExamMarkingView', () => {
     state = examWith([{ verdict: 'correct' }, { marking: true }])
     render(<ExamMarkingView exam={opened} onResults={() => undefined} />)
     await screen.findByText('1 of 2 answers marked')
-    expect(marks()).toEqual(['correct', 'marking…'])
+    expect(marks()).toEqual(['Correct', 'Marking…'])
   })
 
   it('shows a failure as ! with Retry for that answer, and Retry all failed; results open anyway', async () => {
@@ -174,19 +174,19 @@ describe('ExamMarkingView', () => {
         set([{ verdict: 'correct' }, { error: 'Jev is down', marking: position === 1 }, { error: 'Jev is down', marking: position === 2 }]),
       'exam:submit': () => examWith([{ verdict: 'correct' }, { marking: true }, { marking: true }])
     })
-    expect(marks()).toEqual(['correct', 'not marked', 'not marked'])
+    expect(marks()).toEqual(['Correct', 'Not marked', 'Not marked'])
     expect(rows()[1].querySelector('.exam-mark')!.textContent).toBe('!')
     expect(screen.getByText(/2 couldn.t be marked: Jev is down/)).toBeTruthy()
     expect(seeResults().disabled).toBe(false)
 
     await user.click(within(rows()[1]).getByRole('button', { name: 'Retry' }))
     expect(api.callsTo('exam:retryMark')).toEqual([['exam-1', 1]])
-    expect(marks()).toEqual(['correct', 'marking…', 'not marked'])
+    expect(marks()).toEqual(['Correct', 'Marking…', 'Not marked'])
     expect(seeResults().disabled).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'Retry all failed' }))
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
-    expect(marks()).toEqual(['correct', 'marking…', 'marking…'])
+    expect(marks()).toEqual(['Correct', 'Marking…', 'Marking…'])
     expect(onResults).not.toHaveBeenCalled()
   })
 
@@ -210,7 +210,7 @@ describe('ExamMarkingView', () => {
     expect(screen.getByRole('img', { name: '1 wrong' }).getAttribute('title')).toBe('1 wrong')
     expect(screen.getByRole('img', { name: '1 correct' }).textContent).toBe('✓ 1')
     const titles = rows().map((li) => li.querySelector('.exam-mark')!.getAttribute('title'))
-    expect(titles).toEqual(['correct', 'not answered', 'not answered', 'wrong', 'Jev is down'])
+    expect(titles).toEqual(['Correct', 'Not answered', 'Not answered', 'Wrong', 'Jev is down'])
   })
 
   it('reaches Retry and Retry all failed with Tab and runs them with Enter; focus goes to See results after', async () => {
@@ -236,7 +236,7 @@ describe('ExamMarkingView', () => {
     await user.keyboard('{Enter}')
     expect(api.callsTo('exam:retryMark')).toEqual([['exam-1', 1]])
     expect(document.activeElement).toBe(seeResults())
-    expect(marks()).toEqual(['correct', 'correct', 'not marked'])
+    expect(marks()).toEqual(['Correct', 'Correct', 'Not marked'])
     await user.tab({ shift: true })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry all failed' }))
     await user.keyboard('{Enter}')

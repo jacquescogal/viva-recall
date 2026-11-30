@@ -93,7 +93,7 @@ When an apply succeeds, the app SHALL navigate to the Library and show a flash m
 
 #### Scenario: Card detail while fixing
 - **WHEN** the user opens a card that is being fixed
-- **THEN** its header shows "Fixing…" and no "needs attention" notice or "Fix with assistant" button is shown
+- **THEN** its header shows "Fixing…" and no "Needs attention" notice or "Fix with assistant" button is shown
 
 ### Requirement: Repair record
 Each repair session SHALL be stored with the card, the check-set version it started from, the transcript, the last options offered, the applied action, and timestamps.

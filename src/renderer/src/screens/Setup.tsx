@@ -337,7 +337,7 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
               <tr key={t.target}>
                 <td style={{ width: 110 }}>{t.target}</td>
                 <td>
-                  <span className={`badge ${t.ok ? 'ok' : 'bad'}`}>{t.ok ? 'pass' : 'fail'}</span>
+                  <span className={`badge ${t.ok ? 'ok' : 'bad'}`}>{t.ok ? 'Pass' : 'Fail'}</span>
                 </td>
                 <td className="small">{t.message}</td>
               </tr>

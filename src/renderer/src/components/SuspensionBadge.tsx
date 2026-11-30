@@ -14,13 +14,12 @@ export function buriedUntilLabel(until: string, now: number = Date.now()): strin
 /** The suspension badge's text, or null when the card is not suspended. */
 export function suspendedLabel(c: Pick<Card, 'suspended'>, variant: 'page' | 'row'): string | null {
   if (!c.suspended) return null
-  const label = c.suspended === 'leech' ? 'Suspended (leech)' : 'Suspended'
-  return variant === 'row' ? label.toLowerCase() : label
+  return c.suspended === 'leech' ? 'Suspended (leech)' : 'Suspended'
 }
 
 /**
  * A card's suspension and burial badges: on its page "Suspended" / "Suspended (leech)" and "Buried until tomorrow"
- * (or a date); on a Library row the short "suspended" / "suspended (leech)" and "buried". An ended burial shows none.
+ * (or a date); on a Library row the same suspension badge and the short "Buried". An ended burial shows none.
  */
 export function SuspensionBadge({ card, variant, now }: { card: Pick<Card, 'suspended' | 'buried_until'>; variant: 'page' | 'row'; now?: number }) {
   const suspended = suspendedLabel(card, variant)
@@ -29,7 +28,7 @@ export function SuspensionBadge({ card, variant, now }: { card: Pick<Card, 'susp
     <>
       {suspended && <span className="badge suspension suspended">{suspended}</span>}
       {buried && card.buried_until && (
-        <span className="badge suspension buried">{variant === 'row' ? 'buried' : `Buried until ${buriedUntilLabel(card.buried_until, now)}`}</span>
+        <span className="badge suspension buried">{variant === 'row' ? 'Buried' : `Buried until ${buriedUntilLabel(card.buried_until, now)}`}</span>
       )}
     </>
   )
