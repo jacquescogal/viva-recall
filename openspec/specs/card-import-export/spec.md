@@ -152,8 +152,8 @@ The preview SHALL offer **Import as self-marked** and **Import & generate checks
 - **THEN** all 283 cards are `queued`, and the generation queue works through them at its usual concurrency
 
 #### Scenario: Self-marked card switched to auto later
-- **WHEN** the user turns self-marking off on a card imported as self-marked
-- **THEN** the card is queued for check generation
+- **WHEN** the user turns self-marking off on a card imported as self-marked, then presses Regenerate checks
+- **THEN** nothing is queued until Regenerate checks is pressed, which queues the card for check generation
 
 ### Requirement: Atomic import
 The system SHALL write all imported cards, their tags and newly created decks in one transaction. If any write fails, nothing from the import SHALL remain. The system SHALL re-check duplicates and deck names when writing, so cards or decks added since the preview are respected.

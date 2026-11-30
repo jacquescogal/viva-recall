@@ -77,7 +77,7 @@ A card in `needs_attention` SHALL show a `!` indicator and its reason wherever i
 - **THEN** the card returns to `queued`, and the new checks are saved as a new check version
 
 ### Requirement: Self-marked toggle
-The system SHALL let the user switch any free-text card to self-marking. A self-marked card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn self-marking off. If the card's current checks have not passed the markability test, turning self-marking off SHALL run that test again. Card detail SHALL NOT offer the toggle for multiple-choice cards.
+The system SHALL let the user switch any free-text card to self-marking. A self-marked card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn self-marking off, which SHALL make no model or marker call. Card detail SHALL NOT offer the toggle for multiple-choice cards.
 
 #### Scenario: Resolve by self-marking
 - **WHEN** the user turns on self-marking for a needs-attention card
@@ -85,7 +85,26 @@ The system SHALL let the user switch any free-text card to self-marking. A self-
 
 #### Scenario: Switch back to auto marking
 - **WHEN** the user turns self-marking off on a card whose checks never passed the markability test
-- **THEN** the markability test runs, and the card becomes `ready` or `needs_attention` from the result
+- **THEN** no test runs, and the card is `needs_attention` saying to press Regenerate checks
+
+#### Scenario: Switch back with tested checks
+- **WHEN** the user turns self-marking off on a card whose active checks passed the markability test with no warnings
+- **THEN** the card is `ready` and no model or marker call is made
+
+#### Scenario: Switch back with no checks
+- **WHEN** the user turns self-marking off on a card with no active checks
+- **THEN** nothing is queued, the card is `needs_attention` reading "No checks yet. Press Regenerate checks to generate them.", and checks are generated only when Regenerate checks is pressed
+
+### Requirement: Self-marked cards show no check controls
+On a self-marked free-text card's page the system SHALL hide Regenerate checks and its model-call note, the check version badge and the Checks, Run checks and Regression bank tabs, and SHALL show "This card is self-marked. Turn off self-marking to generate checks." beside the Self-marked toggle. The Reworded questions section SHALL stay. Focus SHALL stay on the toggle as the controls change.
+
+#### Scenario: Self-marked card page
+- **WHEN** a self-marked free-text card's page opens
+- **THEN** its tabs are Edit card, Mark history and Appeals, and no Regenerate checks button is shown
+
+#### Scenario: Turning self-marking off from the keyboard
+- **WHEN** the user presses Space on the focused Self-marked toggle of a self-marked card
+- **THEN** Regenerate checks and the check tabs appear, focus stays on the toggle, and no checks are generated
 
 #### Scenario: No toggle for multiple-choice cards
 - **WHEN** the user opens a multiple-choice card in Card detail

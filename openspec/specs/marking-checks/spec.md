@@ -165,7 +165,7 @@ When a card's answer has no text, code or maths outside its image references, th
 
 #### Scenario: Answer edited to only an image
 - **GIVEN** a card with active checks whose answer is edited to only an image
-- **WHEN** it is regenerated and the learner later unticks self-marking
+- **WHEN** it is regenerated, the learner later unticks self-marking and presses Regenerate checks
 - **THEN** its old checks are no longer active, and it is queued again and self-marked again without a generator call
 
 #### Scenario: Card page shows the reason
