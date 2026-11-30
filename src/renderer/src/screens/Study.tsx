@@ -647,9 +647,12 @@ export function StudyScreen({
 
       {result?.kind === 'choice' && (
         <Panel title={<VerdictBadge verdict={result.verdict} />}>
-          {result.verdict === 'correct' ? <p>Correct.</p> : <p>
+          {/* Correct needs no line of its own: the badge says it. */}
+          {result.verdict !== 'correct' && (
+            <p>
               The correct option is “<RichText inline text={result.correct} />”.
-            </p>}
+            </p>
+          )}
           <ErrorNotice error={rate.error} />
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
@@ -714,7 +717,6 @@ export function StudyScreen({
 
       {result?.kind === 'marked' && (
         <Panel title={<VerdictBadge verdict={result.decision.verdict} subtype={result.decision.subtype} />}>
-          {result.decision.verdict === 'correct' && <p>Correct.</p>}
           {result.decision.subtype === 'misconception' && <p>{result.decision.reason}</p>}
           {result.decision.subtype === 'incomplete' && (
             <>

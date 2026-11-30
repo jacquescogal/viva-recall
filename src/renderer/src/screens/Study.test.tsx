@@ -102,6 +102,9 @@ describe('Study session progress bar', () => {
     await user.keyboard('{Enter}')
     await screen.findByRole('button', { name: /Next/ })
     expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number), null]])
+    // The badge says Correct; no line repeats it.
+    expect(screen.getByText('Correct', { selector: '.badge' })).toBeTruthy()
+    expect(screen.queryByText('Correct.')).toBeNull()
   })
 })
 
