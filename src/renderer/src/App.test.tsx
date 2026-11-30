@@ -123,7 +123,7 @@ describe('App', () => {
     expect((await row('Being fixed?')).querySelector('.badge')).toBeNull()
   })
 
-  it("Study options' Use default choices show the new defaults after Settings are saved", async () => {
+  it("Study options' Use default choices show the new defaults once Settings has saved them", async () => {
     let config = appConfig()
     const api = stubApi(
       stubs({
@@ -144,8 +144,9 @@ describe('App', () => {
     }
     await set('New cards per day', '20')
     await set('Desired retention (%)', '85')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
+    await user.keyboard('{Enter}')
+    // Each field saved when it was done with: the second save holds both.
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(2))
     await waitFor(() => expect(api.callsTo('config:get').length).toBeGreaterThan(1))
 
     await user.click(within(await sidebar()).getByRole('button', { name: /^Library/ }))

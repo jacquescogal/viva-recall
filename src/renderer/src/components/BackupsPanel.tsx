@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { BackupInfo, BackupKind, PickedBackupFile } from '@shared/types'
 import { call } from '../api'
 import { Dialog } from './Dialog'
@@ -37,10 +37,21 @@ type RestoreTarget = { kind: 'backup'; backup: BackupInfo } | { kind: 'file'; fi
 
 /**
  * Settings' Backups section: the backups (newest first) with Restore… on each, Back up now, Restore from file…,
- * Open backups folder, the keep-days field (saved with Save settings, so its value lives in the caller's config)
- * and the last backup failure.
+ * Open backups folder, the keep-days field (its value lives in the caller's config, saved when the field is left or
+ * Enter is pressed in it: `onKeepDaysCommit`) and the last backup failure.
  */
-export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number; onKeepDaysChange: (days: number) => void }) {
+export function BackupsPanel({
+  keepDays,
+  onKeepDaysChange,
+  onKeepDaysCommit,
+  saved
+}: {
+  keepDays: number
+  onKeepDaysChange: (days: number) => void
+  onKeepDaysCommit?: () => void
+  /** The keep-days field's "Saved" line, by the section title. */
+  saved?: ReactNode
+}) {
   const overview = useAsync(() => call('backup:list'), [])
   // Announced through a status region; cleared when an action starts so a repeated message is announced again.
   const [status, setStatus] = useState('')
@@ -87,7 +98,7 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
   const failure = overview.data?.lastFailure ?? null
   const restoreNotice = noticeDismissed ? null : (overview.data?.restoreNotice ?? null)
   return (
-    <Panel title="Backups">
+    <Panel title="Backups" actions={saved}>
       <p className="small muted">
         Copies of your study data are kept on this computer: one a day, one when you quit, and one before each update.
       </p>
@@ -100,9 +111,18 @@ export function BackupsPanel({ keepDays, onKeepDaysChange }: { keepDays: number;
           max={KEEP_DAYS_MAX}
           value={keepText}
           onChange={(e) => setKeep(e.target.value)}
-          onBlur={() => setKeepText(String(keepDays))}
+          onBlur={() => {
+            setKeepText(String(keepDays))
+            onKeepDaysCommit?.()
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            setKeepText(String(keepDays))
+            onKeepDaysCommit?.()
+          }}
         />
-        <span className="small muted">1–60, saved with Save settings. Manual and before-restore backups are always kept.</span>
+        <span className="small muted">1–60. Manual and before-restore backups are always kept.</span>
       </label>
       <div className="row backups-actions">
         <button ref={backUpButton} className="btn" aria-disabled={backUp.busy || undefined} onClick={runBackUp}>

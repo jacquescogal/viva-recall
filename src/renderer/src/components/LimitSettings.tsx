@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DAILY_LIMIT_MAX, type DailyLimits } from '@shared/types'
 import { NumberField, parseWholeNumber } from './NumberField'
 import { Panel } from './ui'
@@ -21,12 +21,14 @@ export function LimitField({
   label,
   text,
   onText,
-  className
+  className,
+  onCommit
 }: {
   label: string
   text: string
   onText: (text: string) => void
   className?: string
+  onCommit?: () => void
 }) {
   return (
     <div className={className}>
@@ -37,16 +39,28 @@ export function LimitField({
         min={0}
         max={DAILY_LIMIT_MAX}
         error={parseDailyLimit(text) === null ? LIMIT_RANGE_ERROR : null}
+        onCommit={onCommit}
       />
     </div>
   )
 }
 
 /**
- * Settings' Daily limits panel: the default new-card and review limits for every deck without its own. Saved with
- * Save settings; `onChange` gets the limits, or null while a field holds something that can't be saved.
+ * Settings' Daily limits panel: the default new-card and review limits for every deck without its own. `onChange` gets
+ * the limits as typed, or null while a field holds something that can't be saved; `onCommit` is called when a field is
+ * left or Enter is pressed in it, which is when Settings saves. `status` (the section's "Saved" line) goes by its title.
  */
-export function LimitSettings({ value, onChange }: { value: DailyLimits; onChange: (limits: DailyLimits | null) => void }) {
+export function LimitSettings({
+  value,
+  onChange,
+  onCommit,
+  status
+}: {
+  value: DailyLimits
+  onChange: (limits: DailyLimits | null) => void
+  onCommit?: () => void
+  status?: ReactNode
+}) {
   const [text, setText] = useState({ newPerDay: String(value.newPerDay), reviewsPerDay: String(value.reviewsPerDay) })
   const update = (key: keyof DailyLimits) => (t: string) => {
     const next = { ...text, [key]: t }
@@ -56,14 +70,14 @@ export function LimitSettings({ value, onChange }: { value: DailyLimits; onChang
     onChange(newPerDay === null || reviewsPerDay === null ? null : { newPerDay, reviewsPerDay })
   }
   return (
-    <Panel title="Daily limits">
+    <Panel title="Daily limits" actions={status}>
       <p className="small muted">
         How many new cards and reviews each deck puts into a day&apos;s study. These apply to every deck without its own limits;
         set a deck&apos;s own under Study options in the Library.
       </p>
       <div className="limit-settings">
-        <LimitField label="New cards per day" text={text.newPerDay} onText={update('newPerDay')} />
-        <LimitField label="Reviews per day" text={text.reviewsPerDay} onText={update('reviewsPerDay')} />
+        <LimitField label="New cards per day" text={text.newPerDay} onText={update('newPerDay')} onCommit={onCommit} />
+        <LimitField label="Reviews per day" text={text.reviewsPerDay} onText={update('reviewsPerDay')} onCommit={onCommit} />
       </div>
       <p className="small muted">{LIMITS_EXPLAINED} Studying ahead and exams are never limited.</p>
     </Panel>

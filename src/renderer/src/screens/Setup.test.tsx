@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../testing/api'
@@ -76,6 +76,12 @@ function deferred<T>() {
 }
 
 const saveEcho = { 'config:save': (c: unknown) => c }
+/** Every status line's text (each Settings section has one, saying "Saved" or why not). */
+const statuses = () => screen.getAllByRole('status').map((s) => s.textContent)
+/** Waits for a status line to say `text` (saves run one at a time, after the event that asked for them). */
+const showsStatus = (text: string) => waitFor(() => expect(statuses()).toContain(text))
+/** The section heading's status line. */
+const sectionStatus = (heading: string) => screen.getByRole('heading', { name: heading }).closest('.panel')!.querySelector('[role="status"]') as HTMLElement
 const backup: BackupInfo = { name: 'study-20261127-090000-daily.db', kind: 'daily', created_at: '2026-11-27T09:00:00.000Z', bytes: 8192 }
 
 /** The wizard between two outside buttons, so leaving the wizard with Tab would land on one of them. */
@@ -132,7 +138,7 @@ describe('SetupScreen wizard keyboard', () => {
 })
 
 describe('SetupScreen settings keyboard', () => {
-  it('Tabs through every control once, in visual order, from the theme bar to Save', async () => {
+  it('Tabs through every control once, in visual order, from the theme bar to the last backup', async () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
     stubApi({ 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [backup], lastFailure: null }) })
     const user = userEvent.setup()
@@ -165,9 +171,10 @@ describe('SetupScreen settings keyboard', () => {
       screen.getByRole('button', { name: 'Back up now' }),
       screen.getByRole('button', { name: 'Restore from file…' }),
       screen.getByRole('button', { name: 'Open backups folder' }),
-      screen.getByRole('button', { name: 'Restore…' }),
-      screen.getByRole('button', { name: 'Save settings' })
+      screen.getByRole('button', { name: 'Restore…' })
     ]
+    // Settings saves as it goes: there is no Save settings button.
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull()
     expected[0].focus()
     const reached = [document.activeElement]
     while (document.activeElement !== expected.at(-1) && reached.length < 30) {
@@ -212,21 +219,41 @@ describe('SetupScreen settings keyboard', () => {
     expect(document.activeElement).toBe(button)
   })
 
-  it('announces "Settings saved." and keeps focus on Save settings', async () => {
+  it('saves a pick at once and says "Saved" in its section, keeping focus on the control', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
     const user = userEvent.setup()
     mount('settings')
-    const save = screen.getByRole('button', { name: 'Save settings' })
-    save.focus()
-    await user.keyboard('{Enter}')
+    const options = screen.getByLabelText(/^Default multiple-choice options/, { selector: 'select' })
+    options.focus()
+    await user.selectOptions(options, '3')
+    await waitFor(() => expect(sectionStatus('LLM agents').textContent).toBe('Saved'))
     expect(api.callsTo('config:save')).toHaveLength(1)
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
-    expect(document.activeElement).toBe(save)
+    expect(api.callsTo('config:save')[0][0].mcqDefaultOptions).toBe(3)
+    expect(document.activeElement).toBe(options)
+  })
+
+  it('saves a typed field when it is left, not on each keystroke, and leaving it unchanged saves nothing', async () => {
+    const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
+    const user = userEvent.setup()
+    mount('settings')
+    const model = screen.getByLabelText(/^Pinned model version/, { selector: 'input' })
+    await user.click(model)
+    await user.tab()
+    expect(api.callsTo('config:save')).toEqual([])
+    await user.click(model)
+    await user.type(model, '-b')
+    expect(api.callsTo('config:save')).toEqual([])
+    await user.tab()
+    await waitFor(() => expect(sectionStatus('Marker').textContent).toBe('Saved'))
+    expect(api.callsTo('config:save')).toHaveLength(1)
+    expect(api.callsTo('config:save')[0][0].marker.jevModel).toBe('jev-1.14.0-b')
+    // No model call: nothing but the save.
+    expect(api.callsTo('config:test')).toEqual([])
   })
 })
 
 describe('SetupScreen daily limits', () => {
-  it('saves New cards per day with Save settings and announces the save', async () => {
+  it('saves New cards per day on Enter and announces the save', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
     const user = userEvent.setup()
     mount('settings')
@@ -237,11 +264,13 @@ describe('SetupScreen daily limits', () => {
     expect(screen.getByText(/Studying a subdeck on its own uses only the subdeck's limits, not its parent's\./)).toBeTruthy()
     await user.clear(field)
     await user.type(field, '20')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(api.callsTo('config:save')).toEqual([])
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(sectionStatus('Daily limits').textContent).toBe('Saved'))
     const saved = api.callsTo('config:save')
     expect(saved).toHaveLength(1)
     expect(saved[0][0].limits).toEqual({ newPerDay: 20, reviewsPerDay: 300 })
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
+    expect(document.activeElement).toBe(field)
   })
 
   it('refuses to save a limit outside 0–9999 or left empty', async () => {
@@ -252,11 +281,12 @@ describe('SetupScreen daily limits', () => {
     await user.clear(field)
     await user.type(field, '10000')
     expect(field.getAttribute('aria-invalid')).toBe('true')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.keyboard('{Enter}')
+    await showsStatus('Not saved: Daily limits: Enter a whole number from 0 to 9999.')
     expect(api.callsTo('config:save')).toEqual([])
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Daily limits: Enter a whole number from 0 to 9999.')
     await user.clear(field)
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.tab()
+    await showsStatus('Not saved: Daily limits: Enter a whole number from 0 to 9999.')
     expect(api.callsTo('config:save')).toEqual([])
   })
 
@@ -278,19 +308,21 @@ describe('SetupScreen leeches', () => {
     expect(screen.getByText(/A new threshold applies from now on/).textContent).toContain('never suspends cards in bulk')
   })
 
-  it('saves threshold 5 and automatic suspension (toggled with Space) with Save settings', async () => {
+  it('saves threshold 5 when the field is left, and automatic suspension when toggled with Space', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
     const user = userEvent.setup()
     mount('settings')
     const field = screen.getByRole('spinbutton', { name: 'Leech threshold' })
     await user.clear(field)
     await user.type(field, '5')
-    screen.getByRole('checkbox', { name: 'Suspend leeches automatically' }).focus()
+    await user.tab()
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
+    expect(api.callsTo('config:save')[0][0].leech).toEqual({ threshold: 5, autoSuspend: false })
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Suspend leeches automatically' }))
     await user.keyboard(' ')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    const saved = api.callsTo('config:save')
-    expect(saved).toHaveLength(1)
-    expect(saved[0][0].leech).toEqual({ threshold: 5, autoSuspend: true })
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(2))
+    expect(api.callsTo('config:save')[1][0].leech).toEqual({ threshold: 5, autoSuspend: true })
+    await waitFor(() => expect(sectionStatus('Leeches').textContent).toBe('Saved'))
   })
 
   it('refuses to save a threshold outside 2–99', async () => {
@@ -302,9 +334,9 @@ describe('SetupScreen leeches', () => {
     await user.type(field, '1')
     expect(field.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByText('Enter a whole number from 2 to 99.')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.keyboard('{Enter}')
+    await showsStatus('Not saved: Leech threshold: Enter a whole number from 2 to 99.')
     expect(api.callsTo('config:save')).toEqual([])
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Leech threshold: Enter a whole number from 2 to 99.')
   })
 
   it("the threshold field is described by its hint, and by its error too while the value can't be saved", async () => {
@@ -351,21 +383,21 @@ describe('SetupScreen scheduling', () => {
     expect(screen.getByText(/Changes apply from each card's next review/)).toBeTruthy()
   })
 
-  it('saves 85% as 0.85, the maximum interval and fuzz off with Save settings', async () => {
+  it('saves 85% as 0.85, the maximum interval and fuzz off as each is changed', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined })
     const user = userEvent.setup()
     mount('settings')
     await user.clear(retention())
     await user.type(retention(), '85')
+    expect(api.callsTo('config:save')).toEqual([])
     await user.clear(interval())
     await user.type(interval(), '365')
     await user.click(fuzz())
-    expect(api.callsTo('config:save')).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    const saved = api.callsTo('config:save')
-    expect(saved).toHaveLength(1)
-    expect(saved[0][0].fsrs).toEqual({ desiredRetention: 0.85, maximumInterval: 365, enableFuzz: false })
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings saved.')
+    await waitFor(() => expect(api.callsTo('config:save').at(-1)?.[0].fsrs).toEqual({ desiredRetention: 0.85, maximumInterval: 365, enableFuzz: false }))
+    // Each change was saved as it was made: the first save already held the new retention.
+    expect(api.callsTo('config:save')[0]![0].fsrs?.desiredRetention).toBe(0.85)
+    expect(api.callsTo('config:save').length).toBeGreaterThan(1)
+    await waitFor(() => expect(sectionStatus('Scheduling').textContent).toBe('Saved'))
   })
 
   it('shows the saved scheduling settings', () => {
@@ -392,9 +424,9 @@ describe('SetupScreen scheduling', () => {
     // The error comes first in the field's description, then the workload estimate.
     const error = document.getElementById(retention().getAttribute('aria-describedby')!.split(' ')[0])
     expect(error?.textContent).toBe('Enter a whole number from 70 to 97.')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.tab()
+    await showsStatus('Not saved: Desired retention: Enter a whole number from 70 to 97.')
     expect(api.callsTo('config:save')).toEqual([])
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Settings not saved: Desired retention: Enter a whole number from 70 to 97.')
   })
 
   it('refuses a maximum interval of 0 with an inline error, saving nothing', async () => {
@@ -404,15 +436,14 @@ describe('SetupScreen scheduling', () => {
     await user.clear(interval())
     await user.type(interval(), '0')
     expect(screen.getByText('Enter a whole number of days from 1 to 36500.')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.keyboard('{Enter}')
+    await showsStatus('Not saved: Maximum interval: Enter a whole number of days from 1 to 36500.')
     expect(api.callsTo('config:save')).toEqual([])
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain(
-      'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.'
-    )
     // Fixed, it saves.
     await user.clear(interval())
     await user.type(interval(), '30')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
     expect(api.callsTo('config:save')[0][0].fsrs).toEqual({ desiredRetention: 0.9, maximumInterval: 30, enableFuzz: true })
   })
 
@@ -463,9 +494,9 @@ describe('SetupScreen scheduling', () => {
     await user.type(retention(), '97')
     expect(await screen.findByText('About 97 reviews/day at 97% · 92 at 92% (rough estimate)')).toBeTruthy()
     const before = api.callsTo('study:workload').length
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(api.callsTo('config:save')).toHaveLength(1)
-    expect(api.callsTo('study:workload').length).toBeGreaterThan(before)
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
+    await waitFor(() => expect(api.callsTo('study:workload').length).toBeGreaterThan(before))
     expect(api.callsTo('study:workload').at(-1)).toEqual([[], [0.97, 0.92]])
   })
 
@@ -481,8 +512,8 @@ describe('SetupScreen scheduling', () => {
   })
 })
 
-describe('SetupScreen saves every section together', () => {
-  it('sends limits, keep-days and scheduling in one config:save', async () => {
+describe('SetupScreen saves each change as it is made', () => {
+  it('saves limits, keep-days and scheduling each as its field is left, every save holding the earlier ones', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [], lastFailure: null }) })
     const user = userEvent.setup()
     mount('settings')
@@ -493,10 +524,11 @@ describe('SetupScreen saves every section together', () => {
     await set(screen.getByRole('spinbutton', { name: 'New cards per day' }), '15')
     await set(screen.getByLabelText(/^Keep daily backups for/), '21')
     await set(screen.getByRole('spinbutton', { name: 'Desired retention (%)' }), '85')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.tab()
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(3))
     const saved = api.callsTo('config:save')
-    expect(saved).toHaveLength(1)
-    expect(saved[0][0]).toMatchObject({
+    expect(saved[0][0].limits).toEqual({ newPerDay: 15, reviewsPerDay: 300 })
+    expect(saved.at(-1)![0]).toMatchObject({
       limits: { newPerDay: 15, reviewsPerDay: 300 },
       backups: { keepDays: 21 },
       fsrs: { desiredRetention: 0.85, maximumInterval: 36500, enableFuzz: true }
@@ -524,7 +556,6 @@ describe('SetupScreen saves every section together', () => {
     expect(document.activeElement).toBe(button)
     // Only the status says so: no second error notice repeats it.
     expect(within(panel).queryByRole('alert')).toBeNull()
-    expect(screen.queryByText(/Settings not saved/)).toBeNull()
   })
 
   it('a repeated refused Test connections empties the status first, so it is announced again', async () => {
@@ -558,43 +589,38 @@ describe('SetupScreen saves every section together', () => {
     expect(status.textContent).toBe(refused)
   })
 
-  it('a repeated refused Save settings is announced again, shown once and saves nothing', async () => {
+  it('a repeated refused save is announced again, shown once and saves nothing', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [], lastFailure: null }) })
     const user = userEvent.setup()
     const { container } = mount('settings')
     const field = screen.getByRole('spinbutton', { name: 'Reviews per day' })
     await user.clear(field)
     await user.type(field, '10000')
-    const button = screen.getByRole('button', { name: 'Save settings' })
-    const status = button.nextElementSibling as HTMLElement
-    expect(status.getAttribute('role')).toBe('status')
-    button.focus()
+    const status = sectionStatus('Daily limits')
     await user.keyboard('{Enter}')
-    const refused = 'Settings not saved: Daily limits: Enter a whole number from 0 to 9999.'
-    expect(status.textContent).toBe(refused)
+    const refused = 'Not saved: Daily limits: Enter a whole number from 0 to 9999.'
+    await waitFor(() => expect(status.textContent).toBe(refused))
     const changes: string[] = []
     const watch = new MutationObserver((records) => {
       for (const r of records) {
         for (const n of r.removedNodes) changes.push(`-${n.textContent}`)
         for (const n of r.addedNodes) changes.push(`+${n.textContent}`)
-        if (r.type === 'characterData') changes.push(`~${r.target.textContent}`)
       }
     })
-    watch.observe(status, { childList: true, characterData: true, subtree: true })
+    watch.observe(status, { childList: true, subtree: true })
     await user.keyboard('{Enter}')
-    await act(async () => undefined)
+    await waitFor(() => expect(changes.length).toBeGreaterThan(0))
     watch.disconnect()
-    // Emptied first, the region's text is removed and re-added, so a screen reader announces it again.
-    expect(changes.length).toBeGreaterThan(0)
+    // A new node each time, so a screen reader announces it again.
     expect(status.textContent).toBe(refused)
     expect(api.callsTo('config:save')).toEqual([])
-    expect(document.activeElement).toBe(button)
-    // The status is the refusal's one notice: no error notice repeats it.
+    expect(document.activeElement).toBe(field)
+    // The status is the refusal's one notice (the field shows the error): no error notice repeats it.
     expect(container.querySelectorAll('.notice.bad')).toHaveLength(0)
-    expect(screen.getAllByText(refused)).toEqual([status])
+    expect(screen.getAllByText(refused)).toHaveLength(1)
   })
 
-  it('a failed save still shows exactly one error notice beside its status', async () => {
+  it('a failed save says so in its section\'s status line', async () => {
     stubApi({
       'config:save': () => {
         throw new Error('disk full')
@@ -604,9 +630,9 @@ describe('SetupScreen saves every section together', () => {
     })
     const user = userEvent.setup()
     const { container } = mount('settings')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText('Settings not saved: disk full')).toBeTruthy()
-    expect([...container.querySelectorAll('.notice.bad')].map((n) => n.textContent)).toEqual(['disk full'])
+    await user.click(screen.getByRole('checkbox', { name: 'Fuzz due dates' }))
+    await waitFor(() => expect(sectionStatus('Scheduling').textContent).toBe('Not saved: disk full'))
+    expect(container.querySelectorAll('.notice.bad')).toHaveLength(0)
   })
 })
 
@@ -618,7 +644,7 @@ describe('testSummary', () => {
 })
 
 describe('SetupScreen backups', () => {
-  it('shows a Backups section in Settings and saves keep-days with Save settings', async () => {
+  it('shows a Backups section in Settings and saves keep-days when the field is left', async () => {
     const api = stubApi({ ...saveEcho, 'appearance:setTheme': () => undefined, 'backup:list': () => ({ backups: [backup], lastFailure: null }) })
     const user = userEvent.setup()
     mount('settings')
@@ -628,8 +654,10 @@ describe('SetupScreen backups', () => {
     await user.clear(days)
     await user.type(days, '14')
     expect(api.callsTo('config:save')).toEqual([])
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.tab()
+    await waitFor(() => expect(api.callsTo('config:save')).toHaveLength(1))
     expect(api.callsTo('config:save')[0][0].backups).toEqual({ keepDays: 14 })
+    await waitFor(() => expect(sectionStatus('Backups').textContent).toBe('Saved'))
   })
 
   it('shows no Backups section at any step of the first-run wizard', async () => {

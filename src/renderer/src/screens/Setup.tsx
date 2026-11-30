@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { DEFAULT_FSRS_SETTINGS, type AgentConfig, type AgentName, type AppConfig, type ConnectionTestResult, type MarkerKind } from '@shared/types'
 import { call } from '../api'
@@ -30,6 +30,14 @@ const PRESETS: { label: string; provider: AgentConfig['provider']; baseUrl: stri
 type Keys = { marker: string; generator: string; appeal: string }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** A config as saved, without the masked keys main fills in: two equal ones need no save between them. */
+const savedForm = (c: AppConfig) =>
+  JSON.stringify({
+    ...c,
+    marker: { ...c.marker, apiKeyMasked: undefined },
+    agents: { generator: { ...c.agents.generator, apiKeyMasked: undefined }, appeal: { ...c.agents.appeal, apiKeyMasked: undefined } }
+  })
 
 /** The one-line connection test outcome announced to assistive technology. */
 export function testSummary(results: readonly ConnectionTestResult[]): string {
@@ -75,19 +83,39 @@ function wrapTab(e: KeyboardEvent<HTMLElement>) {
   }
 }
 
+/**
+ * Props that save a text field when it is done with (left, or Enter pressed in it), not on every keystroke. A no-op
+ * unless `commit` is given (Settings; the wizard saves at Finish).
+ */
+export const commitOnDone = (commit?: () => void) =>
+  commit
+    ? {
+        onBlur: commit,
+        onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          commit()
+        }
+      }
+    : {}
+
 function AgentForm({
   name,
   cfg,
   keyValue,
   onChange,
-  onKey
+  onKey,
+  onCommit
 }: {
   name: string
   cfg: AgentConfig
   keyValue: string
   onChange: (c: AgentConfig) => void
   onKey: (k: string) => void
+  /** Settings: save now (after a pick), or when a text field is done with. */
+  onCommit?: () => void
 }) {
+  const done = commitOnDone(onCommit)
   return (
     <div className="col">
       <h3>{name}</h3>
@@ -97,7 +125,9 @@ function AgentForm({
           value=""
           onChange={(e) => {
             const p = PRESETS[Number(e.target.value)]
-            if (p) onChange({ ...cfg, provider: p.provider, baseUrl: p.baseUrl, model: p.model || cfg.model })
+            if (!p) return
+            onChange({ ...cfg, provider: p.provider, baseUrl: p.baseUrl, model: p.model || cfg.model })
+            onCommit?.()
           }}
         >
           <option value="">Choose a provider…</option>
@@ -110,42 +140,69 @@ function AgentForm({
       </label>
       <label>
         API type
-        <select value={cfg.provider} onChange={(e) => onChange({ ...cfg, provider: e.target.value as AgentConfig['provider'] })}>
+        <select
+          value={cfg.provider}
+          onChange={(e) => {
+            onChange({ ...cfg, provider: e.target.value as AgentConfig['provider'] })
+            onCommit?.()
+          }}
+        >
           <option value="openai_compat">OpenAI-compatible chat completions</option>
           <option value="anthropic">Anthropic Messages</option>
         </select>
       </label>
       <label>
         Base URL
-        <input value={cfg.baseUrl} onChange={(e) => onChange({ ...cfg, baseUrl: e.target.value })} />
+        <input value={cfg.baseUrl} onChange={(e) => onChange({ ...cfg, baseUrl: e.target.value })} {...done} />
       </label>
       <label>
         Model
-        <input value={cfg.model} placeholder="e.g. gemini-2.5-flash" onChange={(e) => onChange({ ...cfg, model: e.target.value })} />
+        <input value={cfg.model} placeholder="e.g. gemini-2.5-flash" onChange={(e) => onChange({ ...cfg, model: e.target.value })} {...done} />
       </label>
       <label>
         API key {cfg.apiKeyMasked && <span>(saved: {cfg.apiKeyMasked}; leave blank to keep)</span>}
-        <input type="password" value={keyValue} onChange={(e) => onKey(e.target.value)} autoComplete="off" />
+        <input type="password" value={keyValue} onChange={(e) => onKey(e.target.value)} autoComplete="off" {...done} />
       </label>
     </div>
   )
 }
 
+/** Settings sections that save on their own, each with its own "Saved" status line. */
+type Section = 'limits' | 'scheduling' | 'leech' | 'marker' | 'agents' | 'backups'
+
 export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settings'; config: AppConfig; onDone: (saved: AppConfig) => void }) {
-  const [cfg, setCfg] = useState<AppConfig>(config)
-  const [keys, setKeys] = useState<Keys>({ marker: '', generator: '', appeal: '' })
+  const [cfg, setCfgState] = useState<AppConfig>(config)
+  const [keys, setKeysState] = useState<Keys>({ marker: '', generator: '', appeal: '' })
+  // The latest values, read by saves that run after the state update that set them (a pick saves at once).
+  const cfgRef = useRef(cfg)
+  const keysRef = useRef(keys)
+  const setCfg = (next: AppConfig | ((c: AppConfig) => AppConfig)) => {
+    cfgRef.current = typeof next === 'function' ? next(cfgRef.current) : next
+    setCfgState(cfgRef.current)
+  }
+  const setKeys = (next: Keys) => {
+    keysRef.current = next
+    setKeysState(next)
+  }
   const [step, setStep] = useState(0)
   const [tests, setTests] = useState<ConnectionTestResult[] | null>(null)
   // Announced through status regions; cleared when an action starts so a repeated message is announced again.
   const [testStatus, setTestStatus] = useState('')
-  const [saveStatus, setSaveStatus] = useState('')
+  // Settings: the last save's outcome, shown (and announced) in its section's status line. `n` counts saves, so the
+  // same outcome twice is a new node in the live region and is read again.
+  const [saved, setSaved] = useState<{ section: Section; text: string; n: number } | null>(null)
   // Successful saves so far: the Scheduling section fetches its workload estimate again after each.
   const [saves, setSaves] = useState(0)
-  // Why a Settings section can't be saved now (a field holds an invalid value), by section; checked by Save settings
-  // and Test connections alike, since both save.
-  const [problems, setProblems] = useState<Record<string, string | null>>({})
+  // Why a Settings section can't be saved now (a field holds an invalid value), by section: that section isn't saved,
+  // and Test connections refuses, until it is fixed.
+  const [problems, setProblemsState] = useState<Record<string, string | null>>({})
+  const problemsRef = useRef(problems)
   const problem = Object.values(problems).find((p) => !!p) ?? null
-  const setProblem = (section: string, p: string | null) => setProblems((ps) => (ps[section] === p ? ps : { ...ps, [section]: p }))
+  const setProblem = (section: string, p: string | null) => {
+    if (problemsRef.current[section] === p) return
+    problemsRef.current = { ...problemsRef.current, [section]: p }
+    setProblemsState(problemsRef.current)
+  }
   const stepRef = useRef<HTMLDivElement>(null)
   const shownStep = useRef(step)
   // After Back / Next, focus lands on the new step's heading (its panel title), not the first render.
@@ -155,21 +212,73 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     const heading = stepRef.current?.querySelector<HTMLElement>('h3')
     if (heading) landOn(heading)
   }, [step])
-  // Only Laya is calibrated; Jev uses fixed thresholds for every model version.
+  // Only Laya is calibrated; Jev uses fixed thresholds for every model version. Settings saves as it goes, so this
+  // compares with the marker the page opened with.
+  const opened = useRef(config)
   const needsRecalibration =
     cfg.marker.kind === 'laya' &&
-    (cfg.marker.kind !== config.marker.kind || cfg.marker.layaUrl !== config.marker.layaUrl || cfg.marker.layaModel !== config.marker.layaModel)
+    (cfg.marker.kind !== opened.current.marker.kind ||
+      cfg.marker.layaUrl !== opened.current.marker.layaUrl ||
+      cfg.marker.layaModel !== opened.current.marker.layaModel)
 
   const persist = async (setupComplete: boolean) => {
+    const typed = keysRef.current
     for (const k of ['marker', 'generator', 'appeal'] as const) {
-      if (keys[k]) await call('config:setKey', k, keys[k])
+      if (typed[k]) await call('config:setKey', k, typed[k])
     }
-    setKeys({ marker: '', generator: '', appeal: '' })
-    const saved = await call('config:save', { ...cfg, setupComplete })
-    setCfg(saved)
+    // Only the keys sent are cleared: one typed meanwhile is kept for the next save.
+    setKeys({
+      marker: keysRef.current.marker === typed.marker ? '' : keysRef.current.marker,
+      generator: keysRef.current.generator === typed.generator ? '' : keysRef.current.generator,
+      appeal: keysRef.current.appeal === typed.appeal ? '' : keysRef.current.appeal
+    })
+    const sent = { ...cfgRef.current, setupComplete }
+    const result = await call('config:save', sent)
+    lastSaved.current = savedForm(sent)
+    // Keep what was typed since (the save is async); take only the saved keys' masks.
+    setCfg((c) => ({
+      ...c,
+      marker: { ...c.marker, apiKeyMasked: result.marker.apiKeyMasked },
+      agents: {
+        generator: { ...c.agents.generator, apiKeyMasked: result.agents.generator.apiKeyMasked },
+        appeal: { ...c.agents.appeal, apiKeyMasked: result.agents.appeal.apiKeyMasked }
+      }
+    }))
     setSaves((n) => n + 1)
-    return saved
+    return result
   }
+
+  // Settings saves each change as it is made, one save at a time in order. A section holding an invalid value isn't
+  // saved: its status says why (its field shows the error). Saving never makes a model call.
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  // What was last saved: leaving a field without changing it saves nothing and says nothing.
+  const lastSaved = useRef(savedForm(config))
+  const commit = (section: Section) => {
+    if (mode !== 'settings') return
+    queue.current = queue.current.then(async () => {
+      const refused = problemsRef.current[section]
+      if (refused) return setSaved((s) => ({ section, text: `Not saved: ${refused}`, n: (s?.n ?? 0) + 1 }))
+      const k = keysRef.current
+      // Unchanged since the last save (a field left as it was, or put back): nothing to save, and a refusal shown for
+      // this section no longer applies.
+      if (savedForm(cfgRef.current) === lastSaved.current && !k.marker && !k.generator && !k.appeal)
+        return setSaved((s) => (s?.section === section && s.text.startsWith('Not saved') ? null : s))
+      try {
+        const result = await persist(true)
+        setSaved((s) => ({ section, text: 'Saved', n: (s?.n ?? 0) + 1 }))
+        onDone(result)
+      } catch (e) {
+        setSaved((s) => ({ section, text: `Not saved: ${errorText(e)}`, n: (s?.n ?? 0) + 1 }))
+      }
+    })
+  }
+  /** A section's save status line: "Saved", or why not; announced politely, never moving focus. */
+  const savedNote = (section: Section): ReactNode => (
+    <span className="small muted settings-saved" role="status" data-section={section}>
+      {saved?.section === section && <span key={saved.n}>{saved.text}</span>}
+    </span>
+  )
+  const done = (section: Section) => commitOnDone(mode === 'settings' ? () => commit(section) : undefined)
 
   const test = useAction(async () => {
     if (problem) {
@@ -181,7 +290,11 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     }
     setTestStatus('Testing connections…')
     try {
-      await persist(config.setupComplete)
+      // Settings has saved every change already (wait for any still in progress); the wizard saves what it has so far.
+      if (mode === 'settings') {
+        await queue.current
+        await persist(true)
+      } else await persist(config.setupComplete)
       const r = await call('config:test')
       setTests(r)
       setTestStatus(testSummary(r))
@@ -192,45 +305,39 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     }
   })
   const finish = useAction(async () => {
-    if (problem) {
-      // As Test connections does: emptied first (flushed) so a repeated refusal is announced again, and not thrown,
-      // so the status is its only notice.
-      flushSync(() => setSaveStatus(''))
-      setSaveStatus(`Settings not saved: ${problem}`)
-      return
-    }
-    setSaveStatus('')
-    try {
-      const saved = await persist(true)
-      if (mode === 'settings') setSaveStatus('Settings saved.')
-      onDone(saved)
-    } catch (e) {
-      setSaveStatus(`Settings not saved: ${errorText(e)}`)
-      throw e
-    }
+    const saved = await persist(true)
+    onDone(saved)
   })
   // Busy buttons stay focusable (a disabled button drops keyboard focus): marked unavailable, presses ignored.
   const runTest = () => void (test.busy || test.run())
   const runFinish = () => void (finish.busy || finish.run())
-
-  const setAgent = (a: AgentName) => (c: AgentConfig) => setCfg({ ...cfg, agents: { ...cfg.agents, [a]: c } })
+  const setAgent = (a: AgentName) => (c: AgentConfig) => setCfg((cur) => ({ ...cur, agents: { ...cur.agents, [a]: c } }))
   const allPassed = !!tests && tests.every((t) => t.ok)
 
   const markerStep = (
-    <Panel title="Marker">
+    <Panel title="Marker" actions={mode === 'settings' ? savedNote('marker') : undefined}>
       <p className="small muted">The marker answers each yes/no check about your answers. Jev is a paid hosted API; Laya is open source and runs on your machine.</p>
       <div>
-        <Segmented name="marker-kind" label="Marker" value={cfg.marker.kind} options={MARKER_KINDS} onChange={(kind) => setCfg({ ...cfg, marker: { ...cfg.marker, kind } })} />
+        <Segmented
+          name="marker-kind"
+          label="Marker"
+          value={cfg.marker.kind}
+          options={MARKER_KINDS}
+          onChange={(kind) => {
+            setCfg((c) => ({ ...c, marker: { ...c.marker, kind } }))
+            commit('marker')
+          }}
+        />
       </div>
       {cfg.marker.kind === 'jev' ? (
         <div className="grid2" style={{ marginTop: 10 }}>
           <label>
             TypeSafe API key {cfg.marker.apiKeyMasked && <span>(saved: {cfg.marker.apiKeyMasked})</span>}
-            <input type="password" value={keys.marker} onChange={(e) => setKeys({ ...keys, marker: e.target.value })} autoComplete="off" />
+            <input type="password" value={keys.marker} onChange={(e) => setKeys({ ...keysRef.current, marker: e.target.value })} autoComplete="off" {...done('marker')} />
           </label>
           <label>
             Pinned model version
-            <input value={cfg.marker.jevModel} onChange={(e) => setCfg({ ...cfg, marker: { ...cfg.marker, jevModel: e.target.value } })} />
+            <input value={cfg.marker.jevModel} onChange={(e) => setCfg((c) => ({ ...c, marker: { ...c.marker, jevModel: e.target.value } }))} {...done('marker')} />
           </label>
         </div>
       ) : (
@@ -238,11 +345,17 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           <div className="grid2">
             <label>
               Laya server URL
-              <input value={cfg.marker.layaUrl} onChange={(e) => setCfg({ ...cfg, marker: { ...cfg.marker, layaUrl: e.target.value } })} />
+              <input value={cfg.marker.layaUrl} onChange={(e) => setCfg((c) => ({ ...c, marker: { ...c.marker, layaUrl: e.target.value } }))} {...done('marker')} />
             </label>
             <label>
               Checkpoint (pinned on every request)
-              <select value={cfg.marker.layaModel} onChange={(e) => setCfg({ ...cfg, marker: { ...cfg.marker, layaModel: e.target.value } })}>
+              <select
+                value={cfg.marker.layaModel}
+                onChange={(e) => {
+                  setCfg((c) => ({ ...c, marker: { ...c.marker, layaModel: e.target.value } }))
+                  commit('marker')
+                }}
+              >
                 <option value="english">english</option>
                 <option value="multilingual">multilingual</option>
                 <option value="typed-decisions">typed-decisions</option>
@@ -267,13 +380,20 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
   )
 
   const agentsStep = (
-    <Panel title="LLM agents">
+    <Panel title="LLM agents" actions={mode === 'settings' ? savedNote('agents') : undefined}>
       <p className="small muted">
         The check generator writes yes/no checks from each card. The appeal agent talks disputes through with you. Any OpenAI-compatible
         endpoint works, including Gemini&apos;s free tier.
       </p>
       <label className="inline">
-        <input type="checkbox" checked={cfg.shareAgentConfig} onChange={(e) => setCfg({ ...cfg, shareAgentConfig: e.target.checked })} />
+        <input
+          type="checkbox"
+          checked={cfg.shareAgentConfig}
+          onChange={(e) => {
+            setCfg((c) => ({ ...c, shareAgentConfig: e.target.checked }))
+            commit('agents')
+          }}
+        />
         Use the same settings for all agents
       </label>
       <div className={cfg.shareAgentConfig ? '' : 'grid2'}>
@@ -282,10 +402,18 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           cfg={cfg.agents.generator}
           keyValue={keys.generator}
           onChange={setAgent('generator')}
-          onKey={(k) => setKeys({ ...keys, generator: k })}
+          onKey={(k) => setKeys({ ...keysRef.current, generator: k })}
+          onCommit={mode === 'settings' ? () => commit('agents') : undefined}
         />
         {!cfg.shareAgentConfig && (
-          <AgentForm name="Appeal agent" cfg={cfg.agents.appeal} keyValue={keys.appeal} onChange={setAgent('appeal')} onKey={(k) => setKeys({ ...keys, appeal: k })} />
+          <AgentForm
+            name="Appeal agent"
+            cfg={cfg.agents.appeal}
+            keyValue={keys.appeal}
+            onChange={setAgent('appeal')}
+            onKey={(k) => setKeys({ ...keysRef.current, appeal: k })}
+            onCommit={mode === 'settings' ? () => commit('agents') : undefined}
+          />
         )}
       </div>
       <label style={{ marginTop: 10, maxWidth: 240 }}>
@@ -296,12 +424,19 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
           min={1}
           max={8}
           value={cfg.generationConcurrency}
-          onChange={(e) => setCfg({ ...cfg, generationConcurrency: Math.max(1, Math.min(8, Number(e.target.value) || 1)) })}
+          onChange={(e) => setCfg((c) => ({ ...c, generationConcurrency: Math.max(1, Math.min(8, Number(e.target.value) || 1)) }))}
+          {...done('agents')}
         />
       </label>
       <label style={{ marginTop: 10, maxWidth: 240 }}>
         Default multiple-choice options
-        <select value={cfg.mcqDefaultOptions} onChange={(e) => setCfg({ ...cfg, mcqDefaultOptions: Number(e.target.value) })}>
+        <select
+          value={cfg.mcqDefaultOptions}
+          onChange={(e) => {
+            setCfg((c) => ({ ...c, mcqDefaultOptions: Number(e.target.value) }))
+            commit('agents')
+          }}
+        >
           {[2, 3, 4].map((n) => (
             <option key={n} value={n}>
               {n}
@@ -374,12 +509,15 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
     return (
       <div className="settings-screen">
         <h1>Settings</h1>
-        {/* Applies on pick; not part of the saved app config, so Save settings isn't needed. */}
+        {/* Every setting applies as soon as it is changed: a pick at once, a typed value when its field is left or Enter is
+            pressed. The theme isn't part of the saved app config: ThemeControl applies and keeps it itself. */}
         <Panel title="Appearance">
           <ThemeControl />
         </Panel>
         <LimitSettings
           value={cfg.limits}
+          status={savedNote('limits')}
+          onCommit={() => commit('limits')}
           onChange={(limits) => {
             setProblem('limits', limits ? null : `Daily limits: ${LIMIT_RANGE_ERROR}`)
             if (limits) setCfg((c) => ({ ...c, limits }))
@@ -387,6 +525,8 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         />
         <SchedulingSettings
           refreshKey={saves}
+          status={savedNote('scheduling')}
+          onCommit={() => commit('scheduling')}
           value={cfg.fsrs ?? DEFAULT_FSRS_SETTINGS}
           onChange={(fsrs, p) => {
             setProblem('scheduling', p)
@@ -395,6 +535,8 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         />
         <LeechSettings
           value={cfg.leech}
+          status={savedNote('leech')}
+          onCommit={() => commit('leech')}
           onChange={(leech) => {
             setProblem('leech', leech ? null : `Leech threshold: ${LEECH_RANGE_ERROR}`)
             if (leech) setCfg((c) => ({ ...c, leech }))
@@ -404,18 +546,13 @@ export function SetupScreen({ mode, config, onDone }: { mode: 'wizard' | 'settin
         {agentsStep}
         {testStep}
         {disclosureStep}
-        {/* Backups (T-069): its actions apply at once; only the keep-days field is saved with Save settings. */}
+        {/* Backups (T-069): its actions apply at once, and the keep-days field is saved when it is done with. */}
         <BackupsPanel
           keepDays={cfg.backups?.keepDays ?? 7}
           onKeepDaysChange={(keepDays) => setCfg((c) => ({ ...c, backups: { ...c.backups, keepDays } }))}
+          onKeepDaysCommit={() => commit('backups')}
+          saved={savedNote('backups')}
         />
-        <ErrorNotice error={finish.error} />
-        <button className="btn primary" aria-disabled={finish.busy || undefined} onClick={runFinish}>
-          Save settings
-        </button>
-        <p className="settings-status" role="status">
-          {saveStatus}
-        </p>
       </div>
     )
   }

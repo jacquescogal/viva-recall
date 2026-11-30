@@ -42,6 +42,7 @@ const EXPECTED_SHOTS = [
   'settings-appearance',
   'settings-daily-limits',
   'settings-scheduling',
+  'settings-autosave',
   'settings-backups',
   'settings-backups-restore-notice',
   'library-restore-notice',
@@ -824,8 +825,9 @@ async function keyboardChecks(page, theme) {
 }
 
 /**
- * Settings from the keyboard: Tab from the theme bar to Save settings reaches each control once, the radio bars as
- * one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment).
+ * Settings from the keyboard: Tab from the theme bar to the last backup's Restore… reaches each control once, the radio
+ * bars as one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment). There is no
+ * Save settings: each setting saves when changed.
  */
 async function settingsKeyboardChecks(page, theme) {
   // Shift+Tab then Tab: the theme bar gets focus from the keyboard (the theme was picked with the mouse above).
@@ -836,6 +838,7 @@ async function settingsKeyboardChecks(page, theme) {
   for (let k = 0; k < 45; k++) {
     const r = await page.evaluate(() => {
       const el = document.activeElement
+      if (!el?.closest('.settings-screen')) return null
       const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
       const s = getComputedStyle(ringed)
       const base = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
@@ -844,12 +847,16 @@ async function settingsKeyboardChecks(page, theme) {
       const name = row ? `${base} ${row.getAttribute('data-backup')}` : base
       return { name, ring: s.outlineStyle === 'solid' && s.outlineWidth === '2px' }
     })
+    // Past the last control, focus leaves the Settings page.
+    if (!r) break
     walk.push(r)
-    if (r.name === 'Save settings') break
     await page.keyboard.press('Tab')
   }
   const names = walk.map((w) => w.name)
-  check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
+  check(
+    names.at(-1)?.startsWith('Restore… study-') && !(await page.getByRole('button', { name: 'Save settings' }).count()),
+    `${theme}/settings: Tab from the theme bar ends on the last backup's Restore…, with no Save settings (${names.join(' > ')})`
+  )
   check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
   check(
     names[0] === 'radio:theme' &&
@@ -866,10 +873,10 @@ async function settingsKeyboardChecks(page, theme) {
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
   const at = (name) => names.findIndex((n) => n.startsWith(name))
-  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-', 'Save settings'].map(at)
+  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-'].map(at)
   check(
     order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])),
-    `${theme}/settings: the Backups controls come between Test connections and Save settings, in order (${JSON.stringify(order)})`
+    `${theme}/settings: the Backups controls come after Test connections, in order (${JSON.stringify(order)})`
   )
 }
 
@@ -1026,7 +1033,7 @@ async function workloadLine(page, field) {
 
 /**
  * Settings' Scheduling section: the defaults, the trade-off and future-only notes; a maximum interval of 0 is refused
- * inline and by Save settings, then put back (nothing saved).
+ * inline and in the section's status when Enter would save it, then put back (nothing saved, the refusal gone).
  */
 async function schedulingSettingsChecks(page, theme) {
   const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Scheduling' }) })
@@ -1047,16 +1054,19 @@ async function schedulingSettingsChecks(page, theme) {
 
   await interval.fill('0')
   const inline = await panel.getByText('Enter a whole number of days from 1 to 36500.').count()
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  const status = await page.locator('.settings-status').last().textContent()
+  await interval.press('Enter')
+  const sectionStatus = panel.locator('.settings-saved')
+  await sectionStatus.filter({ hasText: 'Not saved' }).waitFor()
+  const status = await sectionStatus.textContent()
   check(
-    inline === 1 && status === 'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
-    `${theme}/settings: a maximum interval of 0 is refused inline and by Save settings ("${status}")`
+    inline === 1 && status === 'Not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
+    `${theme}/settings: a maximum interval of 0 is refused inline and in the section's status ("${status}")`
   )
-  // Put back and saved (the same values as before), so no refusal is left on the page.
+  await shot(page, theme, 'settings-autosave')
+  // Put back (the same value as saved): nothing to save, and the refusal goes.
   await interval.fill('36500')
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.locator('.settings-status', { hasText: 'Settings saved.' }).waitFor()
+  await interval.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('.settings-saved')].every((s) => !s.textContent.startsWith('Not saved')))
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
@@ -1073,13 +1083,15 @@ async function leechSettingsChecks(page, theme) {
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
-/** Saves the leech threshold from Settings (typed, then Save settings) and waits for the save to be announced. */
+/** Saves the leech threshold from Settings (typed, then Enter) and waits for its section to say "Saved". */
 async function saveLeechThreshold(page, n) {
   await nav(page, 'Settings')
   const field = page.getByRole('spinbutton', { name: 'Leech threshold' })
+  // An earlier save's "Saved" may still show: mark it, so only this save's (a new node) counts.
+  await page.evaluate(() => document.querySelectorAll('.settings-saved > span').forEach((s) => s.setAttribute('data-old', '')))
   await field.fill(String(n))
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.getByText('Settings saved.').waitFor()
+  await field.press('Enter')
+  await page.locator('.panel', { has: page.getByRole('heading', { name: 'Leeches' }) }).locator('.settings-saved > span:not([data-old])', { hasText: 'Saved' }).waitFor()
 }
 
 /**

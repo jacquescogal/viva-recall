@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { MAX_INTERVAL_MAX, MAX_INTERVAL_MIN, RETENTION_MAX, RETENTION_MIN, type FsrsSettings } from '@shared/types'
 import { NumberField, parseWholeNumber } from './NumberField'
 import { Panel } from './ui'
@@ -29,17 +29,23 @@ export function parseRetentionPct(text: string): number | null {
 }
 
 /**
- * Settings' Scheduling section: desired retention, maximum interval and fuzz, saved with Save settings. `onChange` gets
- * the settings, or null and the reason while a field holds something that can't be saved. Under the retention field, the
+ * Settings' Scheduling section: desired retention, maximum interval and fuzz. `onChange` gets the settings as typed, or
+ * null and the reason while a field holds something that can't be saved; `onCommit` is called when a number field is
+ * left or Enter is pressed in it, and when Fuzz is ticked, which is when Settings saves. Under the retention field, the
  * workload estimate for every active deck follows a valid typed value; bump `refreshKey` after a save to fetch it again.
  */
 export function SchedulingSettings({
   value,
   onChange,
+  onCommit,
+  status,
   refreshKey
 }: {
   value: FsrsSettings
   onChange: (s: FsrsSettings | null, problem: string | null) => void
+  onCommit?: () => void
+  /** The section's "Saved" line, by its title. */
+  status?: ReactNode
   refreshKey?: number
 }) {
   const estimateId = useId()
@@ -57,7 +63,7 @@ export function SchedulingSettings({
   const badRetention = parseRetentionPct(text.retention) === null
   const badInterval = parseWholeNumber(text.interval, MAX_INTERVAL_MIN, MAX_INTERVAL_MAX) === null
   return (
-    <Panel title="Scheduling">
+    <Panel title="Scheduling" actions={status}>
       <div className="scheduling-settings">
         <div className="scheduling-retention">
           <NumberField
@@ -68,6 +74,7 @@ export function SchedulingSettings({
             max={RETENTION_PCT_MAX}
             error={badRetention ? RETENTION_RANGE_ERROR : null}
             describedBy={estimateId}
+            onCommit={onCommit}
           />
           <p className="small muted">
             How likely you are to still remember a card when it comes due. Higher means you remember more but review more
@@ -83,12 +90,20 @@ export function SchedulingSettings({
             min={MAX_INTERVAL_MIN}
             max={MAX_INTERVAL_MAX}
             error={badInterval ? MAX_INTERVAL_ERROR : null}
+            onCommit={onCommit}
           />
           <p className="small muted">The longest gap any review can give a card before it comes due again.</p>
         </div>
         <div>
           <label className="inline">
-            <input type="checkbox" checked={fuzz} onChange={(e) => update(text, e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={fuzz}
+              onChange={(e) => {
+                update(text, e.target.checked)
+                onCommit?.()
+              }}
+            />
             Fuzz due dates
           </label>
           <p className="small muted">
