@@ -7,13 +7,16 @@
   --line: light-dark(#e3e3df, #2e3238);
   --accent: light-dark(#2f5bea, #6d8dff);
   --accent-ink: light-dark(#ffffff, #0d0f12);
-  --ok: light-dark(#1f8a4c, #57c98a);
+  --ok: light-dark(#17703d, #57c98a);
   --ok-bg: light-dark(#e6f5ec, #173123);
   --bad: light-dark(#c2352b, #ff7b70);
   --bad-bg: light-dark(#fbe9e7, #3a1d1b);
-  --warn: light-dark(#a86a00, #f0b44c);
+  --warn: light-dark(#8a5600, #f0b44c);
   --warn-bg: light-dark(#fff4dc, #36290f);
   --info-bg: light-dark(#eef2ff, #1e2540);
+  /* --ok and --warn reach 4.5:1 as text on every background they sit on (light / dark):
+     ok on ok-bg 5.45 / 6.75, on panel 6.14 / 7.89, on bg 5.72 / 8.66;
+     warn on warn-bg 5.64 / 7.66, on panel 6.16 / 8.83, on bg 5.74 / 9.70, on info-bg 5.50 / 8.13. */
   --radius: 8px;
   --tree-indent: 18px;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
