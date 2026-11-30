@@ -485,8 +485,9 @@ button.deck-nav-toggle:hover { background: var(--line); color: var(--ink); }
 .breadcrumb button.crumb { font-weight: inherit; }
 .subdeck-list th.num, .subdeck-list td.num { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
 .subdeck-list .subdeck-name { margin-right: 6px; }
-.subdeck-list tr.deck-inactive .subdeck-name { opacity: 0.6; }
-.subdeck-list tr.deck-archived .subdeck-name { opacity: 0.6; font-style: italic; }
+/* Inactive and archived subdecks: muted text at full opacity (dimmed accent text fails contrast); the badge says which. */
+.subdeck-list tr.deck-inactive .subdeck-name, .subdeck-list tr.deck-archived .subdeck-name { color: var(--muted); }
+.subdeck-list tr.deck-archived .subdeck-name { font-style: italic; }
 
 /* Narrow windows: the deck panel stacks above the content pane instead of squeezing it. */
 @media (max-width: 900px) {
