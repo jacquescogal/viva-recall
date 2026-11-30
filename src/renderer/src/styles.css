@@ -399,6 +399,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .mcq-option { display: flex; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; }
 .mcq-option.correct { border-color: var(--ok); background: var(--ok-bg); }
 .mcq-option-label { min-width: 56px; color: var(--muted); }
+.mcq-remove-spacer { visibility: hidden; }
 .mcq-option.correct .mcq-option-label { color: var(--ok); font-weight: 600; }
 
 /* Study: multiple-choice options */

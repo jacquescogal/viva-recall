@@ -11,7 +11,7 @@ import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { StickyOption } from '../components/StickyOption'
 import { ErrorNotice, ModelCallNote, Panel, useAction, useAsync } from '../components/ui'
-import { draftErrors, newDraft, toInputs } from '../mcqDraft'
+import { draftErrors, freeTextHints, newDraft, toInputs } from '../mcqDraft'
 import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
@@ -83,6 +83,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   }, [decks, deckId])
 
   const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
+  // What Submit waits for, said beside it while it is disabled (an invalid tag says so at the Tags field).
+  const hints = [...(deckId ? [] : ['Choose a deck']), ...(mode === 'mcq' ? mcqErrors : freeTextHints(question, answer))]
   // One read of the Tags text gives both the inline problem and the tags Submit saves.
   const tagRead = readTagText(tagsText)
   const tagIssue = tagRead.problem
@@ -289,7 +291,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                   type="submit"
                   disabled={submit.busy || !canSubmit}
                   aria-disabled={images.busy || undefined}
-                  aria-describedby={mode === 'free' && !selfMark ? 'write-submit-cost' : undefined}
+                  aria-describedby={[hints.length ? 'write-submit-hint' : '', mode === 'free' && !selfMark ? 'write-submit-cost' : ''].filter(Boolean).join(' ') || undefined}
                 >
                   Submit and write the next<Kbd>↵</Kbd>
                 </button>
@@ -298,18 +300,13 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     End session<Kbd>Esc</Kbd>
                   </button>
                 )}
+                <McqHint id="write-submit-hint" errors={hints} />
                 {mode === 'mcq' ? (
-                  !deckId || mcqErrors.length ? (
-                    <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...mcqErrors]} />
-                  ) : (
-                    <span className="muted small">Multiple-choice cards need no generated checks.</span>
-                  )
+                  !hints.length && <span className="muted small">Multiple-choice cards need no generated checks.</span>
+                ) : selfMark ? (
+                  <span className="muted small">You mark these cards yourself; no checks are generated.</span>
                 ) : (
-                  selfMark ? (
-                    <span className="muted small">You mark these cards yourself; no checks are generated.</span>
-                  ) : (
-                    <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
-                  )
+                  <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
                 )}
                 {/* Always rendered, so the live region exists before its text changes; the keyed child is new per save. */}
                 <span className="small write-saved" role="status">

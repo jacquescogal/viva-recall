@@ -62,11 +62,13 @@ describe('AuthorScreen hints', () => {
     return api
   }
 
-  it('Free text: shows only the model-call note, and Shift+Enter still adds a new line', async () => {
+  it('Free text: shows what Submit waits for and the model-call note, and Shift+Enter still adds a new line', async () => {
     const api = mount()
     const user = userEvent.setup()
+    const submit = () => screen.getByRole('button', { name: /Submit and write the next/ })
     expect(screen.getByText(SUBMIT_COST_NOTE)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Submit and write the next/ }).getAttribute('aria-describedby')).toBe(screen.getByText(SUBMIT_COST_NOTE).id)
+    await screen.findByText('Write a question · Write the answer')
+    expect(submit().getAttribute('aria-describedby')).toBe(`write-submit-hint ${screen.getByText(SUBMIT_COST_NOTE).id}`)
     expect(screen.queryByText(/keep writing|Shift\+/)).toBeNull()
 
     const question = screen.getByLabelText('Question') as HTMLTextAreaElement
@@ -74,6 +76,11 @@ describe('AuthorScreen hints', () => {
     expect(question.value).toBe('Line one\nline two')
     expect(document.activeElement).toBe(question)
     expect(api.callsTo('cards:create')).toEqual([])
+    expect(screen.getByText('Write the answer')).toBeTruthy()
+    await user.type(screen.getByLabelText(/^Answer/), 'An answer')
+    // Ready to submit: the hint goes, the cost note stays.
+    expect(screen.queryByText('Write the answer')).toBeNull()
+    expect(submit().getAttribute('aria-describedby')).toBe(screen.getByText(SUBMIT_COST_NOTE).id)
   })
 
   it('Multiple choice: shows only the no-checks hint, and Enter in an empty option still submits', async () => {

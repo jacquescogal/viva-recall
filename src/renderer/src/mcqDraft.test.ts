@@ -7,6 +7,7 @@ import {
   canRemove,
   draftChanged,
   draftErrors,
+  freeTextHints,
   draftFromMcq,
   enterInOption,
   generateRequest,
@@ -50,8 +51,20 @@ describe('mcqDraft', () => {
   })
 
   it('needs the answer plus at least one wrong option, and reports a repeated option', () => {
-    expect(draftErrors('q', fill(['Mars', '']))).toEqual(['A multiple-choice question needs at least 2 options'])
-    expect(draftErrors('q', fill(['Mars', ' mars ', 'Venus']))).toEqual(['“mars” is listed more than once'])
+    expect(draftErrors('q', fill(['Mars', '']))).toEqual(['Add at least one wrong option'])
+    expect(draftErrors('q', fill(['Mars', ' mars ', 'Venus']))).toEqual(['Change the repeated option “mars”'])
+  })
+
+  it('says what to do in the editor’s order: question, answer, options, all as instructions', () => {
+    expect(draftErrors('', fill(['', '']))).toEqual(['Write a question', 'Write the answer', 'Add at least one wrong option'])
+    // A wrong option is written: the answer is what is missing, not another option.
+    expect(draftErrors('', fill(['', 'Mars']))).toEqual(['Write a question', 'Write the answer'])
+  })
+
+  it('names what a free-text card still needs', () => {
+    expect(freeTextHints('', '')).toEqual(['Write a question', 'Write the answer'])
+    expect(freeTextHints('q', ' ')).toEqual(['Write the answer'])
+    expect(freeTextHints('q', 'a')).toEqual([])
   })
 
   it('adds rows up to 4 and removes wrong rows down to 2, never the answer row', () => {

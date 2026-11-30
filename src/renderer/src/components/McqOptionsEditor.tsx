@@ -170,8 +170,13 @@ export const McqOptionsEditor = forwardRef<
                 onChange={(e) => edit(setOptionText(draft, i, e.target.value))}
                 onKeyDown={onKey(i)}
               />
-              {i > 0 && (
+              {i > 0 ? (
                 <button type="button" className="btn small" aria-label={`Remove wrong option ${i}`} disabled={busy || !canRemove(draft, i)} onClick={() => remove(i)}>
+                  Remove
+                </button>
+              ) : (
+                // The answer can't be removed: an invisible stand-in keeps its field as wide as the option rows'.
+                <button type="button" className="btn small mcq-remove-spacer" tabIndex={-1} aria-hidden="true">
                   Remove
                 </button>
               )}
@@ -218,8 +223,12 @@ export const McqOptionsEditor = forwardRef<
   )
 })
 
-/** The rules a draft breaks, shown next to a disabled submit button. */
-export function McqHint({ errors }: { errors: string[] }) {
+/** What a card still needs, shown next to a disabled submit button. */
+export function McqHint({ errors, id }: { errors: string[]; id?: string }) {
   if (!errors.length) return null
-  return <span className="small muted mcq-hint">{errors.join(' · ')}</span>
+  return (
+    <span id={id} className="small muted mcq-hint">
+      {errors.join(' · ')}
+    </span>
+  )
 }

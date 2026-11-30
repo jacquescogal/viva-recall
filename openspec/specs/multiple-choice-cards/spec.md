@@ -98,7 +98,7 @@ The Write cards screen SHALL offer a Free text / Multiple choice switch. In Mult
 - **THEN** the answer box is shown again and the question text is kept
 
 ### Requirement: Multiple-choice submit is blocked until valid
-In Multiple choice mode, submitting SHALL be disabled while the answer is blank, fewer than 2 options (the answer plus at least one wrong option) are filled, or the question and filled options break the multiple-choice option rules, and the screen SHALL show a hint naming what is wrong.
+In Multiple choice mode, submitting SHALL be disabled while the answer is blank, fewer than 2 options (the answer plus at least one wrong option) are filled, or the question and filled options break the multiple-choice option rules, and the screen SHALL show a hint saying what to do, in the editor's order (question, answer, options). A free-text card's disabled submit SHALL show the same kind of hint.
 
 #### Scenario: No correct option chosen
 - **WHEN** the user has a question and 2 filled wrong options but the Answer row is empty
@@ -110,7 +110,7 @@ In Multiple choice mode, submitting SHALL be disabled while the answer is blank,
 
 #### Scenario: Fewer than 2 filled options
 - **WHEN** the user has a question and an answer but no filled wrong option
-- **THEN** the submit button is disabled and the hint says at least 2 options are needed
+- **THEN** the submit button is disabled and the hint says to add at least one wrong option
 
 ### Requirement: Keyboard flow for multiple-choice writing
 Enter SHALL advance through the multiple-choice editor without the mouse: Enter in the question moves to the Answer row; Enter in a filled row moves to the next row, adding a new empty row after the last one while fewer than 4 exist; Enter in an empty row, or in the last row when 4 exist, submits the card when it is valid. Shift+Enter in the question inserts a new line.
