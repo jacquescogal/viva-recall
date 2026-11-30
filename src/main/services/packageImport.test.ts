@@ -24,6 +24,11 @@ import { COMMIT_RUNNING, PackageImportService } from './packageImport'
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7])
 const DAY = 86_400_000
 
+// Most tests here start a package worker and a collection reader process, which took over 5 s under several suites
+// at once, so vitest's 5 s default would time a test out for the machine's load. What a test says about time it
+// asserts itself; this is only a guard against a hang.
+vi.setConfig({ testTimeout: 60_000 })
+
 let work: string
 let temp: string
 beforeEach(() => {

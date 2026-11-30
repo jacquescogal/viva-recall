@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extractSource } from './extract'
 import { MAX_SOURCE_CHARACTERS, sourceTimeoutMs } from './limits'
 import { liveSourceReaders, readSource } from './readSource'
@@ -19,6 +19,11 @@ import {
   zeroBomb
 } from './testing/pdf'
 import { SourceError, type SourceErrorCode, type SourceText } from './types'
+
+// Reading a PDF loads pdf.js (about 2 s of the first test alone) and the reader tests start a reader process, which
+// took over 5 s under several suites at once: vitest's 5 s default would time a test out for the machine's load.
+// What a test says about time it asserts itself; this is only a guard against a hang.
+vi.setConfig({ testTimeout: 60_000 })
 
 let work: string
 /** The source reader, noting the process's CPU time as it answers and every 20 ms meanwhile (see `readInReader`). */

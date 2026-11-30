@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { strToU8, zipSync, type Zippable } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PACKAGE_LIMITS, PackageError, readPackage } from './index'
 import { collectionTimeoutMs } from './readCollectionInChild'
 import { MAX_MEDIA_LIST_BYTES, sweepStalePackageTemp } from './readPackage'
@@ -12,6 +12,12 @@ import { pbBytes, pbInt, pbMessage, rleFrame, sequenceBomb, zstdFrame } from './
 import { decodeTimeoutMs } from './zstdDecoder'
 
 // Fixture packages are built here with better-sqlite3 and fflate; no binary fixtures are committed.
+
+// Most tests here start a collection reader process, which took over 5 s under several suites at once, so vitest's
+// 5 s default would time out a test for the machine's load. Every wait in these tests is bounded by the reads' own
+// time limits (30 s at most for these fixtures, most far shorter), so this is only a guard against a hang; what a
+// test says about time it asserts itself, timed from the reader's start.
+vi.setConfig({ testTimeout: 60_000 })
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
 
@@ -501,7 +507,7 @@ describe('readPackage', () => {
         // instead.
         expect(timing.elapsed()).toBeLessThan(10_000)
         tempIsEmpty()
-      }, 30_000)
+      })
     }
   })
 
@@ -662,7 +668,7 @@ describe('readPackage', () => {
       expect(pids).toHaveLength(1)
       expect(alive(pids[0])).toBe(false)
       tempIsEmpty()
-    }, 15_000)
+    })
 
     it('refuses as damaged a read whose reader never answers, and stops the reader', async () => {
       const pids: number[] = []
@@ -730,7 +736,7 @@ describe('readPackage', () => {
       expect(alive(pids[0])).toBe(false)
       expect(process.listenerCount('exit')).toBe(exitListeners)
       tempIsEmpty()
-    }, 15_000)
+    })
 
     it('does not start a read whose signal has already aborted', async () => {
       const controller = new AbortController()
@@ -1305,7 +1311,7 @@ describe('readPackage: newer format', () => {
         // instead.
         expect(timing.elapsed()).toBeLessThan(10_000)
         tempIsEmpty()
-      }, 30_000)
+      })
     }
 
     it('refuses a corrupt decompressed collection', async () => {
@@ -1338,7 +1344,7 @@ describe('readPackage: newer format', () => {
       expect(pids).toHaveLength(1)
       expect(alive(pids[0])).toBe(false)
       tempIsEmpty()
-    }, 15_000)
+    })
   })
 
   describe('package versions', () => {
