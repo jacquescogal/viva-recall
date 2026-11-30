@@ -97,7 +97,12 @@ const EXPECTED_SHOTS = [
   'write-image-preview',
   'study-answer-image',
   'library-package-preview',
-  'library-package-error'
+  'library-package-error',
+  'exam-setup',
+  'exam-past-exams',
+  'study-manual-rating',
+  'setup-wizard',
+  'calibration'
 ]
 const THEMES = ['light', 'dark']
 
@@ -1331,6 +1336,7 @@ async function run(theme) {
     await shot(page, theme, 'study-summary')
 
     const examMarked = await examChecks(app, page, theme)
+    await examSetupShots(page, theme)
     // After study and the exams, so suspending a card changes neither.
     await suspensionChecks(page, theme)
     await leechChecks(page, theme)
@@ -2495,7 +2501,7 @@ async function keyboardWalkthrough(page, theme, app) {
   await step('Enter opens the submit confirmation')
   await tabToButton(/^Submit exam$/, { within: '.confirm' })
   await press('Enter')
-  await heading('Marking')
+  await heading('Marking', 2)
   await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
   await step('marking finished')
   await tabToButton(/See results/)
@@ -2845,7 +2851,7 @@ async function packageImportRun(theme) {
 
     await app.evaluate(() => globalThis.__vivaRecallE2e.nextPackagePick('tooLarge'))
     await choose.click()
-    await alert.filter({ hasText: /too large to import/ }).waitFor()
+    await alert.filter({ hasText: /the limit is 500 MB/ }).waitFor()
     const tooLarge = await alert.textContent()
     check(/500 MB/.test(tooLarge), `${where}: a package over 500 MB is explained inline ("${tooLarge}")`)
     check(await choose.evaluate((el) => el === document.activeElement), `${where}: focus is back on Choose deck package… after the error`)
@@ -2877,6 +2883,86 @@ async function packageImportRun(theme) {
   }
 }
 
+/**
+ * The Exam screen between exams: its setup form, then (scrolled to) the Past exams list holding the exams just taken.
+ */
+async function examSetupShots(page, theme) {
+  // From the last exam's results, Back returns to the setup.
+  await page.getByRole('button', { name: /^Back/ }).first().click()
+  await page.getByRole('button', { name: /^Start exam/ }).waitFor()
+  await shot(page, theme, 'exam-setup')
+  const past = page.getByRole('heading', { name: 'Past exams' })
+  await past.scrollIntoViewIfNeeded()
+  const rows = await page.locator('table tbody tr').count()
+  check(rows >= 2, `${theme}/exam-past-exams: the exams just taken are listed (${rows})`)
+  await shot(page, theme, 'exam-past-exams')
+}
+
+/** Chooses only the deck named `name` in the Study lobby's deck picker. */
+async function chooseStudyDeck(page, name) {
+  const chips = page.locator('.picker-button .chip')
+  for (let n = await chips.count(); n > 0; n--) await page.locator('.picker-button .chip-x').first().click()
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name }).click()
+  await page.keyboard.press('Escape')
+}
+
+/**
+ * Screens the main run never reaches, on a fresh app per theme: a self-marked card's result with its rating
+ * buttons, the setup wizard (setup marked unfinished, the window reloaded) and Calibration (the Laya marker, whose
+ * status request the e2e switch blocks).
+ */
+async function extraScreensRun(theme) {
+  console.log(`\n${theme} extra screens`)
+  const { app, page, userData } = await launch()
+  const where = `${theme}/extra screens`
+  try {
+    await nav(page, 'Settings')
+    await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+
+    // A self-marked card in a deck of its own, due now: its result asks the learner to rate themselves.
+    await page.evaluate(async () => {
+      const deck = await window.api.invoke('decks:create', ['Self-marked', null])
+      await window.api.invoke('cards:create', [deck.id, 'Name the powerhouse of the cell.', 'The mitochondrion.', [], { manual: true }])
+    })
+    await nav(page, 'Study')
+    await page.waitForSelector('.cal')
+    await chooseStudyDeck(page, 'Self-marked')
+    await page.getByRole('button', { name: /^Start session/ }).click()
+    await page.locator('.panel textarea').fill('The mitochondrion.')
+    await page.getByRole('button', { name: /^Submit/ }).click()
+    const good = page.getByRole('button', { name: /^Good/ })
+    await good.waitFor()
+    const grades = await page.locator('.action-row button').allTextContents()
+    check(['Again', 'Hard', 'Good', 'Easy'].every((g) => grades.some((t) => t.startsWith(g))), `${where}: a self-marked card offers the four ratings (${grades.join(', ')})`)
+    await shot(page, theme, 'study-manual-rating')
+    await good.click()
+
+    // The setup wizard: setup marked unfinished and the window reloaded.
+    const cfg = await page.evaluate(() => window.api.invoke('config:get', []))
+    await page.evaluate((c) => window.api.invoke('config:save', [{ ...c, setupComplete: false }]), cfg)
+    await page.reload()
+    await page.locator('.setup-step').waitFor()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+    await shot(page, theme, 'setup-wizard')
+
+    // Calibration: only offered for Laya.
+    await page.evaluate((c) => window.api.invoke('config:save', [{ ...c, setupComplete: true, marker: { ...c.marker, kind: 'laya' } }]), cfg)
+    await page.reload()
+    await page.waitForSelector('nav.nav')
+    await nav(page, 'Calibration')
+    await page.getByRole('heading', { name: 'Marker calibration' }).waitFor()
+    await page.waitForTimeout(300)
+    await shot(page, theme, 'calibration')
+    const llm = await app.evaluate(() => globalThis.__vivaRecallE2e.llmCalls())
+    check(llm === 0, `${where}: no model call on these screens (${llm})`)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 try {
@@ -2884,6 +2970,7 @@ try {
     await run(theme)
     await keyboardRun(theme)
     await packageImportRun(theme)
+    await extraScreensRun(theme)
   }
 } catch (e) {
   failures.push(`run aborted: ${e.message}`)
