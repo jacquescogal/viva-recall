@@ -10,11 +10,14 @@ import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { VariantsList } from '../components/VariantsList'
-import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, sentenceCase, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ConfirmPanel, ErrorNotice, fmtDate, ModelCallNote, Panel, Prob, sentenceCase, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTags, EditCard, McqEditCard } from './cardEdit'
 import { QuestionReworkChat, RepairChat } from './Repair'
+
+/** Beside Regenerate checks: what it asks for, and what it costs. */
+export const REGENERATE_COST_NOTE = "Regenerating asks the check generator for new checks for this card (one model call)."
 
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
@@ -226,26 +229,17 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>
         <RichText inline text={c.question} />
       </h1>
-      <div className="row" style={{ marginBottom: 12 }}>
+      {/* What the card is (status chips), then what can be done with it (actions), each on its own row. */}
+      <div className="row card-chips">
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
         <SuspensionBadge card={c} variant="page" />
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
         {active && <span className="badge">Checks v{active.version}</span>}
-        {isMcq ? (
-          <span className="badge">Multiple choice</span>
-        ) : (
-          <>
-            <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
-              <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-              Manual marking (I rate myself)
-            </label>
-            <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
-              Regenerate checks
-            </button>
-          </>
-        )}
+        {isMcq && <span className="badge">Multiple choice</span>}
+      </div>
+      <div className="row card-actions">
         <button className="btn small" onClick={() => !suspend.busy && suspend.run(!c.suspended)}>
           {c.suspended ? 'Unsuspend' : 'Suspend'}
         </button>
@@ -309,6 +303,24 @@ export function CardDetail({
         <div className="card-answer">
           <span className="small muted">Answer</span>
           <RichText className="answer-text" text={c.answer} />
+        </div>
+      )}
+      {/* How this card is marked: by the learner, or with its checks (which can be generated again). */}
+      {!isMcq && (
+        <div className="row card-marking">
+          <label className="inline">
+            <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
+            Manual marking (I rate myself)
+          </label>
+          <button
+            className="btn small"
+            disabled={regenerate.busy || c.status === 'generating'}
+            aria-describedby="card-regenerate-cost"
+            onClick={() => regenerate.run()}
+          >
+            Regenerate checks
+          </button>
+          <ModelCallNote id="card-regenerate-cost">{REGENERATE_COST_NOTE}</ModelCallNote>
         </div>
       )}
       <div className="card-meta">

@@ -7,7 +7,7 @@ import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
-import { CardDetail } from './CardDetail'
+import { CardDetail, REGENERATE_COST_NOTE } from './CardDetail'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -603,6 +603,21 @@ describe('CardDetail leech notice', () => {
     return { api, user: userEvent.setup() }
   }
   const box = () => screen.findByPlaceholderText('Ask a question or describe what you want…')
+
+  it('lays out a free-text card: chips on one row, actions on the next, marking controls under the answer', async () => {
+    mount(freeCard({ manual_marking: true }))
+    const regenerate = await screen.findByRole('button', { name: 'Regenerate checks' })
+    const chips = document.querySelector('.card-chips') as HTMLElement
+    const actions = document.querySelector('.card-actions') as HTMLElement
+    expect(chips.querySelector('button')).toBeNull()
+    expect(within(chips).getByText('Manual')).toBeTruthy()
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suspend', 'Bury', 'Move to…', 'Duplicate', 'Delete'])
+    const marking = regenerate.closest('.card-marking') as HTMLElement
+    expect(within(marking).getByRole('checkbox', { name: 'Manual marking (I rate myself)' })).toBeTruthy()
+    expect(document.querySelector('.card-answer')!.compareDocumentPosition(marking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Regenerate checks says what it costs, read with the button.
+    expect(screen.getByRole('button', { name: 'Regenerate checks', description: REGENERATE_COST_NOTE })).toBe(regenerate)
+  })
 
   it('a leech says how many times it lapsed; Fix with assistant opens the repair pane like the flagged-card button', async () => {
     const { api, user } = mount(freeCard({ lapses: 9 }), { leechThreshold: 8 })

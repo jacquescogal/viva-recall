@@ -401,6 +401,10 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .select-col { width: 28px; }
 .selection-actions { margin-left: auto; }
 .card-action-panel { margin: 8px 0; }
+/* The card page header: its status chips on one row, its actions on the next; marking controls under the answer. */
+.card-chips { gap: 6px; margin-bottom: 8px; }
+.card-actions { gap: 8px; margin-bottom: 12px; }
+.card-marking { gap: 10px; margin: -4px 0 12px; }
 
 /* Exam mode */
 .exam-setup { align-items: flex-end; margin-bottom: 8px; }
