@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -21,8 +21,41 @@ import {
 import { SourceError, type SourceErrorCode, type SourceText } from './types'
 
 let work: string
+/** The source reader, noting the process's CPU time as it answers and every 20 ms meanwhile (see `readInReader`). */
+let timedReader: string
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), 'vr-pdf-'))
+  timedReader = join(work, 'timed-reader.cjs')
+  writeFileSync(
+    timedReader,
+    `const { Worker } = require('node:worker_threads')
+const { writeFileSync } = require('node:fs')
+const file = process.env.VR_TEST_CPU_FILE
+const cpuMs = () => {
+  const { user, system } = process.cpuUsage()
+  return String((user + system) / 1000)
+}
+// On an answer, exactly: noted on this thread just before the reply goes out (the reader binds process.send on load).
+const send = process.send.bind(process)
+process.send = (...args) => {
+  writeFileSync(file + '.answer', cpuMs())
+  return send(...args)
+}
+// A reader its memory guard stops sends nothing: a thread notes the time meanwhile, the newest note renamed into place.
+new Worker(\`
+const { workerData: file } = require('node:worker_threads')
+const { renameSync, writeFileSync } = require('node:fs')
+const note = () => {
+  const { user, system } = process.cpuUsage()
+  writeFileSync(file + '.part', String((user + system) / 1000))
+  renameSync(file + '.part', file + '.sampled')
+}
+note()
+setInterval(note, 20)
+\`, { eval: true, workerData: file }).unref()
+require(${JSON.stringify(process.env.VR_SOURCE_READER)})
+`
+  )
 })
 afterAll(() => rmSync(work, { recursive: true, force: true }))
 beforeEach(async () => {
@@ -49,11 +82,45 @@ async function refusal(promise: Promise<unknown>, code: SourceErrorCode): Promis
   return err
 }
 
-/** Reads `bytes` as a .pdf in the capped reader process, timing it against the file's own time limit. */
-async function readInReader(bytes: Uint8Array): Promise<{ result: SourceText | SourceError; ms: number; limitMs: number }> {
-  const started = Date.now()
-  const result = await readSource(file('hostile.pdf', bytes)).catch((e: unknown) => e as SourceError)
-  return { result, ms: Date.now() - started, limitMs: sourceTimeoutMs(bytes.length) }
+/**
+ * Generous wall-clock time for a read timed by `readInReader`: only a guard against a read that never ends. The reader
+ * is held to the file's own time limit in CPU time instead, which is at most 30 s for these files; a loaded machine
+ * (load average 16-19 on 4 cores) stretches wall time about 5x.
+ */
+const HANG_GUARD_MS = 5 * 30_000
+/** A test's time when it reads with `readInReader`: the hang guard plus building and writing its files. */
+const TIMED_TEST_MS = HANG_GUARD_MS + 30_000
+
+async function withEnv<T>(vars: Record<string, string>, fn: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]))
+  Object.assign(process.env, vars)
+  try {
+    return await fn()
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+}
+
+/**
+ * Reads `bytes` as a .pdf in the capped reader process, returning the CPU time the reader used (all its threads,
+ * starting it included) to compare with the file's own time limit. Wall time would also count other processes'
+ * turns: under several suites at once a read that needs 5 s of CPU takes over 15 s, and the reader would be killed
+ * at the limit for the machine's load, not the file's cost. So the reader runs with only `HANG_GUARD_MS` as its
+ * limit and notes its CPU time as it answers. A reader its memory guard stops sends no answer: for it, the newest of
+ * the notes a thread in it takes every 20 ms is used.
+ */
+async function readInReader(bytes: Uint8Array): Promise<{ result: SourceText | SourceError; cpuMs: number; limitMs: number }> {
+  const path = file('hostile.pdf', bytes)
+  const cpuFile = join(path, '..', 'cpu')
+  const result = await withEnv({ VR_SOURCE_READER: timedReader, VR_TEST_CPU_FILE: cpuFile }, () =>
+    readSource(path, { timeoutMs: HANG_GUARD_MS }).catch((e: unknown) => e as SourceError)
+  )
+  const noted = [`${cpuFile}.answer`, `${cpuFile}.sampled`].find((f) => existsSync(f))
+  expect(noted, 'the reader noted its CPU time').toBeDefined()
+  return { result, cpuMs: Number(readFileSync(noted!, 'utf8')), limitMs: sourceTimeoutMs(bytes.length) }
 }
 
 /** A hostile PDF must end in its text or a readable refusal, never a timeout, a crash or running out of memory. */
@@ -138,17 +205,17 @@ describe('hostile .pdf files in the reader process', () => {
       catalog: `/OpenAction << /S /JavaScript /JS ${firstExtraObject(1)} 0 R >> /Names << /JavaScript << /Names [(a) << /S /JavaScript /JS ${pdfString("eval('1')")} >>] >> >>`,
       extra: [js]
     })
-    const { result, ms, limitMs } = await readInReader(action)
+    const { result, cpuMs, limitMs } = await readInReader(action)
     expect(result).toEqual({ kind: 'pdf', sections: [{ label: 'Page 1', text: 'Read me' }], characters: 7 })
-    expect(ms).toBeLessThan(limitMs)
-  })
+    expect(cpuMs).toBeLessThan(limitMs)
+  }, TIMED_TEST_MS)
 
   it('reads a PDF with a broken cross-reference table by recovering it, or refuses it as damaged', async () => {
-    const { result, ms, limitMs } = await readInReader(textPdf([['Recovered']], { brokenXref: true }))
+    const { result, cpuMs, limitMs } = await readInReader(textPdf([['Recovered']], { brokenXref: true }))
     expectHandled(result, ['damaged'])
     if (!(result instanceof SourceError)) expect(result.sections[0].text).toBe('Recovered')
-    expect(ms).toBeLessThan(limitMs)
-  })
+    expect(cpuMs).toBeLessThan(limitMs)
+  }, TIMED_TEST_MS)
 
   it('handles objects nested a hundred thousand deep', async () => {
     const deep = '['.repeat(100_000) + ']'.repeat(100_000)
@@ -160,28 +227,36 @@ describe('hostile .pdf files in the reader process', () => {
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>'
     ])
     for (const bytes of [inPage, inContent, inObject]) {
-      const { result, ms, limitMs } = await readInReader(bytes)
+      const { result, cpuMs, limitMs } = await readInReader(bytes)
       expectHandled(result, ['damaged', 'no_text'])
-      expect(ms).toBeLessThan(limitMs)
+      expect(cpuMs).toBeLessThan(limitMs)
     }
-  }, 60_000)
+  }, 3 * TIMED_TEST_MS)
 
   it('reads every one of a huge number of tiny pages within the time limit', async () => {
     // 50,000 empty 1×1 pages in a balanced page tree, about 5 MB: there is no page limit, so all are read.
-    const { result, ms, limitMs } = await readInReader(manyPagesPdf(50_000, 'q Q', 32))
+    const { result, cpuMs, limitMs } = await readInReader(manyPagesPdf(50_000, 'q Q', 32))
     expect((result as SourceError).message).toMatch(/no selectable text/)
-    expect(ms).toBeLessThan(limitMs)
-  }, 60_000)
+    expect(cpuMs).toBeLessThan(limitMs)
+  }, TIMED_TEST_MS)
 
   it('stops a huge flat page list at the time limit if it can’t be read within it', async () => {
     // 30,000 empty pages all kids of the root: the parser finds each page by walking the list, so reading them all
     // takes far longer than the 13 s this file is given. The reader is killed at the limit.
     const bytes = manyPagesPdf(30_000, 'q Q')
     const pids: number[] = []
-    const started = Date.now()
-    const result = await readSource(file('flat.pdf', bytes), { onStart: (pid) => pids.push(pid) }).catch((e: unknown) => e as SourceError)
+    const path = file('flat.pdf', bytes)
+    let started = 0
+    const result = await readSource(path, {
+      onStart: (pid) => {
+        pids.push(pid)
+        started = Date.now()
+      }
+    }).catch((e: unknown) => e as SourceError)
     const ms = Date.now() - started
     expectHandled(result, ['timeout', 'no_text'])
+    // Timed from the reader's start, which comes after its time limit has started: what is left over the limit is
+    // stopping the reader, not starting it (which took seconds under several suites at once).
     expect(ms).toBeLessThan(sourceTimeoutMs(bytes.length) + 2000)
     expect(() => process.kill(pids[0], 0)).toThrow()
   }, 60_000)
@@ -192,12 +267,12 @@ describe('hostile .pdf files in the reader process', () => {
     const bomb = zeroBomb(4 * 1024 * 1024 * 1024)
     const bytes = textPdf([{ content: '' }], { encode: () => bomb })
     expect(bytes.length).toBeLessThan(8 * 1024 * 1024)
-    const { result, ms, limitMs } = await readInReader(bytes)
+    const { result, cpuMs, limitMs } = await readInReader(bytes)
     expect(result).toBeInstanceOf(SourceError)
     expect((result as SourceError).code, (result as SourceError).message).toBe('too_large')
     expect((result as SourceError).message).toMatch(/1024 MB of memory/)
-    expect(ms).toBeLessThan(limitMs)
-  }, 60_000)
+    expect(cpuMs).toBeLessThan(limitMs)
+  }, TIMED_TEST_MS)
 
   it('reads a PDF in place, writing nothing to the temporary folder', async () => {
     const temp = mkdtempSync(join(work, 'tmp-'))
