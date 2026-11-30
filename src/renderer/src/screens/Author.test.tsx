@@ -6,7 +6,7 @@ import { ipcError, stubApi } from '../testing/api'
 import type { Card } from '@shared/types'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
-import { AuthorScreen, SELF_MARKED_SAVED, SUBMIT_COST_NOTE } from './Author'
+import { AuthorScreen, SELF_MARKED_SAVED, SUBMIT_COST_NOTE, VARIANTS_COST_NOTE } from './Author'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -799,9 +799,9 @@ describe('AuthorScreen Also make 2 reworded questions', () => {
     mount()
     expect(box()!.checked).toBe(false)
     expect(box()!.closest('.write-sticky-options')).toBeTruthy()
-    const note = screen.getByText('one more model call per card')
+    const note = screen.getByText(VARIANTS_COST_NOTE)
     expect(box()!.getAttribute('aria-describedby')).toBe(note.id)
-    expect(screen.getByRole('checkbox', { name: 'Also make 2 reworded questions', description: 'one more model call per card' })).toBe(box())
+    expect(screen.getByRole('checkbox', { name: 'Also make 2 reworded questions', description: VARIANTS_COST_NOTE })).toBe(box())
   })
 
   it('checked: cards are sent with { variants: true }, the box stays checked and is hidden for multiple choice', async () => {

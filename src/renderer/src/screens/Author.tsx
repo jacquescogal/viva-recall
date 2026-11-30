@@ -30,6 +30,9 @@ type CardMode = (typeof CARD_MODES)[number]['value']
 /** Beside Submit for a free-text card that gets generated checks: what Submit asks for, and what it costs. */
 export const SUBMIT_COST_NOTE = "Submitting asks the check generator for this card's checks (one model call per card)."
 
+/** Beside "Also make 2 reworded questions": what it asks for, and what it costs. */
+export const VARIANTS_COST_NOTE = 'Asks the check generator for 2 reworded questions (one more model call per card).'
+
 /** The status line after a free-text card is saved with Mark these myself checked. */
 export const SELF_MARKED_SAVED = 'Saved as self-marked: no checks will be generated.'
 
@@ -280,7 +283,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 {mode === 'free' && (
                   <div className="row write-sticky-options">
                     <StickyOption label="Mark these myself" checked={selfMark} onChange={setSelfMark} />
-                    <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description="one more model call per card" />
+                    <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description={VARIANTS_COST_NOTE} />
                   </div>
                 )}
               </div>
@@ -300,14 +303,17 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     End session<Kbd>Esc</Kbd>
                   </button>
                 )}
-                <McqHint id="write-submit-hint" errors={hints} />
-                {mode === 'mcq' ? (
-                  !hints.length && <span className="muted small">Multiple-choice cards need no generated checks.</span>
-                ) : selfMark ? (
-                  <span className="muted small">You mark these cards yourself; no checks are generated.</span>
-                ) : (
-                  <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
-                )}
+                {/* What Submit still waits for, then what it does: one line each. */}
+                <span className="write-submit-notes">
+                  <McqHint id="write-submit-hint" errors={hints} />
+                  {mode === 'mcq' ? (
+                    !hints.length && <span className="muted small">Multiple-choice cards need no generated checks.</span>
+                  ) : selfMark ? (
+                    <span className="muted small">You mark these cards yourself; no checks are generated.</span>
+                  ) : (
+                    <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
+                  )}
+                </span>
                 {/* Always rendered, so the live region exists before its text changes; the keyed child is new per save. */}
                 <span className="small write-saved" role="status">
                   {saved.text && <span key={saved.n}>{saved.text}</span>}
