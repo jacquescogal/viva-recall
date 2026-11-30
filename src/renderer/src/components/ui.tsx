@@ -8,11 +8,11 @@ export const sentenceCase = (s: string): string => (s ? s[0].toUpperCase() + s.s
 /**
  * A card's status when it needs a look: "Queued", "Generating…", "Needs attention", "Failed", or "Fixing…" /
  * "Regenerating…" while a repair assistant fix is processed. Ready is the normal state and shows nothing, apart from
- * a small "Manual" badge on a card the learner marks themselves.
+ * a small "Self-marked" badge on a card the learner marks themselves.
  */
 export function StatusBadge({ status, manual, fixing }: { status: CardStatus; manual?: boolean; fixing?: FixingKind | null }) {
   if (fixing) return <span className="badge info">{fixing === 'regenerating' ? 'Regenerating…' : 'Fixing…'}</span>
-  if (status === 'ready') return manual ? <span className="badge manual">Manual</span> : null
+  if (status === 'ready') return manual ? <span className="badge self-marked">Self-marked</span> : null
   const map: Record<Exclude<CardStatus, 'ready'>, [string, string]> = {
     queued: ['info', 'Queued'],
     generating: ['info', 'Generating…'],

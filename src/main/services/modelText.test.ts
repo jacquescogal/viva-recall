@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { NO_CHECKS_REASON, UNTESTED_CHECKS_REASON } from '@shared/types'
 import { mediaRef } from '@shared/richText'
 import type { CheckSet } from '@shared/checkSet'
 import { Scheduler } from '../domain/scheduler'
@@ -130,7 +131,7 @@ describe('generation with images', () => {
     expect(t.repo.activeCheckSet(t.card.id)).toBeUndefined()
   })
 
-  it('an answer edited to only an image drops its old checks, and unticking manual marking queues it again', async () => {
+  it('an answer edited to only an image drops its old checks; unticking self-marking then Regenerate checks keeps it self-marked', async () => {
     const t = setup('Which valve is this?', 'The mitral valve')
     withChecks(t)
     t.cards.editText(t.card.id, t.card.question, mediaRef(H, 'mitral valve'), true)
@@ -138,6 +139,8 @@ describe('generation with images', () => {
     expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON })
     expect(t.repo.activeCheckSet(t.card.id)).toBeUndefined()
     await t.cards.setManual(t.card.id, false)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: false, status: 'needs_attention', status_reason: NO_CHECKS_REASON })
+    t.cards.regenerate(t.card.id)
     expect(await drain(t.repo, t.card.id)).toBe('ready')
     expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON })
     expect(t.repo.activeCheckSet(t.card.id)).toBeUndefined()
@@ -270,10 +273,30 @@ describe('editing a self-marked card', () => {
     expect(t.llm.calls).toBe(0)
     expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: true, status: 'ready', question: 'Which heart valve is this?' })
     expect(t.repo.listVariants(t.card.id).every((v) => v.stale)).toBe(true)
-    // Its old checks no longer fit the text: turning manual marking off queues new ones.
+    // Its old checks no longer fit the text: turning self-marking off asks for new ones, made only on Regenerate checks.
     expect(t.repo.activeCheckSet(t.card.id)).toBeUndefined()
     await t.cards.setManual(t.card.id, false)
+    expect(jobs(t)).toBe(before)
+    expect(t.llm.calls).toBe(0)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ status: 'needs_attention', status_reason: NO_CHECKS_REASON })
+    t.cards.regenerate(t.card.id)
     expect(jobs(t)).toBe(before + 1)
+  })
+
+  it('turning self-marking off makes no model or marker call: tested checks make it ready, untested ones need Regenerate checks', async () => {
+    const t = setup('Which valve is this?', 'The mitral valve')
+    withChecks(t)
+    await t.cards.setManual(t.card.id, true)
+    const before = jobs(t)
+    await t.cards.setManual(t.card.id, false)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: false, status: 'needs_attention', status_reason: UNTESTED_CHECKS_REASON })
+    t.repo.setMarkability(t.repo.activeCheckSet(t.card.id)!.id, true, { passed: true, entries: [] })
+    await t.cards.setManual(t.card.id, true)
+    await t.cards.setManual(t.card.id, false)
+    expect(t.repo.getCard(t.card.id)).toMatchObject({ manual_marking: false, status: 'ready' })
+    expect(jobs(t)).toBe(before)
+    expect(t.llm.calls).toBe(0)
+    expect(t.marker.states).toHaveLength(0)
   })
 
   it('a ready self-marked card edited makes no model call', async () => {

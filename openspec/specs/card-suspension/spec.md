@@ -318,7 +318,7 @@ A presentation of a buried or suspended card that was already rated SHALL keep i
 - **THEN** the summary does not count the card as reviewed and reads "Suspended: 1"
 
 ### Requirement: Leeches panel in Settings
-Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lapses, a whole number from 2 to 99) and a "Suspend leeches automatically" checkbox, showing the saved values and saved with Save settings. It SHALL say that a new threshold applies from now on and never suspends cards in bulk. While the field holds anything else, it SHALL show why, and Save settings SHALL refuse with that error and save nothing.
+Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lapses, a whole number from 2 to 99) and a "Suspend leeches automatically" checkbox, showing the saved values, each saved as it is changed (the threshold when its field is left or Enter is pressed). It SHALL say that a new threshold applies from now on and never suspends cards in bulk. While the field holds anything else, it SHALL show why and nothing SHALL be saved.
 
 #### Scenario: Defaults shown
 - **WHEN** Settings opens on a fresh install
@@ -326,12 +326,12 @@ Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lap
 
 #### Scenario: Threshold saved and applied
 - **GIVEN** a ready card with 6 lapses and the threshold 8
-- **WHEN** the learner sets the threshold to 5 and activates Save settings
+- **WHEN** the learner sets the threshold to 5 and presses Enter
 - **THEN** the saved settings hold threshold 5 and the card shows the Leech badge in the Library
 
 #### Scenario: Out of range
-- **WHEN** the learner types 1 in the threshold field and activates Save settings
-- **THEN** the field says to enter a whole number from 2 to 99, Save settings reports that error and nothing is saved
+- **WHEN** the learner types 1 in the threshold field and presses Enter
+- **THEN** the field says to enter a whole number from 2 to 99, the Leeches status says it was not saved, and nothing is saved
 
 #### Scenario: From the keyboard
 - **WHEN** the learner Tabs through Settings

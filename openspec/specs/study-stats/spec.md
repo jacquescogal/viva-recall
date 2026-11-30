@@ -462,7 +462,7 @@ Settings SHALL show, under Desired retention, a line with the estimate for every
 - **THEN** the line gives the estimate at 80%, 75% and 85%
 
 #### Scenario: Refreshed after saving
-- **WHEN** Save settings succeeds
+- **WHEN** a Settings save succeeds
 - **THEN** the estimate is fetched again
 
 #### Scenario: Deck Study options

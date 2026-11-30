@@ -5,11 +5,11 @@ import { StatusBadge, VerdictBadge } from './ui'
 const text = (el: React.ReactElement) => render(el).container.textContent
 
 describe('StatusBadge', () => {
-  it('shows nothing for a ready card, and only a small "Manual" badge for a ready self-marked one', () => {
+  it('shows nothing for a ready card, and only a small "Self-marked" badge for a ready self-marked one', () => {
     expect(text(<StatusBadge status="ready" />)).toBe('')
     const { container } = render(<StatusBadge status="ready" manual />)
-    expect(container.textContent).toBe('Manual')
-    expect(container.querySelector('.badge.manual')).toBeTruthy()
+    expect(container.textContent).toBe('Self-marked')
+    expect(container.querySelector('.badge.self-marked')).toBeTruthy()
   })
 
   it('names the states that need a look in sentence case', () => {

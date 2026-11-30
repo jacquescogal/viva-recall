@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { NO_CHECKS_REASON } from '@shared/types'
 import { Scheduler } from '../domain/scheduler'
 import type { LlmClient } from '../llm/llm'
 import { KeywordMarker } from '../testing/fakeMarker'
@@ -100,12 +101,15 @@ describe('CardService import', () => {
     expect(repo.listDecks().map((d) => d.name)).toEqual(['biology', 'Chemistry'])
   })
 
-  it('turning manual off on an imported card queues it for generation', async () => {
+  it('turning self-marking off on an imported card queues nothing: it needs checks, made on Regenerate checks', async () => {
     const { repo, cards, queue } = setup()
     queue.stop()
     cards.import(FILE, {}, 'manual')
     const card = repo.listCards()[0]
     await cards.setManual(card.id, false)
+    expect(repo.getCard(card.id)).toMatchObject({ status: 'needs_attention', status_reason: NO_CHECKS_REASON, manual_marking: false })
+    expect((repo.db.prepare('SELECT count(*) AS n FROM generation_jobs WHERE card_id = ?').get(card.id) as { n: number }).n).toBe(0)
+    cards.regenerate(card.id)
     expect(repo.getCard(card.id)?.status).toBe('queued')
   })
 

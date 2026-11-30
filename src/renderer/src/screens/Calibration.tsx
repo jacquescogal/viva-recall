@@ -149,7 +149,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
               <div className="notice warn">
                 At least one kind of answer is marked right less than 80% of the time (see below). Auto-marking with this marker
                 will be unreliable. You can still
-                accept, switch marker in Settings, or use manual marking on cards.
+                accept, switch marker in Settings, or make cards self-marked.
               </div>
             )}
             <div className="row" style={{ gap: 20 }}>

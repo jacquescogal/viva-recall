@@ -33,7 +33,7 @@ export const SUBMIT_COST_NOTE = "Submitting asks the check generator for this ca
 /** Beside "Also make 2 reworded questions": what it asks for, and what it costs. */
 export const VARIANTS_COST_NOTE = 'Asks the check generator for 2 reworded questions (one more model call per card).'
 
-/** The status line after a free-text card is saved with Mark these myself checked. */
+/** The status line after a free-text card is saved with Self-marked checked. */
 export const SELF_MARKED_SAVED = 'Saved as self-marked: no checks will be generated.'
 
 /** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
@@ -55,7 +55,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [mode, setMode] = useState<CardMode>('free')
   // Kept across cards and card types until the user changes it.
   const [tagsText, setTagsText] = useState('')
-  // Mark these myself: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
+  // Self-marked: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
   const [selfMark, setSelfMark] = useState(false)
   // Also make 2 reworded questions: free-text cards ask for them when saved (one more model call each). Kept like Tags.
   const [variants, setVariants] = useState(false)
@@ -282,7 +282,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 {/* Options kept for the next cards, beside Tags. Multiple-choice cards never generate checks, so self-marking is free text only. */}
                 {mode === 'free' && (
                   <div className="row write-sticky-options">
-                    <StickyOption label="Mark these myself" checked={selfMark} onChange={setSelfMark} />
+                    <StickyOption label="Self-marked" checked={selfMark} onChange={setSelfMark} />
                     <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description={VARIANTS_COST_NOTE} />
                   </div>
                 )}

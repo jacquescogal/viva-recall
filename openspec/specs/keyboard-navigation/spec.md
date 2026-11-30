@@ -120,7 +120,7 @@ When a result is shown and Next is available, Next SHALL have focus, so Enter mo
 - **THEN** Next has focus if it is available
 
 ### Requirement: No default rating
-When a result needs the user to rate (unsure verdict, manual marking, or marker error), no action SHALL be activated by Enter until the user moves focus with the arrow keys or presses a rating key.
+When a result needs the user to rate (unsure verdict, self-marking, or marker error), no action SHALL be activated by Enter until the user moves focus with the arrow keys or presses a rating key.
 
 #### Scenario: Unsure verdict
 - **WHEN** an unsure verdict is shown and the user presses Enter without first pressing an arrow or number key
@@ -134,7 +134,7 @@ When a result needs the user to rate (unsure verdict, manual marking, or marker 
 Wherever rating buttons are shown, keys 1, 2, 3 and 4 SHALL apply Again, Hard, Good and Easy respectively. Number keys SHALL do nothing when no rating buttons are shown or while a text field has focus, except while a multiple-choice card is being answered, where they choose an option instead.
 
 #### Scenario: Rate with a number key
-- **WHEN** a manual-marking result is shown and the user presses 3
+- **WHEN** a self-marked result is shown and the user presses 3
 - **THEN** Good is recorded and Next appears with focus
 
 #### Scenario: No rating buttons
@@ -620,22 +620,22 @@ The setup wizard SHALL keep Tab and Shift+Tab within its own content: Shift+Tab 
 - **THEN** focus moves to the wizard's first control
 
 ### Requirement: Settings controls follow the visual Tab order
-On the Settings page, Tab SHALL reach every field, checkbox, segmented bar and button exactly once, in the order they appear on screen, from the theme bar to Save settings. Each segmented bar SHALL be one Tab stop. Each control reached SHALL show a visible keyboard focus indicator in both light and dark themes.
+On the Settings page, Tab SHALL reach every field, checkbox, segmented bar and button exactly once, in the order they appear on screen, from the theme bar to the last backup's Restore…. Each segmented bar SHALL be one Tab stop. Each control reached SHALL show a visible keyboard focus indicator in both light and dark themes.
 
-#### Scenario: Tab from the first field to Save
-- **WHEN** the theme bar has focus on Settings and the user presses Tab repeatedly until Save settings has focus
-- **THEN** the theme bar, the marker bar, the marker fields, the shared-settings checkbox, each agent field, the concurrency and multiple-choice fields, Test connections and Save settings are each reached once in that order, each with a visible focus ring
+#### Scenario: Tab from the first field to the last
+- **WHEN** the theme bar has focus on Settings and the user presses Tab repeatedly until the last backup's Restore… has focus
+- **THEN** the theme bar, the marker bar, the marker fields, the shared-settings checkbox, each agent field, the concurrency and multiple-choice fields, Test connections and the backups controls are each reached once in that order, each with a visible focus ring
 
 ### Requirement: Settings actions keep focus while working
-Test connections, Save settings and the wizard's Finish SHALL keep keyboard focus while their work runs and after it ends. While working they SHALL be marked unavailable and ignore further presses. Their outcome SHALL be announced without moving focus.
+Test connections and the wizard's Finish SHALL keep keyboard focus while their work runs and after it ends. While working they SHALL be marked unavailable and ignore further presses. Their outcome SHALL be announced without moving focus.
 
 #### Scenario: Test connections from the keyboard
 - **WHEN** the user focuses Test connections and presses Enter
 - **THEN** the outcome is announced as a status and focus stays on Test connections
 
-#### Scenario: Save from the keyboard
-- **WHEN** the user focuses Save settings on Settings and presses Enter
-- **THEN** "Settings saved." is announced as a status and focus stays on Save settings
+#### Scenario: Saved from the keyboard
+- **WHEN** the user changes a Settings field and presses Enter in it
+- **THEN** "Saved" is announced in its section's status and focus stays in the field
 
 ### Requirement: Calibration focus follows its phases
 Every Calibration control SHALL be reachable with Tab. Run calibration and Accept thresholds SHALL keep focus while working, with a status announcing that calibration is running and then its outcome. A result appearing while focus is on Run calibration or nothing in particular SHALL move focus to the Result heading. Accept thresholds or Discard SHALL move focus to the Run calibration (or Recalibrate) button. Opening the screen with nothing focused SHALL focus its heading.
@@ -825,7 +825,7 @@ While a text field has focus, such as the study answer box, Ctrl/⌘+Z SHALL rea
 - **THEN** no rating is undone and the same question stays shown
 
 ### Requirement: Settings backups controls by keyboard
-On Settings, Tab SHALL reach the keep-days field, Back up now, Restore from file…, Open backups folder and each backup's Restore… once, in that on-screen order, after Test connections and before Save settings. Back up now SHALL keep focus while it works and after; its outcome SHALL be announced without moving focus.
+On Settings, Tab SHALL reach the keep-days field, Back up now, Restore from file…, Open backups folder and each backup's Restore… once, in that on-screen order, after Test connections. Back up now SHALL keep focus while it works and after; its outcome SHALL be announced without moving focus.
 
 #### Scenario: Back up now from the keyboard
 - **WHEN** the user focuses Back up now and presses Enter
@@ -838,6 +838,27 @@ The restore confirmation dialog SHALL open with focus on Cancel, so Enter right 
 - **GIVEN** focus is on a backup row's Restore… button
 - **WHEN** the user presses Enter, then Esc
 - **THEN** the dialog opens naming the backup's date with focus on Cancel, then closes with focus back on that row's Restore… button
+
+### Requirement: Ending a study session early
+The Study session tools SHALL have "End session", showing the Esc key, which SHALL end the session and show the summary of what was rated so far. A rated card on screen SHALL be counted; an unanswered card, or a result still waiting for the learner's rating, SHALL get no rating and stay due. The shortcuts help SHALL list it under Study.
+
+#### Scenario: End after one rated card
+- **GIVEN** a session of 3 cards where card 1 was answered and rated and card 2 is shown unanswered
+- **WHEN** the learner presses End session
+- **THEN** the summary shows 1 card, and card 2 gets no rating
+
+### Requirement: End session waits and yields Esc
+While a submit, rating, dispute, undo, bury or suspend is in flight, End session SHALL be unavailable and Esc SHALL do nothing, so a submitted answer is never lost. Esc SHALL end the session only when nothing inside handles it first (a dialog or list), and not while focus is in an answer box holding typed text.
+
+#### Scenario: Esc with typed text
+- **GIVEN** the answer box has focus and holds typed text
+- **WHEN** the learner presses Esc
+- **THEN** the session goes on and the text stays
+
+#### Scenario: Esc with a dialog open
+- **GIVEN** the shortcuts help is open during a session
+- **WHEN** the learner presses Esc
+- **THEN** only the help closes
 
 ### Requirement: Study bury and suspend by keyboard
 Before a study card is answered, "Bury" and "Suspend" SHALL be Tab-reachable in the session tools row under the progress bar. Once its result shows, they SHALL be in the result's action row, reachable with ← → and activated with Enter, with Next still the default focus. After either one, focus SHALL move to the next card's answer box or option list, or to Back on the summary. No key SHALL be assigned to them.

@@ -292,7 +292,18 @@ export function App() {
         )}
         {route.name === 'exam' && <ExamScreen nav={setRoute} calibrated={calibrated} />}
         {route.name === 'calibration' && <CalibrationScreen onAccepted={status.reload} />}
-        {route.name === 'settings' && <SetupScreen mode="settings" config={config.data} onDone={() => { config.reload(); status.reload() }} />}
+        {route.name === 'settings' && (
+          <SetupScreen
+            mode="settings"
+            config={config.data}
+            onDone={(saved) => {
+              // Settings saves each change: the marker's status is asked for again only when the marker changed.
+              const markerChanged = JSON.stringify(saved.marker) !== JSON.stringify(config.data?.marker)
+              config.reload()
+              if (markerChanged) status.reload()
+            }}
+          />
+        )}
         {route.name === 'card' && (
           <CardDetail
             id={route.id}

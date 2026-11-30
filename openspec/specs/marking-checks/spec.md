@@ -151,7 +151,7 @@ When an appeal proposal or a repair or question rework option proposes a new que
 - **THEN** the stored option's new answer holds that image's reference in its place
 
 ### Requirement: Image-only answers are self-marked
-When a card's answer has no text, code or maths outside its image references, the system SHALL NOT send it to the generator. It SHALL switch the card to manual marking, clear any active check set written for earlier text, make it ready with the reason "This answer is an image, so you mark it yourself", and schedule it. The card page SHALL show that reason.
+When a card's answer has no text, code or maths outside its image references, the system SHALL NOT send it to the generator. It SHALL switch the card to self-marking, clear any active check set written for earlier text, make it ready with the reason "This answer is an image, so you mark it yourself", and schedule it. The card page SHALL show that reason.
 
 #### Scenario: Answer is only an image
 - **GIVEN** a card whose answer is "![mitral valve](media:<64-hex hash>)"
@@ -165,7 +165,7 @@ When a card's answer has no text, code or maths outside its image references, th
 
 #### Scenario: Answer edited to only an image
 - **GIVEN** a card with active checks whose answer is edited to only an image
-- **WHEN** it is regenerated and the learner later unticks manual marking
+- **WHEN** it is regenerated, the learner later unticks self-marking and presses Regenerate checks
 - **THEN** its old checks are no longer active, and it is queued again and self-marked again without a generator call
 
 #### Scenario: Card page shows the reason
@@ -206,14 +206,14 @@ Only the agent prompts whose output can get image references back (generator, ap
 - **THEN** each says images appear as "[Image: …]" descriptions and maths as LaTeX, neither asks to copy an "[Image: …]" description, and both prompt versions differ from the versions before this change
 
 ### Requirement: Self-marked image answer regains text
-When the answer of a card that still carries the reason "This answer is an image, so you mark it yourself" is edited to hold text again, the system SHALL turn manual marking off and queue the card for check generation. A card the learner chose to mark manually SHALL keep manual marking when edited.
+When the answer of a card that still carries the reason "This answer is an image, so you mark it yourself" is edited to hold text again, the system SHALL turn self-marking off and queue the card for check generation. A card the learner chose to self-mark SHALL keep self-marking when edited.
 
 #### Scenario: Image-only answer regains text
 - **GIVEN** a card self-marked with the reason "This answer is an image, so you mark it yourself"
 - **WHEN** its answer is edited to "The mitral valve" followed by the image
-- **THEN** manual marking is off, and the card is queued and its checks are generated
+- **THEN** self-marking is off, and the card is queued and its checks are generated
 
-#### Scenario: Learner's own manual marking is kept
-- **GIVEN** a card the learner set to manual marking, without the image-only reason
+#### Scenario: Learner's own self-marking is kept
+- **GIVEN** a card the learner set to self-marking, without the image-only reason
 - **WHEN** its answer is edited
-- **THEN** manual marking stays on
+- **THEN** self-marking stays on

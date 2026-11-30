@@ -201,7 +201,7 @@ describe('PackageImport', () => {
     await user.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('shows the package closed when a sample image read closes it during a re-plan, ignoring the re-plan', async () => {
@@ -218,7 +218,7 @@ describe('PackageImport', () => {
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
     await act(async () => answerPreview())
     expect(screen.getByRole('alert').textContent).toMatch(/takes too long/)
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('shows the package closed when an image read closed it while the file dialog showed and the dialog is cancelled', async () => {
@@ -252,7 +252,7 @@ describe('PackageImport', () => {
       'packageImport:commit': () => ({ ...RESULT, reviews: 0 })
     })
     await off.user.click(screen.getByLabelText('Bring review history'))
-    await off.user.click(screen.getByRole('button', { name: 'Import as manual' }))
+    await off.user.click(screen.getByRole('button', { name: 'Import as self-marked' }))
     await waitFor(() => expect(off.onImported).toHaveBeenCalled())
     expect(off.api.callsTo('packageImport:commit')).toEqual([[{}, { history: false, mode: 'manual', cancelToken: expect.any(String) }]])
     expect(off.onImported.mock.calls[0][2]).toEqual(['started new, without review history', '1 image'])
@@ -272,7 +272,7 @@ describe('PackageImport', () => {
   it('ignores Close, Esc and file picks while an import commits, then reports its summary', async () => {
     let finish: (v: unknown) => void = () => undefined
     const { api, user, onClose, onImported } = await openPackage({ 'packageImport:commit': () => new Promise((r) => (finish = r)) })
-    const importButton = screen.getByRole('button', { name: 'Import as manual' })
+    const importButton = screen.getByRole('button', { name: 'Import as self-marked' })
     importButton.focus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('status').textContent).toBe('Importing…')
@@ -295,7 +295,7 @@ describe('PackageImport', () => {
   it('reports a commit that finishes after the panel unmounted, without cancelling it', async () => {
     let finish: (v: unknown) => void = () => undefined
     const { api, user, onImported, view } = await openPackage({ 'packageImport:commit': () => new Promise((r) => (finish = r)) })
-    await user.click(screen.getByRole('button', { name: 'Import as manual' }))
+    await user.click(screen.getByRole('button', { name: 'Import as self-marked' }))
     view.unmount()
     expect(api.callsTo('packageImport:cancel')).toEqual([])
     await act(async () => finish(RESULT))
@@ -304,7 +304,7 @@ describe('PackageImport', () => {
 
   it('keeps focus on the Import button after a failed commit, with the error shown', async () => {
     const { user } = await openPackage({ 'packageImport:commit': () => ipcError('This deck or a scheduling setting changed. Try again.') })
-    const importButton = screen.getByRole('button', { name: 'Import as manual' })
+    const importButton = screen.getByRole('button', { name: 'Import as self-marked' })
     importButton.focus()
     await user.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toMatch(/Try again/)
@@ -359,7 +359,7 @@ describe('PackageImport', () => {
     expect(alert.textContent).toMatch(/too large to import/)
     expect(document.activeElement).toBe(chooser())
     expect(api.callsTo('packageImport:commit')).toEqual([])
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('leaves the panel as it was when the dialog is cancelled', async () => {
@@ -421,7 +421,7 @@ describe('PackageImport', () => {
       screen.getByLabelText('Question'),
       screen.getByLabelText('Answer'),
       screen.getByLabelText('Bring review history'),
-      screen.getByRole('button', { name: 'Import as manual' }),
+      screen.getByRole('button', { name: 'Import as self-marked' }),
       screen.getByRole('button', { name: 'Import & generate checks' })
     ])
       expect(seen).toContain(el)

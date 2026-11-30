@@ -490,8 +490,8 @@ return the counts. Any failure SHALL leave no deck, card, note, tag or review-lo
 
 #### Scenario: Planned cards committed
 - **GIVEN** a planned import of two notes into a new nested deck 'Bio::Cells', one tagged 'ch4' and one suspended
-- **WHEN** it is committed in manual mode
-- **THEN** the decks Bio and Cells exist, two ready, manually marked free cards are in Cells with no note, one has
+- **WHEN** it is committed in self-marked mode
+- **THEN** the decks Bio and Cells exist, two ready, self-marked free cards are in Cells with no note, one has
   the tag 'ch4', the other is suspended by the user, and the result counts two cards imported
 
 #### Scenario: Failure partway through
@@ -660,12 +660,12 @@ shown on the next Library visit.
 
 #### Scenario: History off
 - **GIVEN** the preview with "Bring review history" unchecked
-- **WHEN** Import as manual is confirmed
+- **WHEN** Import as self-marked is confirmed
 - **THEN** two new cards are imported with no review-log entries and the summary says two cards and no history
 
 #### Scenario: History on
 - **GIVEN** the preview with "Bring review history" checked
-- **WHEN** Import as manual is confirmed
+- **WHEN** Import as self-marked is confirmed
 - **THEN** the card with history has its three entries and replayed schedule, and the summary says two cards and
   three history entries
 
@@ -757,7 +757,7 @@ lapses reach the leech threshold, as for lapses rated in the app.
 
 #### Scenario: History with relearning lapses
 - **GIVEN** a package card whose history has it forgotten in review (rated Again) as many times as the leech threshold
-- **WHEN** it is committed with history on in manual mode
+- **WHEN** it is committed with history on in self-marked mode
 - **THEN** the card's lapses equal those Again ratings and it is shown as a leech
 
 ### Requirement: Import announcements never lost

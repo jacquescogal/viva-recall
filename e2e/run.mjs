@@ -42,6 +42,7 @@ const EXPECTED_SHOTS = [
   'settings-appearance',
   'settings-daily-limits',
   'settings-scheduling',
+  'settings-autosave',
   'settings-backups',
   'settings-backups-restore-notice',
   'library-restore-notice',
@@ -102,6 +103,7 @@ const EXPECTED_SHOTS = [
   'exam-past-exams',
   'exam-results-review',
   'study-manual-rating',
+  'study-ended-early',
   'setup-wizard',
   'calibration'
 ]
@@ -824,8 +826,9 @@ async function keyboardChecks(page, theme) {
 }
 
 /**
- * Settings from the keyboard: Tab from the theme bar to Save settings reaches each control once, the radio bars as
- * one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment).
+ * Settings from the keyboard: Tab from the theme bar to the last backup's Restore… reaches each control once, the radio
+ * bars as one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment). There is no
+ * Save settings: each setting saves when changed.
  */
 async function settingsKeyboardChecks(page, theme) {
   // Shift+Tab then Tab: the theme bar gets focus from the keyboard (the theme was picked with the mouse above).
@@ -836,6 +839,7 @@ async function settingsKeyboardChecks(page, theme) {
   for (let k = 0; k < 45; k++) {
     const r = await page.evaluate(() => {
       const el = document.activeElement
+      if (!el?.closest('.settings-screen')) return null
       const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
       const s = getComputedStyle(ringed)
       const base = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
@@ -844,12 +848,16 @@ async function settingsKeyboardChecks(page, theme) {
       const name = row ? `${base} ${row.getAttribute('data-backup')}` : base
       return { name, ring: s.outlineStyle === 'solid' && s.outlineWidth === '2px' }
     })
+    // Past the last control, focus leaves the Settings page.
+    if (!r) break
     walk.push(r)
-    if (r.name === 'Save settings') break
     await page.keyboard.press('Tab')
   }
   const names = walk.map((w) => w.name)
-  check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
+  check(
+    names.at(-1)?.startsWith('Restore… study-') && !(await page.getByRole('button', { name: 'Save settings' }).count()),
+    `${theme}/settings: Tab from the theme bar ends on the last backup's Restore…, with no Save settings (${names.join(' > ')})`
+  )
   check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
   check(
     names[0] === 'radio:theme' &&
@@ -866,10 +874,10 @@ async function settingsKeyboardChecks(page, theme) {
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
   const at = (name) => names.findIndex((n) => n.startsWith(name))
-  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-', 'Save settings'].map(at)
+  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-'].map(at)
   check(
     order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])),
-    `${theme}/settings: the Backups controls come between Test connections and Save settings, in order (${JSON.stringify(order)})`
+    `${theme}/settings: the Backups controls come after Test connections, in order (${JSON.stringify(order)})`
   )
 }
 
@@ -1026,7 +1034,7 @@ async function workloadLine(page, field) {
 
 /**
  * Settings' Scheduling section: the defaults, the trade-off and future-only notes; a maximum interval of 0 is refused
- * inline and by Save settings, then put back (nothing saved).
+ * inline and in the section's status when Enter would save it, then put back (nothing saved, the refusal gone).
  */
 async function schedulingSettingsChecks(page, theme) {
   const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Scheduling' }) })
@@ -1047,16 +1055,19 @@ async function schedulingSettingsChecks(page, theme) {
 
   await interval.fill('0')
   const inline = await panel.getByText('Enter a whole number of days from 1 to 36500.').count()
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  const status = await page.locator('.settings-status').last().textContent()
+  await interval.press('Enter')
+  const sectionStatus = panel.locator('.settings-saved')
+  await sectionStatus.filter({ hasText: 'Not saved' }).waitFor()
+  const status = await sectionStatus.textContent()
   check(
-    inline === 1 && status === 'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
-    `${theme}/settings: a maximum interval of 0 is refused inline and by Save settings ("${status}")`
+    inline === 1 && status === 'Not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
+    `${theme}/settings: a maximum interval of 0 is refused inline and in the section's status ("${status}")`
   )
-  // Put back and saved (the same values as before), so no refusal is left on the page.
+  await shot(page, theme, 'settings-autosave')
+  // Put back (the same value as saved): nothing to save, and the refusal goes.
   await interval.fill('36500')
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.locator('.settings-status', { hasText: 'Settings saved.' }).waitFor()
+  await interval.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('.settings-saved')].every((s) => !s.textContent.startsWith('Not saved')))
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
@@ -1073,13 +1084,15 @@ async function leechSettingsChecks(page, theme) {
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
-/** Saves the leech threshold from Settings (typed, then Save settings) and waits for the save to be announced. */
+/** Saves the leech threshold from Settings (typed, then Enter) and waits for its section to say "Saved". */
 async function saveLeechThreshold(page, n) {
   await nav(page, 'Settings')
   const field = page.getByRole('spinbutton', { name: 'Leech threshold' })
+  // An earlier save's "Saved" may still show: mark it, so only this save's (a new node) counts.
+  await page.evaluate(() => document.querySelectorAll('.settings-saved > span').forEach((s) => s.setAttribute('data-old', '')))
   await field.fill(String(n))
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.getByText('Settings saved.').waitFor()
+  await field.press('Enter')
+  await page.locator('.panel', { has: page.getByRole('heading', { name: 'Leeches' }) }).locator('.settings-saved > span:not([data-old])', { hasText: 'Saved' }).waitFor()
 }
 
 /**
@@ -1313,8 +1326,8 @@ async function run(theme) {
       [...document.querySelectorAll('.study-session-tools button')].map((b) => `${b.textContent.trim()}${b.disabled ? ' (disabled)' : ''}`)
     )
     check(
-      tools.length === 3 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
-      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury and Suspend, all enabled (${tools.join(', ')})`
+      tools.length === 4 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend' && tools[3] === 'End sessionEsc',
+      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury, Suspend and End session (Esc), all enabled (${tools.join(', ')})`
     )
     await shot(page, theme, 'study-session-tools')
     // 2: free text, a misconception: comes back later as a Retry.
@@ -1636,7 +1649,7 @@ async function imageAuthoringChecks(app, page, theme) {
 
 /**
  * Makes cards studyable (setup, through the API): the e2e generator always fails, so once it has, each card gets a
- * one-point check set naming its answer's first word (saved as a user edit) and manual marking is toggled: off makes a
+ * one-point check set naming its answer's first word (saved as a user edit) and self-marking is toggled: off makes a
  * card with passing checks ready, on schedules a ready card, and off again leaves it ready and scheduled with its
  * checks.
  */
@@ -1668,7 +1681,7 @@ async function makeReady(page, ids) {
       const saved = await window.api.invoke('checks:save', [c.id, checks, true])
       if (saved?.status !== 'saved') throw new Error(`checks:save: ${JSON.stringify(saved)}`)
       await window.api.invoke('cards:setManual', [c.id, false])
-      // Switching manual marking on for a ready card schedules it; off again keeps it ready with its checks.
+      // Switching self-marking on for a ready card schedules it; off again keeps it ready with its checks.
       await window.api.invoke('cards:setManual', [c.id, true])
       await window.api.invoke('cards:setManual', [c.id, false])
     }
@@ -1801,7 +1814,7 @@ const WRITTEN = ['What does a ribosome build?', 'Proteins.']
 /** The walkthrough's tagged card (question, answer before its image) and its tags. */
 const TAGGED = ['Which organelle makes ATP?', 'The mitochondrion, shown here:']
 const WRITE_TAGS = 'bio ch-4'
-/** The walkthrough's self-marked card (Mark these myself), as question → answer. */
+/** The walkthrough's self-marked card (Self-marked), as question → answer. */
 const SELF_MARKED = ['What does the nucleolus make?', 'Ribosomes.']
 /** The walkthrough's card written with Also make 2 reworded questions (and still self-marked), as question → answer. */
 const WITH_VARIANTS = ['What does the Golgi apparatus do?', 'It packages proteins.']
@@ -1940,7 +1953,7 @@ function keyboardKit(page, theme) {
 }
 
 /**
- * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Mark these myself
+ * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Self-marked
  * still checked: write a card with Also make 2 reworded questions ticked (the stub generator writes both), open its
  * card page from the session review, see two (Generate unavailable at the limit), edit the answer, see both stale and
  * regenerate one. Ends back in Write cards' Question, with the card deleted again (setup) so Study's queue is as before.
@@ -2275,22 +2288,22 @@ async function keyboardWalkthrough(page, theme, app) {
     `${theme}/keyboard/write cards: one standalone card with the tags ${WRITE_TAGS} and the image in its answer was saved (${JSON.stringify(saved)})`
   )
 
-  // A self-marked card: Question, Enter, Answer; Tab to Mark these myself (after Tags), Space checks it; Tab to Submit,
+  // A self-marked card: Question, Enter, Answer; Tab to Self-marked (after Tags), Space checks it; Tab to Submit,
   // Enter saves it, the status line says it is self-marked and focus is back in the Question.
   await page.keyboard.type(SELF_MARKED[0])
   await press('Enter')
   await page.keyboard.type(SELF_MARKED[1])
-  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Mark these myself$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
-  await tabTo('Tab to Mark these myself', onSelfMark)
+  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Self-marked$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
+  await tabTo('Tab to Self-marked', onSelfMark)
   await press('Space')
   await page.waitForFunction(() => document.activeElement?.checked === true)
-  await step('Space checks Mark these myself')
+  await step('Space checks Self-marked')
   await tabToButton(/^Submit and write the next/)
   await press('Enter')
   await page.getByRole('status').filter({ hasText: 'Saved as self-marked: no checks will be generated.' }).waitFor()
   await page.waitForFunction(inEmptyQuestion)
   await step('Enter on Submit saves the self-marked card, focus back in Question')
-  // Check what was saved (ready, manually marked, due now, never queued), then delete it again (setup, as above).
+  // Check what was saved (ready, self-marked, due now, never queued), then delete it again (setup, as above).
   const selfMarked = await page.evaluate(async (question) => {
     const cards = await window.api.invoke('cards:list', [undefined])
     const mine = (Array.isArray(cards) ? cards : []).filter((c) => c.question === question)
@@ -2301,7 +2314,7 @@ async function keyboardWalkthrough(page, theme, app) {
   }, SELF_MARKED[0])
   check(
     selfMarked.length === 1 && selfMarked[0].status === 'ready' && selfMarked[0].manual === true && selfMarked[0].due === true,
-    `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
+    `${theme}/keyboard/write cards: one self-marked card was saved ready, self-marked and due (${JSON.stringify(selfMarked)})`
   )
 
   await variantsWalkthrough(page, theme, k, inEmptyQuestion)
@@ -2532,7 +2545,7 @@ async function keyboardWalkthrough(page, theme, app) {
   await step('Ctrl+1 opens the Library')
 
   // Deck package import with keys alone (the dialog stubbed to pick E2E_PACKAGE): the preview's counts, mapping and
-  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as manual with history.
+  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as self-marked with history.
   await k.begin('package import')
   await packageImportByKeyboard(page, theme, k)
   // Exam planner on "Exam practice" (its cards are still unstarted: the exam left their schedules alone).
@@ -2699,12 +2712,12 @@ async function packageImportByKeyboard(page, theme, k) {
 
   await tabTo('Tab to Bring review history', () => document.activeElement?.closest('label')?.textContent.trim() === 'Bring review history')
   check(await page.evaluate(() => document.activeElement.checked), `${where}: Bring review history is on by default`)
-  await tabToButton(/^Import as manual$/)
+  await tabToButton(/^Import as self-marked$/)
   await press('Enter')
   const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
   await flash.waitFor()
   await page.waitForFunction(() => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.startsWith('Imported 2 cards'))
-  await step('Enter on Import as manual imports, focus on the summary')
+  await step('Enter on Import as self-marked imports, focus on the summary')
   const summary = await flash.textContent()
   check(/3 review history entries kept/.test(summary) && /1 image/.test(summary), `${where}: the summary reports the cards and their history ("${summary}")`)
   check(!(await namesOtherApp(page)), `${where}: no shown text names another app after the import`)
@@ -2866,7 +2879,7 @@ async function packageImportRun(theme) {
     await page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' }).waitFor()
     await packagePreviewChecks(page, where)
     await page.getByLabel('Bring review history').uncheck()
-    await page.getByRole('button', { name: 'Import as manual' }).click()
+    await page.getByRole('button', { name: 'Import as self-marked' }).click()
     const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
     await flash.waitFor()
     const summary = await flash.textContent()
@@ -2928,6 +2941,7 @@ async function extraScreensRun(theme) {
     await page.evaluate(async () => {
       const deck = await window.api.invoke('decks:create', ['Self-marked', null])
       await window.api.invoke('cards:create', [deck.id, 'Name the powerhouse of the cell.', 'The mitochondrion.', [], { manual: true }])
+      await window.api.invoke('cards:create', [deck.id, 'Name the cell part that holds its DNA.', 'The nucleus.', [], { manual: true }])
     })
     await nav(page, 'Study')
     await page.waitForSelector('.cal')
@@ -2935,12 +2949,22 @@ async function extraScreensRun(theme) {
     await page.getByRole('button', { name: /^Start session/ }).click()
     await page.locator('.panel textarea').fill('The mitochondrion.')
     await page.getByRole('button', { name: /^Submit/ }).click()
+    // The session's first card (its order is not fixed): answer it whichever it is.
     const good = page.getByRole('button', { name: /^Good/ })
     await good.waitFor()
     const grades = await page.locator('.action-row button').allTextContents()
     check(['Again', 'Hard', 'Good', 'Easy'].every((g) => grades.some((t) => t.startsWith(g))), `${where}: a self-marked card offers the four ratings (${grades.join(', ')})`)
     await shot(page, theme, 'study-manual-rating')
     await good.click()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    // Card 2, unanswered, its empty answer box focused: Esc ends the session with the one rated card in the summary.
+    await page.locator('.panel textarea').waitFor()
+    await page.waitForFunction(() => document.activeElement?.matches('.panel textarea'))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('text=Session complete')
+    const summary = await page.locator('.panel h3').first().textContent()
+    check(/^Session complete · 1 card ·/.test(summary ?? ''), `${where}: Esc on an unanswered card ends the session with the 1 rated card ("${summary}")`)
+    await shot(page, theme, 'study-ended-early')
 
     // The setup wizard: setup marked unfinished and the window reloaded.
     const cfg = await page.evaluate(() => window.api.invoke('config:get', []))

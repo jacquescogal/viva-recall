@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { DEFAULT_LEECH, LEECH_THRESHOLD_MAX, LEECH_THRESHOLD_MIN, type LeechSettings as Leech } from '@shared/leech'
 import { NumberField, parseWholeNumber } from './NumberField'
 import { Panel } from './ui'
@@ -12,10 +12,22 @@ export function parseLeechThreshold(text: string): number | null {
 }
 
 /**
- * Settings' Leeches panel: the threshold (lapses that make a card a leech) and automatic suspension. Saved with Save
- * settings; `onChange` gets the settings, or null while the threshold field holds something that can't be saved.
+ * Settings' Leeches panel: the threshold (lapses that make a card a leech) and automatic suspension. `onChange` gets the
+ * settings as typed, or null while the threshold field holds something that can't be saved; `onCommit` is called when
+ * the field is left or Enter is pressed in it, and when the checkbox changes, which is when Settings saves.
  */
-export function LeechSettings({ value, onChange }: { value: Leech | undefined; onChange: (leech: Leech | null) => void }) {
+export function LeechSettings({
+  value,
+  onChange,
+  onCommit,
+  status
+}: {
+  value: Leech | undefined
+  onChange: (leech: Leech | null) => void
+  onCommit?: () => void
+  /** The section's "Saved" line, by its title. */
+  status?: ReactNode
+}) {
   const saved = value ?? DEFAULT_LEECH
   const [text, setText] = useState(String(saved.threshold))
   const [autoSuspend, setAutoSuspend] = useState(saved.autoSuspend)
@@ -26,7 +38,7 @@ export function LeechSettings({ value, onChange }: { value: Leech | undefined; o
     onChange(threshold === null ? null : { threshold, autoSuspend: auto })
   }
   return (
-    <Panel title="Leeches">
+    <Panel title="Leeches" actions={status}>
       <p className="small muted">
         A card you keep forgetting after you have learned it is a leech: it is usually worded badly. Leeches are marked in the Library and
         on their card page, where the assistant can help you fix them.
@@ -44,6 +56,7 @@ export function LeechSettings({ value, onChange }: { value: Leech | undefined; o
             max={LEECH_THRESHOLD_MAX}
             error={bad ? LEECH_RANGE_ERROR : null}
             describedBy={hintId}
+            onCommit={onCommit}
           />
           <span id={hintId} className="small muted">
             Times a card is forgotten after being learned.
@@ -56,6 +69,7 @@ export function LeechSettings({ value, onChange }: { value: Leech | undefined; o
             onChange={(e) => {
               setAutoSuspend(e.target.checked)
               report(text, e.target.checked)
+              onCommit?.()
             }}
           />
           Suspend leeches automatically

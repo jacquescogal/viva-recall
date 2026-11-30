@@ -22,7 +22,11 @@ export const REGENERATE_COST_NOTE = "Regenerating asks the check generator for n
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
 const MCQ_TABS = ['options', 'history', 'appeals'] as const
-type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number]
+/** A self-marked free-text card uses no checks, so none of the check views. */
+const SELF_MARKED_TABS = ['edit', 'history', 'appeals'] as const
+/** Shown on a self-marked card in place of the check controls. */
+export const SELF_MARKED_NO_CHECKS = 'This card is self-marked. Turn off self-marking to generate checks.'
+type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number] | (typeof SELF_MARKED_TABS)[number]
 const TAB_LABEL: Record<Tab, string> = {
   // A multiple-choice card's editor: named like a free-text card's.
   options: 'Edit card',
@@ -215,7 +219,8 @@ export function CardDetail({
   const c = card.data
   if (!c) return null
   const isMcq = c.kind === 'mcq'
-  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
+  const selfMarked = !isMcq && c.manual_marking
+  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : selfMarked ? SELF_MARKED_TABS : TABS
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
@@ -236,7 +241,7 @@ export function CardDetail({
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
-        {active && <span className="badge">Checks v{active.version}</span>}
+        {active && !selfMarked && <span className="badge">Checks v{active.version}</span>}
         {isMcq && <span className="badge">Multiple choice</span>}
       </div>
       <div className="row card-actions">
@@ -305,22 +310,35 @@ export function CardDetail({
           <RichText className="answer-text" text={c.answer} />
         </div>
       )}
-      {/* How this card is marked: by the learner, or with its checks (which can be generated again). */}
+      {/* How this card is marked: by the learner (no check controls), or with its checks, which are only ever
+          generated when Regenerate checks is pressed (turning self-marking off makes no model call). The checkbox
+          stays enabled while its change is saved, so focus stays on it as the controls beside it swap. */}
       {!isMcq && (
         <div className="row card-marking">
           <label className="inline">
-            <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-            Manual marking (I rate myself)
+            <input
+              type="checkbox"
+              checked={c.manual_marking}
+              aria-disabled={toggleManual.busy || undefined}
+              onChange={(e) => !toggleManual.busy && toggleManual.run(e.target.checked)}
+            />
+            Self-marked
           </label>
-          <button
-            className="btn small"
-            disabled={regenerate.busy || c.status === 'generating'}
-            aria-describedby="card-regenerate-cost"
-            onClick={() => regenerate.run()}
-          >
-            Regenerate checks
-          </button>
-          <ModelCallNote id="card-regenerate-cost">{REGENERATE_COST_NOTE}</ModelCallNote>
+          {selfMarked ? (
+            <span className="small muted">{SELF_MARKED_NO_CHECKS}</span>
+          ) : (
+            <>
+              <button
+                className="btn small"
+                disabled={regenerate.busy || c.status === 'generating'}
+                aria-describedby="card-regenerate-cost"
+                onClick={() => regenerate.run()}
+              >
+                Regenerate checks
+              </button>
+              <ModelCallNote id="card-regenerate-cost">{REGENERATE_COST_NOTE}</ModelCallNote>
+            </>
+          )}
         </div>
       )}
       <div className="card-meta">

@@ -7,7 +7,7 @@ import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
-import { CardDetail, REGENERATE_COST_NOTE } from './CardDetail'
+import { CardDetail, REGENERATE_COST_NOTE, SELF_MARKED_NO_CHECKS } from './CardDetail'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -605,18 +605,30 @@ describe('CardDetail leech notice', () => {
   const box = () => screen.findByPlaceholderText('Ask a question or describe what you want…')
 
   it('lays out a free-text card: chips on one row, actions on the next, marking controls under the answer', async () => {
-    mount(freeCard({ manual_marking: true }))
+    mount(freeCard({ lapses: 0, status_reason: null }))
     const regenerate = await screen.findByRole('button', { name: 'Regenerate checks' })
     const chips = document.querySelector('.card-chips') as HTMLElement
     const actions = document.querySelector('.card-actions') as HTMLElement
     expect(chips.querySelector('button')).toBeNull()
-    expect(within(chips).getByText('Manual')).toBeTruthy()
+    expect(within(chips).getByText('History')).toBeTruthy()
     expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suspend', 'Bury', 'Move to…', 'Duplicate', 'Delete'])
     const marking = regenerate.closest('.card-marking') as HTMLElement
-    expect(within(marking).getByRole('checkbox', { name: 'Manual marking (I rate myself)' })).toBeTruthy()
+    expect(within(marking).getByRole('checkbox', { name: 'Self-marked' })).toBeTruthy()
     expect(document.querySelector('.card-answer')!.compareDocumentPosition(marking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Regenerate checks says what it costs, read with the button.
     expect(screen.getByRole('button', { name: 'Regenerate checks', description: REGENERATE_COST_NOTE })).toBe(regenerate)
+  })
+
+  it('a self-marked card shows no check controls, one line saying why, and keeps its reworded questions', async () => {
+    mount(freeCard({ manual_marking: true, lapses: 0 }))
+    expect(await screen.findByText(SELF_MARKED_NO_CHECKS)).toBeTruthy()
+    expect(within(document.querySelector('.card-chips') as HTMLElement).getByText('Self-marked', { selector: '.badge' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Regenerate checks' })).toBeNull()
+    expect(screen.queryByText(REGENERATE_COST_NOTE)).toBeNull()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Edit card', 'Mark history', 'Appeals'])
+    expect(screen.getByRole('tab', { name: 'Edit card' }).getAttribute('aria-selected')).toBe('true')
+    // Reworded questions are asked of self-marked cards too, so their section stays.
+    expect(screen.getByRole('heading', { name: 'Reworded questions' })).toBeTruthy()
   })
 
   it('a leech says how many times it lapsed; Fix with assistant opens the repair pane like the flagged-card button', async () => {
@@ -971,5 +983,34 @@ describe('CardDetail announcements and self-marked edits', () => {
     mount(free({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON }))
     render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
     expect(await screen.findByRole('button', { name: 'Save and regenerate' })).toBeTruthy()
+  })
+})
+
+describe('CardDetail self-marking toggle', () => {
+  it('turning self-marking off swaps in the check controls with focus kept on the box, and generates nothing', async () => {
+    let current: Card = mcqCard({ kind: 'free', mcq: null, manual_marking: true })
+    const api = stubApi({
+      'cards:get': () => current,
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:appeals': () => [],
+      'history:marks': () => [],
+      'history:log': () => [],
+      'variants:list': () => [],
+      'variants:inProgress': () => false,
+      'cards:setManual': (_id, on) => void (current = { ...current, manual_marking: on as boolean, status: 'needs_attention', status_reason: 'No checks yet.' })
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
+    const user = userEvent.setup()
+    const box = await screen.findByRole('checkbox', { name: 'Self-marked' })
+    box.focus()
+    await user.keyboard(' ')
+    expect(await screen.findByRole('button', { name: 'Regenerate checks' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Self-marked' }))
+    expect(screen.queryByText(SELF_MARKED_NO_CHECKS)).toBeNull()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toContain('Checks')
+    expect(api.callsTo('cards:setManual')).toEqual([['card-1', false]])
+    expect(api.callsTo('cards:regenerate')).toEqual([])
   })
 })

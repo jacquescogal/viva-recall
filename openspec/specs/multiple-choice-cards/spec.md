@@ -70,8 +70,8 @@ The system SHALL let the user edit a multiple-choice card's question, options an
 - **WHEN** a multiple-choice edit is requested for a free-text card
 - **THEN** the edit fails with a message saying the card is not multiple choice, and the card is unchanged
 
-#### Scenario: Toggle manual marking on a multiple-choice card
-- **WHEN** manual marking is turned on or off for a multiple-choice card
+#### Scenario: Toggle self-marking on a multiple-choice card
+- **WHEN** self-marking is turned on or off for a multiple-choice card
 - **THEN** the card stays `ready` and no generation job is created
 
 #### Scenario: Regenerate a multiple-choice card
@@ -124,7 +124,7 @@ Enter SHALL advance through the multiple-choice editor without the mouse: Enter 
 - **THEN** the card is submitted
 
 ### Requirement: View and edit options in card detail
-Card detail for a multiple-choice card SHALL show its question and options in the Write cards editor, the correct option in the Answer row and the others below in saved order, and SHALL let the user edit and save them under the multiple-choice option rules, keeping the schedule; the Answer row's option is saved as correct. It SHALL NOT show the checks, run checks or regression bank views, Regenerate checks, Manual marking or the flagged-card repair assistant.
+Card detail for a multiple-choice card SHALL show its question and options in the Write cards editor, the correct option in the Answer row and the others below in saved order, and SHALL let the user edit and save them under the multiple-choice option rules, keeping the schedule; the Answer row's option is saved as correct. It SHALL NOT show the checks, run checks or regression bank views, Regenerate checks, Self-marking or the flagged-card repair assistant.
 
 #### Scenario: Edit an option and save
 - **WHEN** the user opens a multiple-choice card, changes the text of an option and saves
@@ -140,7 +140,7 @@ Card detail for a multiple-choice card SHALL show its question and options in th
 
 #### Scenario: Free-text card detail unchanged
 - **WHEN** the user opens a free-text card
-- **THEN** the checks, run checks, regression bank, edit card, history and appeals views and the Manual marking toggle are shown as before
+- **THEN** the checks, run checks, regression bank, edit card, history and appeals views and the Self-marked toggle are shown as before
 
 #### Scenario: Correct option shown on top
 - **WHEN** the user opens a card whose correct option is the third of its options
@@ -227,11 +227,11 @@ A multiple-choice mark SHALL NOT be disputable: the study result and the card's 
 - **WHEN** an appeal is requested for a multiple-choice mark
 - **THEN** it fails with a readable message and no appeal is created
 
-### Requirement: Multiple-choice cards ignore manual marking in study
-A multiple-choice card SHALL always be marked by its options in study, even if manual marking is turned on for it.
+### Requirement: Multiple-choice cards ignore self-marking in study
+A multiple-choice card SHALL always be marked by its options in study, even if self-marking is turned on for it.
 
-#### Scenario: Manual marking on
-- **WHEN** manual marking is on for a multiple-choice card and the user submits a choice
+#### Scenario: Self-marked on
+- **WHEN** self-marking is on for a multiple-choice card and the user submits a choice
 - **THEN** the choice is marked as correct or wrong and rated automatically
 
 ### Requirement: Suggest multiple-choice options

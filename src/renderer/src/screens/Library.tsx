@@ -575,7 +575,7 @@ export function LibraryScreen({
     // Expand down to the target and the target itself, so the decks that received cards are listed.
     // A functional update: this runs after an await, so `expanded` may be stale by now.
     if (target) setExpanded((latest) => expandTo(fresh, latest, target, { includeSelf: true }))
-    const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
+    const what = mode === 'generate' ? 'checks are being generated' : 'marked as self-marked'
     const into = importedInto(res.deckIds, fresh)
     const extra = details.map((d) => ` · ${d}`).join('')
     const message = `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${extra}${archivedNote(archived)}`
