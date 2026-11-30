@@ -76,7 +76,8 @@ const STUDY = block('Study', [
   ['Space', 'Deck picker list: add or remove the deck'],
   ['Esc', 'Deck picker list: close'],
   ['Tab', 'Deck picker list: Clear, Select shown, then close and move on'],
-  [`${MOD}+Z`, 'Undo the last rating (outside the answer box)']
+  [`${MOD}+Z`, 'Undo the last answer (outside the answer box)'],
+  ['Esc', 'End the session and show its summary (not while the answer box holds text)']
 ])
 
 const EXAM = block('Exam', [

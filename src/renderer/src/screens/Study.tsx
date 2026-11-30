@@ -199,6 +199,19 @@ export function StudyScreen({
     reset()
     setI(i + 1)
   }
+  /**
+   * End the session now and show its summary. A rated current card counts, as Next would count it; an unrated one
+   * (unanswered, or a result still waiting for the learner's rating) gets no rating and stays due. A submit, rating,
+   * dispute, undo, bury or suspend still in flight is waited for: End session is unavailable until it settles, so a
+   * submitted answer is never lost.
+   */
+  const endSession = () => {
+    if (!queue || !item || locked.current || answering.current) return
+    if (rated) entries.current.push(currentEntry(item))
+    finish()
+    reset()
+    setI(queue.length)
+  }
   const backToLobby = () => {
     missedReturn.current = null
     setSession(null)
@@ -323,6 +336,18 @@ export function StudyScreen({
   const runSetAside = (how: SetAside) => {
     if (!undoBusy && !locked.current && !answering.current) setAside.run(how)
   }
+  const runEndSession = () => {
+    if (!undoBusy) endSession()
+  }
+  // Esc ends the session, unless something inside handled it first (a dialog, a list) or the answer box holds typed
+  // text, which Esc would otherwise throw away (End session still can).
+  useKey(!!queue && !!item && !appealId, (e) => {
+    if (keyAction(e) !== 'escape') return
+    const at = document.activeElement
+    if (isTypingTarget(at) && (at as HTMLInputElement | HTMLTextAreaElement).value?.trim()) return
+    e.preventDefault()
+    runEndSession()
+  })
   // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing. With nothing to undo the key is
   // left alone.
   useKey(!!queue && !appealId, (e) => {
@@ -566,6 +591,9 @@ export function StudyScreen({
       <div className="row study-session-tools">
         {undoControl(true)}
         {!result && setAsideButtons(true)}
+        <button className="btn small" aria-disabled={undoBusy || undefined} title="Shows the summary of what you have rated so far" onClick={runEndSession}>
+          End session<Kbd>Esc</Kbd>
+        </button>
         {!!setAside.error && (
           <div role="alert">
             <ErrorNotice error={setAside.error} />

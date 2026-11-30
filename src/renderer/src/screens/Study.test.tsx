@@ -1480,3 +1480,54 @@ describe('Study formatted card text', () => {
     expect([...document.querySelectorAll('.answer-text li')].map((li) => li.textContent)).toEqual(['one', 'two'])
   })
 })
+
+describe('Study End session', () => {
+  it('ends after the rated cards with the summary, leaving the unanswered card unrated', async () => {
+    const user = userEvent.setup()
+    const api = setup()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await screen.findByText('Question 2?')
+    const end = screen.getByRole('button', { name: /^End session/ })
+    expect(end.textContent).toBe('End sessionEsc')
+    await user.click(end)
+    expect(await screen.findByText(/Session complete · 1 card\b/)).toBeTruthy()
+    // Only card 1 was submitted; card 2 got no rating.
+    expect(api.callsTo('study:submit').map((c) => c[0])).toEqual(['card-1'])
+  })
+
+  it('counts a rated card on screen, and Esc ends the session too', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session complete · 1 card\b/)).toBeTruthy()
+  })
+
+  it('Esc is left to the answer box while it holds typed text', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => [{ card: mcqCard({ id: 'free-1', kind: 'free', mcq: null, question: 'Free?' }), due_at: '2026-01-01T00:00:00.000Z' }]
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    const box = await screen.findByRole('textbox')
+    await user.type(box, 'half an answer')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText(/Session complete/)).toBeNull()
+    expect((box as HTMLTextAreaElement).value).toBe('half an answer')
+    await user.clear(box)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session complete · 0 cards/)).toBeTruthy()
+  })
+})

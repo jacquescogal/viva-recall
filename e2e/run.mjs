@@ -103,6 +103,7 @@ const EXPECTED_SHOTS = [
   'exam-past-exams',
   'exam-results-review',
   'study-manual-rating',
+  'study-ended-early',
   'setup-wizard',
   'calibration'
 ]
@@ -1325,8 +1326,8 @@ async function run(theme) {
       [...document.querySelectorAll('.study-session-tools button')].map((b) => `${b.textContent.trim()}${b.disabled ? ' (disabled)' : ''}`)
     )
     check(
-      tools.length === 3 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
-      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury and Suspend, all enabled (${tools.join(', ')})`
+      tools.length === 4 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend' && tools[3] === 'End sessionEsc',
+      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury, Suspend and End session (Esc), all enabled (${tools.join(', ')})`
     )
     await shot(page, theme, 'study-session-tools')
     // 2: free text, a misconception: comes back later as a Retry.
@@ -2940,6 +2941,7 @@ async function extraScreensRun(theme) {
     await page.evaluate(async () => {
       const deck = await window.api.invoke('decks:create', ['Self-marked', null])
       await window.api.invoke('cards:create', [deck.id, 'Name the powerhouse of the cell.', 'The mitochondrion.', [], { manual: true }])
+      await window.api.invoke('cards:create', [deck.id, 'Name the cell part that holds its DNA.', 'The nucleus.', [], { manual: true }])
     })
     await nav(page, 'Study')
     await page.waitForSelector('.cal')
@@ -2947,12 +2949,22 @@ async function extraScreensRun(theme) {
     await page.getByRole('button', { name: /^Start session/ }).click()
     await page.locator('.panel textarea').fill('The mitochondrion.')
     await page.getByRole('button', { name: /^Submit/ }).click()
+    // The session's first card (its order is not fixed): answer it whichever it is.
     const good = page.getByRole('button', { name: /^Good/ })
     await good.waitFor()
     const grades = await page.locator('.action-row button').allTextContents()
     check(['Again', 'Hard', 'Good', 'Easy'].every((g) => grades.some((t) => t.startsWith(g))), `${where}: a self-marked card offers the four ratings (${grades.join(', ')})`)
     await shot(page, theme, 'study-manual-rating')
     await good.click()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    // Card 2, unanswered, its empty answer box focused: Esc ends the session with the one rated card in the summary.
+    await page.locator('.panel textarea').waitFor()
+    await page.waitForFunction(() => document.activeElement?.matches('.panel textarea'))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('text=Session complete')
+    const summary = await page.locator('.panel h3').first().textContent()
+    check(/^Session complete · 1 card ·/.test(summary ?? ''), `${where}: Esc on an unanswered card ends the session with the 1 rated card ("${summary}")`)
+    await shot(page, theme, 'study-ended-early')
 
     // The setup wizard: setup marked unfinished and the window reloaded.
     const cfg = await page.evaluate(() => window.api.invoke('config:get', []))

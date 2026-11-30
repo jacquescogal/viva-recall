@@ -839,6 +839,27 @@ The restore confirmation dialog SHALL open with focus on Cancel, so Enter right 
 - **WHEN** the user presses Enter, then Esc
 - **THEN** the dialog opens naming the backup's date with focus on Cancel, then closes with focus back on that row's Restore… button
 
+### Requirement: Ending a study session early
+The Study session tools SHALL have "End session", showing the Esc key, which SHALL end the session and show the summary of what was rated so far. A rated card on screen SHALL be counted; an unanswered card, or a result still waiting for the learner's rating, SHALL get no rating and stay due. The shortcuts help SHALL list it under Study.
+
+#### Scenario: End after one rated card
+- **GIVEN** a session of 3 cards where card 1 was answered and rated and card 2 is shown unanswered
+- **WHEN** the learner presses End session
+- **THEN** the summary shows 1 card, and card 2 gets no rating
+
+### Requirement: End session waits and yields Esc
+While a submit, rating, dispute, undo, bury or suspend is in flight, End session SHALL be unavailable and Esc SHALL do nothing, so a submitted answer is never lost. Esc SHALL end the session only when nothing inside handles it first (a dialog or list), and not while focus is in an answer box holding typed text.
+
+#### Scenario: Esc with typed text
+- **GIVEN** the answer box has focus and holds typed text
+- **WHEN** the learner presses Esc
+- **THEN** the session goes on and the text stays
+
+#### Scenario: Esc with a dialog open
+- **GIVEN** the shortcuts help is open during a session
+- **WHEN** the learner presses Esc
+- **THEN** only the help closes
+
 ### Requirement: Study bury and suspend by keyboard
 Before a study card is answered, "Bury" and "Suspend" SHALL be Tab-reachable in the session tools row under the progress bar. Once its result shows, they SHALL be in the result's action row, reachable with ← → and activated with Enter, with Next still the default focus. After either one, focus SHALL move to the next card's answer box or option list, or to Back on the summary. No key SHALL be assigned to them.
 

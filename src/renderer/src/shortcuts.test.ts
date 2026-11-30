@@ -36,7 +36,7 @@ describe('shortcut registry', () => {
 
   it('lists the study undo key', () => {
     const study = (mac: boolean) => helpGroups([], mac).find((g) => g.where === 'Study')!
-    expect(study(false).items).toContainEqual({ keys: 'Ctrl+Z', label: expect.stringMatching(/^Undo the last rating/) })
+    expect(study(false).items).toContainEqual({ keys: 'Ctrl+Z', label: expect.stringMatching(/^Undo the last answer/) })
     expect(study(true).items.map((i) => i.keys)).toContain('⌘Z')
   })
 
