@@ -10,18 +10,26 @@ import { nothingFocused, useInlinePanel } from '../components/keyboard'
 import { RichText } from '../components/RichText'
 import { SuspensionBadge } from '../components/SuspensionBadge'
 import { VariantsList } from '../components/VariantsList'
-import { ConfirmPanel, ErrorNotice, fmtDate, Panel, Prob, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
+import { ConfirmPanel, ErrorNotice, fmtDate, ModelCallNote, Panel, Prob, sentenceCase, StatusBadge, useAction, useAsync, VerdictBadge } from '../components/ui'
 import { flagged, isBuried } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTags, EditCard, McqEditCard } from './cardEdit'
 import { QuestionReworkChat, RepairChat } from './Repair'
 
+/** Beside Regenerate checks: what it asks for, and what it costs. */
+export const REGENERATE_COST_NOTE = "Regenerating asks the check generator for new checks for this card (one model call)."
+
 const TABS = ['checks', 'run', 'bank', 'edit', 'history', 'appeals'] as const
 /** Multiple-choice cards have no generated checks, so no checks, run or bank tabs. */
 const MCQ_TABS = ['options', 'history', 'appeals'] as const
-type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number]
+/** A self-marked free-text card uses no checks, so none of the check views. */
+const SELF_MARKED_TABS = ['edit', 'history', 'appeals'] as const
+/** Shown on a self-marked card in place of the check controls. */
+export const SELF_MARKED_NO_CHECKS = 'This card is self-marked. Turn off self-marking to generate checks.'
+type Tab = (typeof TABS)[number] | (typeof MCQ_TABS)[number] | (typeof SELF_MARKED_TABS)[number]
 const TAB_LABEL: Record<Tab, string> = {
-  options: 'Options',
+  // A multiple-choice card's editor: named like a free-text card's.
+  options: 'Edit card',
   checks: 'Checks',
   run: 'Run checks',
   bank: 'Regression bank',
@@ -198,11 +206,11 @@ export function CardDetail({
   }
 
   /**
-   * The flagged and leech notices' "Fix with assistant": it stays enabled while the chat is open (so focus never drops
-   * to the page), and pressing it again goes to the chat.
+   * The flagged and leech notices' "Fix with assistant": a toggle that reads "Close assistant" while the chat is open
+   * and then closes it, keeping focus on the button.
    */
   const fixWithAssistant = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (repairing) return paneRef.current?.querySelector<HTMLElement>('input')?.focus()
+    if (repairing) return setRepairing(false)
     chatOpener.current = e.currentTarget
     setRepairing(true)
   }
@@ -211,7 +219,8 @@ export function CardDetail({
   const c = card.data
   if (!c) return null
   const isMcq = c.kind === 'mcq'
-  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : TABS
+  const selfMarked = !isMcq && c.manual_marking
+  const tabs: readonly Tab[] = isMcq ? MCQ_TABS : selfMarked ? SELF_MARKED_TABS : TABS
   const shown = tabs.includes(tab) ? tab : tabs[0]
   const reworking = isMcq && shown === 'options' && rework !== null
   const buried = isBuried(c)
@@ -225,31 +234,22 @@ export function CardDetail({
       <h1 style={{ marginTop: 12 }}>
         <RichText inline text={c.question} />
       </h1>
-      <div className="row" style={{ marginBottom: 12 }}>
+      {/* What the card is (status chips), then what can be done with it (actions), each on its own row. */}
+      <div className="row card-chips">
         <StatusBadge status={c.status} manual={c.manual_marking} fixing={c.fixing} />
         <SuspensionBadge card={c} variant="page" />
         <span className="badge" title={paths.get(c.deck_id) ?? 'Deck'}>
           {shortPath(paths.get(c.deck_id) ?? '…')}
         </span>
-        {active && <span className="badge">checks v{active.version}</span>}
-        {isMcq ? (
-          <span className="badge">multiple choice</span>
-        ) : (
-          <>
-            <label style={{ flexDirection: 'row', alignItems: 'center', color: 'var(--ink)' }}>
-              <input type="checkbox" checked={c.manual_marking} disabled={toggleManual.busy} onChange={(e) => toggleManual.run(e.target.checked)} />
-              Manual marking (I rate myself)
-            </label>
-            <button className="btn small" disabled={regenerate.busy || c.status === 'generating'} onClick={() => regenerate.run()}>
-              Regenerate checks
-            </button>
-          </>
-        )}
+        {active && !selfMarked && <span className="badge">Checks v{active.version}</span>}
+        {isMcq && <span className="badge">Multiple choice</span>}
+      </div>
+      <div className="row card-actions">
         <button className="btn small" onClick={() => !suspend.busy && suspend.run(!c.suspended)}>
           {c.suspended ? 'Unsuspend' : 'Suspend'}
         </button>
         <button className="btn small" onClick={() => !bury.busy && bury.run(!buried)}>
-          {buried ? 'Unbury' : 'Bury until tomorrow'}
+          {buried ? 'Unbury' : 'Bury'}
         </button>
         <button className="btn small" onClick={togglePanel('move')} aria-expanded={panel === 'move'}>
           Move to…
@@ -310,6 +310,37 @@ export function CardDetail({
           <RichText className="answer-text" text={c.answer} />
         </div>
       )}
+      {/* How this card is marked: by the learner (no check controls), or with its checks, which are only ever
+          generated when Regenerate checks is pressed (turning self-marking off makes no model call). The checkbox
+          stays enabled while its change is saved, so focus stays on it as the controls beside it swap. */}
+      {!isMcq && (
+        <div className="row card-marking">
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={c.manual_marking}
+              aria-disabled={toggleManual.busy || undefined}
+              onChange={(e) => !toggleManual.busy && toggleManual.run(e.target.checked)}
+            />
+            Self-marked
+          </label>
+          {selfMarked ? (
+            <span className="small muted">{SELF_MARKED_NO_CHECKS}</span>
+          ) : (
+            <>
+              <button
+                className="btn small"
+                disabled={regenerate.busy || c.status === 'generating'}
+                aria-describedby="card-regenerate-cost"
+                onClick={() => regenerate.run()}
+              >
+                Regenerate checks
+              </button>
+              <ModelCallNote id="card-regenerate-cost">{REGENERATE_COST_NOTE}</ModelCallNote>
+            </>
+          )}
+        </div>
+      )}
       <div className="card-meta">
         <CardTags
           cardId={c.id}
@@ -331,7 +362,7 @@ export function CardDetail({
             </span>
           </span>
           <button className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
-            {repairing ? 'Assistant open' : 'Fix with assistant'}
+            {repairing ? 'Close assistant' : 'Fix with assistant'}
           </button>
         </div>
       )}
@@ -347,11 +378,11 @@ export function CardDetail({
           </span>
           {isMcq ? (
             <button className="btn" onClick={() => setTab('options')}>
-              Edit options
+              Edit card
             </button>
           ) : (
             <button ref={leechFix} className="btn primary" aria-expanded={repairing} onClick={fixWithAssistant}>
-              {repairing ? 'Assistant open' : 'Fix with assistant'}
+              {repairing ? 'Close assistant' : 'Fix with assistant'}
             </button>
           )}
         </div>
@@ -412,6 +443,7 @@ export function CardDetail({
             }}
             onQuestionEdit={() => pane({ type: 'questionEdit' })}
             fixing={reworking}
+            onCloseFix={() => pane({ type: 'close' })}
           />
         )}
         {shown === 'checks' &&
@@ -834,7 +866,7 @@ function Bank({ cardId }: { cardId: string }) {
               <tr key={b.id}>
                 <td>{b.answer}</td>
                 <td>
-                  <span className={`badge ${b.expected_verdict === 'correct' ? 'ok' : 'bad'}`}>{b.expected_verdict}</span>
+                  <span className={`badge ${b.expected_verdict === 'correct' ? 'ok' : 'bad'}`}>{sentenceCase(b.expected_verdict)}</span>
                 </td>
                 <td className="small muted">{b.source}</td>
                 <td>
@@ -913,8 +945,8 @@ function History({ cardId, versions, nav, back, returnRow }: TabProps & { versio
                     <td className="small">{m.learner_answer}</td>
                     <td>
                       <VerdictBadge verdict={m.verdict} subtype={m.subtype} />
-                      {m.overridden && <div className="badge warn">overridden</div>}
-                      {m.suspect && <div className="badge warn">suspect: question changed</div>}
+                      {m.overridden && <div className="badge warn">Overridden</div>}
+                      {m.suspect && <div className="badge warn">Suspect: question changed</div>}
                     </td>
                     <td>{m.check_set_id ? `v${vnum(m.check_set_id)}` : <span className="muted">—</span>}</td>
                     {ids.map((i) => (
@@ -998,7 +1030,7 @@ function Appeals({ cardId, nav, back, returnRow }: TabProps) {
               <td>
                 <span className="badge">{a.exam_id ? 'Exam' : 'Study'}</span>
               </td>
-              <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">open</span>}</td>
+              <td>{a.fix_type ? <span className="badge info">{a.fix_type}</span> : <span className="badge">Open</span>}</td>
               <td className="small">{a.proposal?.explanation}</td>
               <td className="small">{a.new_check_set_id ? 'new version' : '—'}</td>
               <td>

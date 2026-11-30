@@ -20,7 +20,7 @@ export function SessionSummaryView({
   session: SessionRecord
   nav: Nav
   onBack: () => void
-  /** More controls beside Back (the Study screen's Undo rating). */
+  /** More controls beside Back (the Study screen's Undo last answer). */
   actions?: ReactNode
   /** The index of the missed card link to focus when shown (coming back from that card's page). */
   focusMissed?: number
@@ -56,14 +56,14 @@ export function SessionSummaryView({
         title={
           <>
             Session complete · {s.reviewed} card{s.reviewed === 1 ? '' : 's'} · {fmtDuration(s.ms)}
-            {session.aheadTo && <span className="badge info" style={{ marginLeft: 8 }}>ahead to {fmtDay(session.aheadTo)}</span>}
+            {session.aheadTo && <span className="badge info ml-2">Ahead to {fmtDay(session.aheadTo)}</span>}
           </>
         }
       >
         {s.reviewed > 0 && (
           <div className="summary-bar" role="img" aria-label={`${s.recalled} recalled, ${s.missed} missed`}>
-            <span style={{ width: `${(s.recalled / s.reviewed) * 100}%`, background: 'var(--ok)' }} />
-            <span style={{ width: `${(s.missed / s.reviewed) * 100}%`, background: 'var(--bad)' }} />
+            <span className="recalled" style={{ width: `${(s.recalled / s.reviewed) * 100}%` }} />
+            <span className="missed" style={{ width: `${(s.missed / s.reviewed) * 100}%` }} />
           </div>
         )}
         <p>

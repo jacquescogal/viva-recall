@@ -15,7 +15,7 @@ function AdjustedBadge({ r }: { r: ExamResult }) {
   if (!r.adjusted_from) return null
   return (
     <span className="badge info" title={`Was ${r.adjusted_from} before your dispute`}>
-      adjusted
+      Adjusted
     </span>
   )
 }
@@ -25,8 +25,29 @@ function AdjustedBadge({ r }: { r: ExamResult }) {
  * still counts as wrong in the score; "not marked" when its marking failed; otherwise its verdict.
  */
 function MarkBadge({ r }: { r: ExamResult }) {
-  if (r.learner_answer === null) return <span className="badge muted">not answered</span>
-  return r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>
+  if (r.learner_answer === null) return <span className="badge muted">Not answered</span>
+  return r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">Not marked</span>
+}
+
+/**
+ * Why a question got its mark (or why marking failed), first letter capitalised, or null when there is nothing to say,
+ * so the Reason row is left out rather than shown empty.
+ */
+export function reasonText(r: Pick<ExamResult, 'verdict' | 'mark_error' | 'reason'>): string | null {
+  const text = (r.verdict === null && r.mark_error ? r.mark_error : r.reason).trim()
+  return text ? text[0].toUpperCase() + text.slice(1) : null
+}
+
+/** The Reason row of a question's facts, when it has one. */
+function ReasonRow({ r }: { r: ExamResult }) {
+  const text = reasonText(r)
+  if (!text) return null
+  return (
+    <>
+      <dt>Reason</dt>
+      <dd>{text}</dd>
+    </>
+  )
 }
 
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
@@ -59,7 +80,7 @@ export function ExamResultsView({
           </>
         }
         actions={
-          <span className="row" style={{ gap: 6 }}>
+          <span className="row gap-2">
             {onReview && results.length > 0 && (
               <button className="btn" onClick={() => onReview(0)}>
                 Review questions
@@ -90,8 +111,8 @@ export function ExamResultsView({
             <li key={r.position}>
               <div className="spread">
                 <RichText inline className="exam-q" text={r.question} />
-                <span className="row" style={{ gap: 6, flex: 'none' }}>
-                  {r.flagged && <span className="badge warn">⚑ flagged</span>}
+                <span className="row gap-2 no-shrink">
+                  {r.flagged && <span className="badge warn">⚑ Flagged</span>}
                   <AdjustedBadge r={r} />
                   <MarkBadge r={r} />
                 </span>
@@ -100,7 +121,7 @@ export function ExamResultsView({
                 <dt>Your answer</dt>
                 <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>
                   {r.learner_answer === null ? (
-                    'not answered'
+                    'Not answered'
                   ) : r.choices ? (
                     // A chosen option is card text, so it is drawn formatted like the options themselves.
                     <RichText inline text={r.learner_answer} />
@@ -112,8 +133,7 @@ export function ExamResultsView({
                 <dd>
                   <RichText className="answer-text" text={r.answer_key} />
                 </dd>
-                <dt>Reason</dt>
-                <dd>{r.verdict === null && r.mark_error ? r.mark_error : r.reason}</dd>
+                <ReasonRow r={r} />
               </dl>
             </li>
           ))}
@@ -146,11 +166,11 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
                 `${scoreText(e)}${e.unmarked > 0 ? ` · ${e.unmarked} not marked` : ''}`
               ) : (
                 <span className="badge info">
-                  in progress · {e.answered} / {e.size} answered
+                  In progress · {e.answered} / {e.size} answered
                 </span>
               )}
             </td>
-            <td style={{ textAlign: 'right' }}>
+            <td className="text-right">
               <button className="btn small" onClick={() => onOpen(e.id)}>
                 {e.finished_at ? 'Open' : 'Resume'}
               </button>
@@ -213,19 +233,19 @@ export function ExamReviewView({
   })
 
   if (!r) return null
-  const notMarked = r.verdict === null
   return (
     <div>
       <div className="spread">
-        <h1 style={{ margin: 0 }}>Exam review</h1>
-        <span className="row" style={{ gap: 6 }}>
-          <span className="exam-score small">Score {scoreText(exam)}</span>
+        <h1 className="m-0">Exam review</h1>
+        <span className="row gap-2">
+          <span className="exam-review-score">Score {scoreText(exam)}</span>
           <button className="btn" onClick={onBack}>
-            Back to results
+            Back to results<Kbd>Esc</Kbd>
           </button>
         </span>
       </div>
-      <SessionProgress done={results.filter((x) => x.answered).length} current={position + 1} total={exam.size} label="Exam progress">
+      {/* Reviewing, the bar shows how far through the questions this is, not how many were answered. */}
+      <SessionProgress done={position + 1} current={position + 1} total={exam.size} label="Exam progress">
         <QuestionNavigator items={results} current={position} onJump={onPosition} />
       </SessionProgress>
       <div className="panel exam-reviewed">
@@ -233,8 +253,8 @@ export function ExamReviewView({
           <div ref={headingRef} className="question" role="heading" aria-level={2}>
             <RichText inline text={r.question} />
           </div>
-          <span className="row" style={{ gap: 6, flex: 'none' }}>
-            {r.flagged && <span className="badge warn">⚑ flagged</span>}
+          <span className="row gap-2 no-shrink">
+            {r.flagged && <span className="badge warn">⚑ Flagged</span>}
             <AdjustedBadge r={r} />
             <MarkBadge r={r} />
           </span>
@@ -265,15 +285,14 @@ export function ExamReviewView({
           {(!r.choices || r.learner_answer === null) && (
             <>
               <dt>Your answer</dt>
-              <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>{r.learner_answer ?? 'not answered'}</dd>
+              <dd className={r.learner_answer === null ? 'muted' : 'answer-text'}>{r.learner_answer ?? 'Not answered'}</dd>
             </>
           )}
           <dt>Correct answer</dt>
           <dd>
             <RichText className="answer-text" text={r.answer_key} />
           </dd>
-          <dt>Reason</dt>
-          <dd>{notMarked && r.mark_error ? r.mark_error : r.reason}</dd>
+          <ReasonRow r={r} />
           {r.adjusted_from && (
             <>
               <dt>Before dispute</dt>
@@ -284,12 +303,12 @@ export function ExamReviewView({
           )}
         </dl>
         <ErrorNotice error={dispute.error} />
-        <div className="row" style={{ marginTop: 8 }}>
+        <div className="row mt-2">
           <button className="btn" disabled={position === 0} onClick={() => onPosition(position - 1)}>
-            Previous
+            Previous<Kbd>←</Kbd>
           </button>
           <button className="btn" disabled={position === last} onClick={() => onPosition(position + 1)}>
-            Next
+            Next<Kbd>→</Kbd>
           </button>
           {r.disputable && (
             <button ref={disputeRef} className="btn" disabled={dispute.busy} onClick={() => dispute.run(r.position)}>

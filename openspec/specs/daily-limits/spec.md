@@ -121,11 +121,11 @@ The study statistics SHALL report, for the selected decks, how many cards today'
 - **THEN** the statistics report both as cards to study and nothing held back
 
 ### Requirement: Daily limit defaults in Settings
-Settings SHALL have a Daily limits panel with "New cards per day" and "Reviews per day" fields showing the saved default limits, saved with Save settings and announced like any settings save. A field that is not a whole number from 0 to 9999 SHALL block the save with an error naming the allowed range. The panel SHALL say that the values apply to every deck without its own limits.
+Settings SHALL have a Daily limits panel with "New cards per day" and "Reviews per day" fields showing the saved default limits, each saved when its field is left or Enter is pressed and announced like any settings save. A field that is not a whole number from 0 to 9999 SHALL not be saved and SHALL show an error naming the allowed range. The panel SHALL say that the values apply to every deck without its own limits.
 
 #### Scenario: Changing the new-card default
-- **WHEN** New cards per day is set to 20 in Settings and the settings are saved
-- **THEN** the saved settings hold 20 new cards per day and "Settings saved." is announced
+- **WHEN** New cards per day is set to 20 in Settings and Enter is pressed
+- **THEN** the saved settings hold 20 new cards per day and the Daily limits status says "Saved"
 
 #### Scenario: Fields show the defaults
 - **WHEN** Settings is opened and the limits have never been changed

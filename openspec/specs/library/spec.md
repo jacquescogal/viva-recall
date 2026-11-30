@@ -142,7 +142,7 @@ Each row SHALL have a checkbox that selects the card without opening it. Each ca
 - **THEN** the toolbar says "3 selected" and the "In subdecks" header checkbox shows a mixed state
 
 ### Requirement: Move selected cards
-The Library toolbar SHALL have a "Move to…" control that is disabled when no rows are selected. It SHALL open the single-select deck picker; choosing a deck SHALL move every selected card to it, clear the selection, and show the flash message "Moved N cards to <deck>", naming the deck by its path when it is nested (shortened to "… / " and its last 3 levels when deeper than 3 levels) and saying "card" when N is 1. If the move fails, the Library SHALL show the error and keep the selection.
+The Library toolbar SHALL show a "Move to…" control, beside the "N selected" count, only while rows are selected. It SHALL open the single-select deck picker; choosing a deck SHALL move every selected card to it, clear the selection, move focus to the flash, and show the flash message "Moved N cards to <deck>", naming the deck by its path when nested (shortened to "… / " and its last 3 levels past 3) and saying "card" when N is 1.
 
 #### Scenario: Move four cards
 - **WHEN** 4 rows are selected and the user chooses "Move to…" and then "Biology"
@@ -158,7 +158,11 @@ The Library toolbar SHALL have a "Move to…" control that is disabled when no r
 
 #### Scenario: Nothing selected
 - **WHEN** no rows are selected
-- **THEN** the "Move to…" control is disabled
+- **THEN** no "Move to…" control is shown
+
+#### Scenario: Move fails
+- **WHEN** a move of the selected rows fails
+- **THEN** the Library shows the error and keeps the selection
 
 #### Scenario: Move cards selected in both sections
 - **GIVEN** "A" is current and 1 card in "In this deck" and 2 in "In subdecks" are selected
@@ -540,15 +544,15 @@ When the card search for the current query fails, the panel SHALL show the singl
 - **THEN** "Search failed" is replaced by the card matches, or by "No matches" when nothing matches
 
 ### Requirement: Fixing tag on card rows
-A Library card row SHALL show "Fixing…" (or "Regenerating…") in its status cell, without the flagged reason, while the card is being fixed, and SHALL switch to the card's status when the fix finishes or expires, without a manual refresh.
+A Library card row SHALL show "Fixing…" (or "Regenerating…") in its status cell, without the flagged reason, while the card is being fixed, and SHALL switch to the card's status when the fix finishes or expires, without a manual refresh. A ready card's status cell SHALL show no status badge (only a "Manual" badge when the learner marks it), so only states that need a look are tagged.
 
 #### Scenario: Row while fixing
 - **WHEN** a card that needed attention is being fixed
-- **THEN** its row shows "Fixing…" and not "needs attention"
+- **THEN** its row shows "Fixing…" and not "Needs attention"
 
 #### Scenario: Row after the fix
 - **WHEN** the fix finishes and the card becomes ready
-- **THEN** its row shows "ready" without the user reloading the Library
+- **THEN** its row's "Fixing…" goes and no status badge is shown, without the user reloading the Library
 
 ### Requirement: Open a card row from the keyboard
 Each card row in the Library's card sections SHALL show its question as a focusable control, reachable with Tab, that
@@ -580,15 +584,15 @@ screen change.
 - **THEN** the Library is shown with focus on the question "What is an allele?"
 
 ### Requirement: Suspension badges on card rows
-Each Library card row SHALL show, beside its status, a "suspended" badge for a card suspended by the learner, "suspended (leech)" for one suspended as a leech, and "buried" for a card whose burial has not yet ended. A burial that has ended SHALL show no badge.
+Each Library card row SHALL show, beside its status, a "Suspended" badge for a card suspended by the learner, "Suspended (leech)" for one suspended as a leech, and "Buried" for a card whose burial has not yet ended. A burial that has ended SHALL show no badge.
 
 #### Scenario: Suspended row
 - **WHEN** the Library lists a ready card suspended by the learner
-- **THEN** its row shows "ready" and a "suspended" badge
+- **THEN** its row shows a "Suspended" badge
 
 #### Scenario: Expired burial
 - **WHEN** the Library lists a card whose burial ended yesterday
-- **THEN** its row shows no "buried" badge
+- **THEN** its row shows no "Buried" badge
 
 ### Requirement: Suspended filter
 The Library toolbar SHALL have a "Suspended only" filter beside "Needs attention only". Turned on, it SHALL limit the card sections to suspended cards (for any reason), their counts reading "N of M" like a search. Like the other filters it SHALL clear the selection when changed, be kept while the app is open (so it survives opening a card and going back) and reset on restart. Clearing the search SHALL also turn it off.
@@ -677,4 +681,4 @@ With cards selected, the Library SHALL offer "Add tag" and "Remove tag". Each SH
 
 #### Scenario: Nothing selected
 - **WHEN** no card is selected
-- **THEN** "Add tag" and "Remove tag" are disabled
+- **THEN** "Add tag" and "Remove tag" are not shown

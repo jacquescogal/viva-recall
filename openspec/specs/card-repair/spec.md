@@ -65,7 +65,7 @@ The assistant MAY say the user's answer looks factually wrong, but SHALL present
 Nothing SHALL change until the user clicks an option. Applying SHALL work as follows:
 - `correct_answer` and `rewrite_question` update the card (keeping the schedule) and regenerate its checks.
 - `regenerate` regenerates the checks.
-- `manual_marking` turns manual marking on.
+- `manual_marking` turns self-marking on.
 - `keep_answer` saves a new check-set version with the accuracy warnings cleared, then reruns the markability test.
 - `edit_checks` is applied as described in "Applying an edit_checks option".
 
@@ -93,7 +93,7 @@ When an apply succeeds, the app SHALL navigate to the Library and show a flash m
 
 #### Scenario: Card detail while fixing
 - **WHEN** the user opens a card that is being fixed
-- **THEN** its header shows "Fixing…" and no "needs attention" notice or "Fix with assistant" button is shown
+- **THEN** its header shows "Fixing…" and no "Needs attention" notice or "Fix with assistant" button is shown
 
 ### Requirement: Repair record
 Each repair session SHALL be stored with the card, the check-set version it started from, the transcript, the last options offered, the applied action, and timestamps.
@@ -326,7 +326,7 @@ Duplicating a card that is being fixed SHALL create a copy queued for check gene
 - **THEN** the copy is queued for check generation with no status reason and no fixing marker, and the source keeps its status, reason and marker
 
 ### Requirement: Repair chats keep keyboard focus
-The repair chat and the question rework chat SHALL move focus to their reply box when it appears after opening, unless the user has moved focus elsewhere, and back to it after each reply when focus was in the chat or on nothing in particular. The card page's "Fix with assistant" button SHALL stay enabled while its chat is open, and pressing it then SHALL move focus into the chat's reply box.
+The repair chat and the question rework chat SHALL move focus to their reply box when it appears after opening, unless the user has moved focus elsewhere, and back to it after each reply when focus was in the chat or on nothing in particular. The card page's "Fix with assistant" button SHALL stay enabled while its chat is open, reading "Close assistant", and pressing it then SHALL close the chat with focus staying on the button.
 
 #### Scenario: Open from the keyboard
 - **WHEN** the user presses Enter on "Fix with assistant" and the chat's reply box appears
@@ -359,7 +359,7 @@ Every option's Apply (or "Use this question") button SHALL be reachable with Tab
 - **THEN** no option is applied
 
 ### Requirement: Fix with assistant for leech cards
-A free-text leech card's page SHALL offer "Fix with assistant" in its leech notice, opening the same repair chat and pane as for a flagged card, with the same focus behaviour (it stays enabled while the chat is open and then moves focus into the chat). The card page opened from Study's leech notice SHALL open with that chat already open. The repair context SHALL include the card's lapses, so the assistant can explain why a card that is not flagged keeps being forgotten.
+A free-text leech card's page SHALL offer "Fix with assistant" in its leech notice, opening the same repair chat and pane as for a flagged card, with the same focus behaviour (it stays enabled while the chat is open, reading "Close assistant", and then closes it). The card page opened from Study's leech notice SHALL open with that chat already open. The repair context SHALL include the card's lapses, so the assistant can explain why a card that is not flagged keeps being forgotten.
 
 #### Scenario: Open from the leech notice
 - **WHEN** the learner activates "Fix with assistant" in a leech card's notice

@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import type { Band, CardStatus, CheckResult, FixingKind, Verdict, VerdictSubtype } from '@shared/types'
 import { parseInline, type Span } from '../inlineFormat'
 
-/** A card's status, or "Fixing…"/"Regenerating…" while a repair assistant fix is processed. */
+/** `s` with its first letter capitalised: badges and labels are sentence case ("Not answered", "Multiple choice"). */
+export const sentenceCase = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s)
+
+/**
+ * A card's status when it needs a look: "Queued", "Generating…", "Needs attention", "Failed", or "Fixing…" /
+ * "Regenerating…" while a repair assistant fix is processed. Ready is the normal state and shows nothing, apart from
+ * a small "Self-marked" badge on a card the learner marks themselves.
+ */
 export function StatusBadge({ status, manual, fixing }: { status: CardStatus; manual?: boolean; fixing?: FixingKind | null }) {
   if (fixing) return <span className="badge info">{fixing === 'regenerating' ? 'Regenerating…' : 'Fixing…'}</span>
-  const map: Record<CardStatus, [string, string]> = {
-    queued: ['info', 'queued'],
-    generating: ['info', 'generating…'],
-    ready: ['ok', manual ? 'ready · manual' : 'ready'],
-    needs_attention: ['bad', 'needs attention'],
-    failed: ['bad', 'failed']
+  if (status === 'ready') return manual ? <span className="badge self-marked">Self-marked</span> : null
+  const map: Record<Exclude<CardStatus, 'ready'>, [string, string]> = {
+    queued: ['info', 'Queued'],
+    generating: ['info', 'Generating…'],
+    needs_attention: ['bad', 'Needs attention'],
+    failed: ['bad', 'Failed']
   }
   const [cls, label] = map[status]
   return (
@@ -25,7 +32,7 @@ export function VerdictBadge({ verdict, subtype }: { verdict: Verdict; subtype?:
   const cls = verdict === 'correct' ? 'ok' : verdict === 'wrong' ? 'bad' : 'warn'
   return (
     <span className={`badge ${cls}`}>
-      {verdict}
+      {sentenceCase(verdict)}
       {subtype && subtype !== 'unsure_checks' && subtype !== 'marker_instruction' ? ` · ${subtype.replace('_', ' ')}` : ''}
     </span>
   )
@@ -40,6 +47,19 @@ export function Prob({ r }: { r: CheckResult }) {
         <span style={{ width: `${Math.round(r.p * 100)}%`, background: bandColor(r.band) }} />
       </span>
       {r.p.toFixed(2)} <span style={{ color: bandColor(r.band) }}>{r.band}</span>
+    </span>
+  )
+}
+
+/**
+ * The one way a control that makes a model call says so, shown beside it: what pressing it asks for and how many model
+ * calls that is, e.g. "Submitting asks the check generator for this card's checks (one model call per card)." Give it
+ * an `id` and point the control's aria-describedby at it, so the cost is read with the control.
+ */
+export function ModelCallNote({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <span id={id} className="small muted model-call-note">
+      {children}
     </span>
   )
 }
@@ -60,6 +80,45 @@ export function Panel({ title, children, actions }: { title?: ReactNode; childre
       )}
       {children}
     </div>
+  )
+}
+
+/**
+ * An inline form or tool panel (the Library's Import, Rename, Move, Study options, Exam planner…): a `.panel` with an
+ * h2 title and its dismiss button (Cancel for a form, Close for a tool) at the top right. The panel's own actions
+ * (Save, Move…) go at its bottom. `dismissBusy` keeps the dismiss button focusable but inert (aria-disabled).
+ */
+export function FormPanel({
+  title,
+  titleTip,
+  dismiss,
+  onDismiss,
+  dismissBusy,
+  className,
+  children
+}: {
+  title: ReactNode
+  /** The title's tooltip, e.g. a deck's full path when the title shortens it. */
+  titleTip?: string
+  dismiss: 'Cancel' | 'Close'
+  onDismiss: () => void
+  dismissBusy?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <section className={`panel form-panel${className ? ` ${className}` : ''}`} aria-labelledby={id}>
+      <div className="form-panel-head">
+        <h2 id={id} title={titleTip}>
+          {title}
+        </h2>
+        <button type="button" className="btn small" aria-disabled={dismissBusy || undefined} onClick={() => !dismissBusy && onDismiss()}>
+          {dismiss}
+        </button>
+      </div>
+      {children}
+    </section>
   )
 }
 

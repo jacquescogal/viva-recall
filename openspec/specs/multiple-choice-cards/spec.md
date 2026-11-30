@@ -70,8 +70,8 @@ The system SHALL let the user edit a multiple-choice card's question, options an
 - **WHEN** a multiple-choice edit is requested for a free-text card
 - **THEN** the edit fails with a message saying the card is not multiple choice, and the card is unchanged
 
-#### Scenario: Toggle manual marking on a multiple-choice card
-- **WHEN** manual marking is turned on or off for a multiple-choice card
+#### Scenario: Toggle self-marking on a multiple-choice card
+- **WHEN** self-marking is turned on or off for a multiple-choice card
 - **THEN** the card stays `ready` and no generation job is created
 
 #### Scenario: Regenerate a multiple-choice card
@@ -98,7 +98,7 @@ The Write cards screen SHALL offer a Free text / Multiple choice switch. In Mult
 - **THEN** the answer box is shown again and the question text is kept
 
 ### Requirement: Multiple-choice submit is blocked until valid
-In Multiple choice mode, submitting SHALL be disabled while the answer is blank, fewer than 2 options (the answer plus at least one wrong option) are filled, or the question and filled options break the multiple-choice option rules, and the screen SHALL show a hint naming what is wrong.
+In Multiple choice mode, submitting SHALL be disabled while the answer is blank, fewer than 2 options (the answer plus at least one wrong option) are filled, or the question and filled options break the multiple-choice option rules, and the screen SHALL show a hint saying what to do, in the editor's order (question, answer, options). A free-text card's disabled submit SHALL show the same kind of hint.
 
 #### Scenario: No correct option chosen
 - **WHEN** the user has a question and 2 filled wrong options but the Answer row is empty
@@ -110,7 +110,7 @@ In Multiple choice mode, submitting SHALL be disabled while the answer is blank,
 
 #### Scenario: Fewer than 2 filled options
 - **WHEN** the user has a question and an answer but no filled wrong option
-- **THEN** the submit button is disabled and the hint says at least 2 options are needed
+- **THEN** the submit button is disabled and the hint says to add at least one wrong option
 
 ### Requirement: Keyboard flow for multiple-choice writing
 Enter SHALL advance through the multiple-choice editor without the mouse: Enter in the question moves to the Answer row; Enter in a filled row moves to the next row, adding a new empty row after the last one while fewer than 4 exist; Enter in an empty row, or in the last row when 4 exist, submits the card when it is valid. Shift+Enter in the question inserts a new line.
@@ -124,7 +124,7 @@ Enter SHALL advance through the multiple-choice editor without the mouse: Enter 
 - **THEN** the card is submitted
 
 ### Requirement: View and edit options in card detail
-Card detail for a multiple-choice card SHALL show its question and options in the Write cards editor, the correct option in the Answer row and the others below in saved order, and SHALL let the user edit and save them under the multiple-choice option rules, keeping the schedule; the Answer row's option is saved as correct. It SHALL NOT show the checks, run checks or regression bank views, Regenerate checks, Manual marking or the flagged-card repair assistant.
+Card detail for a multiple-choice card SHALL show its question and options in the Write cards editor, the correct option in the Answer row and the others below in saved order, and SHALL let the user edit and save them under the multiple-choice option rules, keeping the schedule; the Answer row's option is saved as correct. It SHALL NOT show the checks, run checks or regression bank views, Regenerate checks, Self-marking or the flagged-card repair assistant.
 
 #### Scenario: Edit an option and save
 - **WHEN** the user opens a multiple-choice card, changes the text of an option and saves
@@ -140,7 +140,7 @@ Card detail for a multiple-choice card SHALL show its question and options in th
 
 #### Scenario: Free-text card detail unchanged
 - **WHEN** the user opens a free-text card
-- **THEN** the checks, run checks, regression bank, edit card, history and appeals views and the Manual marking toggle are shown as before
+- **THEN** the checks, run checks, regression bank, edit card, history and appeals views and the Self-marked toggle are shown as before
 
 #### Scenario: Correct option shown on top
 - **WHEN** the user opens a card whose correct option is the third of its options
@@ -227,11 +227,11 @@ A multiple-choice mark SHALL NOT be disputable: the study result and the card's 
 - **WHEN** an appeal is requested for a multiple-choice mark
 - **THEN** it fails with a readable message and no appeal is created
 
-### Requirement: Multiple-choice cards ignore manual marking in study
-A multiple-choice card SHALL always be marked by its options in study, even if manual marking is turned on for it.
+### Requirement: Multiple-choice cards ignore self-marking in study
+A multiple-choice card SHALL always be marked by its options in study, even if self-marking is turned on for it.
 
-#### Scenario: Manual marking on
-- **WHEN** manual marking is on for a multiple-choice card and the user submits a choice
+#### Scenario: Self-marked on
+- **WHEN** self-marking is on for a multiple-choice card and the user submits a choice
 - **THEN** the choice is marked as correct or wrong and rated automatically
 
 ### Requirement: Suggest multiple-choice options
@@ -346,7 +346,7 @@ When option generation is declined because the question is too unclear, the fail
 - **THEN** the failure has no `mcq_unclear_question` code and no Fix with assistant is offered
 
 ### Requirement: Unclear questions offer Fix with assistant
-When generating options fails because the question is too unclear, the editor's error SHALL offer "Fix with assistant", on Write cards and in multiple-choice card detail. It SHALL open the question rework chat for the draft, given the draft's question, its answer and wrong options, and the generator's reason. This is the only assistant multiple-choice card detail offers.
+When generating options fails because the question is too unclear, the editor's error SHALL offer "Fix with assistant", on Write cards and in multiple-choice card detail. It SHALL open the question rework chat for the draft, given the draft's question, its answer and wrong options, and the generator's reason. This is the only assistant multiple-choice card detail offers. While the chat is open the button SHALL read "Close assistant" and pressing it SHALL close the chat.
 
 #### Scenario: Unclear error offers the assistant
 - **WHEN** the user presses Generate and the generator declines because the question is unclear
@@ -355,6 +355,11 @@ When generating options fails because the question is too unclear, the editor's 
 #### Scenario: Chat starts from the question and reason
 - **WHEN** the user clicks Fix with assistant
 - **THEN** the question rework chat opens and its first message, about the question and the generator's reason, arrives without the user typing anything
+
+#### Scenario: Close the chat from its button
+- **GIVEN** the question rework chat is open
+- **WHEN** the user presses "Close assistant"
+- **THEN** the chat closes and the button reads "Fix with assistant" again
 
 ### Requirement: Using a reworded question
 Choosing a reworded question in the question rework chat SHALL put it in the draft's question, close the chat and clear the error, leaving the rows as they were and saving nothing, so Generate can be pressed again. Editing the question SHALL also clear a shown generation error.

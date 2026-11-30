@@ -128,16 +128,31 @@ When a connection test starts and when it ends, the outcome SHALL be announced t
 - **WHEN** every connection passes
 - **THEN** the status announces "All connections passed."
 
+### Requirement: Settings apply as they are changed
+The Settings page SHALL have no Save button: every setting SHALL be saved as soon as it is changed. A pick (a segmented bar, select or checkbox) SHALL save at once; a typed field SHALL save when it is left or Enter is pressed in it, never on each keystroke, and leaving it unchanged SHALL save nothing. A field holding an invalid value SHALL show its error inline and SHALL NOT be saved. No settings change SHALL make a model call; Test connections stays an explicit button.
+
+#### Scenario: Pick saved at once
+- **WHEN** the user picks 3 in Default multiple-choice options
+- **THEN** the setting is saved and focus stays on the select
+
+#### Scenario: Typed value saved when done
+- **WHEN** the user types in New cards per day
+- **THEN** nothing is saved until the field is left or Enter is pressed, and then it is saved once
+
+#### Scenario: Invalid value not saved
+- **WHEN** Reviews per day holds 10000 and the user presses Enter in it
+- **THEN** nothing is saved and the field shows "Enter a whole number from 0 to 9999."
+
 ### Requirement: Saving settings is announced
-When Save settings succeeds on the Settings page, "Settings saved." SHALL be announced as a status without moving focus; when it fails, the error SHALL be shown and announced. A refusal because a field holds an invalid value SHALL be shown once, as the status, with no second error notice repeating it, and pressing Save settings again without fixing the field SHALL announce the refusal again.
+Each Settings section SHALL have a status line by its title that says "Saved" after a save of that section, without moving focus, announced politely. A save that fails, or a value refused, SHALL be said there instead ("Not saved: …"), once, with no second error notice; refusing it again SHALL announce it again. Putting the field back to its saved value SHALL clear the refusal.
 
 #### Scenario: Save succeeds
-- **WHEN** the user saves the settings
-- **THEN** "Settings saved." is announced
+- **WHEN** the user changes Leech threshold to 5 and leaves the field
+- **THEN** the Leeches section's status says "Saved"
 
 #### Scenario: Repeated refusal is announced again
-- **WHEN** Reviews per day holds 10000 and the user presses Save settings twice without changing it
-- **THEN** nothing is saved, each press announces "Settings not saved: Daily limits: Enter a whole number from 0 to 9999." as a status without moving focus, and no error notice repeats it
+- **WHEN** Reviews per day holds 10000 and the user presses Enter in it twice
+- **THEN** nothing is saved, each press announces "Not saved: Daily limits: Enter a whole number from 0 to 9999." in the Daily limits status without moving focus, and no error notice repeats it
 
 ### Requirement: Wizard marks the current step
 The setup wizard's step indicator SHALL mark the current step for assistive technology.
@@ -147,7 +162,7 @@ The setup wizard's step indicator SHALL mark the current step for assistive tech
 - **THEN** "2. Agents" is marked as the current step and no other step is
 
 ### Requirement: Backups section in Settings only
-The Settings page SHALL include a Backups section listing every backup with its date, kind and size, newest first, with Back up now, Restore… on each row, Restore from file…, Open backups folder and a "Keep daily backups for N days" field (1–60, saved with Save settings). The first-run setup wizard SHALL NOT show it.
+The Settings page SHALL include a Backups section listing every backup with its date, kind and size, newest first, with Back up now, Restore… on each row, Restore from file…, Open backups folder and a "Keep daily backups for N days" field (1–60, saved when the field is left or Enter is pressed). The first-run setup wizard SHALL NOT show it.
 
 #### Scenario: Back up now
 - **WHEN** the user activates Back up now in Settings
@@ -183,38 +198,38 @@ When a backup or backup cleanup has failed since the app started, the Backups se
 - **THEN** the Backups section shows the failure's time and message in a status region
 
 ### Requirement: Scheduling section in Settings only
-Settings SHALL have a Scheduling section after Daily limits, not in the wizard: Desired retention as a whole percent 70–97 saying higher means remembering more but reviewing more, Maximum interval in whole days 1–36500, and a "Fuzz due dates" checkbox with a one-line explanation. It SHALL show the saved values and say changes apply from each card's next review. It SHALL be saved with Save settings; an out-of-range value SHALL block the save with an inline error naming the range.
+Settings SHALL have a Scheduling section after Daily limits, not in the wizard: Desired retention as a whole percent 70–97 saying higher means remembering more but reviewing more, Maximum interval in whole days 1–36500, and a "Fuzz due dates" checkbox with a one-line explanation. It SHALL show the saved values and say changes apply from each card's next review. Each value SHALL be saved as it is changed; an out-of-range value SHALL not be saved and SHALL show an inline error naming the range.
 
 #### Scenario: Defaults shown
 - **WHEN** Settings is opened and the scheduling settings were never changed
 - **THEN** Desired retention shows 90, Maximum interval shows 36500 and Fuzz due dates is checked
 
 #### Scenario: Retention saved
-- **WHEN** Desired retention is set to 85 and the settings are saved
-- **THEN** the saved settings hold a desired retention of 0.85 and "Settings saved." is announced
+- **WHEN** Desired retention is set to 85 and the field is left
+- **THEN** the saved settings hold a desired retention of 0.85 and the Scheduling status says "Saved"
 
 #### Scenario: Fuzz turned off
-- **WHEN** Fuzz due dates is unchecked and the settings are saved
+- **WHEN** Fuzz due dates is unchecked
 - **THEN** the saved settings have fuzz off
 
 #### Scenario: Out-of-range retention refused
-- **WHEN** Desired retention is set to 98, 69 or left empty and the settings are saved
+- **WHEN** Desired retention is set to 98, 69 or left empty and the field is left
 - **THEN** nothing is saved and an error beside the field says it must be a whole number from 70 to 97
 
 #### Scenario: Zero maximum interval refused
-- **WHEN** Maximum interval is set to 0 and the settings are saved
+- **WHEN** Maximum interval is set to 0 and Enter is pressed
 - **THEN** nothing is saved and an error beside the field says it must be a whole number of days from 1 to 36500
 
 #### Scenario: Not in the wizard
 - **WHEN** the first-run wizard is shown at any step
 - **THEN** it has no Scheduling section
 
-### Requirement: Settings saved together
-Save settings SHALL save every Settings section's fields in one save. Test connections, which saves the settings before testing, SHALL refuse while any field holds a value Save settings would refuse: it SHALL save nothing, test nothing and announce the same error.
+### Requirement: Each save carries every saved setting
+Each Settings save SHALL carry every section's current valid values, so later saves keep earlier changes. Test connections, which waits for any save in progress and tests the saved settings, SHALL refuse while any field holds a value that can't be saved: it SHALL save nothing, test nothing and announce the error.
 
-#### Scenario: One save carries every section
-- **WHEN** a daily limit, the backup keep-days and the desired retention are changed and Save settings is pressed
-- **THEN** one save carries all three new values
+#### Scenario: Later saves keep earlier changes
+- **WHEN** a daily limit, the backup keep-days and the desired retention are changed one after another
+- **THEN** each is saved as its field is left, and the last save carries all three new values
 
 #### Scenario: Test connections with an invalid field
 - **WHEN** Reviews per day holds 10000, or Maximum interval holds 0, and Test connections is pressed

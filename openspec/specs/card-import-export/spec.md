@@ -128,32 +128,32 @@ A row's target deck SHALL be its deck column value when the mapping includes a d
 - **THEN** both import actions are disabled, and the panel asks the user to choose a deck for rows without one
 
 ### Requirement: Short-answer warning
-When any card to be imported, other than a multiple-choice card, has an answer of two words or fewer, the preview SHALL show how many. It SHALL also explain that auto-marking is likely to flag short answers, and that importing as manual suits them.
+When any card to be imported, other than a multiple-choice card, has an answer of two words or fewer, the preview SHALL show how many. It SHALL also explain that auto-marking is likely to flag short answers, and that importing as self-marked suits them.
 
 #### Scenario: Terse imported answers
 - **WHEN** 140 of the cards to import have answers like "Mitochondria"
-- **THEN** the preview shows "140 answers are 1–2 words. Auto-marking will likely flag them; importing as manual suits them better."
+- **THEN** the preview shows "140 answers are 1–2 words. Auto-marking will likely flag them; importing as self-marked suits them better."
 
 #### Scenario: Cloze cards not counted as short answers
 - **WHEN** a file has one cloze row `The {{c1::nucleus}} holds DNA` and no other rows
 - **THEN** the row is skipped as a cloze row and the preview shows no short-answer warning
 
 ### Requirement: Two import modes
-The preview SHALL offer **Import as manual** and **Import & generate checks**, and nothing SHALL be queued or written until the user picks one. The modes apply to free-text rows; multiple-choice rows are saved `ready` in either mode:
-- **Manual**: each free-text card is saved `ready` with manual marking on, scheduled, and studyable at once, with no checks generated.
+The preview SHALL offer **Import as self-marked** and **Import & generate checks**, and nothing SHALL be queued or written until the user picks one. The modes apply to free-text rows; multiple-choice rows are saved `ready` in either mode:
+- **Self-marked**: each free-text card is saved `ready` with self-marking on, scheduled, and studyable at once, with no checks generated.
 - **Generate**: each free-text card is saved `queued` and joins the background generation queue, like a newly written card.
 
-#### Scenario: Import as manual
-- **WHEN** the user imports 283 cards as manual
-- **THEN** all 283 cards are `ready`, manually marked and due for study, and no generation requests are made
+#### Scenario: Import as self-marked
+- **WHEN** the user imports 283 cards as self-marked
+- **THEN** all 283 cards are `ready`, self-marked and due for study, and no generation requests are made
 
 #### Scenario: Import and generate
 - **WHEN** the user imports 283 free-text cards choosing "Import & generate checks"
 - **THEN** all 283 cards are `queued`, and the generation queue works through them at its usual concurrency
 
-#### Scenario: Manual card switched to auto later
-- **WHEN** the user turns manual marking off on a card imported as manual
-- **THEN** the card is queued for check generation
+#### Scenario: Self-marked card switched to auto later
+- **WHEN** the user turns self-marking off on a card imported as self-marked, then presses Regenerate checks
+- **THEN** nothing is queued until Regenerate checks is pressed, which queues the card for check generation
 
 ### Requirement: Atomic import
 The system SHALL write all imported cards, their tags and newly created decks in one transaction. If any write fails, nothing from the import SHALL remain. The system SHALL re-check duplicates and deck names when writing, so cards or decks added since the preview are respected.
@@ -163,7 +163,7 @@ The system SHALL write all imported cards, their tags and newly created decks in
 - **THEN** no cards or decks from the import exist, and the panel shows the error with the preview still open
 
 #### Scenario: Tags written with the cards
-- **WHEN** a CSV with a `Tags` header column is imported, as manual or generating checks
+- **WHEN** a CSV with a `Tags` header column is imported, as self-marked or generating checks
 - **THEN** each card has its row's tags, and a failure while saving leaves neither cards nor tags from the import
 
 ### Requirement: Export cards as CSV

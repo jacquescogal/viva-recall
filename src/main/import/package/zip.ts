@@ -91,7 +91,7 @@ export async function readDirectory(path: string, limits: PackageLimits): Promis
     if (fileSize > limits.maxCompressedBytes) {
       throw new PackageError(
         'too_large',
-        `This deck package (.apkg) is too large to import: it is ${formatSize(fileSize)} and the limit is ${formatSize(limits.maxCompressedBytes)}.`
+        `This deck package is ${formatSize(fileSize)}; the limit is ${formatSize(limits.maxCompressedBytes)}.`
       )
     }
     const notZip = new PackageError('not_zip', 'This file isn’t a deck package (.apkg): it isn’t a zip archive.')

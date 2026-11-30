@@ -126,7 +126,7 @@ export function CardTable({
             {deckNames && (
               <td className="muted" title={deckNames.get(c.deck_id)}>
                 {shortPath(deckLabels?.get(c.deck_id) ?? deckNames.get(c.deck_id) ?? '')}
-                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">archived</span>}
+                {archivedDecks?.has(c.deck_id) && <span className="badge state archived">Archived</span>}
               </td>
             )}
             <td>
@@ -343,7 +343,8 @@ export function LibraryScreen({
   onImportDone,
   focusCard,
   defaultLimits,
-  leechThreshold = DEFAULT_LEECH.threshold
+  leechThreshold = DEFAULT_LEECH.threshold,
+  notice
 }: {
   nav: Nav
   cardsVersion: number
@@ -368,6 +369,8 @@ export function LibraryScreen({
   defaultLimits: DailyLimits
   /** The saved leech threshold: leech rows get a badge, and "Leeches only" lists them. */
   leechThreshold?: number
+  /** An app notice shown at the top of the content pane, beside the deck panel (the restore notice). */
+  notice?: ReactNode
 }) {
   // Archived decks' cards are always fetched; the Show archived filter decides whether they are listed.
   const cards = useAsync(() => call('cards:list', undefined, { includeArchived: true }), [cardsVersion])
@@ -507,6 +510,8 @@ export function LibraryScreen({
     await call('cards:move', selectedIds, deckId)
     setSelection(NO_SELECTION)
     setPicking(false)
+    // The bulk actions go with the selection: focus goes to the flash rather than the page.
+    focusFlash.current = true
     nav({ name: 'library', flash: movedMessage(selectedIds.length, deckNames.get(deckId) ?? 'the deck') })
   })
 
@@ -519,6 +524,17 @@ export function LibraryScreen({
     focusFlash.current = false
     landOn(flashRef.current)
   })
+  // A flash is about the deck it was shown on: choosing another deck clears it. Keyed on the chosen deck (not the
+  // resolved one, which reads All decks for a moment while a deck an import just made is loading).
+  const flashShown = useRef<{ flash: string; deckId: string | null } | null>(null)
+  useEffect(() => {
+    if (!flash) {
+      flashShown.current = null
+      return
+    }
+    if (flashShown.current?.flash !== flash) flashShown.current = { flash, deckId: filters.deckId }
+    else if (flashShown.current.deckId !== filters.deckId) nav({ name: 'library' })
+  }, [flash, filters.deckId]) // eslint-disable-line react-hooks/exhaustive-deps
   // A summary shown with focusFlash (a deck package import's, see onImportDone) takes focus once it renders.
   useEffect(() => {
     if (focusFlashOnShow && flash && flashRef.current) landOn(flashRef.current)
@@ -559,7 +575,7 @@ export function LibraryScreen({
     // Expand down to the target and the target itself, so the decks that received cards are listed.
     // A functional update: this runs after an await, so `expanded` may be stale by now.
     if (target) setExpanded((latest) => expandTo(fresh, latest, target, { includeSelf: true }))
-    const what = mode === 'generate' ? 'checks are being generated' : 'marked manually'
+    const what = mode === 'generate' ? 'checks are being generated' : 'marked as self-marked'
     const into = importedInto(res.deckIds, fresh)
     const extra = details.map((d) => ` · ${d}`).join('')
     const message = `Imported ${res.imported} card${res.imported === 1 ? '' : 's'}${into} · ${what}${extra}${archivedNote(archived)}`
@@ -594,6 +610,7 @@ export function LibraryScreen({
         onOpenCard={(hit) => openCard(hit.id, hit.deck_id)}
       />
       <div className="library-pane">
+        {notice}
         <DeckHeader
           deckId={current}
           decks={decks ?? []}
@@ -606,13 +623,15 @@ export function LibraryScreen({
           onDeleted={(id, mode) => select(afterDelete(decks ?? [], expanded, id, mode))}
           onNavigate={go}
         >
+          {/* Opens the import panel, or closes it when open (the panel's own Close does the same). */}
           <button
             className="btn small"
             aria-disabled={importBusy || undefined}
+            aria-expanded={panel === 'import'}
             onClick={() => !importBusy && setPanel(panel === 'import' ? 'none' : 'import')}
             title={importTitle}
           >
-            {panel === 'import' ? 'Close import' : 'Import'}
+            Import
           </button>
           <button className="btn small" disabled={!shown.length || exportCards.busy} onClick={() => exportCards.run()}>
             Export {shown.length} card{shown.length === 1 ? '' : 's'}…
@@ -641,11 +660,12 @@ export function LibraryScreen({
 
         <div className="toolbar">
           <input
-            className="grow"
+            className="library-filter"
             type="search"
             value={filters.q}
             onChange={(e) => set({ q: e.target.value })}
-            placeholder="Search questions and answers…"
+            placeholder="Filter this list…"
+            aria-label="Filter this list by question or answer"
           />
           <label className="inline">
             <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
@@ -674,8 +694,11 @@ export function LibraryScreen({
               ))}
             </select>
           </label>
+          {/* The bulk actions show only with a selection, beside its count. They appear and go as rows are (un)ticked,
+              which keeps focus on the row's checkbox; an action that clears the selection puts focus on its flash. */}
+          {selectedIds.length > 0 && (
           <span className="row selection-actions">
-            {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
+            <span className="small">{selectedIds.length} selected</span>
             {picking ? (
               <span className="row" ref={picker}>
                 <DeckPicker
@@ -711,6 +734,7 @@ export function LibraryScreen({
               Remove tag
             </button>
           </span>
+          )}
         </div>
         {tagging && (
           <TagPanel

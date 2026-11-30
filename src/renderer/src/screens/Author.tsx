@@ -10,8 +10,8 @@ import { McqHint, McqOptionsEditor, type McqOptionsEditorHandle } from '../compo
 import { NotesDrafts } from '../components/NotesDrafts'
 import { Segmented } from '../components/Segmented'
 import { StickyOption } from '../components/StickyOption'
-import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
-import { draftErrors, newDraft, toInputs } from '../mcqDraft'
+import { ErrorNotice, ModelCallNote, Panel, useAction, useAsync } from '../components/ui'
+import { draftErrors, freeTextHints, newDraft, toInputs } from '../mcqDraft'
 import { flagged } from '../libraryFilter'
 import { reworkPane, type ReworkPaneEvent } from '../reworkPane'
 import { CardTable } from './Library'
@@ -27,7 +27,13 @@ const CARD_MODES = [
 ] as const
 type CardMode = (typeof CARD_MODES)[number]['value']
 
-/** The status line after a free-text card is saved with Mark these myself checked. */
+/** Beside Submit for a free-text card that gets generated checks: what Submit asks for, and what it costs. */
+export const SUBMIT_COST_NOTE = "Submitting asks the check generator for this card's checks (one model call per card)."
+
+/** Beside "Also make 2 reworded questions": what it asks for, and what it costs. */
+export const VARIANTS_COST_NOTE = 'Asks the check generator for 2 reworded questions (one more model call per card).'
+
+/** The status line after a free-text card is saved with Self-marked checked. */
 export const SELF_MARKED_SAVED = 'Saved as self-marked: no checks will be generated.'
 
 /** Still being worked on: queued or generating checks, or being fixed by the repair assistant (whatever its status). */
@@ -49,7 +55,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const [mode, setMode] = useState<CardMode>('free')
   // Kept across cards and card types until the user changes it.
   const [tagsText, setTagsText] = useState('')
-  // Mark these myself: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
+  // Self-marked: free-text cards are saved self-marked (no generation). Kept like Tags; free text only.
   const [selfMark, setSelfMark] = useState(false)
   // Also make 2 reworded questions: free-text cards ask for them when saved (one more model call each). Kept like Tags.
   const [variants, setVariants] = useState(false)
@@ -70,8 +76,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   const aRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const optionsRef = useRef<McqOptionsEditorHandle>(null)
-  // "Fix with assistant" disables itself while the chat is open, so the chat can't find it as the focused element:
-  // the editor hands it over when pressed, and the chat returns focus to it on close.
+  // "Fix with assistant" (reading "Close assistant" while the chat is open) is handed over by the editor when pressed,
+  // and the chat returns focus to it on close.
   const chatOpener = useRef<HTMLElement | null>(null)
   const session = useAsync(() => call('cards:since', since), [cardsVersion])
 
@@ -80,6 +86,8 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
   }, [decks, deckId])
 
   const mcqErrors = mode === 'mcq' ? draftErrors(question, mcq) : []
+  // What Submit waits for, said beside it while it is disabled (an invalid tag says so at the Tags field).
+  const hints = [...(deckId ? [] : ['Choose a deck']), ...(mode === 'mcq' ? mcqErrors : freeTextHints(question, answer))]
   // One read of the Tags text gives both the inline problem and the tags Submit saves.
   const tagRead = readTagText(tagsText)
   const tagIssue = tagRead.problem
@@ -245,6 +253,7 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     pane({ type: 'open', rework: context })
                   }}
                   fixing={reworking}
+                  onCloseFix={() => pane({ type: 'close' })}
                 />
               )}
               <ImageTools images={images} />
@@ -273,14 +282,20 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                 {/* Options kept for the next cards, beside Tags. Multiple-choice cards never generate checks, so self-marking is free text only. */}
                 {mode === 'free' && (
                   <div className="row write-sticky-options">
-                    <StickyOption label="Mark these myself" checked={selfMark} onChange={setSelfMark} />
-                    <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description="one more model call per card" />
+                    <StickyOption label="Self-marked" checked={selfMark} onChange={setSelfMark} />
+                    <StickyOption label="Also make 2 reworded questions" checked={variants} onChange={setVariants} description={VARIANTS_COST_NOTE} />
                   </div>
                 )}
               </div>
               <ErrorNotice error={submit.error} />
               <div className="row">
-                <button className="btn primary" type="submit" disabled={submit.busy || !canSubmit} aria-disabled={images.busy || undefined}>
+                <button
+                  className="btn primary"
+                  type="submit"
+                  disabled={submit.busy || !canSubmit}
+                  aria-disabled={images.busy || undefined}
+                  aria-describedby={[hints.length ? 'write-submit-hint' : '', mode === 'free' && !selfMark ? 'write-submit-cost' : ''].filter(Boolean).join(' ') || undefined}
+                >
                   Submit and write the next<Kbd>↵</Kbd>
                 </button>
                 {cards.length > 0 && (
@@ -288,15 +303,17 @@ export function AuthorScreen({ nav, cardsVersion, mcqRows }: { nav: Nav; cardsVe
                     End session<Kbd>Esc</Kbd>
                   </button>
                 )}
-                {mode === 'mcq' ? (
-                  !deckId || mcqErrors.length ? (
-                    <McqHint errors={[...(deckId ? [] : ['Choose a deck']), ...mcqErrors]} />
+                {/* What Submit still waits for, then what it does: one line each. */}
+                <span className="write-submit-notes">
+                  <McqHint id="write-submit-hint" errors={hints} />
+                  {mode === 'mcq' ? (
+                    !hints.length && <span className="muted small">Multiple-choice cards need no generated checks.</span>
+                  ) : selfMark ? (
+                    <span className="muted small">You mark these cards yourself; no checks are generated.</span>
                   ) : (
-                    <span className="muted small">Multiple-choice cards need no generated checks.</span>
-                  )
-                ) : (
-                  <span className="muted small">{selfMark ? 'You mark these cards yourself; no checks are generated.' : 'Checks are generated in the background.'}</span>
-                )}
+                    <ModelCallNote id="write-submit-cost">{SUBMIT_COST_NOTE}</ModelCallNote>
+                  )}
+                </span>
                 {/* Always rendered, so the live region exists before its text changes; the keyed child is new per save. */}
                 <span className="small write-saved" role="status">
                   {saved.text && <span key={saved.n}>{saved.text}</span>}

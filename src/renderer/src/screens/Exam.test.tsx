@@ -5,6 +5,7 @@ import type { ExamDetail, ExamQuestion, ExamResult } from '@shared/types'
 import { ipcError, stubApi, type ApiStubs } from '../testing/api'
 import { deck } from '../testing/fixtures'
 import { ExamScreen } from './Exam'
+import { reasonText } from './ExamResults'
 
 /** A running multiple-choice exam of `size` questions with the first `answered` already answered ("1945"). */
 const exam = (size: number, answered: number, extra: (q: ExamQuestion) => Partial<ExamQuestion> = () => ({})): ExamDetail => ({
@@ -213,11 +214,11 @@ describe('Review step and submitting', () => {
     const rows = within(screen.getByRole('list')).getAllByRole('button')
     expect(rows).toHaveLength(5)
     expect(rows.map((r) => r.textContent)).toEqual([
-      '1Q1?1945answered',
-      '2Q2?1945⚑ flaggedanswered',
-      '3Q3?1945answered',
-      '4Q4?No answerunanswered',
-      '5Q5?No answerunanswered'
+      '1Q1?1945Answered',
+      '2Q2?1945⚑ FlaggedAnswered',
+      '3Q3?1945Answered',
+      '4Q4?No answerUnanswered',
+      '5Q5?No answerUnanswered'
     ])
     expect(api.callsTo('exam:submit')).toEqual([])
     await user.click(rows[1])
@@ -236,7 +237,7 @@ describe('Review step and submitting', () => {
     await user.click(confirm)
     await seeResults(user)
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
-    expect(screen.getByText('⚑ flagged')).toBeTruthy()
+    expect(screen.getByText('⚑ Flagged')).toBeTruthy()
   })
 
   it('saving the last unanswered question shows the review; Submit exam then submits without asking', async () => {
@@ -293,11 +294,11 @@ describe('Review step and submitting', () => {
     await user.click(await screen.findByRole('button', { name: 'Submit exam' }))
     await seeResults(user)
     expect(screen.getByText(/1 answer couldn.t be marked: Jev is down/)).toBeTruthy()
-    expect(screen.getByText('not marked')).toBeTruthy()
+    expect(screen.getByText('Not marked')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await seeResults(user)
     await screen.findByText(`${detail.size} / ${detail.size}`)
-    expect(screen.queryByText('not marked')).toBeNull()
+    expect(screen.queryByText('Not marked')).toBeNull()
   })
 })
 
@@ -420,7 +421,7 @@ describe('Leaving a question saves its draft', () => {
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     await screen.findByRole('heading', { name: 'Review' })
     expect(api.callsTo('exam:answer')).toEqual([])
-    expect(screen.getAllByText('unanswered')).toHaveLength(4)
+    expect(screen.getAllByText('Unanswered')).toHaveLength(4)
   })
 
   it('an unchanged or emptied draft sends nothing and keeps the saved answer', async () => {
@@ -502,21 +503,25 @@ describe('Reviewing a finished exam and disputing answers', () => {
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
     expect(screen.getByRole('heading', { name: 'Exam review' })).toBeTruthy()
     expect(trigger().textContent).toMatch(/Question 1 of 2/)
+    // The bar follows the position in the review: question 1 of 2 is half way.
+    expect(bar().getAttribute('aria-valuenow')).toBe('1')
+    expect(fill()).toBe('50%')
     const one = within(panel())
     expect(one.getByText('Q1?')).toBeTruthy()
     expect(one.getByText('in 1918')).toBeTruthy()
-    expect(one.getByText('wrong')).toBeTruthy()
+    expect(one.getByText('Wrong')).toBeTruthy()
     expect(one.getByText('Not the right year.')).toBeTruthy()
     expect(one.getByText('1945')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(trigger().textContent).toMatch(/Question 2 of 2/)
+    expect(fill()).toBe('100%')
     // Multiple choice: the chosen (and here correct) option is marked; nothing can be chosen.
     expect(panel().querySelector('.mcq-choice.correct.chosen')?.textContent).toMatch(/1945 · your answer · correct answer/)
     await user.click(trigger())
     await user.click(options()[0])
     expect(trigger().textContent).toMatch(/Question 1 of 2/)
-    await user.click(screen.getByRole('button', { name: 'Back to results' }))
+    await user.click(screen.getByRole('button', { name: /^Back to results/ }))
     expect(await screen.findByText('Exam results')).toBeTruthy()
   })
 
@@ -525,23 +530,32 @@ describe('Reviewing a finished exam and disputing answers', () => {
     detail.answered = 1
     const { user } = await openPast(detail)
     const first = within(document.querySelectorAll('.exam-results > li')[0] as HTMLElement)
-    const badge = first.getAllByText('not answered').find((el) => el.classList.contains('badge'))!
+    const badge = first.getAllByText('Not answered').find((el) => el.classList.contains('badge'))!
     expect(badge.classList.contains('muted')).toBe(true)
-    expect(first.queryByText('wrong')).toBeNull()
+    expect(first.queryByText('Wrong')).toBeNull()
     expect(screen.getByText(/1 \/ 2/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
     const one = within(panel())
-    expect(one.getAllByText('not answered').some((el) => el.classList.contains('badge') && el.classList.contains('muted'))).toBe(true)
-    expect(one.queryByText('wrong')).toBeNull()
+    expect(one.getAllByText('Not answered').some((el) => el.classList.contains('badge') && el.classList.contains('muted'))).toBe(true)
+    expect(one.queryByText('Wrong')).toBeNull()
     expect(screen.getByText('Score 1 / 2')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
+  })
+
+  it('leaves out an empty Reason in the results and the review', async () => {
+    const { user } = await openPast(mixed({}, { reason: '' }))
+    const first = document.querySelectorAll('.exam-results > li')[0] as HTMLElement
+    expect(within(first).queryByText('Reason')).toBeNull()
+    expect(within(document.querySelectorAll('.exam-results > li')[1] as HTMLElement).getByText('Reason')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    expect(within(panel()).queryByText('Reason')).toBeNull()
   })
 
   it('offers Dispute on a marked free-text answer only, never on multiple choice', async () => {
     const { user } = await openPast(mixed())
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
     expect(screen.getByRole('button', { name: 'Dispute' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
     expect(screen.getByText(/can't be disputed/)).toBeTruthy()
   })
@@ -571,8 +585,8 @@ describe('Reviewing a finished exam and disputing answers', () => {
     expect(await screen.findByRole('heading', { name: 'Exam review' })).toBeTruthy()
     expect(trigger().textContent).toMatch(/Question 1 of 2/)
     const one = within(panel())
-    expect(one.getByText('correct')).toBeTruthy()
-    expect(one.getByText('adjusted')).toBeTruthy()
+    expect(one.getByText('Correct')).toBeTruthy()
+    expect(one.getByText('Adjusted')).toBeTruthy()
     expect(one.getByText('The marker misread it.')).toBeTruthy()
     expect(screen.getByText('Score 2 / 2 · adjusted')).toBeTruthy()
   })
@@ -594,7 +608,7 @@ describe('Reviewing a finished exam and disputing answers', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }))
     await screen.findByText('Exam results')
     expect(document.querySelector('.exam-score')?.textContent).toBe('2 / 2 · adjusted')
-    expect(within(screen.getAllByRole('listitem')[0]).getByText('adjusted')).toBeTruthy()
+    expect(within(screen.getAllByRole('listitem')[0]).getByText('Adjusted')).toBeTruthy()
   })
 })
 
@@ -653,9 +667,9 @@ describe('Keyboard use in exams', () => {
 
   it('in review, Previous, Next and the navigator also put focus on the question heading', async () => {
     const { user } = await openReview(three())
-    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
     expect(document.activeElement).toBe(heading('Q2?'))
-    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    await user.click(screen.getByRole('button', { name: /^Previous/ }))
     expect(document.activeElement).toBe(heading('Q1?'))
     await user.click(trigger())
     await user.click(options()[2])
@@ -758,5 +772,14 @@ describe('Keyboard use in exams', () => {
     // Give any second submit (the confirmation's, a second timer tick) the chance to happen.
     await act(() => new Promise((r) => setTimeout(r, 600)))
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+  })
+})
+
+describe('reasonText', () => {
+  it('capitalises the reason, prefers a failed mark’s error, and is null when there is nothing to say', () => {
+    expect(reasonText({ verdict: 'wrong', mark_error: null, reason: 'chose "1918"' })).toBe('Chose "1918"')
+    expect(reasonText({ verdict: null, mark_error: 'jev is down', reason: 'not marked yet' })).toBe('Jev is down')
+    expect(reasonText({ verdict: 'correct', mark_error: null, reason: '' })).toBeNull()
+    expect(reasonText({ verdict: 'correct', mark_error: null, reason: '  ' })).toBeNull()
   })
 })

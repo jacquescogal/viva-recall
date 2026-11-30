@@ -169,3 +169,33 @@ describe('repair chats from the keyboard', () => {
     }
   })
 })
+
+describe('RepairChat opening', () => {
+  it('shows a centred loading line, then a failure at the top whose Try again re-opens only when pressed', async () => {
+    let fail = true
+    let release = () => {}
+    const api = stubApi({
+      'repair:open': async () => {
+        await new Promise<void>((r) => (release = r))
+        if (fail) throw new Error('The assistant could not be reached')
+        return session()
+      }
+    })
+    const user = userEvent.setup()
+    render(<RepairChat cardId="card-1" onApplied={vi.fn()} onClose={vi.fn()} />)
+    const loading = await screen.findByText('Looking at this card…')
+    expect(loading.classList.contains('repair-loading')).toBe(true)
+    release()
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/The assistant could not be reached/)
+    // Nothing tries again by itself: every try is a model call.
+    await settle()
+    expect(api.callsTo('repair:open')).toHaveLength(1)
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(api.callsTo('repair:open')).toHaveLength(2)
+    release()
+    expect(await screen.findByPlaceholderText('Ask a question or describe what you want…')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

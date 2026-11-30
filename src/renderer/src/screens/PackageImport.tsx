@@ -15,13 +15,17 @@ import { DeckPicker } from '../components/DeckPicker'
 import { landOn } from '../components/keyboard'
 import { MediaSourceContext } from '../components/MediaImage'
 import { RichText } from '../components/RichText'
+import { ModelCallNote } from '../components/ui'
+
+/** Beside Import & generate checks (here and in the CSV / text import): what it asks for, and what it costs. */
+export const IMPORT_COST_NOTE = "Import & generate checks asks the check generator for each free-text card's checks (one model call per card)."
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 /** How long a choice must stay before the preview is re-planned with it. */
 export const REPLAN_DELAY_MS = 200
 
-const CANCELLED = 'Import cancelled: the deck package (.apkg) was closed. Choose it again to go on.'
+const CANCELLED = 'Import cancelled: the deck package was closed. Choose it again to go on.'
 
 /** What the package import is doing. A request's reply is used only while it is the latest request (`seq`). */
 type Phase =
@@ -159,7 +163,7 @@ export function PackageImport({
     const my = ++seq.current
     setCommitError(null)
     setPhase({ name: 'opening' })
-    setStatus('Opening the deck package (.apkg)…')
+    setStatus('Opening the deck package…')
     openingRef.current = true
     lostWhileOpening.current = null
     try {
@@ -310,7 +314,7 @@ export function PackageImport({
       {phase.name === 'closed' && (
         <div className={`notice small ${phase.error ? 'bad' : 'info'}`} role="alert">
           {phase.message}
-          {phase.error && ' You can choose a deck package (.apkg) again.'}
+          {phase.error && ' You can choose another deck package.'}
         </div>
       )}
       {phase.name === 'ready' && (
@@ -387,9 +391,9 @@ function PackagePreview({
 
   return (
     <div className="package-preview" aria-busy={busy || undefined}>
-      <h4 ref={headingRef} className="package-heading">
-        Deck package (.apkg): {fileName}
-      </h4>
+      <h3 ref={headingRef} className="package-heading">
+        Deck package: {fileName}
+      </h3>
       <p className="package-counts">
         <strong>{plural(plan.toImport, 'card')}</strong> to import · {plural(plan.newDecks.length, 'new deck')} · {plural(plan.tags.distinct, 'tag')} ·{' '}
         {plural(m.images, 'image')} · {plural(plan.history.reviews, 'history entry', 'history entries')}
@@ -490,16 +494,22 @@ function PackagePreview({
 
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn" disabled={disabled} aria-disabled={busy || undefined} onClick={() => !busy && onCommit('manual')}>
-          Import as manual
+          Import as self-marked
         </button>
-        <button className="btn primary" disabled={disabled} aria-disabled={busy || undefined} onClick={() => !busy && onCommit('generate')}>
+        <button
+          className="btn primary"
+          disabled={disabled}
+          aria-disabled={busy || undefined}
+          aria-describedby="package-generate-cost"
+          onClick={() => !busy && onCommit('generate')}
+        >
           Import &amp; generate checks
         </button>
         {plan.needsFallback && <span className="small muted">Choose a deck for notes without one.</span>}
       </div>
       <p className="small muted">
-        Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per
-        card.
+        <ModelCallNote id="package-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Self-marked cards are
+        ready to study now, and you rate your own answers.
       </p>
     </div>
   )

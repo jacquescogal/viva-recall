@@ -25,6 +25,7 @@ import { parseDelimited, type ParsedFile } from '../import/delimited'
 import { ANKI_PATH_SEP, buildPlan, deckKey, deckPathMap, questionKey, type FullPlan } from '../import/plan'
 import type { PreparedHistory, PreparedPackageImport } from '../import/package/prepare'
 import { IMAGE_ANSWER_REASON, type GenerationQueue } from './generation'
+import { NO_CHECKS_REASON, UNTESTED_CHECKS_REASON } from '@shared/types'
 import type { MarkingService } from './marking'
 import { hasTextBesideImages } from '../prompts/modelText'
 
@@ -381,8 +382,8 @@ export class CardService {
    * Editing question/answer regenerates checks; the schedule is kept unless reset. A card switched to manual
    * marking only because its answer was an image goes back to generated checks once the answer has text again.
    * A ready self-marked card (manual marking still on) is not regenerated: that would be a model call the learner
-   * didn't ask for. Its checks, written for the old text, stop being active, so turning manual marking off queues new
-   * ones. A self-marked card that is not ready yet (queued, generating or failed) is queued as before.
+   * didn't ask for. Its checks, written for the old text, stop being active, so after turning self-marking off the card
+   * needs new ones (Regenerate checks). A self-marked card that is not ready yet (queued, generating or failed) is queued as before.
    * Either way its reworded questions go stale (updateCardText).
    */
   editText(cardId: string, question: string, answer: string, keepSchedule: boolean): void {
@@ -428,13 +429,18 @@ export class CardService {
       }
       return
     }
+    // Turning self-marking off makes no model call: no generation and no markability test. A card whose checks are
+    // ready to mark with becomes ready; any other needs attention, and its checks are written (and tested) only when
+    // the learner presses Regenerate checks. A card still queued or generating keeps its status, as does a failed one
+    // with no checks (it already says so).
+    if (card.status === 'queued' || card.status === 'generating') return
     const active = this.repo.activeCheckSet(cardId)
-    if (!active) return this.queue.enqueue(cardId)
-    if (active.markability_passed === true && !active.json.quality_warnings.length && !active.json.accuracy_warnings.length) {
-      this.repo.setCardStatus(cardId, 'ready')
-      return
-    }
-    await this.queue.assess(cardId, active.id)
+    if (!active) return card.status === 'failed' ? undefined : this.repo.setCardStatus(cardId, 'needs_attention', NO_CHECKS_REASON)
+    const { accuracy_warnings: accuracy, quality_warnings: quality } = active.json
+    if (accuracy.length) return this.repo.setCardStatus(cardId, 'needs_attention', `Your answer may be wrong: ${accuracy.join(' ')}`)
+    if (active.markability_passed !== true) return this.repo.setCardStatus(cardId, 'needs_attention', UNTESTED_CHECKS_REASON)
+    if (quality.length) return this.repo.setCardStatus(cardId, 'needs_attention', `Question may be hard to mark: ${quality.join('; ')}`)
+    this.repo.setCardStatus(cardId, 'ready')
   }
 
   /**

@@ -21,7 +21,8 @@ export function NumberField({
   max,
   error,
   describedBy,
-  className
+  className,
+  onCommit
 }: {
   label: string
   hideLabel?: boolean
@@ -32,13 +33,15 @@ export function NumberField({
   error: string | null
   /** Ids of other text that describes the field (a hint), tied to it along with the error. */
   describedBy?: string
-  /** On the input. */
+  /** On the input, beside `number-field` (the one width every number field has). */
   className?: string
+  /** Called when the value is done with, on leaving the field or Enter (Settings saves then, not on every keystroke). */
+  onCommit?: () => void
 }) {
   const errorId = useId()
   const input = (
     <input
-      className={className}
+      className={className ? `number-field ${className}` : 'number-field'}
       type="number"
       inputMode="numeric"
       min={min}
@@ -49,6 +52,15 @@ export function NumberField({
       aria-invalid={error ? true : undefined}
       aria-describedby={[error ? errorId : null, describedBy].filter(Boolean).join(' ') || undefined}
       onChange={(e) => onText(e.target.value)}
+      onBlur={onCommit}
+      onKeyDown={
+        onCommit &&
+        ((e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          onCommit()
+        })
+      }
     />
   )
   return (

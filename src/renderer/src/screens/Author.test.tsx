@@ -6,7 +6,7 @@ import { ipcError, stubApi } from '../testing/api'
 import type { Card } from '@shared/types'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
 import { settle } from '../testing/settle'
-import { AuthorScreen, SELF_MARKED_SAVED } from './Author'
+import { AuthorScreen, SELF_MARKED_SAVED, SUBMIT_COST_NOTE, VARIANTS_COST_NOTE } from './Author'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -62,10 +62,13 @@ describe('AuthorScreen hints', () => {
     return api
   }
 
-  it('Free text: shows only the background-generation hint, and Shift+Enter still adds a new line', async () => {
+  it('Free text: shows what Submit waits for and the model-call note, and Shift+Enter still adds a new line', async () => {
     const api = mount()
     const user = userEvent.setup()
-    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    const submit = () => screen.getByRole('button', { name: /Submit and write the next/ })
+    expect(screen.getByText(SUBMIT_COST_NOTE)).toBeTruthy()
+    await screen.findByText('Write a question · Write the answer')
+    expect(submit().getAttribute('aria-describedby')).toBe(`write-submit-hint ${screen.getByText(SUBMIT_COST_NOTE).id}`)
     expect(screen.queryByText(/keep writing|Shift\+/)).toBeNull()
 
     const question = screen.getByLabelText('Question') as HTMLTextAreaElement
@@ -73,6 +76,11 @@ describe('AuthorScreen hints', () => {
     expect(question.value).toBe('Line one\nline two')
     expect(document.activeElement).toBe(question)
     expect(api.callsTo('cards:create')).toEqual([])
+    expect(screen.getByText('Write the answer')).toBeTruthy()
+    await user.type(screen.getByLabelText(/^Answer/), 'An answer')
+    // Ready to submit: the hint goes, the cost note stays.
+    expect(screen.queryByText('Write the answer')).toBeNull()
+    expect(submit().getAttribute('aria-describedby')).toBe(screen.getByText(SUBMIT_COST_NOTE).id)
   })
 
   it('Multiple choice: shows only the no-checks hint, and Enter in an empty option still submits', async () => {
@@ -239,6 +247,15 @@ describe('AuthorScreen keyboard', () => {
     expect(reworkHeading()).toBeNull()
     expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
 
+    // While the chat is open the button reads Close assistant, and closes it.
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(focused().closest('.repair-pane')).toBeTruthy())
+    const close = screen.getByRole('button', { name: 'Close assistant' })
+    expect(close.getAttribute('aria-expanded')).toBe('true')
+    await user.click(close)
+    expect(reworkHeading()).toBeNull()
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Fix with assistant' }))
+
     // With the chat closed, Esc ends the session as before.
     await user.keyboard('{Escape}')
     expect(await screen.findByText(/Session review/)).toBeTruthy()
@@ -270,7 +287,7 @@ describe('AuthorScreen keyboard', () => {
       screen.getByRole('button', { name: 'Insert image…' }),
       screen.getByRole('button', { name: 'Preview' }),
       screen.getByLabelText('Tags'),
-      screen.getByRole('checkbox', { name: 'Mark these myself' }),
+      screen.getByRole('checkbox', { name: 'Self-marked' }),
       screen.getByRole('checkbox', { name: 'Also make 2 reworded questions' }),
       screen.getByRole('button', { name: /Submit and write the next/ }),
       end
@@ -416,7 +433,7 @@ describe('AuthorScreen card types and tags', () => {
   })
 })
 
-describe('AuthorScreen Mark these myself', () => {
+describe('AuthorScreen Self-marked', () => {
   const focused = () => document.activeElement as HTMLElement
   const mount = () => {
     const api = stubApi({
@@ -433,7 +450,7 @@ describe('AuthorScreen Mark these myself', () => {
     )
     return { api, user: userEvent.setup() }
   }
-  const box = () => screen.queryByRole('checkbox', { name: 'Mark these myself' }) as HTMLInputElement | null
+  const box = () => screen.queryByRole('checkbox', { name: 'Self-marked' }) as HTMLInputElement | null
   const writeFree = async (user: ReturnType<typeof userEvent.setup>, q: string, a: string) => {
     await user.type(screen.getByLabelText('Question'), q)
     await user.keyboard('{Enter}')
@@ -441,13 +458,13 @@ describe('AuthorScreen Mark these myself', () => {
     await user.keyboard('{Enter}')
   }
 
-  it('starts unchecked with the background hint; checked, it changes the hint', async () => {
+  it('starts unchecked with the model-call note; checked, it changes the hint', async () => {
     const { user } = mount()
     expect(box()!.checked).toBe(false)
-    expect(screen.getByText('Checks are generated in the background.')).toBeTruthy()
+    expect(screen.getByText(SUBMIT_COST_NOTE)).toBeTruthy()
     await user.click(box()!)
     expect(screen.getByText('You mark these cards yourself; no checks are generated.')).toBeTruthy()
-    expect(screen.queryByText('Checks are generated in the background.')).toBeNull()
+    expect(screen.queryByText(SUBMIT_COST_NOTE)).toBeNull()
   })
 
   it('checked: three cards in a row are sent self-marked with their tags, and the box stays checked across a type switch', async () => {
@@ -778,13 +795,13 @@ describe('AuthorScreen Also make 2 reworded questions', () => {
     await user.keyboard('{Enter}')
   }
 
-  it('starts unchecked beside Mark these myself, with the cost note', async () => {
+  it('starts unchecked beside Self-marked, with the cost note', async () => {
     mount()
     expect(box()!.checked).toBe(false)
     expect(box()!.closest('.write-sticky-options')).toBeTruthy()
-    const note = screen.getByText('one more model call per card')
+    const note = screen.getByText(VARIANTS_COST_NOTE)
     expect(box()!.getAttribute('aria-describedby')).toBe(note.id)
-    expect(screen.getByRole('checkbox', { name: 'Also make 2 reworded questions', description: 'one more model call per card' })).toBe(box())
+    expect(screen.getByRole('checkbox', { name: 'Also make 2 reworded questions', description: VARIANTS_COST_NOTE })).toBe(box())
   })
 
   it('checked: cards are sent with { variants: true }, the box stays checked and is hidden for multiple choice', async () => {
@@ -805,10 +822,10 @@ describe('AuthorScreen Also make 2 reworded questions', () => {
     expect(box()!.checked).toBe(true)
   })
 
-  it('with Mark these myself too, both flags are sent', async () => {
+  it('with Self-marked too, both flags are sent', async () => {
     const { api, user } = mount()
     await user.click(box()!)
-    await user.click(screen.getByRole('checkbox', { name: 'Mark these myself' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Self-marked' }))
     await writeFree(user, 'Q?', 'A.')
     await vi.waitFor(() => expect(api.callsTo('cards:create')).toEqual([['deck-1', 'Q?', 'A.', [], { manual: true, variants: true }]]))
   })

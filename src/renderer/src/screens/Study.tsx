@@ -15,6 +15,7 @@ import { SessionSummaryView } from './StudySummary'
 import { isHeldEnter, isTypingTarget, Kbd, keyAction, MAC, nothingFocused, useActionRow, useKey } from '../components/keyboard'
 import { choiceKey, RESULT_GUARD_MS } from '../keys'
 import { requeue, unrequeue, withoutCard, type QueueItem } from '../studyQueue'
+import { MOD, shortcutKeys } from '../shortcuts'
 
 const GRADES: [Grade, string][] = [
   [1, 'Again'],
@@ -47,7 +48,7 @@ type Result = Returns<'study:submit'>
  */
 type Undoable = { logId: string | null; cardId: string; index: number; entries: number; requeued: boolean; disputed: boolean }
 
-const UNDO_HINT = MAC ? '⌘Z' : 'Ctrl+Z'
+const UNDO_HINT = shortcutKeys(`${MOD}+Z`, MAC)
 
 /** Taking the current card out of the session: bury it until tomorrow, or suspend it. */
 type SetAside = 'bury' | 'suspend'
@@ -198,6 +199,19 @@ export function StudyScreen({
     reset()
     setI(i + 1)
   }
+  /**
+   * End the session now and show its summary. A rated current card counts, as Next would count it; an unrated one
+   * (unanswered, or a result still waiting for the learner's rating) gets no rating and stays due. A submit, rating,
+   * dispute, undo, bury or suspend still in flight is waited for: End session is unavailable until it settles, so a
+   * submitted answer is never lost.
+   */
+  const endSession = () => {
+    if (!queue || !item || locked.current || answering.current) return
+    if (rated) entries.current.push(currentEntry(item))
+    finish()
+    reset()
+    setI(queue.length)
+  }
   const backToLobby = () => {
     missedReturn.current = null
     setSession(null)
@@ -322,6 +336,18 @@ export function StudyScreen({
   const runSetAside = (how: SetAside) => {
     if (!undoBusy && !locked.current && !answering.current) setAside.run(how)
   }
+  const runEndSession = () => {
+    if (!undoBusy) endSession()
+  }
+  // Esc ends the session, unless something inside handled it first (a dialog, a list) or the answer box holds typed
+  // text, which Esc would otherwise throw away (End session still can).
+  useKey(!!queue && !!item && !appealId, (e) => {
+    if (keyAction(e) !== 'escape') return
+    const at = document.activeElement
+    if (isTypingTarget(at) && (at as HTMLInputElement | HTMLTextAreaElement).value?.trim()) return
+    e.preventDefault()
+    runEndSession()
+  })
   // Ctrl/⌘+Z undoes a rating, except in a text field, where it undoes typing. With nothing to undo the key is
   // left alone.
   useKey(!!queue && !appealId, (e) => {
@@ -330,8 +356,10 @@ export function StudyScreen({
     e.preventDefault()
     runUndo()
   })
-  const undoControl = queue && (
+  // Small in the session tools row, full size beside the summary's Back: one button size per row.
+  const undoControl = (small: boolean) => queue && (
     <UndoControl
+      small={small}
       canUndo={canUndo}
       busy={undoBusy}
       stopped={!!undoTop?.disputed}
@@ -467,7 +495,7 @@ export function StudyScreen({
         session={session!}
         nav={nav}
         onBack={backToLobby}
-        actions={undoControl}
+        actions={undoControl(false)}
         focusMissed={missedReturn.current?.session === session ? missedReturn.current.index : undefined}
       />
     )
@@ -561,8 +589,11 @@ export function StudyScreen({
       <SessionProgress done={i + (rated ? 1 : 0)} current={i + 1} total={queue.length} />
       {/* Session-level actions, outside the result's action row (its arrow keys and default focus). */}
       <div className="row study-session-tools">
-        {undoControl}
+        {undoControl(true)}
         {!result && setAsideButtons(true)}
+        <button className="btn small" aria-disabled={undoBusy || undefined} title="Shows the summary of what you have rated so far" onClick={runEndSession}>
+          End session<Kbd>Esc</Kbd>
+        </button>
         {!!setAside.error && (
           <div role="alert">
             <ErrorNotice error={setAside.error} />
@@ -636,7 +667,7 @@ export function StudyScreen({
               {!submit.busy && <Kbd>↵</Kbd>}
             </button>
             {choices && <span className="small muted">Press 1–{choices.length} to choose, then ↵</span>}
-            {!choices && item.card.manual_marking && <span className="small muted">Manual marking: you&apos;ll rate yourself.</span>}
+            {!choices && item.card.manual_marking && <span className="small muted">Self-marked: you&apos;ll rate yourself.</span>}
           </div>
         )}
         <ErrorNotice error={submit.error} />
@@ -644,9 +675,12 @@ export function StudyScreen({
 
       {result?.kind === 'choice' && (
         <Panel title={<VerdictBadge verdict={result.verdict} />}>
-          {result.verdict === 'correct' ? <p>Correct.</p> : <p>
+          {/* Correct needs no line of its own: the badge says it. */}
+          {result.verdict !== 'correct' && (
+            <p>
               The correct option is “<RichText inline text={result.correct} />”.
-            </p>}
+            </p>
+          )}
           <ErrorNotice error={rate.error} />
           {leechNotice}
           <div className="row action-row" ref={rowRef} tabIndex={-1}>
@@ -711,7 +745,6 @@ export function StudyScreen({
 
       {result?.kind === 'marked' && (
         <Panel title={<VerdictBadge verdict={result.decision.verdict} subtype={result.decision.subtype} />}>
-          {result.decision.verdict === 'correct' && <p>Correct.</p>}
           {result.decision.subtype === 'misconception' && <p>{result.decision.reason}</p>}
           {result.decision.subtype === 'incomplete' && (
             <>
@@ -824,12 +857,15 @@ function HeldBackNote({ heldBack, selected, decks }: { heldBack: { new: number; 
 }
 
 function UndoControl({
+  small,
   canUndo,
   busy,
   stopped,
   error,
   onUndo
 }: {
+  /** In a toolbar row (`.btn.small`), or a row of main-flow buttons (`.btn`). */
+  small: boolean
   canUndo: boolean
   busy: boolean
   /** The newest answer was disputed: undo stops there. */
@@ -841,13 +877,13 @@ function UndoControl({
   return (
     <>
       <button
-        className="btn small"
+        className={`btn${small ? ' small' : ''}`}
         disabled={!canUndo}
         aria-disabled={busy || undefined}
         aria-describedby={stopped ? reasonId : undefined}
         onClick={onUndo}
       >
-        Undo rating<Kbd>{UNDO_HINT}</Kbd>
+        Undo last answer<Kbd>{UNDO_HINT}</Kbd>
       </button>
       {stopped && (
         <span className="small muted" id={reasonId}>

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { mcqUnclearReason } from '@shared/mcq'
 import type { QuestionReworkContext } from '@shared/types'
 import { call } from '../api'
@@ -15,7 +15,12 @@ import {
   type McqDraft
 } from '../mcqDraft'
 import { isHeldEnter, keyAction, nothingFocused } from './keyboard'
-import { ErrorNotice, useAction } from './ui'
+import { ErrorNotice, ModelCallNote, useAction } from './ui'
+
+/** Beside Generate: what it asks for, and what it costs. */
+export const GENERATE_COST_NOTE = 'Generate asks the check generator to suggest options for the empty rows (one model call).'
+/** Added to the note while Generate is unavailable for want of a question or an empty row. */
+export const GENERATE_NEEDS = 'Write a question and leave a row empty to use it.'
 
 export type McqOptionsEditorHandle = { focus: (index: number) => void }
 
@@ -25,7 +30,7 @@ export type McqOptionsEditorHandle = { focus: (index: number) => void }
  * generator agent). Enter moves through the rows (see `enterInOption`); `onSubmit`, when given, is
  * called when Enter should submit the card. While Generate is busy the screen is told through
  * `onBusyChange` so it can lock its question and submit; an unclear-question decline offers
- * "Fix with assistant" through `onFixQuestion`.
+ * "Fix with assistant" through `onFixQuestion`, which reads "Close assistant" (and closes it) while the chat is open.
  */
 export const McqOptionsEditor = forwardRef<
   McqOptionsEditorHandle,
@@ -39,16 +44,19 @@ export const McqOptionsEditor = forwardRef<
     onBusyChange?: (busy: boolean) => void
     /** Opens the question rework chat for an unclear-question decline; `opener` is the "Fix with assistant" button. */
     onFixQuestion?: (context: QuestionReworkContext, opener: HTMLElement) => void
-    /** True while that chat is open. */
+    /** True while that chat is open: the button then reads "Close assistant" and calls `onCloseFix`. */
     fixing?: boolean
+    /** Closes the question rework chat. */
+    onCloseFix?: () => void
   }
->(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing }, ref) {
+>(function McqOptionsEditor({ question, draft, onChange, valid, onSubmit, onBusyChange, onFixQuestion, fixing, onCloseFix }, ref) {
   const inputs = useRef(new Map<number, HTMLInputElement>())
   const generateRef = useRef<HTMLButtonElement>(null)
   const fixRef = useRef<HTMLButtonElement>(null)
   // Set when Generate is pressed: the ids of the rows it may fill, so focus can follow the result.
   const generating = useRef<number[] | null>(null)
   const [focusId, setFocusId] = useState<number | null>(null)
+  const costId = useId()
   const latest = useRef(draft)
   latest.current = draft
   const latestQuestion = useRef(question)
@@ -162,8 +170,13 @@ export const McqOptionsEditor = forwardRef<
                 onChange={(e) => edit(setOptionText(draft, i, e.target.value))}
                 onKeyDown={onKey(i)}
               />
-              {i > 0 && (
+              {i > 0 ? (
                 <button type="button" className="btn small" aria-label={`Remove wrong option ${i}`} disabled={busy || !canRemove(draft, i)} onClick={() => remove(i)}>
+                  Remove
+                </button>
+              ) : (
+                // The answer can't be removed: an invisible stand-in keeps its field as wide as the option rows'.
+                <button type="button" className="btn small mcq-remove-spacer" tabIndex={-1} aria-hidden="true">
                   Remove
                 </button>
               )}
@@ -180,17 +193,27 @@ export const McqOptionsEditor = forwardRef<
           type="button"
           className="btn small"
           disabled={busy || !request}
-          title={request ? 'Fill the empty rows with suggested options' : 'Write a question and leave a row empty to generate'}
+          aria-describedby={costId}
           onClick={() => generate.run()}
         >
           {busy ? 'Generating…' : 'Generate'}
         </button>
+        <ModelCallNote id={costId}>
+          {GENERATE_COST_NOTE}
+          {!request && !busy && ` ${GENERATE_NEEDS}`}
+        </ModelCallNote>
       </div>
       {unclear !== null && onFixQuestion ? (
         <div className="notice bad spread">
           <span>{(generate.error as Error).message}</span>
-          <button ref={fixRef} type="button" className="btn primary small" disabled={fixing} onClick={(e) => onFixQuestion(reworkContext(question, draft, unclear), e.currentTarget)}>
-            {fixing ? 'Assistant open' : 'Fix with assistant'}
+          <button
+            ref={fixRef}
+            type="button"
+            className="btn primary small"
+            aria-expanded={!!fixing}
+            onClick={(e) => (fixing ? onCloseFix?.() : onFixQuestion(reworkContext(question, draft, unclear), e.currentTarget))}
+          >
+            {fixing ? 'Close assistant' : 'Fix with assistant'}
           </button>
         </div>
       ) : (
@@ -200,8 +223,12 @@ export const McqOptionsEditor = forwardRef<
   )
 })
 
-/** The rules a draft breaks, shown next to a disabled submit button. */
-export function McqHint({ errors }: { errors: string[] }) {
+/** What a card still needs, shown next to a disabled submit button. */
+export function McqHint({ errors, id }: { errors: string[]; id?: string }) {
   if (!errors.length) return null
-  return <span className="small muted mcq-hint">{errors.join(' · ')}</span>
+  return (
+    <span id={id} className="small muted mcq-hint">
+      {errors.join(' · ')}
+    </span>
+  )
 }

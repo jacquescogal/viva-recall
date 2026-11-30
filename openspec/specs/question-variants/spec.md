@@ -214,15 +214,15 @@ the card's question.
 - **WHEN** it is appealed
 - **THEN** the appeal agent's context shows the card's question only
 
-### Requirement: Question variants section on the card page
-A free-text card's page SHALL have a "Question variants" section listing the card's reworded questions (at most two),
+### Requirement: Reworded questions section on the card page
+A free-text card's page SHALL have a "Reworded questions" section listing the card's reworded questions (at most two),
 each with its text and a Delete button. It SHALL say plainly that Generate, Recheck and Regenerate each make one model
 call. A multiple-choice card's page SHALL have no such section.
 
 #### Scenario: Two variants listed
 - **GIVEN** a free-text card written with reworded questions requested, whose generation has finished
 - **WHEN** its card page opens
-- **THEN** the Question variants section lists its two reworded questions and "Use reworded questions" is on
+- **THEN** the Reworded questions section lists its two reworded questions and "Use reworded questions" is on
 
 #### Scenario: Delete one
 - **GIVEN** a card page with two reworded questions
@@ -230,7 +230,7 @@ call. A multiple-choice card's page SHALL have no such section.
 - **THEN** it is deleted with no model call, one is left and Generate becomes available
 
 ### Requirement: Generate one more from the card page
-The Question variants section SHALL offer "Generate one more", which asks for one reworded question. When the card
+The Reworded questions section SHALL offer "Generate one more", which asks for one reworded question. When the card
 already has two fresh reworded questions, Generate SHALL be unavailable and the section SHALL show "This card already
 has two reworded questions. Delete one to make another."
 
@@ -245,14 +245,14 @@ has two reworded questions. Delete one to make another."
 - **THEN** one request for one reworded question is made, the new one is listed and the change is announced
 
 ### Requirement: Stale variants on the card page
-A stale reworded question SHALL be labelled "Stale: the question or answer changed" and SHALL offer Recheck and
+A stale reworded question SHALL be labelled "Out of date: question or answer changed" and SHALL offer Recheck and
 Regenerate. When its stale reason is not the edit reason (a recheck found it no longer matches), the reason SHALL be
 shown too. Recheck SHALL recheck it. Regenerate SHALL delete it and ask for one new reworded question in its place.
 
 #### Scenario: Answer edited
 - **GIVEN** a card with two reworded questions whose answer was edited
 - **WHEN** its page opens
-- **THEN** both are labelled "Stale: the question or answer changed" with Recheck and Regenerate
+- **THEN** both are labelled "Out of date: question or answer changed" with Recheck and Regenerate
 
 #### Scenario: Regenerate one
 - **GIVEN** a card page with two stale reworded questions

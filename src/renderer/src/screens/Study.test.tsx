@@ -102,6 +102,9 @@ describe('Study session progress bar', () => {
     await user.keyboard('{Enter}')
     await screen.findByRole('button', { name: /Next/ })
     expect(api.callsTo('study:submit')).toEqual([['card-1', '1945', expect.any(Number), null]])
+    // The badge says Correct; no line repeats it.
+    expect(screen.getByText('Correct', { selector: '.badge' })).toBeTruthy()
+    expect(screen.queryByText('Correct.')).toBeNull()
   })
 })
 
@@ -622,7 +625,7 @@ describe('Study keyboard: lobby deck picker and summary', () => {
 
 describe('Study undo rating', () => {
   const undoStub = { 'study:undo': () => ({ due_at: '2026-01-01T00:00:00.000Z' }) }
-  const undoButton = () => screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement
+  const undoButton = () => screen.getByRole('button', { name: /Undo last answer/ }) as HTMLButtonElement
   const freeSetup = (verdict: 'correct' | 'wrong', extra: ApiStubs = {}) => {
     const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
     let n = 0
@@ -707,7 +710,7 @@ describe('Study undo rating', () => {
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     for (const q of ['Question 1?', 'Question 2?', 'Question 3?']) await answerAndNext(user, q)
     await screen.findByText(/Session complete · 3 cards/)
-    // Back keeps the summary's first focus; Undo rating sits beside it.
+    // Back keeps the summary's first focus; Undo last answer sits beside it.
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Back/ }))
     await user.click(undoButton())
     await screen.findByText('Question 3?')
@@ -993,7 +996,7 @@ describe('Study bury and suspend the current card', () => {
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     await answerAndNext(user, 'Question 1?')
     await screen.findByText('Question 2?')
-    // Before answering, both sit in the session tools row beside Undo rating.
+    // Before answering, both sit in the session tools row beside Undo last answer.
     const tools = document.querySelector('.study-session-tools')!
     expect(tools.contains(button('Bury'))).toBe(true)
     expect(tools.contains(button('Suspend'))).toBe(true)
@@ -1004,7 +1007,7 @@ describe('Study bury and suspend the current card', () => {
     expect(bar().getAttribute('aria-valuemax')).toBe('4')
     expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
     // Card 1 stays undoable.
-    expect((screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: /Undo last answer/ }) as HTMLButtonElement).disabled).toBe(false)
 
     for (const q of ['Question 3?', 'Question 4?', 'Question 5?']) await answerAndNext(user, q)
     await screen.findByText(/Session complete · 4 cards/)
@@ -1026,7 +1029,7 @@ describe('Study bury and suspend the current card', () => {
     // Every presentation of card 1 left the session.
     expect(progress()).toBe('Question 4 of 4')
 
-    const undo = () => screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement
+    const undo = () => screen.getByRole('button', { name: /Undo last answer/ }) as HTMLButtonElement
     for (const q of ['Question 4?', 'Question 3?', 'Question 2?']) {
       await user.click(undo())
       await screen.findByText(q)
@@ -1053,7 +1056,7 @@ describe('Study bury and suspend the current card', () => {
     const row = document.querySelector('.action-row')!
     expect(document.activeElement).toBe(button('Next'))
     expect(row.contains(button('Bury'))).toBe(true)
-    // Shown in one place only: the tools row keeps Undo rating.
+    // Shown in one place only: the tools row keeps Undo last answer.
     expect(screen.getAllByRole('button', { name: /^Bury/ })).toHaveLength(1)
     await pastGuard()
     await user.keyboard('{ArrowRight}')
@@ -1067,7 +1070,7 @@ describe('Study bury and suspend the current card', () => {
     expect(progress()).toBe('Question 1 of 1')
     expect(document.activeElement).toBe(screen.getByRole('radiogroup'))
     // Card 1's rating is gone from the undo stack.
-    expect((screen.getByRole('button', { name: /Undo rating/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /Undo last answer/ }) as HTMLButtonElement).disabled).toBe(true)
 
     await answerAndNext(user, 'Question 2?')
     await screen.findByText(/Session complete · 2 cards/)
@@ -1147,7 +1150,7 @@ describe('Study bury and suspend the current card', () => {
 })
 
 describe('Study undo control state and locking', () => {
-  it('links the disputed-stop reason to Undo rating and announces a refused undo', async () => {
+  it('links the disputed-stop reason to Undo last answer and announces a refused undo', async () => {
     const user = userEvent.setup()
     setupRetry(2, () => false, {
       'study:undo': () => {
@@ -1156,11 +1159,11 @@ describe('Study undo control state and locking', () => {
     })
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     await answerAndNext(user, 'Question 1?')
-    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    await user.click(screen.getByRole('button', { name: /Undo last answer/ }))
     expect((await screen.findByRole('alert')).textContent).toBe('this card’s deck is archived')
   })
 
-  it('describes the disabled Undo rating with the stop reason', async () => {
+  it('describes the disabled Undo last answer with the stop reason', async () => {
     const user = userEvent.setup()
     const free = [1, 2].map((n) => mcqCard({ id: `card-${n}`, question: `Question ${n}?`, kind: 'free', mcq: null }))
     stubApi({
@@ -1190,7 +1193,7 @@ describe('Study undo control state and locking', () => {
     await user.click(await screen.findByRole('button', { name: /Dispute/ }))
     await user.click(await screen.findByRole('button', { name: /Done/ }))
     await screen.findByRole('button', { name: /Next/ })
-    const undo = screen.getByRole('button', { name: /Undo rating/ })
+    const undo = screen.getByRole('button', { name: /Undo last answer/ })
     const reason = document.getElementById(undo.getAttribute('aria-describedby')!)
     expect(reason?.textContent).toBe('Undo stops at a disputed answer.')
   })
@@ -1204,7 +1207,7 @@ describe('Study undo control state and locking', () => {
     await user.click(await screen.findByRole('button', { name: /Start session/ }))
     await screen.findByText('Question 1?')
     await answer(user)
-    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    await user.click(screen.getByRole('button', { name: /Undo last answer/ }))
     await waitFor(() => expect(api.callsTo('study:undo')).toHaveLength(1))
     const nextBtn = screen.getByRole('button', { name: /^Next/ })
     expect(nextBtn.getAttribute('aria-disabled')).toBe('true')
@@ -1372,7 +1375,7 @@ describe('Study leech notice', () => {
     await screen.findByText('Question 3?')
     expect(bar().getAttribute('aria-valuemax')).toBe('2')
     // Undo: card 2 was buried (its undo entry went with it), so card 1's leech rating is undone.
-    await user.click(screen.getByRole('button', { name: /Undo rating/ }))
+    await user.click(screen.getByRole('button', { name: /Undo last answer/ }))
     await screen.findByText('Question 1?')
     expect(api.callsTo('study:undo')).toEqual([['log-card-1-1']])
     expect(bar().getAttribute('aria-valuetext')).toBe('Question 1 of 2')
@@ -1475,5 +1478,56 @@ describe('Study formatted card text', () => {
     await user.click(screen.getByRole('button', { name: /Submit/ }))
     await screen.findByRole('button', { name: /Next/ })
     expect([...document.querySelectorAll('.answer-text li')].map((li) => li.textContent)).toEqual(['one', 'two'])
+  })
+})
+
+describe('Study End session', () => {
+  it('ends after the rated cards with the summary, leaving the unanswered card unrated', async () => {
+    const user = userEvent.setup()
+    const api = setup()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await screen.findByText('Question 2?')
+    const end = screen.getByRole('button', { name: /^End session/ })
+    expect(end.textContent).toBe('End sessionEsc')
+    await user.click(end)
+    expect(await screen.findByText(/Session complete · 1 card\b/)).toBeTruthy()
+    // Only card 1 was submitted; card 2 got no rating.
+    expect(api.callsTo('study:submit').map((c) => c[0])).toEqual(['card-1'])
+  })
+
+  it('counts a rated card on screen, and Esc ends the session too', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    await screen.findByText('Question 1?')
+    await answer(user)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session complete · 1 card\b/)).toBeTruthy()
+  })
+
+  it('Esc is left to the answer box while it holds typed text', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'study:stats': () => undefined,
+      'study:forecast': () => undefined,
+      'study:history': () => undefined,
+      'study:dueNext': () => null,
+      'study:due': () => [{ card: mcqCard({ id: 'free-1', kind: 'free', mcq: null, question: 'Free?' }), due_at: '2026-01-01T00:00:00.000Z' }]
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: /Start session/ }))
+    const box = await screen.findByRole('textbox')
+    await user.type(box, 'half an answer')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText(/Session complete/)).toBeNull()
+    expect((box as HTMLTextAreaElement).value).toBe('half an answer')
+    await user.clear(box)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText(/Session complete · 0 cards/)).toBeTruthy()
   })
 })

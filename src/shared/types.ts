@@ -217,6 +217,10 @@ export interface Card {
 
 /** Why a card whose answer is only images is self-marked (set by generation; cleared when the answer regains text). */
 export const IMAGE_ANSWER_REASON = 'This answer is an image, so you mark it yourself'
+/** Why a card turned from self-marked to auto-marked needs attention: it has no checks, and none are made unasked. */
+export const NO_CHECKS_REASON = 'No checks yet. Press Regenerate checks to generate them.'
+/** As NO_CHECKS_REASON, for checks that never passed the markability test (it is not run unasked either). */
+export const UNTESTED_CHECKS_REASON = 'These checks have not passed the markability test. Press Regenerate checks to generate new ones.'
 
 /** Most reworded questions a free-text card can have (question-variants spec). */
 export const MAX_CARD_VARIANTS = 2

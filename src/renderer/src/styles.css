@@ -7,14 +7,22 @@
   --line: light-dark(#e3e3df, #2e3238);
   --accent: light-dark(#2f5bea, #6d8dff);
   --accent-ink: light-dark(#ffffff, #0d0f12);
-  --ok: light-dark(#1f8a4c, #57c98a);
+  --ok: light-dark(#17703d, #57c98a);
   --ok-bg: light-dark(#e6f5ec, #173123);
   --bad: light-dark(#c2352b, #ff7b70);
   --bad-bg: light-dark(#fbe9e7, #3a1d1b);
-  --warn: light-dark(#a86a00, #f0b44c);
+  --warn: light-dark(#8a5600, #f0b44c);
   --warn-bg: light-dark(#fff4dc, #36290f);
   --info-bg: light-dark(#eef2ff, #1e2540);
+  /* --ok and --warn reach 4.5:1 as text on every background they sit on (light / dark):
+     ok on ok-bg 5.45 / 6.75, on panel 6.14 / 7.89, on bg 5.72 / 8.66;
+     warn on warn-bg 5.64 / 7.66, on panel 6.16 / 8.83, on bg 5.74 / 9.70, on info-bg 5.50 / 8.13. */
   --radius: 8px;
+  /* Spacing steps, for the utility classes below (gap-2, mt-2…). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
   --tree-indent: 18px;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   /* System: follow the OS. data-theme (set from theme.ts / theme-init.js) forces one palette. */
@@ -57,12 +65,28 @@ p { margin: 6px 0; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .col { display: flex; flex-direction: column; gap: 8px; }
 .grow { flex: 1; }
+/* Spacing and layout utilities on the spacing steps, in place of inline styles. */
+.gap-2 { gap: var(--space-2); }
+.no-shrink { flex: none; }
+.m-0 { margin: 0; }
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.ml-2 { margin-left: var(--space-2); }
+.text-right { text-align: right; }
+.pre-wrap { white-space: pre-wrap; }
+.wrap-anywhere { overflow-wrap: anywhere; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Every whole-number field (components/NumberField.tsx, and the few plain ones) is this wide. */
+input.number-field { width: 8em; max-width: 100%; }
+/* Settings: section intros and help text are small muted lines, all wrapped at one measure. */
+.settings-screen { --help-width: 72ch; }
+.settings-screen .panel p.small, .settings-screen .panel .small.muted { max-width: var(--help-width); }
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+/* Fields set their own size: inside a <label> (12px caption text) inherited type would shrink them. */
 input, textarea, select {
-  font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
 }
 textarea { resize: vertical; min-height: 70px; }
 input:not([type='radio'], [type='checkbox']):focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -136,6 +160,9 @@ button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .nav button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* A screen's heading (or main area) focused after a screen change is a landmark, not a control: no ring. */
 :where(h1[tabindex='-1'], main[tabindex='-1']):focus { outline: none; }
+/* So is any other landing spot focused from script (landOn: a form's status line, a flash, a panel heading), and the
+   package preview's heading: none of them is interactive, so none shows a ring. Controls keep theirs. */
+:where([data-focus-landing], .package-heading):where(:not(button, a[href], input, select, textarea, summary, [role='button'])):focus { outline: none; }
 @media (forced-colors: active) {
   :where(button, a[href], summary, [tabindex], [contenteditable='true']):focus-visible,
   .nav button:focus-visible, .tabs button:focus-visible { outline-color: Highlight; }
@@ -155,7 +182,8 @@ button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .dialog-title { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* Keyboard shortcuts help */
-.shortcuts-groups { overflow-y: auto; min-height: 0; padding-right: 4px; }
+/* Padded on every side, so the list's focus ring (it scrolls with the arrow keys) has room around the text. */
+.shortcuts-groups { overflow-y: auto; min-height: 0; padding: 6px 10px 6px 8px; border-radius: 6px; }
 .shortcuts-group h3 { margin: 12px 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .shortcuts-group:first-child h3 { margin-top: 0; }
 .shortcuts-table { border-collapse: collapse; width: 100%; }
@@ -236,6 +264,7 @@ pre { white-space: pre-wrap; margin: 0; }
 /* Deck states: inactive decks are dimmed (still selectable); archived ones are marked when listed. */
 .picker-row.deck-inactive > .grow, .chip.deck-inactive { opacity: 0.6; }
 .picker-row.deck-archived > .grow, .chip.deck-archived { opacity: 0.6; font-style: italic; }
+.badge.self-marked { font-size: 11px; padding: 0 6px; color: var(--muted); }
 .badge.state { font-size: 11px; padding: 0 6px; color: var(--muted); }
 .badge.state.archived { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
 .deck-state-control { display: inline-flex; align-items: center; gap: 6px; }
@@ -243,11 +272,17 @@ pre { white-space: pre-wrap; margin: 0; }
 
 /* Library content pane header: the current deck and its actions */
 .deck-header { margin-bottom: 16px; }
-.deck-header > .spread { align-items: flex-start; flex-wrap: wrap; }
+/* The title on one line, the actions on a full-width row of their own under it, so they wrap as one group. */
+.deck-header-top { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .deck-header-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .deck-header-title h1 { margin: 0; overflow-wrap: anywhere; }
-.deck-actions { justify-content: flex-end; flex-wrap: wrap; }
-.deck-form, .deck-header .confirm { margin-top: 10px; }
+.deck-actions { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.deck-actions-io { display: inline-flex; gap: 6px; flex-wrap: nowrap; }
+.deck-header .confirm { margin-top: 10px; }
+/* Inline form and tool panels (components/ui.tsx FormPanel): h2 title with Cancel / Close at the top right. */
+.form-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.form-panel-head h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.deck-header .form-panel { margin: 12px 0 0; }
 .picker-foot { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
 
 /* Inline confirmation */
@@ -273,6 +308,10 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .repair .repair-options { max-height: 45%; overflow-y: auto; flex-shrink: 0; }
 .repair form { flex-shrink: 0; }
 .repair .msg { max-width: 92%; }
+/* Before a chat's first turn: the loading line centred in the pane, or the failure with Try again at the top. */
+.repair-loading { flex: 1; display: grid; place-items: center; text-align: center; }
+.repair-start-error { margin: 0; }
+.repair-start-error > .btn { flex: none; white-space: nowrap; }
 @media (max-width: 1180px) {
   .with-pane { display: block; }
   .repair-pane {
@@ -367,8 +406,14 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .heat-decks { list-style: none; margin: 0; padding: 0; max-width: 640px; height: calc(6 * 1.6em); overflow-y: auto; }
 .heat-decks > li { height: 1.6em; line-height: 1.6; white-space: nowrap; }
 .heat-deck { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Two columns: the deck, then its recall right-aligned; the review counts share one width so the percentages line up. */
+.heat-decks > li.heat-deck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.heat-deck-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heat-deck-reviews { display: inline-block; min-width: 13ch; text-align: right; }
 .summary-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 8px 0; }
 .summary-bar span { display: block; height: 100%; }
+.summary-bar .recalled { background: var(--ok); }
+.summary-bar .missed { background: var(--bad); }
 .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }
 .link:hover { text-decoration: underline; }
 .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
@@ -378,6 +423,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .mcq-option { display: flex; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; }
 .mcq-option.correct { border-color: var(--ok); background: var(--ok-bg); }
 .mcq-option-label { min-width: 56px; color: var(--muted); }
+.mcq-remove-spacer { visibility: hidden; }
 .mcq-option.correct .mcq-option-label { color: var(--ok); font-weight: 600; }
 
 /* Study: multiple-choice options */
@@ -395,6 +441,10 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .select-col { width: 28px; }
 .selection-actions { margin-left: auto; }
 .card-action-panel { margin: 8px 0; }
+/* The card page header: its status chips on one row, its actions on the next; marking controls under the answer. */
+.card-chips { gap: 6px; margin-bottom: 8px; }
+.card-actions { gap: 8px; margin-bottom: 12px; }
+.card-marking { gap: 10px; margin: -4px 0 12px; }
 
 /* Exam mode */
 .exam-setup { align-items: flex-end; margin-bottom: 8px; }
@@ -409,6 +459,8 @@ button.btn.mcq-choice.wrong { background: var(--bad-bg); color: var(--bad); bord
 .exam-results dt { color: var(--muted); }
 .exam-results dd { margin: 0; }
 .exam-reviewed .question { margin-bottom: 8px; }
+/* The review header's score: plain text at the size of the buttons beside it. */
+.exam-review-score { font-weight: 600; font-variant-numeric: tabular-nums; }
 .exam-reviewed-facts { display: grid; grid-template-columns: 120px 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 13px; }
 .exam-reviewed-facts dt { color: var(--muted); }
 .exam-reviewed-facts dd { margin: 0; }
@@ -484,8 +536,9 @@ button.deck-nav-toggle:hover { background: var(--line); color: var(--ink); }
 .breadcrumb button.crumb { font-weight: inherit; }
 .subdeck-list th.num, .subdeck-list td.num { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
 .subdeck-list .subdeck-name { margin-right: 6px; }
-.subdeck-list tr.deck-inactive .subdeck-name { opacity: 0.6; }
-.subdeck-list tr.deck-archived .subdeck-name { opacity: 0.6; font-style: italic; }
+/* Inactive and archived subdecks: muted text at full opacity (dimmed accent text fails contrast); the badge says which. */
+.subdeck-list tr.deck-inactive .subdeck-name, .subdeck-list tr.deck-archived .subdeck-name { color: var(--muted); }
+.subdeck-list tr.deck-archived .subdeck-name { font-style: italic; }
 
 /* Narrow windows: the deck panel stacks above the content pane instead of squeezing it. */
 @media (max-width: 900px) {
@@ -542,6 +595,9 @@ button.exam-review-row:hover { border-color: var(--accent); }
 .exam-review-q, .exam-review-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exam-review-a { font-size: 13px; color: var(--muted); }
 .exam-review-a.muted { font-style: italic; }
+/* A screen's title with the step it is on under it (the exam's Marking). */
+h1.screen-title { margin-bottom: 2px; }
+h2.screen-subtitle { margin: 0 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
 /* Exam marking screen: each question flips from "marking…" to its mark. */
 .exam-tally { display: flex; gap: 14px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
 .exam-tally-item { font-weight: 600; }
@@ -596,8 +652,7 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* ---- end Settings keyboard ---- */
 
 /* ---- Settings backups (T-069) ---- */
-.backups-keep { max-width: 420px; }
-.backups-keep input { max-width: 120px; }
+.backups-keep { align-items: flex-start; }
 .backups-actions { margin: 10px 0 4px; }
 .backups-status { min-height: 1.4em; margin: 0 0 6px; }
 .backups-failure .notice { margin: 8px 0; }
@@ -609,13 +664,12 @@ button.btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* ---- Settings backups: missing images after a restore (T-098) ---- */
 .backups-restore-notice { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .backups-restore-notice p { margin: 0; }
-/* The same notice at the top of the Library, whose main area has no left padding (narrow windows add it back). */
-.app-restore-notice { margin: 0 0 12px 28px; max-width: 1100px; }
-@media (max-width: 900px) { .app-restore-notice { margin-left: 0; } }
+/* The same notice at the top of the Library's content pane, beside the deck panel. */
+.app-restore-notice { margin: 0 0 12px; }
 /* ---- end Settings backups: missing images ---- */
 
 /* ---- Study undo (T-071) ----
-   The session tools row under the study progress bar: Undo rating, its reason when undo stops, and its error. */
+   The session tools row under the study progress bar: Undo last answer, its reason when undo stops, and its error. */
 .study-session-tools { justify-content: flex-end; margin: -2px 0 8px; }
 .study-session-tools .notice { margin: 0; }
 /* ---- end Study undo ---- */
@@ -637,27 +691,26 @@ td .badge.suspension { margin-left: 4px; }
 
 /* ---- Daily limit controls (T-078) ----
    Settings' Daily limits fields, and the deck header's Study options form and limits line. */
-.limit-settings { max-width: 480px; }
+.limit-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
 .limit-error { color: var(--bad); }
 .deck-options { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.form-panel.deck-options { display: block; }
+.form-panel.deck-options > * + * { margin-top: 8px; }
 .deck-options p { margin: 0; }
 .deck-option { display: flex; flex-direction: column; gap: 4px; }
 .deck-option .row { flex-wrap: wrap; }
-.deck-option-value { width: 7em; }
 /* ---- end Daily limit controls ---- */
 
 /* ---- Scheduling settings (T-081) ----
    Settings' Scheduling section; its fields stay narrow, each with its explanation under it. */
-.scheduling-settings { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+.scheduling-settings { display: flex; flex-direction: column; gap: 12px; }
 .scheduling-settings p { margin: 4px 0 0; }
-.scheduling-settings input[type='number'] { max-width: 10em; }
 /* ---- end Scheduling settings ---- */
 
 /* ---- Leeches (T-076) ----
    Settings' Leeches panel, the Library's Leech badge and the card page and Study leech notices. */
-.leech-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; max-width: 480px; }
+.leech-settings { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; }
 .leech-settings > div { display: flex; flex-direction: column; gap: 4px; }
-.leech-settings input[type='number'] { width: 7em; }
 .badge.leech { font-size: 11px; padding: 0 6px; background: var(--bad-bg); color: var(--bad); border-color: transparent; }
 td .badge.leech { margin-left: 4px; }
 .leech-notice { margin: 8px 0; }
@@ -668,6 +721,8 @@ td .badge.leech { margin-left: 4px; }
 .tag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .tag-chip { font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--bg); overflow-wrap: anywhere; }
 .toolbar .tag-filter { max-width: 14em; }
+/* The card list filter: room for its placeholder, growing into the space the other controls leave. */
+.toolbar .library-filter { flex: 1 1 18em; min-width: 14em; }
 .tag-panel { margin: -4px 0 10px; justify-content: flex-end; }
 .tag-panel input[type='text'] { width: 16em; max-width: 100%; }
 .tag-error { color: var(--bad); flex-basis: 100%; text-align: right; }
@@ -693,6 +748,7 @@ td .badge.leech { margin-left: 4px; }
 .write-sticky > .write-tags { flex: 0 1 auto; min-width: 16em; }
 .write-sticky .write-tags input[type='text'] { width: 32em; max-width: 100%; }
 .write-sticky-options { padding-bottom: 6px; }
+.write-submit-notes { display: flex; flex-direction: column; gap: 2px; }
 /* ---- end Write cards sticky options ---- */
 
 /* ---- Formatted card text (T-096) ----
@@ -770,6 +826,7 @@ td .badge.leech { margin-left: 4px; }
 
 /* ---- Deck package import in the import panel (T-105) ----
    The deck package (.apkg) part of the import panel (screens/PackageImport.tsx). */
+.import-col { width: 160px; }
 .package-import { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .package-progress:empty { display: none; }
 .package-progress [role='status']:empty { display: none; }

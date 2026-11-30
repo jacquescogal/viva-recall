@@ -28,7 +28,7 @@ describe('shortcut registry', () => {
   })
 
   it('writes the platform modifier', () => {
-    expect(shortcutKeys(`${MOD}+↵`, true)).toBe('⌘+↵')
+    expect(shortcutKeys(`${MOD}+↵`, true)).toBe('⌘↵')
     expect(shortcutKeys(`${MOD}+↵`, false)).toBe('Ctrl+↵')
     const dispute = helpGroups([], false).find((g) => g.where === 'Dispute a mark')!
     expect(dispute.items.map((i) => i.keys)).toEqual(['Ctrl+↵', 'Esc'])
@@ -36,8 +36,8 @@ describe('shortcut registry', () => {
 
   it('lists the study undo key', () => {
     const study = (mac: boolean) => helpGroups([], mac).find((g) => g.where === 'Study')!
-    expect(study(false).items).toContainEqual({ keys: 'Ctrl+Z', label: expect.stringMatching(/^Undo the last rating/) })
-    expect(study(true).items.map((i) => i.keys)).toContain('⌘+Z')
+    expect(study(false).items).toContainEqual({ keys: 'Ctrl+Z', label: expect.stringMatching(/^Undo the last answer/) })
+    expect(study(true).items.map((i) => i.keys)).toContain('⌘Z')
   })
 
   it('orders screens by first appearance and leaves out screens with no shortcuts', () => {
@@ -78,7 +78,7 @@ describe('Image paste key', () => {
     for (const where of ['Write cards', 'Card page']) {
       const items = (mac: boolean) => helpGroups([], mac).find((g) => g.where === where)!.items
       expect(items(false)).toContainEqual({ keys: 'Ctrl+V', label: expect.stringMatching(/paste an image at the caret/) })
-      expect(items(true)).toContainEqual({ keys: '⌘+V', label: expect.stringMatching(/paste an image at the caret/) })
+      expect(items(true)).toContainEqual({ keys: '⌘V', label: expect.stringMatching(/paste an image at the caret/) })
     }
   })
 })

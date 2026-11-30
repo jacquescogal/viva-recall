@@ -68,11 +68,11 @@ After a `correct` verdict, the system SHALL offer an optional one-tap "Easy" upg
 - **WHEN** the verdict is `wrong` with subtype `incomplete`
 - **THEN** the review is logged with rating Again
 
-### Requirement: Manual self-rating
-For cards with manual marking on, the system SHALL show the user's answer next to the card's answer key and ask the user to choose Again, Hard, Good, or Easy. The chosen rating SHALL go to FSRS directly.
+### Requirement: Self-rating of self-marked cards
+For cards with self-marking on, the system SHALL show the user's answer next to the card's answer key and ask the user to choose Again, Hard, Good, or Easy. The chosen rating SHALL go to FSRS directly.
 
-#### Scenario: Manual card review
-- **WHEN** the user answers a manual-marking card and picks Hard
+#### Scenario: Self-marked card review
+- **WHEN** the user answers a self-marked card and picks Hard
 - **THEN** FSRS applies Hard and no marker call is made
 
 ### Requirement: Append-only review log
@@ -150,8 +150,8 @@ The system SHALL time each study answer from when the question is shown until th
 - **WHEN** an unsure answer took 25 seconds, and the user then spends 10 seconds before self-rating it
 - **THEN** the review-log entry records about 25 seconds
 
-#### Scenario: Manual card
-- **WHEN** a manual-marking card's question is shown for 20 seconds before submit
+#### Scenario: Self-marked card
+- **WHEN** a self-marked card's question is shown for 20 seconds before submit
 - **THEN** the review-log entry for the user's rating records about 20 seconds
 
 ### Requirement: Selected decks include their subdecks
@@ -295,22 +295,22 @@ The system SHALL let the card's latest live rating be undone: the entry is marke
 - **THEN** the verdict changes but no review-log entry is added and the schedule is unchanged
 
 ### Requirement: Undo the last rating in a study session
-The Study screen SHALL keep the ratings recorded in the current session, newest last, cleared when a session starts. An "Undo rating" control, shown during a session and on its summary, SHALL undo the newest one and show that card again unanswered, with focus in its answer box or option list. Repeated undo SHALL walk back newest first. After an Easy upgrade the replacement rating SHALL be the one undone.
+The Study screen SHALL keep the ratings recorded in the current session, newest last, cleared when a session starts. An "Undo last answer" control, shown during a session and on its summary, SHALL undo the newest one and show that card again unanswered, with focus in its answer box or option list. Repeated undo SHALL walk back newest first. After an Easy upgrade the replacement rating SHALL be the one undone.
 
 #### Scenario: Undo a card already left
-- **WHEN** card A was rated Good, card B is shown unanswered, and the user chooses Undo rating
+- **WHEN** card A was rated Good, card B is shown unanswered, and the user chooses Undo last answer
 - **THEN** the system undoes A's rating, A is shown unanswered with focus in its answer box, and once the session ends the summary lists A once
 
 #### Scenario: Undo the card on screen
 - **WHEN** the current card's rating is recorded and its result is shown
-- **THEN** Undo rating undoes it and the same card is shown unanswered
+- **THEN** Undo last answer undoes it and the same card is shown unanswered
 
 #### Scenario: Newest first
-- **WHEN** cards A, B and C were rated and Undo rating is chosen three times
+- **WHEN** cards A, B and C were rated and Undo last answer is chosen three times
 - **THEN** C's, then B's, then A's ratings are undone, and A is shown
 
 #### Scenario: From the summary
-- **WHEN** the session summary is shown and the user chooses Undo rating
+- **WHEN** the session summary is shown and the user chooses Undo last answer
 - **THEN** the last card's rating is undone and that card is shown unanswered
 
 #### Scenario: Easy upgrade
@@ -319,7 +319,7 @@ The Study screen SHALL keep the ratings recorded in the current session, newest 
 
 #### Scenario: Nothing to undo
 - **WHEN** a session has just started
-- **THEN** Undo rating is shown disabled
+- **THEN** Undo last answer is shown disabled
 
 #### Scenario: Refused by the system
 - **WHEN** undo of the newest rating is refused (for example its deck was archived meanwhile)
@@ -333,11 +333,11 @@ When an undone rating was Again and its card had been put back into the session,
 - **THEN** A is shown again as question 1, the retry is gone, and the progress text reads "Question 1 of 5"
 
 ### Requirement: Undo stops at a disputed answer
-When the newest rating in the session is for an answer whose mark was disputed in the session, or a card ended unrated after its appeal, Undo rating SHALL be disabled with a visible explanation, and nothing earlier in the session can be undone.
+When the newest rating in the session is for an answer whose mark was disputed in the session, or a card ended unrated after its appeal, Undo last answer SHALL be disabled with a visible explanation, and nothing earlier in the session can be undone.
 
 #### Scenario: Disputed answer
 - **WHEN** the user disputed card A's mark and then moved on
-- **THEN** Undo rating is disabled and says that undo stops at a disputed answer, and Ctrl/⌘+Z does nothing
+- **THEN** Undo last answer is disabled and says that undo stops at a disputed answer, and Ctrl/⌘+Z does nothing
 
 ### Requirement: Self-rating needs an unsure mark
 Self-rating an answer that has a mark SHALL be refused unless the mark's verdict is unsure, and refused while the mark has a live rating. After that rating is undone, the unsure mark MAY be self-rated again.

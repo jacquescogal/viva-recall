@@ -56,13 +56,41 @@ export function toInputs(d: McqDraft): McqOptionInput[] {
 }
 
 const NO_CORRECT = 'Mark exactly one option as correct'
+export const WRITE_QUESTION = 'Write a question'
 export const WRITE_ANSWER = 'Write the answer'
+export const ADD_WRONG_OPTION = 'Add at least one wrong option'
 
-/** The rules the draft breaks (empty when it can be submitted), using the same rules as the backend. */
+/** A backend rule, said as what to do in the editor (its rows: the answer on top, then the wrong options). */
+function editorHint(e: string, answered: boolean): string {
+  if (e === NO_CORRECT) return answered ? e : WRITE_ANSWER
+  if (/needs at least \d+ options$/.test(e)) return ADD_WRONG_OPTION
+  const many = /can have at most (\d+) options$/.exec(e)
+  if (many) return `Remove options to leave at most ${many[1]}`
+  const repeated = /^(“.*”) is listed more than once$/.exec(e)
+  if (repeated) return `Change the repeated option ${repeated[1]}`
+  return e
+}
+
+/**
+ * What to do before the draft can be submitted (empty when it can be), in the editor's order: the question, the
+ * answer, then the options. It checks the same rules as the backend, said as instructions.
+ */
 export function draftErrors(question: string, d: McqDraft): string[] {
   const v = validateMcq(question, toInputs(d))
   if (v.ok) return []
-  return answerOf(d).trim() ? v.errors : v.errors.map((e) => (e === NO_CORRECT ? WRITE_ANSWER : e))
+  const answered = !!answerOf(d).trim()
+  const wrong = d.options.slice(1).filter((o) => o.text.trim()).length
+  const hints = v.errors
+    .map((e) => editorHint(e, answered))
+    // With wrong options written, writing the answer is what makes up the count.
+    .filter((h) => !(h === ADD_WRONG_OPTION && !answered && wrong > 0))
+  const rank = (h: string) => (h === WRITE_QUESTION ? 0 : h === WRITE_ANSWER ? 1 : 2)
+  return [...new Set(hints)].sort((a, b) => rank(a) - rank(b))
+}
+
+/** What to do before a free-text card can be submitted, in the form's order (empty when it can be). */
+export function freeTextHints(question: string, answer: string): string[] {
+  return [...(question.trim() ? [] : [WRITE_QUESTION]), ...(answer.trim() ? [] : [WRITE_ANSWER])]
 }
 
 /** True when the draft would save something different from the card's current question and options. */

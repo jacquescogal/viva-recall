@@ -490,8 +490,8 @@ return the counts. Any failure SHALL leave no deck, card, note, tag or review-lo
 
 #### Scenario: Planned cards committed
 - **GIVEN** a planned import of two notes into a new nested deck 'Bio::Cells', one tagged 'ch4' and one suspended
-- **WHEN** it is committed in manual mode
-- **THEN** the decks Bio and Cells exist, two ready, manually marked free cards are in Cells with no note, one has
+- **WHEN** it is committed in self-marked mode
+- **THEN** the decks Bio and Cells exist, two ready, self-marked free cards are in Cells with no note, one has
   the tag 'ch4', the other is suspended by the user, and the result counts two cards imported
 
 #### Scenario: Failure partway through
@@ -595,7 +595,7 @@ a readable error past it.
 The import panel SHALL offer "Choose deck package…" next to the delimited file field. Activating it SHALL ask for
 the file in a dialog shown by the app's main side (the panel never sends a path or file bytes), then open the
 package with progress and a Cancel button. A cancelled dialog SHALL change nothing. All text SHALL call the format a
-"deck package (.apkg)" and name no other app.
+"deck package", naming its ".apkg" extension where the package is chosen, and name no other app.
 
 #### Scenario: Package picked
 - **GIVEN** the import panel is open
@@ -605,6 +605,13 @@ package with progress and a Cancel button. A cancelled dialog SHALL change nothi
 #### Scenario: Dialog cancelled
 - **WHEN** the user activates "Choose deck package…" and cancels the dialog
 - **THEN** the panel is as it was and nothing is opened
+
+### Requirement: Package size refusal wording
+A package over the size limit SHALL be refused with its size and the limit only, without naming the file type again.
+
+#### Scenario: Package over the size limit
+- **WHEN** a 501 MB package is picked and the limit is 500 MB
+- **THEN** the error reads "This deck package is 501 MB; the limit is 500 MB."
 
 ### Requirement: Package import preview in the panel
 The preview SHALL show the cards to import and new decks, tags, images and history entries; each note type with
@@ -653,12 +660,12 @@ shown on the next Library visit.
 
 #### Scenario: History off
 - **GIVEN** the preview with "Bring review history" unchecked
-- **WHEN** Import as manual is confirmed
+- **WHEN** Import as self-marked is confirmed
 - **THEN** two new cards are imported with no review-log entries and the summary says two cards and no history
 
 #### Scenario: History on
 - **GIVEN** the preview with "Bring review history" checked
-- **WHEN** Import as manual is confirmed
+- **WHEN** Import as self-marked is confirmed
 - **THEN** the card with history has its three entries and replayed schedule, and the summary says two cards and
   three history entries
 
@@ -750,7 +757,7 @@ lapses reach the leech threshold, as for lapses rated in the app.
 
 #### Scenario: History with relearning lapses
 - **GIVEN** a package card whose history has it forgotten in review (rated Again) as many times as the leech threshold
-- **WHEN** it is committed with history on in manual mode
+- **WHEN** it is committed with history on in self-marked mode
 - **THEN** the card's lapses equal those Again ratings and it is shown as a leech
 
 ### Requirement: Import announcements never lost

@@ -60,7 +60,7 @@ export function EditCard({ card, hasSchedule, onSaved }: { card: CardData; hasSc
         )}
         <p className="small muted">
           {selfMarked
-            ? 'You mark this card yourself, so saving makes no model call. New checks are written if you turn manual marking off.'
+            ? 'This card is self-marked, so saving makes no model call.'
             : 'Saving regenerates the checks as a new version.'}
         </p>
         <ErrorNotice error={save.error} />

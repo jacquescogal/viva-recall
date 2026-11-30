@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Writing cards, the background generation queue, the markability test, the needs-attention state and the manual-marking toggle.
+Writing cards, the background generation queue, the markability test, the needs-attention state and the self-marked toggle.
 
 ## Requirements
 
@@ -66,7 +66,7 @@ The system SHALL provide an end-of-session view listing the session's cards grou
 - **THEN** the review screen shows a progress indicator and updates each card's group as generation finishes
 
 ### Requirement: Needs-attention cards are blocked
-A card in `needs_attention` SHALL show a `!` indicator and its reason wherever it is listed, and SHALL be left out of study queues until it is resolved. The user SHALL resolve it by editing the question and answer and regenerating, by editing checks (see marking-checks), or by turning on manual marking.
+A card in `needs_attention` SHALL show a `!` indicator and its reason wherever it is listed, and SHALL be left out of study queues until it is resolved. The user SHALL resolve it by editing the question and answer and regenerating, by editing checks (see marking-checks), or by turning on self-marking.
 
 #### Scenario: Blocked from study
 - **WHEN** a study session builds its due queue
@@ -76,20 +76,39 @@ A card in `needs_attention` SHALL show a `!` indicator and its reason wherever i
 - **WHEN** the user edits a needs-attention card's answer and chooses Regenerate
 - **THEN** the card returns to `queued`, and the new checks are saved as a new check version
 
-### Requirement: Manual marking toggle
-The system SHALL let the user switch any free-text card to manual marking. A manual card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn manual marking off. If the card's current checks have not passed the markability test, turning manual marking off SHALL run that test again. Card detail SHALL NOT offer the toggle for multiple-choice cards.
+### Requirement: Self-marked toggle
+The system SHALL let the user switch any free-text card to self-marking. A self-marked card SHALL be `ready` whatever its markability result, SHALL skip the marker during study, and SHALL be self-rated by the user. The user SHALL be able to turn self-marking off, which SHALL make no model or marker call. Card detail SHALL NOT offer the toggle for multiple-choice cards.
 
-#### Scenario: Resolve by manual marking
-- **WHEN** the user turns on manual marking for a needs-attention card
-- **THEN** the card becomes `ready`, loses its `!` indicator, and is shown as manually marked
+#### Scenario: Resolve by self-marking
+- **WHEN** the user turns on self-marking for a needs-attention card
+- **THEN** the card becomes `ready`, loses its `!` indicator, and is shown as self-marked
 
 #### Scenario: Switch back to auto marking
-- **WHEN** the user turns manual marking off on a card whose checks never passed the markability test
-- **THEN** the markability test runs, and the card becomes `ready` or `needs_attention` from the result
+- **WHEN** the user turns self-marking off on a card whose checks never passed the markability test
+- **THEN** no test runs, and the card is `needs_attention` saying to press Regenerate checks
+
+#### Scenario: Switch back with tested checks
+- **WHEN** the user turns self-marking off on a card whose active checks passed the markability test with no warnings
+- **THEN** the card is `ready` and no model or marker call is made
+
+#### Scenario: Switch back with no checks
+- **WHEN** the user turns self-marking off on a card with no active checks
+- **THEN** nothing is queued, the card is `needs_attention` reading "No checks yet. Press Regenerate checks to generate them.", and checks are generated only when Regenerate checks is pressed
+
+### Requirement: Self-marked cards show no check controls
+On a self-marked free-text card's page the system SHALL hide Regenerate checks and its model-call note, the check version badge and the Checks, Run checks and Regression bank tabs, and SHALL show "This card is self-marked. Turn off self-marking to generate checks." beside the Self-marked toggle. The Reworded questions section SHALL stay. Focus SHALL stay on the toggle as the controls change.
+
+#### Scenario: Self-marked card page
+- **WHEN** a self-marked free-text card's page opens
+- **THEN** its tabs are Edit card, Mark history and Appeals, and no Regenerate checks button is shown
+
+#### Scenario: Turning self-marking off from the keyboard
+- **WHEN** the user presses Space on the focused Self-marked toggle of a self-marked card
+- **THEN** Regenerate checks and the check tabs appear, focus stays on the toggle, and no checks are generated
 
 #### Scenario: No toggle for multiple-choice cards
 - **WHEN** the user opens a multiple-choice card in Card detail
-- **THEN** no Manual marking toggle is shown
+- **THEN** no Self-marked toggle is shown
 
 ### Requirement: Editing a ready card's question or answer
 Editing the question or answer of a `ready` card SHALL require regenerating checks, and SHALL keep the card's FSRS
@@ -123,7 +142,7 @@ The system SHALL move a set of cards to another existing deck in one transaction
 - **THEN** the move fails and none of the existing cards change deck
 
 ### Requirement: Duplicate a card
-The system SHALL duplicate a card into an existing deck as a new card with the source's question, answer, manual-marking flag, status and other card content. The active check set SHALL be copied as the copy's version 1, with its markability verdict and data, and the bank entries SHALL be copied. The copy SHALL get a fresh schedule due now and SHALL have no marks, appeals, repair sessions or review log.
+The system SHALL duplicate a card into an existing deck as a new card with the source's question, answer, self-marked flag, status and other card content. The active check set SHALL be copied as the copy's version 1, with its markability verdict and data, and the bank entries SHALL be copied. The copy SHALL get a fresh schedule due now and SHALL have no marks, appeals, repair sessions or review log.
 
 #### Scenario: Duplicate a ready card
 - **WHEN** a ready card with checks and 4 bank entries is duplicated
@@ -403,41 +422,41 @@ An image added to an existing free-text card's Answer on the card page and saved
 - **THEN** Study shows the image in the answer when that card's result is shown
 
 ### Requirement: Mark written cards for self-marking
-Write cards SHALL have a "Mark these myself" checkbox beside the Tags field, unchecked when the screen opens. When it
-is checked, every free-text card Submit creates SHALL be saved `ready`, with manual marking on and a schedule due
+Write cards SHALL have a "Self-marked" checkbox beside the Tags field, unchecked when the screen opens. When it
+is checked, every free-text card Submit creates SHALL be saved `ready`, with self-marking on and a schedule due
 now, together in one save, and no check generation SHALL be queued or run for it. The card's tags SHALL be saved
 with it as usual.
 
 #### Scenario: A self-marked free-text card
-- **GIVEN** Write cards with "Mark these myself" checked
+- **GIVEN** Write cards with "Self-marked" checked
 - **WHEN** a free-text card is saved
-- **THEN** it is `ready`, manually marked and due now, and no generation job is created for it
+- **THEN** it is `ready`, self-marked and due now, and no generation job is created for it
 
 #### Scenario: Unchecked saves as before
-- **GIVEN** Write cards with "Mark these myself" unchecked
+- **GIVEN** Write cards with "Self-marked" unchecked
 - **WHEN** a free-text card is saved
 - **THEN** it is saved `queued` and checks are generated in the background
 
 #### Scenario: Keyboard only
 - **WHEN** the user Tabs from the Tags field
-- **THEN** the next control is the "Mark these myself" checkbox, with a visible focus ring, Space toggles it, and
+- **THEN** the next control is the "Self-marked" checkbox, with a visible focus ring, Space toggles it, and
   the e2e keyboard walkthrough writes one self-marked card this way
 
 ### Requirement: Self-marking option stays set
-The "Mark these myself" checkbox SHALL stay as the user set it after each Submit and across switching card type,
+The "Self-marked" checkbox SHALL stay as the user set it after each Submit and across switching card type,
 until the user changes it or leaves Write cards.
 
 #### Scenario: Sticky across cards and card types
-- **GIVEN** "Mark these myself" checked
+- **GIVEN** "Self-marked" checked
 - **WHEN** three free-text cards are written in a row and the card type is switched to Multiple choice and back
 - **THEN** the box is still checked and all three cards were saved self-marked
 
 ### Requirement: No self-marking option for multiple choice
-Multiple-choice cards never generate checks, so Write cards SHALL hide the "Mark these myself" checkbox in Multiple
+Multiple-choice cards never generate checks, so Write cards SHALL hide the "Self-marked" checkbox in Multiple
 choice mode, and a multiple-choice card SHALL save as usual whatever the box was set to.
 
 #### Scenario: Hidden for multiple choice
-- **GIVEN** "Mark these myself" checked
+- **GIVEN** "Self-marked" checked
 - **WHEN** the user switches to Multiple choice and writes a card
 - **THEN** the box is not shown or reachable and the multiple-choice card saves as usual
 
@@ -447,13 +466,13 @@ self-marked: no checks will be generated." Each self-marked save SHALL be announ
 next save that is not self-marked SHALL clear it. Focus SHALL go back to the Question as after any Submit.
 
 #### Scenario: Flash after a self-marked save
-- **GIVEN** "Mark these myself" checked
+- **GIVEN** "Self-marked" checked
 - **WHEN** a free-text card is saved
 - **THEN** the status line reads "Saved as self-marked: no checks will be generated." and focus is in the empty
   Question
 
 #### Scenario: Two self-marked saves in a row
-- **GIVEN** "Mark these myself" checked
+- **GIVEN** "Self-marked" checked
 - **WHEN** two free-text cards are saved one after the other
 - **THEN** the status line is announced after each save, although its text is the same
 
@@ -464,18 +483,18 @@ card is queued for check generation.
 
 #### Scenario: An older caller
 - **WHEN** a free-text card is created with three or four arguments (no options object)
-- **THEN** it is saved `queued` with manual marking off and generation is queued, as before
+- **THEN** it is saved `queued` with self-marking off and generation is queued, as before
 
-#### Scenario: Options without manual
+#### Scenario: Options without self-marking
 - **WHEN** a free-text card is created with an options object that does not set `manual`
 - **THEN** it is queued for generation as before
 
 ### Requirement: Self-marking hint
-In Free text mode with "Mark these myself" checked, the Write cards hint SHALL read exactly "You mark these cards
+In Free text mode with "Self-marked" checked, the Write cards hint SHALL read exactly "You mark these cards
 yourself; no checks are generated."
 
 #### Scenario: Free text hint while self-marking
-- **GIVEN** "Mark these myself" checked
+- **GIVEN** "Self-marked" checked
 - **WHEN** the user is on Write cards in Free text mode
 - **THEN** the hint reads "You mark these cards yourself; no checks are generated."
 
@@ -620,12 +639,12 @@ checkbox as its description, SHALL say it costs one more model call per card. Wh
 - **THEN** it is created with reworded questions requested, and its card page later lists two reworded questions with "Use reworded questions" on
 
 #### Scenario: Both options
-- **GIVEN** both "Mark these myself" and "Also make 2 reworded questions" checked
+- **GIVEN** both "Self-marked" and "Also make 2 reworded questions" checked
 - **WHEN** a free-text card is saved
 - **THEN** it is created self-marked with reworded questions requested
 
 #### Scenario: Unchecked saves as before
-- **GIVEN** the box unchecked and "Mark these myself" unchecked
+- **GIVEN** the box unchecked and "Self-marked" unchecked
 - **WHEN** a free-text card is saved
 - **THEN** it is created with deck, question, answer and tags only, as before
 
@@ -640,22 +659,22 @@ box was set to.
 - **THEN** the box is hidden in Multiple choice mode and still checked back in Free text mode
 
 ### Requirement: Editing a self-marked card makes no model call
-Editing the question or answer of a ready card with manual marking on SHALL save the edit with no generation job and
+Editing the question or answer of a ready card with self-marking on SHALL save the edit with no generation job and
 no model call. Its reworded questions SHALL go stale, and checks for its old text SHALL stop being active. A queued,
-generating or failed card with manual marking on SHALL be queued when edited. A card self-marked only because its
+generating or failed card with self-marking on SHALL be queued when edited. A card self-marked only because its
 answer was an image SHALL go back to generated checks, with one job queued, once its answer has text again.
 
 #### Scenario: Self-marked card edited
-- **GIVEN** a ready card with manual marking on
+- **GIVEN** a ready card with self-marking on
 - **WHEN** its question or answer is edited
 - **THEN** no generation job is queued, no model call is made, and its reworded questions are stale
 
 #### Scenario: Failed self-marked card edited
-- **GIVEN** a failed card with manual marking on
+- **GIVEN** a failed card with self-marking on
 - **WHEN** its question or answer is edited
 - **THEN** one generation job is queued for it
 
 #### Scenario: Image answer regains text
 - **GIVEN** a card self-marked because its answer is only an image
 - **WHEN** its answer is edited to include text
-- **THEN** manual marking is turned off and one generation job is queued
+- **THEN** self-marking is turned off and one generation job is queued

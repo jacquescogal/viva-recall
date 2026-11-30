@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { classifyKey, isMac, moveIndex, type KeyAction } from '../keys'
 
 export const MAC = isMac()
+/** Written as the shortcuts help writes `MOD+↵` (shortcutKeys): ⌘↵ on macOS, Ctrl+↵ elsewhere. */
 export const CONFIRM_HINT = MAC ? '⌘↵' : 'Ctrl+↵'
 
 /** Inline key hint shown inside a button label. */
@@ -47,10 +48,17 @@ const FOCUSABLE = [
 export const focusableIn = (root: Element): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.closest('[inert], [hidden]'))
 
-/** The first field (input, textarea, select) inside `root`, else its first focusable control. */
+/**
+ * The first field (input, textarea, select) inside `root`, else its first focusable control other than a panel's
+ * Cancel / Close at its top (FormPanel), else that.
+ */
 export const firstField = (root: Element): HTMLElement | undefined => {
   const all = focusableIn(root)
-  return all.find((el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) ?? all[0]
+  return (
+    all.find((el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) ??
+    all.find((el) => !el.closest('.form-panel-head')) ??
+    all[0]
+  )
 }
 
 /** Marks the heading or main area that `landOn` focused after a screen change. */

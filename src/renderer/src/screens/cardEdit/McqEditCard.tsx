@@ -14,7 +14,8 @@ export function McqEditCard({
   onSaved,
   onFixQuestion,
   onQuestionEdit,
-  fixing
+  fixing,
+  onCloseFix
 }: {
   card: CardData
   onSaved: () => void
@@ -23,6 +24,8 @@ export function McqEditCard({
   /** Opens the question rework chat; `apply` puts the chosen question in this unsaved draft, `opener` is the button. */
   onFixQuestion: (context: QuestionReworkContext, apply: (question: string) => void, opener: HTMLElement) => void
   fixing: boolean
+  /** Closes the question rework chat (its button reads "Close assistant" while open). */
+  onCloseFix: () => void
 }) {
   const [q, setQ] = useState(card.question)
   const [draft, setDraft] = useState(() => (card.mcq ? draftFromMcq(card.mcq) : newDraft()))
@@ -92,6 +95,7 @@ export function McqEditCard({
             )
           }
           fixing={fixing}
+          onCloseFix={onCloseFix}
         />
         <ImageTools images={images} />
         <ErrorNotice error={save.error} />

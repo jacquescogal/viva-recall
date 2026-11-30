@@ -5,9 +5,9 @@ import { toPlainText } from '@shared/richText'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { useInlinePanel } from '../components/keyboard'
-import { ErrorNotice, Panel, useAction, useAsync } from '../components/ui'
+import { ErrorNotice, FormPanel, ModelCallNote, useAction, useAsync } from '../components/ui'
 import { syncFallback, type ImportDefaults } from '../deckPane'
-import { PackageImport } from './PackageImport'
+import { IMPORT_COST_NOTE, PackageImport } from './PackageImport'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -92,34 +92,44 @@ export function ImportPanel({
   const setColumn = (role: keyof ImportMapping, value: number | null) =>
     plan && setOverrides({ ...overrides, mapping: { ...plan.mapping, [role]: value } })
 
-  // Opened from the Import button: focus moves to the file field, Esc closes, and focus goes back to the button.
+  // Opened from the Import button: focus moves to Choose CSV or text file…, Esc closes, and focus goes back to the button.
   const panel = useInlinePanel(true, close)
 
   return (
     <div ref={panel}>
-      <Panel
-        title="Import cards"
-        actions={
-          <button className="btn small" aria-disabled={busy || undefined} onClick={close}>
-            Close
-          </button>
-        }
-      >
+      <FormPanel title="Import cards" dismiss="Close" onDismiss={close} dismissBusy={busy}>
         <p className="small muted">
           A CSV with question and answer columns (and optionally deck, options and tags columns), or a plain-text note export (.txt) whose header lines name its columns.
         </p>
-        <input ref={fileInput} type="file" accept=".csv,.tsv,.txt" aria-label="File to import" aria-disabled={busy || undefined} onChange={(e) => pick(e.target.files?.[0])} />
+        {/* The native file field is hidden: a button in the app's style opens its picker. */}
+        <div className="row">
+          <button
+            type="button"
+            className="btn small"
+            aria-disabled={busy || undefined}
+            onClick={() => !busyRef.current && fileInput.current?.click()}
+          >
+            Choose CSV or text file…
+          </button>
+          {file && <span className="small">{file.name}</span>}
+        </div>
+        <input ref={fileInput} type="file" hidden accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
         <PackageImport includeArchived={defaults.includeArchived} reset={packageReset} onActive={onPackageActive} onBusy={onPackageBusy} onImported={(res, mode, details) => onImported(res, mode, details)} />
         {fileError && <div className="notice bad">{fileError}</div>}
         {file && <ErrorNotice error={preview.error} />}
         {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
         {file && plan && (
           <>
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row mt-3">
               <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
-                Import as manual
+                Import as self-marked
               </button>
-              <button className="btn primary" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('generate')}>
+              <button
+                className="btn primary"
+                disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading}
+                aria-describedby="import-generate-cost"
+                onClick={() => run.run('generate')}
+              >
                 Import &amp; generate checks
               </button>
               {plan.needsFallback && (
@@ -127,12 +137,13 @@ export function ImportPanel({
               )}
             </div>
             <p className="small muted">
-              Manual cards are ready to study now and you rate yourself. Generating checks lets the marker grade your answers; it makes one generator request per card. Multiple-choice rows are always ready to study and need no checks.
+              <ModelCallNote id="import-generate-cost">{IMPORT_COST_NOTE}</ModelCallNote> Generated checks let the marker grade your answers. Self-marked cards are
+              ready to study now, and you rate your own answers. Multiple-choice rows are always ready to study and need no checks.
             </p>
             <ErrorNotice error={run.error} />
           </>
         )}
-      </Panel>
+      </FormPanel>
     </div>
   )
 }
@@ -190,7 +201,7 @@ function Preview({
   const showFallback = plan.mapping.deck === null || plan.needsFallback || fallbackDeckId !== null
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className="mt-3">
       <div className="toolbar">
         <ColumnSelect label="Question" value={plan.mapping.question} columns={plan.columns} onChange={(v) => setColumn('question', v)} />
         <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
@@ -253,7 +264,7 @@ function Preview({
       {plan.shortAnswers > 0 && (
         <div className="notice warn small">
           {plan.shortAnswers === 1 ? '1 answer is' : `${plan.shortAnswers.toLocaleString()} answers are`} 1–2 words. Auto-marking will likely flag{' '}
-          {plan.shortAnswers === 1 ? 'it' : 'them'}; importing as manual suits {plan.shortAnswers === 1 ? 'it' : 'them'} better.
+          {plan.shortAnswers === 1 ? 'it' : 'them'}; importing as self-marked suits {plan.shortAnswers === 1 ? 'it' : 'them'} better.
         </div>
       )}
 
@@ -263,15 +274,15 @@ function Preview({
             <tr>
               <th>Question</th>
               <th>Answer</th>
-              <th style={{ width: 160 }}>Deck</th>
-              {tagsMapped && <th style={{ width: 160 }}>Tags</th>}
+              <th className="import-col">Deck</th>
+              {tagsMapped && <th className="import-col">Tags</th>}
             </tr>
           </thead>
           <tbody>
             {plan.sample.map((c) => (
               <tr key={c.line}>
-                <td style={{ whiteSpace: 'pre-wrap' }}>{toPlainText(c.question)}</td>
-                <td style={{ whiteSpace: 'pre-wrap' }}>
+                <td className="pre-wrap">{toPlainText(c.question)}</td>
+                <td className="pre-wrap">
                   {c.options ? (
                     <>
                       <span className="small muted">Multiple choice: </span>
@@ -289,7 +300,7 @@ function Preview({
                 <td className="muted" title={c.deckName || undefined}>
                   {c.deckName ? shortPath(c.deckName) : '—'}
                 </td>
-                {tagsMapped && <td className="muted" style={{ overflowWrap: 'anywhere' }}>{c.tags.length ? c.tags.join(' ') : '—'}</td>}
+                {tagsMapped && <td className="muted wrap-anywhere">{c.tags.length ? c.tags.join(' ') : '—'}</td>}
               </tr>
             ))}
           </tbody>

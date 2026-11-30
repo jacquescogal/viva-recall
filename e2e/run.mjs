@@ -42,6 +42,7 @@ const EXPECTED_SHOTS = [
   'settings-appearance',
   'settings-daily-limits',
   'settings-scheduling',
+  'settings-autosave',
   'settings-backups',
   'settings-backups-restore-notice',
   'library-restore-notice',
@@ -97,7 +98,14 @@ const EXPECTED_SHOTS = [
   'write-image-preview',
   'study-answer-image',
   'library-package-preview',
-  'library-package-error'
+  'library-package-error',
+  'exam-setup',
+  'exam-past-exams',
+  'exam-results-review',
+  'study-manual-rating',
+  'study-ended-early',
+  'setup-wizard',
+  'calibration'
 ]
 const THEMES = ['light', 'dark']
 
@@ -285,7 +293,7 @@ async function importTagsChecks(page, theme) {
   await shot(page, theme, 'library-import-tags')
 
   const tabStops = async () => {
-    await page.getByLabel('File to import').focus()
+    await page.getByRole('button', { name: 'Choose CSV or text file…' }).focus()
     const seen = []
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab')
@@ -306,7 +314,7 @@ async function importTagsChecks(page, theme) {
   await page.keyboard.press('ArrowDown')
   await page.locator('p', { hasText: first }).waitFor()
   check((await tabStops()) === before, `${theme}: the import panel's Tab order is unchanged after a keyboard tags change (${before})`)
-  await page.getByRole('button', { name: 'Close import' }).click()
+  await page.locator('.form-panel').getByRole('button', { name: 'Close', exact: true }).click()
 }
 
 /** The highlight and no-match checks for the card search results on screen (see cardSearchChecks). */
@@ -595,7 +603,7 @@ async function examChecks(app, page, theme) {
   const held = await seeResults.isDisabled()
   const progress = await page.locator('.session-progress-text').textContent()
   check(
-    free === 2 && pending === 2 && settled === 1 && held && progress === '1 of 3 answers marked',
+    free === 2 && pending === 2 && settled === 1 && held && progress === 'Marked 1 of 3 answers',
     `${theme}: marking screen shows the 2 free-text answers marking and the multiple-choice one marked (${free} free text; ${pending} marking, ${settled} marked, "${progress}", See results ${held ? 'disabled' : 'enabled'})`
   )
   await shot(page, theme, 'exam-marking')
@@ -613,7 +621,7 @@ async function examChecks(app, page, theme) {
       fill: getComputedStyle(document.querySelector('.session-progress-fill')).transitionDuration
     }))
   const finalText = await page.locator('.session-progress-text').textContent()
-  check(finalText === '3 of 3 answers marked', `${theme}: marking progress reads "3 of 3 answers marked" ("${finalText}")`)
+  check(finalText === 'Marked 3 of 3 answers', `${theme}: marking progress reads "Marked 3 of 3 answers" ("${finalText}")`)
   const moving = await motion()
   check(await marksSettled(page), `${theme}: the progress fill's transition and the marks' animations ended before "exam-marked"`)
   await shot(page, theme, 'exam-marked')
@@ -670,11 +678,11 @@ async function notAnsweredChecks(app, page, theme) {
   const progress = await page.locator('.session-progress-text').textContent()
   const notAnswered = await page.getByRole('img', { name: '2 not answered' }).count()
   check(
-    labels.filter((l) => l === 'not answered').length === 2 && labels.filter((l) => l === 'correct').length === 1,
-    `${theme}: the 2 unanswered questions show "not answered" and the answered one its mark (${labels.join(', ')})`
+    labels.filter((l) => l === 'Not answered').length === 2 && labels.filter((l) => l === 'Correct').length === 1,
+    `${theme}: the 2 unanswered questions show "Not answered" and the answered one its mark (${labels.join(', ')})`
   )
   check(glyphs.length === 2 && glyphs.every((g) => g === '–'), `${theme}: not-answered marks are a muted – (${glyphs.join(' ')})`)
-  check(progress === '1 of 1 answers marked', `${theme}: marking progress counts only the answered question ("${progress}")`)
+  check(progress === 'Marked 1 of 1 answer · 2 not answered', `${theme}: marking progress counts only the answered question ("${progress}")`)
   check(notAnswered === 1, `${theme}: the tally shows "2 not answered" on its own (${await page.locator('.exam-tally').textContent()})`)
   check((await markerCalls(app)) === before, `${theme}: no marker call for an exam with no free-text answer`)
   check(await marksSettled(page), `${theme}: marks settled before "exam-not-answered"`)
@@ -682,10 +690,10 @@ async function notAnsweredChecks(app, page, theme) {
   await page.getByRole('button', { name: /See results/ }).click()
   await page.getByRole('heading', { name: 'Exam results' }).waitFor()
   const badges = await page.locator('.exam-results .badge').allTextContents()
-  const muted = await page.locator('.exam-results .badge.muted', { hasText: 'not answered' }).count()
+  const muted = await page.locator('.exam-results .badge.muted', { hasText: 'Not answered' }).count()
   check(
-    muted === 2 && !badges.includes('wrong'),
-    `${theme}: results show the 2 unanswered questions as a muted "not answered", not wrong (${badges.join(', ')})`
+    muted === 2 && !badges.includes('Wrong'),
+    `${theme}: results show the 2 unanswered questions as a muted "Not answered", not wrong (${badges.join(', ')})`
   )
 }
 
@@ -702,13 +710,23 @@ async function examReviewChecks(page, theme, free) {
   for (let k = 0; k < 3 && !(await dispute.count()); k++) await page.getByRole('button', { name: 'Next' }).click()
   const shown = await page.locator('.session-progress-text').textContent()
   const facts = await page.locator('.exam-reviewed-facts dt').allTextContents()
-  check(facts.includes('Correct answer') && facts.includes('Reason'), `${theme}: review mode shows the correct answer and reason (${facts.join(', ')})`)
+  const values = await page.locator('.exam-reviewed-facts dd').allTextContents()
+  // A Reason row shows only when the mark has a reason, so every row shown has a value.
+  check(
+    facts.includes('Correct answer') && values.every((v) => v.trim() !== ''),
+    `${theme}: review mode shows the correct answer, and no empty row (${facts.map((f, i) => `${f}: ${values[i]}`).join(' | ')})`
+  )
   check((await dispute.count()) === (free > 0 ? 1 : 0), `${theme}: review offers Dispute on a free-text answer only (${free} free text, on ${shown})`)
-  await shot(page, theme, 'exam-review-dispute')
+  // The finished exam's review of a question: score, tracker, facts and its Previous / Next / Dispute row.
+  await shot(page, theme, 'exam-results-review')
+  if (free === 0) await shot(page, theme, 'exam-review-dispute')
   if (free > 0) {
     await dispute.click()
     await page.getByRole('heading', { name: 'Dispute a mark' }).waitFor()
     check((await page.getByText('Your exam answer').count()) === 1, `${theme}: the appeal chat opens on the exam answer`)
+    // The dispute form itself: the exam answer being disputed, and the reply box.
+    await page.getByRole('textbox').first().waitFor()
+    await shot(page, theme, 'exam-review-dispute')
     await page.getByRole('button', { name: /^Close/ }).click()
     await page.getByRole('heading', { name: 'Exam review' }).waitFor()
     const back = await page.locator('.session-progress-text').textContent()
@@ -808,8 +826,9 @@ async function keyboardChecks(page, theme) {
 }
 
 /**
- * Settings from the keyboard: Tab from the theme bar to Save settings reaches each control once, the radio bars as
- * one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment).
+ * Settings from the keyboard: Tab from the theme bar to the last backup's Restore… reaches each control once, the radio
+ * bars as one stop each, and every control shows a solid 2px ring (a radio's ring is drawn on its segment). There is no
+ * Save settings: each setting saves when changed.
  */
 async function settingsKeyboardChecks(page, theme) {
   // Shift+Tab then Tab: the theme bar gets focus from the keyboard (the theme was picked with the mouse above).
@@ -820,6 +839,7 @@ async function settingsKeyboardChecks(page, theme) {
   for (let k = 0; k < 45; k++) {
     const r = await page.evaluate(() => {
       const el = document.activeElement
+      if (!el?.closest('.settings-screen')) return null
       const ringed = el.matches('.segment-input') ? el.closest('.segment') : el
       const s = getComputedStyle(ringed)
       const base = el.matches('input[type="radio"]') ? `radio:${el.name}` : (el.labels?.[0]?.textContent ?? el.textContent ?? '').trim().slice(0, 30)
@@ -828,12 +848,16 @@ async function settingsKeyboardChecks(page, theme) {
       const name = row ? `${base} ${row.getAttribute('data-backup')}` : base
       return { name, ring: s.outlineStyle === 'solid' && s.outlineWidth === '2px' }
     })
+    // Past the last control, focus leaves the Settings page.
+    if (!r) break
     walk.push(r)
-    if (r.name === 'Save settings') break
     await page.keyboard.press('Tab')
   }
   const names = walk.map((w) => w.name)
-  check(names.at(-1) === 'Save settings', `${theme}/settings: Tab from the theme bar reaches Save settings (${names.join(' > ')})`)
+  check(
+    names.at(-1)?.startsWith('Restore… study-') && !(await page.getByRole('button', { name: 'Save settings' }).count()),
+    `${theme}/settings: Tab from the theme bar ends on the last backup's Restore…, with no Save settings (${names.join(' > ')})`
+  )
   check(new Set(names).size === names.length, `${theme}/settings: each control is reached once (${names.join(' > ')})`)
   check(
     names[0] === 'radio:theme' &&
@@ -850,10 +874,10 @@ async function settingsKeyboardChecks(page, theme) {
   const unringed = walk.filter((w) => !w.ring).map((w) => w.name)
   check(unringed.length === 0, `${theme}/settings: every control reached with Tab shows a focus ring (${JSON.stringify(unringed)})`)
   const at = (name) => names.findIndex((n) => n.startsWith(name))
-  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-', 'Save settings'].map(at)
+  const order = ['Test connections', 'Keep daily backups for', 'Back up now', 'Restore from file…', 'Open backups folder', 'Restore… study-'].map(at)
   check(
     order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])),
-    `${theme}/settings: the Backups controls come between Test connections and Save settings, in order (${JSON.stringify(order)})`
+    `${theme}/settings: the Backups controls come after Test connections, in order (${JSON.stringify(order)})`
   )
 }
 
@@ -1010,7 +1034,7 @@ async function workloadLine(page, field) {
 
 /**
  * Settings' Scheduling section: the defaults, the trade-off and future-only notes; a maximum interval of 0 is refused
- * inline and by Save settings, then put back (nothing saved).
+ * inline and in the section's status when Enter would save it, then put back (nothing saved, the refusal gone).
  */
 async function schedulingSettingsChecks(page, theme) {
   const panel = page.locator('.panel', { has: page.getByRole('heading', { name: 'Scheduling' }) })
@@ -1031,16 +1055,19 @@ async function schedulingSettingsChecks(page, theme) {
 
   await interval.fill('0')
   const inline = await panel.getByText('Enter a whole number of days from 1 to 36500.').count()
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  const status = await page.locator('.settings-status').last().textContent()
+  await interval.press('Enter')
+  const sectionStatus = panel.locator('.settings-saved')
+  await sectionStatus.filter({ hasText: 'Not saved' }).waitFor()
+  const status = await sectionStatus.textContent()
   check(
-    inline === 1 && status === 'Settings not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
-    `${theme}/settings: a maximum interval of 0 is refused inline and by Save settings ("${status}")`
+    inline === 1 && status === 'Not saved: Maximum interval: Enter a whole number of days from 1 to 36500.',
+    `${theme}/settings: a maximum interval of 0 is refused inline and in the section's status ("${status}")`
   )
-  // Put back and saved (the same values as before), so no refusal is left on the page.
+  await shot(page, theme, 'settings-autosave')
+  // Put back (the same value as saved): nothing to save, and the refusal goes.
   await interval.fill('36500')
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.locator('.settings-status', { hasText: 'Settings saved.' }).waitFor()
+  await interval.press('Enter')
+  await page.waitForFunction(() => [...document.querySelectorAll('.settings-saved')].every((s) => !s.textContent.startsWith('Not saved')))
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
@@ -1057,13 +1084,15 @@ async function leechSettingsChecks(page, theme) {
   await page.evaluate(() => document.querySelector('.main')?.scrollTo(0, 0))
 }
 
-/** Saves the leech threshold from Settings (typed, then Save settings) and waits for the save to be announced. */
+/** Saves the leech threshold from Settings (typed, then Enter) and waits for its section to say "Saved". */
 async function saveLeechThreshold(page, n) {
   await nav(page, 'Settings')
   const field = page.getByRole('spinbutton', { name: 'Leech threshold' })
+  // An earlier save's "Saved" may still show: mark it, so only this save's (a new node) counts.
+  await page.evaluate(() => document.querySelectorAll('.settings-saved > span').forEach((s) => s.setAttribute('data-old', '')))
   await field.fill(String(n))
-  await page.getByRole('button', { name: 'Save settings' }).click()
-  await page.getByText('Settings saved.').waitFor()
+  await field.press('Enter')
+  await page.locator('.panel', { has: page.getByRole('heading', { name: 'Leeches' }) }).locator('.settings-saved > span:not([data-old])', { hasText: 'Saved' }).waitFor()
 }
 
 /**
@@ -1239,11 +1268,11 @@ async function run(theme) {
     await page.locator('.confirm').getByRole('button', { name: 'Cancel' }).click()
     await studyOptionsChecks(page, theme)
     await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
-    await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
+    await page.getByPlaceholder('Filter this list…').fill('nucleus')
     // Two cards mention the nucleus: Cells' DNA card and the Exam practice atom card.
     await page.getByRole('heading', { name: /^Cards · 2 of \d+$/ }).waitFor()
     await shot(page, theme, 'library-search')
-    await page.getByPlaceholder('Search questions and answers…').fill('')
+    await page.getByPlaceholder('Filter this list…').fill('')
     await cardSearchChecks(page, theme)
     await tagChecks(page, theme)
     await importTagsChecks(page, theme)
@@ -1292,13 +1321,13 @@ async function run(theme) {
     await answerFree(page, "It makes ATP, the cell's energy currency.")
     await shot(page, theme, 'study-correct')
     await next(page)
-    // Card 2, unanswered: the session tools row has Undo rating (card 1 is undoable), Bury and Suspend.
+    // Card 2, unanswered: the session tools row has Undo last answer (card 1 is undoable), Bury and Suspend.
     const tools = await page.evaluate(() =>
       [...document.querySelectorAll('.study-session-tools button')].map((b) => `${b.textContent.trim()}${b.disabled ? ' (disabled)' : ''}`)
     )
     check(
-      tools.length === 3 && /^Undo rating/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend',
-      `${theme}/study-session-tools: the tools row holds Undo rating, Bury and Suspend, all enabled (${tools.join(', ')})`
+      tools.length === 4 && /^Undo last answer/.test(tools[0]) && tools[1] === 'Bury' && tools[2] === 'Suspend' && tools[3] === 'End sessionEsc',
+      `${theme}/study-session-tools: the tools row holds Undo last answer, Bury, Suspend and End session (Esc), all enabled (${tools.join(', ')})`
     )
     await shot(page, theme, 'study-session-tools')
     // 2: free text, a misconception: comes back later as a Retry.
@@ -1323,6 +1352,7 @@ async function run(theme) {
     await shot(page, theme, 'study-summary')
 
     const examMarked = await examChecks(app, page, theme)
+    await examSetupShots(page, theme)
     // After study and the exams, so suspending a card changes neither.
     await suspensionChecks(page, theme)
     await leechChecks(page, theme)
@@ -1416,7 +1446,7 @@ async function suspensionChecks(page, theme) {
   await page.getByRole('heading', { name: /^Cards · 1 of \d+$/ }).waitFor()
   const rows = await page.locator('button.card-link').allTextContents()
   const rowBadge = await page.locator('tbody .badge.suspension').allTextContents()
-  check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
+  check(rows.length === 1 && rows[0].trim() === question && rowBadge.join() === 'Suspended', `${theme}/library-suspended: "Suspended only" lists the suspended card with its badge (${rows.join(', ')}; ${rowBadge.join(', ')})`)
   await shot(page, theme, 'library-suspended')
   await page.getByRole('checkbox', { name: 'Suspended only' }).uncheck()
 }
@@ -1619,7 +1649,7 @@ async function imageAuthoringChecks(app, page, theme) {
 
 /**
  * Makes cards studyable (setup, through the API): the e2e generator always fails, so once it has, each card gets a
- * one-point check set naming its answer's first word (saved as a user edit) and manual marking is toggled: off makes a
+ * one-point check set naming its answer's first word (saved as a user edit) and self-marking is toggled: off makes a
  * card with passing checks ready, on schedules a ready card, and off again leaves it ready and scheduled with its
  * checks.
  */
@@ -1651,7 +1681,7 @@ async function makeReady(page, ids) {
       const saved = await window.api.invoke('checks:save', [c.id, checks, true])
       if (saved?.status !== 'saved') throw new Error(`checks:save: ${JSON.stringify(saved)}`)
       await window.api.invoke('cards:setManual', [c.id, false])
-      // Switching manual marking on for a ready card schedules it; off again keeps it ready with its checks.
+      // Switching self-marking on for a ready card schedules it; off again keeps it ready with its checks.
       await window.api.invoke('cards:setManual', [c.id, true])
       await window.api.invoke('cards:setManual', [c.id, false])
     }
@@ -1784,7 +1814,7 @@ const WRITTEN = ['What does a ribosome build?', 'Proteins.']
 /** The walkthrough's tagged card (question, answer before its image) and its tags. */
 const TAGGED = ['Which organelle makes ATP?', 'The mitochondrion, shown here:']
 const WRITE_TAGS = 'bio ch-4'
-/** The walkthrough's self-marked card (Mark these myself), as question → answer. */
+/** The walkthrough's self-marked card (Self-marked), as question → answer. */
 const SELF_MARKED = ['What does the nucleolus make?', 'Ribosomes.']
 /** The walkthrough's card written with Also make 2 reworded questions (and still self-marked), as question → answer. */
 const WITH_VARIANTS = ['What does the Golgi apparatus do?', 'It packages proteins.']
@@ -1923,7 +1953,7 @@ function keyboardKit(page, theme) {
 }
 
 /**
- * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Mark these myself
+ * Reworded questions by keyboard (question-variants spec), from an empty Write cards Question with Self-marked
  * still checked: write a card with Also make 2 reworded questions ticked (the stub generator writes both), open its
  * card page from the session review, see two (Generate unavailable at the limit), edit the answer, see both stale and
  * regenerate one. Ends back in Write cards' Question, with the card deleted again (setup) so Study's queue is as before.
@@ -2003,7 +2033,7 @@ async function variantsWalkthrough(page, theme, k, inEmptyQuestion) {
     regenerate: document.querySelectorAll('.variants-section button[aria-label^="Regenerate"]').length
   }))
   check(
-    stale.labels.length === 2 && stale.labels.every((l) => l === 'Stale: the question or answer changed') && stale.recheck === 2 && stale.regenerate === 2,
+    stale.labels.length === 2 && stale.labels.every((l) => l === 'Out of date: question or answer changed') && stale.recheck === 2 && stale.regenerate === 2,
     `${where}: after the answer is edited both reworded questions are stale, each with Recheck and Regenerate (${JSON.stringify(stale)})`
   )
   await tabToButton(/^Regenerate reworded question 1$/, { back: true })
@@ -2134,7 +2164,7 @@ async function keyboardWalkthrough(page, theme, app) {
     await page.getByRole('status').filter({ hasText: flash }).waitFor()
     await page.waitForFunction((text) => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.includes(text), flash)
     await step(`Enter on ${action} shows "${flash}" with focus on it`)
-    const want = action === 'Suspend' ? 'suspended' : null
+    const want = action === 'Suspend' ? 'Suspended' : null
     const rowBadge = () =>
       page.evaluate((id) => document.querySelector(`[data-card-link="${id}"]`)?.closest('tr')?.querySelector('.badge.suspension')?.textContent ?? null, cardId)
     let badge = await rowBadge()
@@ -2258,22 +2288,22 @@ async function keyboardWalkthrough(page, theme, app) {
     `${theme}/keyboard/write cards: one standalone card with the tags ${WRITE_TAGS} and the image in its answer was saved (${JSON.stringify(saved)})`
   )
 
-  // A self-marked card: Question, Enter, Answer; Tab to Mark these myself (after Tags), Space checks it; Tab to Submit,
+  // A self-marked card: Question, Enter, Answer; Tab to Self-marked (after Tags), Space checks it; Tab to Submit,
   // Enter saves it, the status line says it is self-marked and focus is back in the Question.
   await page.keyboard.type(SELF_MARKED[0])
   await press('Enter')
   await page.keyboard.type(SELF_MARKED[1])
-  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Mark these myself$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
-  await tabTo('Tab to Mark these myself', onSelfMark)
+  const onSelfMark = () => document.activeElement?.matches('input[type="checkbox"]') && /^Self-marked$/.test(document.activeElement.closest('label')?.textContent?.trim() ?? '')
+  await tabTo('Tab to Self-marked', onSelfMark)
   await press('Space')
   await page.waitForFunction(() => document.activeElement?.checked === true)
-  await step('Space checks Mark these myself')
+  await step('Space checks Self-marked')
   await tabToButton(/^Submit and write the next/)
   await press('Enter')
   await page.getByRole('status').filter({ hasText: 'Saved as self-marked: no checks will be generated.' }).waitFor()
   await page.waitForFunction(inEmptyQuestion)
   await step('Enter on Submit saves the self-marked card, focus back in Question')
-  // Check what was saved (ready, manually marked, due now, never queued), then delete it again (setup, as above).
+  // Check what was saved (ready, self-marked, due now, never queued), then delete it again (setup, as above).
   const selfMarked = await page.evaluate(async (question) => {
     const cards = await window.api.invoke('cards:list', [undefined])
     const mine = (Array.isArray(cards) ? cards : []).filter((c) => c.question === question)
@@ -2284,7 +2314,7 @@ async function keyboardWalkthrough(page, theme, app) {
   }, SELF_MARKED[0])
   check(
     selfMarked.length === 1 && selfMarked[0].status === 'ready' && selfMarked[0].manual === true && selfMarked[0].due === true,
-    `${theme}/keyboard/write cards: one self-marked card was saved ready, manually marked and due (${JSON.stringify(selfMarked)})`
+    `${theme}/keyboard/write cards: one self-marked card was saved ready, self-marked and due (${JSON.stringify(selfMarked)})`
   )
 
   await variantsWalkthrough(page, theme, k, inEmptyQuestion)
@@ -2335,7 +2365,7 @@ async function keyboardWalkthrough(page, theme, app) {
     if (state === 'free' && answered > 0 && !typingChecked) {
       typingChecked = true
       const before = await progressAndQuestion()
-      const undoable = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /^Undo rating/.test(b.textContent ?? '') && !b.disabled))
+      const undoable = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => /^Undo last answer/.test(b.textContent ?? '') && !b.disabled))
       await press(`${k.mod}+z`)
       await page.waitForTimeout(200)
       const after = await progressAndQuestion()
@@ -2487,7 +2517,7 @@ async function keyboardWalkthrough(page, theme, app) {
   await step('Enter opens the submit confirmation')
   await tabToButton(/^Submit exam$/, { within: '.confirm' })
   await press('Enter')
-  await heading('Marking')
+  await heading('Marking', 2)
   await page.locator('button:not([disabled])', { hasText: 'See results' }).waitFor()
   await step('marking finished')
   await tabToButton(/See results/)
@@ -2515,7 +2545,7 @@ async function keyboardWalkthrough(page, theme, app) {
   await step('Ctrl+1 opens the Library')
 
   // Deck package import with keys alone (the dialog stubbed to pick E2E_PACKAGE): the preview's counts, mapping and
-  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as manual with history.
+  // samples (maths typeset, image drawn), a re-plan from the question field, then Import as self-marked with history.
   await k.begin('package import')
   await packageImportByKeyboard(page, theme, k)
   // Exam planner on "Exam practice" (its cards are still unstarted: the exam left their schedules alone).
@@ -2654,13 +2684,13 @@ async function packageImportByKeyboard(page, theme, k) {
   const where = `${theme}/keyboard/package import`
   await tabToButton(/^Import$/, { back: true })
   await press('Enter')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'File to import')
-  await step('Enter opens the import panel on its file field')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Choose CSV or text file…')
+  await step('Enter opens the import panel on its file button')
   await tabToButton(/^Choose deck package…$/)
   await press('Enter')
-  const heading = page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' })
+  const heading = page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' })
   await heading.waitFor()
-  await page.waitForFunction(() => document.activeElement?.matches('h4.package-heading'))
+  await page.waitForFunction(() => document.activeElement?.matches('.package-heading'))
   await step('Enter on Choose deck package… opens the preview with focus on its heading')
   const status = await page.locator('.package-progress [role="status"]').textContent()
   check(status === 'Preview ready: 2 cards to import from e2e-deck.apkg.', `${where}: the ready preview is announced ("${status}")`)
@@ -2682,12 +2712,12 @@ async function packageImportByKeyboard(page, theme, k) {
 
   await tabTo('Tab to Bring review history', () => document.activeElement?.closest('label')?.textContent.trim() === 'Bring review history')
   check(await page.evaluate(() => document.activeElement.checked), `${where}: Bring review history is on by default`)
-  await tabToButton(/^Import as manual$/)
+  await tabToButton(/^Import as self-marked$/)
   await press('Enter')
   const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
   await flash.waitFor()
   await page.waitForFunction(() => document.activeElement?.matches('[role="status"]') && document.activeElement.textContent.startsWith('Imported 2 cards'))
-  await step('Enter on Import as manual imports, focus on the summary')
+  await step('Enter on Import as self-marked imports, focus on the summary')
   const summary = await flash.textContent()
   check(/3 review history entries kept/.test(summary) && /1 image/.test(summary), `${where}: the summary reports the cards and their history ("${summary}")`)
   check(!(await namesOtherApp(page)), `${where}: no shown text names another app after the import`)
@@ -2837,7 +2867,7 @@ async function packageImportRun(theme) {
 
     await app.evaluate(() => globalThis.__vivaRecallE2e.nextPackagePick('tooLarge'))
     await choose.click()
-    await alert.filter({ hasText: /too large to import/ }).waitFor()
+    await alert.filter({ hasText: /the limit is 500 MB/ }).waitFor()
     const tooLarge = await alert.textContent()
     check(/500 MB/.test(tooLarge), `${where}: a package over 500 MB is explained inline ("${tooLarge}")`)
     check(await choose.evaluate((el) => el === document.activeElement), `${where}: focus is back on Choose deck package… after the error`)
@@ -2846,10 +2876,10 @@ async function packageImportRun(theme) {
     await shot(page, theme, 'library-package-error')
 
     await choose.click()
-    await page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' }).waitFor()
+    await page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' }).waitFor()
     await packagePreviewChecks(page, where)
     await page.getByLabel('Bring review history').uncheck()
-    await page.getByRole('button', { name: 'Import as manual' }).click()
+    await page.getByRole('button', { name: 'Import as self-marked' }).click()
     const flash = page.getByRole('status').filter({ hasText: /^Imported 2 cards/ })
     await flash.waitFor()
     const summary = await flash.textContent()
@@ -2869,6 +2899,97 @@ async function packageImportRun(theme) {
   }
 }
 
+/**
+ * The Exam screen between exams: its setup form, then (scrolled to) the Past exams list holding the exams just taken.
+ */
+async function examSetupShots(page, theme) {
+  // From the last exam's results, Back returns to the setup.
+  await page.getByRole('button', { name: /^Back/ }).first().click()
+  await page.getByRole('button', { name: /^Start exam/ }).waitFor()
+  await shot(page, theme, 'exam-setup')
+  const past = page.getByRole('heading', { name: 'Past exams' })
+  await past.scrollIntoViewIfNeeded()
+  const rows = await page.locator('table tbody tr').count()
+  check(rows >= 2, `${theme}/exam-past-exams: the exams just taken are listed (${rows})`)
+  await shot(page, theme, 'exam-past-exams')
+}
+
+/** Chooses only the deck named `name` in the Study lobby's deck picker. */
+async function chooseStudyDeck(page, name) {
+  const chips = page.locator('.picker-button .chip')
+  for (let n = await chips.count(); n > 0; n--) await page.locator('.picker-button .chip-x').first().click()
+  await page.locator('.picker-button').click()
+  await page.getByRole('option', { name }).click()
+  await page.keyboard.press('Escape')
+}
+
+/**
+ * Screens the main run never reaches, on a fresh app per theme: a self-marked card's result with its rating
+ * buttons, the setup wizard (setup marked unfinished, the window reloaded) and Calibration (the Laya marker, whose
+ * status request the e2e switch blocks).
+ */
+async function extraScreensRun(theme) {
+  console.log(`\n${theme} extra screens`)
+  const { app, page, userData } = await launch()
+  const where = `${theme}/extra screens`
+  try {
+    await nav(page, 'Settings')
+    await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).check()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+
+    // A self-marked card in a deck of its own, due now: its result asks the learner to rate themselves.
+    await page.evaluate(async () => {
+      const deck = await window.api.invoke('decks:create', ['Self-marked', null])
+      await window.api.invoke('cards:create', [deck.id, 'Name the powerhouse of the cell.', 'The mitochondrion.', [], { manual: true }])
+      await window.api.invoke('cards:create', [deck.id, 'Name the cell part that holds its DNA.', 'The nucleus.', [], { manual: true }])
+    })
+    await nav(page, 'Study')
+    await page.waitForSelector('.cal')
+    await chooseStudyDeck(page, 'Self-marked')
+    await page.getByRole('button', { name: /^Start session/ }).click()
+    await page.locator('.panel textarea').fill('The mitochondrion.')
+    await page.getByRole('button', { name: /^Submit/ }).click()
+    // The session's first card (its order is not fixed): answer it whichever it is.
+    const good = page.getByRole('button', { name: /^Good/ })
+    await good.waitFor()
+    const grades = await page.locator('.action-row button').allTextContents()
+    check(['Again', 'Hard', 'Good', 'Easy'].every((g) => grades.some((t) => t.startsWith(g))), `${where}: a self-marked card offers the four ratings (${grades.join(', ')})`)
+    await shot(page, theme, 'study-manual-rating')
+    await good.click()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    // Card 2, unanswered, its empty answer box focused: Esc ends the session with the one rated card in the summary.
+    await page.locator('.panel textarea').waitFor()
+    await page.waitForFunction(() => document.activeElement?.matches('.panel textarea'))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('text=Session complete')
+    const summary = await page.locator('.panel h3').first().textContent()
+    check(/^Session complete · 1 card ·/.test(summary ?? ''), `${where}: Esc on an unanswered card ends the session with the 1 rated card ("${summary}")`)
+    await shot(page, theme, 'study-ended-early')
+
+    // The setup wizard: setup marked unfinished and the window reloaded.
+    const cfg = await page.evaluate(() => window.api.invoke('config:get', []))
+    await page.evaluate((c) => window.api.invoke('config:save', [{ ...c, setupComplete: false }]), cfg)
+    await page.reload()
+    await page.locator('.setup-step').waitFor()
+    await page.waitForFunction((t) => document.documentElement.getAttribute('data-theme') === t, theme)
+    await shot(page, theme, 'setup-wizard')
+
+    // Calibration: only offered for Laya.
+    await page.evaluate((c) => window.api.invoke('config:save', [{ ...c, setupComplete: true, marker: { ...c.marker, kind: 'laya' } }]), cfg)
+    await page.reload()
+    await page.waitForSelector('nav.nav')
+    await nav(page, 'Calibration')
+    await page.getByRole('heading', { name: 'Marker calibration' }).waitFor()
+    await page.waitForTimeout(300)
+    await shot(page, theme, 'calibration')
+    const llm = await app.evaluate(() => globalThis.__vivaRecallE2e.llmCalls())
+    check(llm === 0, `${where}: no model call on these screens (${llm})`)
+  } finally {
+    await app.close()
+    rmSync(userData, { recursive: true, force: true })
+  }
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 try {
@@ -2876,6 +2997,7 @@ try {
     await run(theme)
     await keyboardRun(theme)
     await packageImportRun(theme)
+    await extraScreensRun(theme)
   }
 } catch (e) {
   failures.push(`run aborted: ${e.message}`)

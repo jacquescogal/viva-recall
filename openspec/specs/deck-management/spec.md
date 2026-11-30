@@ -392,7 +392,7 @@ With a deck current, the content pane header SHALL offer a state control. A deck
 - **THEN** "Chemistry" shows an "Inactive" badge and is dimmed in deck pickers
 
 ### Requirement: Deck states in pickers
-Deck pickers SHALL leave out effectively archived decks unless the caller asks for them. They SHALL dim effectively inactive decks and mark them "inactive", while keeping them selectable. When a caller asks for archived decks, each SHALL be marked "archived" in the list and in the chosen deck's label or chip.
+Deck pickers SHALL leave out effectively archived decks unless the caller asks for them. They SHALL dim effectively inactive decks and mark them "Inactive", while keeping them selectable. When a caller asks for archived decks, each SHALL be marked "Archived" in the list and in the chosen deck's label or chip.
 
 #### Scenario: Inactive deck dimmed
 - **WHEN** "Chemistry" is inactive and the Study deck picker opens

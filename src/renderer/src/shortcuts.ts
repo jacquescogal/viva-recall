@@ -7,8 +7,9 @@
  * same lines: change only your screen's block. A new screen adds its own constant and one line in `SHORTCUTS`.
  * Empty blocks are not shown.
  *
- * `keys` is written for display. Use `MOD` for the platform's confirm/section modifier: it is shown as ⌘ on
- * macOS and Ctrl elsewhere (see `shortcutKeys`).
+ * `keys` is written for display, keys pressed in turn or as alternatives separated by spaces ("← →", "Home End").
+ * Use `MOD+` for the platform's confirm/section modifier: it is shown as ⌘ on macOS with no plus (⌘Z, as in macOS
+ * menus) and as Ctrl+ elsewhere (Ctrl+Z), the same as the buttons' inline hints (see `shortcutKeys`).
  */
 import { sectionKeyLabel } from './keys'
 
@@ -38,18 +39,18 @@ const EVERYWHERE = block('Everywhere', [
 
 const LIBRARY = block('Library', [
   ['↑ ↓ Home End', 'Deck tree: move'],
-  ['→ ←', 'Deck tree: expand or collapse · go to a subdeck or the parent'],
+  ['← →', 'Deck tree: collapse or expand · go to the parent or a subdeck'],
   ['↵ or Space', 'Deck tree: open the deck'],
   ['↵', "Card list: open the focused card's page"],
   ['Esc', 'Cancel a deck form, the import panel or Move to…']
 ])
 
 const CARD_PAGE = block('Card page', [
-  ['← / →', 'Tabs: previous / next tab'],
-  ['Home / End', 'Tabs: first / last tab'],
+  ['← →', 'Tabs: previous / next tab'],
+  ['Home End', 'Tabs: first / last tab'],
   ['↵', 'Edit card: Question goes to the answer · Answer saves'],
   ['Esc', 'Close the move, duplicate or delete panel, or the assistant'],
-  [IMAGE_PASTE_KEYS, 'Edit card or Options: paste an image at the caret (the reference goes into the text)']
+  [IMAGE_PASTE_KEYS, 'Edit card: paste an image at the caret (the reference goes into the text)']
 ])
 
 const WRITE_CARDS = block('Write cards', [
@@ -75,7 +76,8 @@ const STUDY = block('Study', [
   ['Space', 'Deck picker list: add or remove the deck'],
   ['Esc', 'Deck picker list: close'],
   ['Tab', 'Deck picker list: Clear, Select shown, then close and move on'],
-  [`${MOD}+Z`, 'Undo the last rating (outside the answer box)']
+  [`${MOD}+Z`, 'Undo the last answer (outside the answer box)'],
+  ['Esc', 'End the session and show its summary (not while the answer box holds text)']
 ])
 
 const EXAM = block('Exam', [
@@ -110,8 +112,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   ...SETTINGS
 ]
 
-/** `keys` with `MOD` written for the platform. */
-export const shortcutKeys = (keys: string, mac: boolean): string => keys.replaceAll(MOD, mac ? '⌘' : 'Ctrl')
+/** `keys` with `MOD+` written for the platform: ⌘Z on macOS, Ctrl+Z elsewhere. */
+export const shortcutKeys = (keys: string, mac: boolean): string => (mac ? keys.replaceAll(`${MOD}+`, '⌘').replaceAll(MOD, '⌘') : keys.replaceAll(MOD, 'Ctrl'))
 
 export type ShortcutGroup = { where: string; items: { keys: string; label: string }[] }
 

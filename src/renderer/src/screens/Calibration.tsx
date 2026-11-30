@@ -103,11 +103,11 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
             {status.data?.kind} · <span className="mono">{status.data?.modelVersion ?? '…'}</span>{' '}
             {profile ? (
               <span className="badge ok">
-                calibrated: yes ≥ {profile.t_yes}, no ≤ {profile.t_no} ·{' '}
+                Calibrated: yes ≥ {profile.t_yes}, no ≤ {profile.t_no} ·{' '}
                 {pct(profile.report.balanced_agreement ?? profile.report.agreement)} balanced agreement
               </span>
             ) : (
-              <span className="badge warn">not calibrated yet: study answers can&apos;t be auto-marked yet</span>
+              <span className="badge warn">Not calibrated yet: study answers can&apos;t be auto-marked yet</span>
             )}
           </p>
         )}
@@ -149,7 +149,7 @@ export function CalibrationScreen({ onAccepted }: { onAccepted: () => void }) {
               <div className="notice warn">
                 At least one kind of answer is marked right less than 80% of the time (see below). Auto-marking with this marker
                 will be unreliable. You can still
-                accept, switch marker in Settings, or use manual marking on cards.
+                accept, switch marker in Settings, or make cards self-marked.
               </div>
             )}
             <div className="row" style={{ gap: 20 }}>

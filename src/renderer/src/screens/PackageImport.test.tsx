@@ -129,7 +129,7 @@ async function openPackage(stubs: ApiStubs = {}) {
   chooser().focus()
   await s.user.keyboard('{Enter}')
   await screen.findByRole('heading', {
-    name: 'Deck package (.apkg): e2e-deck.apkg'
+    name: 'Deck package: e2e-deck.apkg'
   })
   return s
 }
@@ -137,15 +137,16 @@ async function openPackage(stubs: ApiStubs = {}) {
 describe('PackageImport', () => {
   it('keeps the delimited file field first, with the package choice after it', () => {
     setup()
-    expect(document.activeElement).toBe(screen.getByLabelText('File to import'))
-    expect(screen.getByLabelText('File to import').compareDocumentPosition(chooser()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const file = screen.getByRole('button', { name: 'Choose CSV or text file…' })
+    expect(document.activeElement).toBe(file)
+    expect(file.compareDocumentPosition(chooser()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens a package from the keyboard and shows counts, mappings, skips and samples with maths and images', async () => {
     const { api } = await openPackage()
     expect(api.callsTo('packageImport:open')).toEqual([[]])
     const heading = screen.getByRole('heading', {
-      name: 'Deck package (.apkg): e2e-deck.apkg'
+      name: 'Deck package: e2e-deck.apkg'
     })
     expect(document.activeElement).toBe(heading)
     expect(screen.getByRole('status').textContent).toBe('Preview ready: 2 cards to import from e2e-deck.apkg.')
@@ -200,7 +201,7 @@ describe('PackageImport', () => {
     await user.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('shows the package closed when a sample image read closes it during a re-plan, ignoring the re-plan', async () => {
@@ -217,7 +218,7 @@ describe('PackageImport', () => {
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
     await act(async () => answerPreview())
     expect(screen.getByRole('alert').textContent).toMatch(/takes too long/)
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('shows the package closed when an image read closed it while the file dialog showed and the dialog is cancelled', async () => {
@@ -251,7 +252,7 @@ describe('PackageImport', () => {
       'packageImport:commit': () => ({ ...RESULT, reviews: 0 })
     })
     await off.user.click(screen.getByLabelText('Bring review history'))
-    await off.user.click(screen.getByRole('button', { name: 'Import as manual' }))
+    await off.user.click(screen.getByRole('button', { name: 'Import as self-marked' }))
     await waitFor(() => expect(off.onImported).toHaveBeenCalled())
     expect(off.api.callsTo('packageImport:commit')).toEqual([[{}, { history: false, mode: 'manual', cancelToken: expect.any(String) }]])
     expect(off.onImported.mock.calls[0][2]).toEqual(['started new, without review history', '1 image'])
@@ -271,7 +272,7 @@ describe('PackageImport', () => {
   it('ignores Close, Esc and file picks while an import commits, then reports its summary', async () => {
     let finish: (v: unknown) => void = () => undefined
     const { api, user, onClose, onImported } = await openPackage({ 'packageImport:commit': () => new Promise((r) => (finish = r)) })
-    const importButton = screen.getByRole('button', { name: 'Import as manual' })
+    const importButton = screen.getByRole('button', { name: 'Import as self-marked' })
     importButton.focus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('status').textContent).toBe('Importing…')
@@ -294,7 +295,7 @@ describe('PackageImport', () => {
   it('reports a commit that finishes after the panel unmounted, without cancelling it', async () => {
     let finish: (v: unknown) => void = () => undefined
     const { api, user, onImported, view } = await openPackage({ 'packageImport:commit': () => new Promise((r) => (finish = r)) })
-    await user.click(screen.getByRole('button', { name: 'Import as manual' }))
+    await user.click(screen.getByRole('button', { name: 'Import as self-marked' }))
     view.unmount()
     expect(api.callsTo('packageImport:cancel')).toEqual([])
     await act(async () => finish(RESULT))
@@ -303,7 +304,7 @@ describe('PackageImport', () => {
 
   it('keeps focus on the Import button after a failed commit, with the error shown', async () => {
     const { user } = await openPackage({ 'packageImport:commit': () => ipcError('This deck or a scheduling setting changed. Try again.') })
-    const importButton = screen.getByRole('button', { name: 'Import as manual' })
+    const importButton = screen.getByRole('button', { name: 'Import as self-marked' })
     importButton.focus()
     await user.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toMatch(/Try again/)
@@ -358,7 +359,7 @@ describe('PackageImport', () => {
     expect(alert.textContent).toMatch(/too large to import/)
     expect(document.activeElement).toBe(chooser())
     expect(api.callsTo('packageImport:commit')).toEqual([])
-    expect(screen.queryByRole('button', { name: 'Import as manual' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import as self-marked' })).toBeNull()
   })
 
   it('leaves the panel as it was when the dialog is cancelled', async () => {
@@ -377,14 +378,14 @@ describe('PackageImport', () => {
     })
     chooser().focus()
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('status').textContent).toBe('Opening the deck package (.apkg)…')
+    expect(screen.getByRole('status').textContent).toBe('Opening the deck package…')
     expect(chooser().getAttribute('aria-disabled')).toBe('true')
     // A second activation while opening is ignored.
     await user.keyboard('{Enter}')
     expect(api.callsTo('packageImport:open')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(api.callsTo('packageImport:cancel')).toHaveLength(1)
-    expect(screen.getByRole('alert').textContent).toMatch(/Import cancelled: the deck package \(\.apkg\) was closed/)
+    expect(screen.getByRole('alert').textContent).toMatch(/Import cancelled: the deck package was closed/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
     await act(async () => finish({ fileName: 'late.apkg', plan: planFor() }))
     expect(screen.queryByRole('heading', { name: /late\.apkg/ })).toBeNull()
@@ -398,7 +399,7 @@ describe('PackageImport', () => {
     fireEvent.change(screen.getByLabelText('Question'), {
       target: { value: '1' }
     })
-    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long.*choose a deck package \(\.apkg\) again/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long.*choose another deck package/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
   })
 
@@ -420,7 +421,7 @@ describe('PackageImport', () => {
       screen.getByLabelText('Question'),
       screen.getByLabelText('Answer'),
       screen.getByLabelText('Bring review history'),
-      screen.getByRole('button', { name: 'Import as manual' }),
+      screen.getByRole('button', { name: 'Import as self-marked' }),
       screen.getByRole('button', { name: 'Import & generate checks' })
     ])
       expect(seen).toContain(el)

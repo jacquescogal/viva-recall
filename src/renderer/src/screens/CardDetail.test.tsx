@@ -7,7 +7,7 @@ import type { Route } from '../App'
 import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck, mcqCard, reworkTurn, unclearDecline } from '../testing/fixtures'
-import { CardDetail } from './CardDetail'
+import { CardDetail, REGENERATE_COST_NOTE, SELF_MARKED_NO_CHECKS } from './CardDetail'
 
 const reworkHeading = () => screen.queryByRole('heading', { name: 'Fix with assistant' })
 
@@ -73,7 +73,7 @@ describe('CardDetail while a fix is processed', () => {
   it('offers the fix again once the card needs attention', async () => {
     mountCard({ status_reason: "Fix didn't finish" })
     expect(await screen.findByRole('button', { name: 'Fix with assistant' })).toBeTruthy()
-    expect(screen.getByText('needs attention')).toBeTruthy()
+    expect(screen.getByText('Needs attention')).toBeTruthy()
     expect(screen.getByText(/Fix didn't finish/)).toBeTruthy()
   })
 
@@ -292,7 +292,7 @@ describe('CardDetail from the keyboard', () => {
     expect(document.activeElement).toBe(dup)
   })
 
-  it('opens the repair assistant with focus in its reply box; Esc closes it and focus returns', async () => {
+  it('opens the repair assistant with focus in its reply box; Close assistant or Esc closes it and focus returns', async () => {
     const { user } = mount({
       'cards:get': () => freeCard({ status: 'needs_attention', status_reason: 'Hard to mark' }),
       'repair:open': () => ({ id: 's', card_id: 'card-1', check_set_id: null, transcript: [{ role: 'assistant', content: 'The answer is vague.' }], options: null, applied_action: null, created_at: '', closed_at: null })
@@ -303,12 +303,19 @@ describe('CardDetail from the keyboard', () => {
     const box = await screen.findByPlaceholderText('Ask a question or describe what you want…')
     await waitFor(() => expect(document.activeElement).toBe(box))
     expect((fix as HTMLButtonElement).disabled).toBe(false)
+    expect(fix.textContent).toBe('Close assistant')
+    expect(fix.getAttribute('aria-expanded')).toBe('true')
 
-    // Pressing the opener again goes back into the chat.
+    // Pressing the opener again closes the chat, with focus staying on it.
     fix.focus()
     await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(box)
+    expect(screen.queryByPlaceholderText('Ask a question or describe what you want…')).toBeNull()
+    expect(document.activeElement).toBe(fix)
+    expect(fix.textContent).toBe('Fix with assistant')
 
+    await user.keyboard('{Enter}')
+    const again = await screen.findByPlaceholderText('Ask a question or describe what you want…')
+    await waitFor(() => expect(document.activeElement).toBe(again))
     await user.keyboard('{Escape}')
     expect(reworkHeading()).toBeNull()
     expect(document.activeElement).toBe(fix)
@@ -549,9 +556,9 @@ describe('CardDetail suspend and bury', () => {
     expect(screen.queryByText('Suspended', { selector: '.badge' })).toBeNull()
   })
 
-  it('Bury until tomorrow buries the card in the local time zone; Unbury ends it, focus kept', async () => {
+  it('Bury buries the card in the local time zone; Unbury ends it, focus kept', async () => {
     const { api, user } = mountCard()
-    const button = await screen.findByRole('button', { name: 'Bury until tomorrow' })
+    const button = await screen.findByRole('button', { name: 'Bury' })
     button.focus()
     await user.keyboard('{Enter}')
     expect(api.callsTo('cards:bury')).toEqual([[['card-1'], new Date().getTimezoneOffset()]])
@@ -559,7 +566,7 @@ describe('CardDetail suspend and bury', () => {
     expect(document.activeElement).toBe(button)
     expect(screen.getByText(/^Buried until /)).toBeTruthy()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(button.textContent).toBe('Bury until tomorrow'))
+    await waitFor(() => expect(button.textContent).toBe('Bury'))
     expect(api.callsTo('cards:unbury')).toEqual([[['card-1']]])
     expect(screen.queryByText(/^Buried until /)).toBeNull()
   })
@@ -568,7 +575,7 @@ describe('CardDetail suspend and bury', () => {
     mountCard({ suspended: 'leech', buried_until: new Date(Date.now() - 86_400_000).toISOString() })
     expect(await screen.findByText('Suspended (leech)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Unsuspend' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Bury until tomorrow' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bury' })).toBeTruthy()
     expect(screen.queryByText(/^Buried until /)).toBeNull()
   })
 })
@@ -597,6 +604,33 @@ describe('CardDetail leech notice', () => {
   }
   const box = () => screen.findByPlaceholderText('Ask a question or describe what you want…')
 
+  it('lays out a free-text card: chips on one row, actions on the next, marking controls under the answer', async () => {
+    mount(freeCard({ lapses: 0, status_reason: null }))
+    const regenerate = await screen.findByRole('button', { name: 'Regenerate checks' })
+    const chips = document.querySelector('.card-chips') as HTMLElement
+    const actions = document.querySelector('.card-actions') as HTMLElement
+    expect(chips.querySelector('button')).toBeNull()
+    expect(within(chips).getByText('History')).toBeTruthy()
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suspend', 'Bury', 'Move to…', 'Duplicate', 'Delete'])
+    const marking = regenerate.closest('.card-marking') as HTMLElement
+    expect(within(marking).getByRole('checkbox', { name: 'Self-marked' })).toBeTruthy()
+    expect(document.querySelector('.card-answer')!.compareDocumentPosition(marking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Regenerate checks says what it costs, read with the button.
+    expect(screen.getByRole('button', { name: 'Regenerate checks', description: REGENERATE_COST_NOTE })).toBe(regenerate)
+  })
+
+  it('a self-marked card shows no check controls, one line saying why, and keeps its reworded questions', async () => {
+    mount(freeCard({ manual_marking: true, lapses: 0 }))
+    expect(await screen.findByText(SELF_MARKED_NO_CHECKS)).toBeTruthy()
+    expect(within(document.querySelector('.card-chips') as HTMLElement).getByText('Self-marked', { selector: '.badge' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Regenerate checks' })).toBeNull()
+    expect(screen.queryByText(REGENERATE_COST_NOTE)).toBeNull()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Edit card', 'Mark history', 'Appeals'])
+    expect(screen.getByRole('tab', { name: 'Edit card' }).getAttribute('aria-selected')).toBe('true')
+    // Reworded questions are asked of self-marked cards too, so their section stays.
+    expect(screen.getByRole('heading', { name: 'Reworded questions' })).toBeTruthy()
+  })
+
   it('a leech says how many times it lapsed; Fix with assistant opens the repair pane like the flagged-card button', async () => {
     const { api, user } = mount(freeCard({ lapses: 9 }), { leechThreshold: 8 })
     expect(await screen.findByText(/This card has lapsed 9 times — it may be badly worded\./)).toBeTruthy()
@@ -608,10 +642,14 @@ describe('CardDetail leech notice', () => {
     expect(api.callsTo('repair:open')[0]).toEqual(['card-1'])
     expect(screen.getByRole('heading', { name: 'Fix with assistant' })).toBeTruthy()
     expect(fix.getAttribute('aria-expanded')).toBe('true')
-    // Pressing it again goes back into the chat; Esc closes the chat with focus back on it.
+    // It reads Close assistant now, and pressing it closes the chat with focus kept on it; Esc does the same.
+    expect(fix.textContent).toBe('Close assistant')
     fix.focus()
     await user.keyboard('{Enter}')
-    expect(document.activeElement).toBe(await box())
+    expect(screen.queryByRole('heading', { name: 'Fix with assistant' })).toBeNull()
+    expect(document.activeElement).toBe(fix)
+    await user.keyboard('{Enter}')
+    await waitFor(async () => expect(document.activeElement).toBe(await box()))
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('heading', { name: 'Fix with assistant' })).toBeNull()
     expect(document.activeElement).toBe(fix)
@@ -634,10 +672,10 @@ describe('CardDetail leech notice', () => {
     expect(screen.queryByText(/This card has lapsed/)).toBeNull()
   })
 
-  it('a multiple-choice leech offers Edit options, which selects the Options tab', async () => {
+  it('a multiple-choice leech offers Edit card, which selects the Edit card tab', async () => {
     const { user } = mount(mcqCard({ lapses: 9 }), { leechThreshold: 8 })
-    await user.click(await screen.findByRole('button', { name: 'Edit options' }))
-    expect(screen.getByRole('tab', { name: 'Options' }).getAttribute('aria-selected')).toBe('true')
+    await user.click(await screen.findByRole('button', { name: 'Edit card' }))
+    expect(screen.getByRole('tab', { name: 'Edit card' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('button', { name: 'Fix with assistant' })).toBeNull()
   })
 
@@ -811,7 +849,7 @@ describe('CardDetail tags and plain cards', () => {
     unmount()
     fakeMain({ kind: 'mcq' })
     render(<Router initial={{ name: 'card', id: 'card-1' }} />)
-    await screen.findByText('multiple choice')
+    await screen.findByText('Multiple choice')
     expect(screen.queryByRole('button', { name: 'Add reverse card' })).toBeNull()
   })
 
@@ -945,5 +983,34 @@ describe('CardDetail announcements and self-marked edits', () => {
     mount(free({ manual_marking: true, status_reason: IMAGE_ANSWER_REASON }))
     render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} initialTab="edit" />)
     expect(await screen.findByRole('button', { name: 'Save and regenerate' })).toBeTruthy()
+  })
+})
+
+describe('CardDetail self-marking toggle', () => {
+  it('turning self-marking off swaps in the check controls with focus kept on the box, and generates nothing', async () => {
+    let current: Card = mcqCard({ kind: 'free', mcq: null, manual_marking: true })
+    const api = stubApi({
+      'cards:get': () => current,
+      'checks:versions': () => [],
+      'decks:list': () => [deck()],
+      'decks:stats': () => ({}),
+      'history:appeals': () => [],
+      'history:marks': () => [],
+      'history:log': () => [],
+      'variants:list': () => [],
+      'variants:inProgress': () => false,
+      'cards:setManual': (_id, on) => void (current = { ...current, manual_marking: on as boolean, status: 'needs_attention', status_reason: 'No checks yet.' })
+    })
+    render(<CardDetail id="card-1" nav={vi.fn()} cardsVersion={0} />)
+    const user = userEvent.setup()
+    const box = await screen.findByRole('checkbox', { name: 'Self-marked' })
+    box.focus()
+    await user.keyboard(' ')
+    expect(await screen.findByRole('button', { name: 'Regenerate checks' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Self-marked' }))
+    expect(screen.queryByText(SELF_MARKED_NO_CHECKS)).toBeNull()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toContain('Checks')
+    expect(api.callsTo('cards:setManual')).toEqual([['card-1', false]])
+    expect(api.callsTo('cards:regenerate')).toEqual([])
   })
 })

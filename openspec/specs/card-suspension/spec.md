@@ -124,7 +124,7 @@ The app SHALL accept suspend, unsuspend, bury and unbury requests for 1 to 50,00
 - **THEN** it reports its suspension reason and the instant its burial ends
 
 ### Requirement: Suspend and bury from the card page
-The card page SHALL have a "Suspend" button, reading "Unsuspend" while the card is suspended, and a "Bury until tomorrow" button, reading "Unbury" while the card is buried, beside Move, Duplicate and Delete. Pressing one SHALL suspend, unsuspend, bury (in the learner's time zone) or unbury the card, keep focus on that button with its new label, and announce the change.
+The card page SHALL have a "Suspend" button, reading "Unsuspend" while the card is suspended, and a "Bury" button, reading "Unbury" while the card is buried, beside Move, Duplicate and Delete. Pressing one SHALL suspend, unsuspend, bury (in the learner's time zone) or unbury the card, keep focus on that button with its new label, and announce the change.
 
 #### Scenario: Suspend a ready card
 - **GIVEN** the card page of a ready card that is not suspended
@@ -138,10 +138,10 @@ The card page SHALL have a "Suspend" button, reading "Unsuspend" while the card 
 
 #### Scenario: Bury and unbury
 - **GIVEN** the card page of a card that is not buried
-- **WHEN** the learner activates "Bury until tomorrow"
+- **WHEN** the learner activates "Bury"
 - **THEN** the card is buried until the next local day, a "Buried until tomorrow" badge shows and the button reads "Unbury" with focus on it
 - **WHEN** the learner activates "Unbury"
-- **THEN** the burial ends and the button reads "Bury until tomorrow"
+- **THEN** the burial ends and the button reads "Bury"
 
 ### Requirement: Suspension and burial badges on the card page
 The card page header SHALL show "Suspended" for a card suspended by the learner and "Suspended (leech)" for one suspended as a leech. It SHALL show "Buried until tomorrow" while the card's burial ends on the next local day, or "Buried until <date>" for a later end. A burial that has already ended SHALL show no badge, and the card SHALL be offered for burying again.
@@ -153,10 +153,10 @@ The card page header SHALL show "Suspended" for a card suspended by the learner 
 #### Scenario: Burial over
 - **GIVEN** a card whose burial ended yesterday
 - **WHEN** its card page is shown
-- **THEN** no burial badge shows and the button reads "Bury until tomorrow"
+- **THEN** no burial badge shows and the button reads "Bury"
 
 ### Requirement: Suspend and bury selected cards in the Library
-The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside "Move to…", disabled when no rows are selected. Each SHALL act on every selected shown card (burying in the learner's time zone), clear the selection, show a flash such as "Suspended 12 cards", "Unsuspended 1 card" or "Buried 3 cards until tomorrow", and move focus to the flash. If the request fails, the Library SHALL show the error and keep the selection.
+The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside "Move to…", shown only while rows are selected. Each SHALL act on every selected shown card (burying in the learner's time zone), clear the selection, show a flash such as "Suspended 12 cards", "Unsuspended 1 card" or "Buried 3 cards until tomorrow", and move focus to the flash. If the request fails, the Library SHALL show the error and keep the selection.
 
 #### Scenario: Bury three cards
 - **GIVEN** 3 rows are selected in the Library
@@ -165,11 +165,11 @@ The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside 
 
 #### Scenario: Suspend one card from the keyboard
 - **WHEN** the learner selects a row with Space, Tabs to "Suspend" and presses Enter
-- **THEN** the card is suspended, its row shows a "suspended" badge and the flash reads "Suspended 1 card"
+- **THEN** the card is suspended, its row shows a "Suspended" badge and the flash reads "Suspended 1 card"
 
 #### Scenario: Nothing selected
 - **WHEN** no rows are selected
-- **THEN** "Suspend", "Unsuspend" and "Bury" are disabled
+- **THEN** "Suspend", "Unsuspend" and "Bury" are not shown
 
 #### Scenario: Request fails
 - **WHEN** 2 rows are selected and suspending them fails
@@ -302,11 +302,11 @@ The Study screen SHALL offer "Bury" and "Suspend" for the session's current card
 - **THEN** the result offers "Bury" but no "Suspend", no suspend request is made, and the card stays suspended with reason `leech`
 
 ### Requirement: A set-aside card in the session record
-A presentation of a buried or suspended card that was already rated SHALL keep its summary entry; an unrated presentation SHALL be left out of the summary. The card's ratings SHALL no longer be offered by Undo rating, while other cards' ratings stay undoable. Burying or suspending SHALL not itself be undone by Undo rating. The summary SHALL show how many cards were buried and suspended in the session, leaving out a count of zero.
+A presentation of a buried or suspended card that was already rated SHALL keep its summary entry; an unrated presentation SHALL be left out of the summary. The card's ratings SHALL no longer be offered by Undo last answer, while other cards' ratings stay undoable. Burying or suspending SHALL not itself be undone by Undo last answer. The summary SHALL show how many cards were buried and suspended in the session, leaving out a count of zero.
 
 #### Scenario: Undo skips the suspended card
 - **GIVEN** card 1 was rated Again and card 2 rated Good, and then card 1's retry was suspended
-- **WHEN** the learner chooses Undo rating
+- **WHEN** the learner chooses Undo last answer
 - **THEN** card 2's rating is undone, and card 1's rating is not offered afterwards
 
 #### Scenario: Rated then buried
@@ -318,7 +318,7 @@ A presentation of a buried or suspended card that was already rated SHALL keep i
 - **THEN** the summary does not count the card as reviewed and reads "Suspended: 1"
 
 ### Requirement: Leeches panel in Settings
-Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lapses, a whole number from 2 to 99) and a "Suspend leeches automatically" checkbox, showing the saved values and saved with Save settings. It SHALL say that a new threshold applies from now on and never suspends cards in bulk. While the field holds anything else, it SHALL show why, and Save settings SHALL refuse with that error and save nothing.
+Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lapses, a whole number from 2 to 99) and a "Suspend leeches automatically" checkbox, showing the saved values, each saved as it is changed (the threshold when its field is left or Enter is pressed). It SHALL say that a new threshold applies from now on and never suspends cards in bulk. While the field holds anything else, it SHALL show why and nothing SHALL be saved.
 
 #### Scenario: Defaults shown
 - **WHEN** Settings opens on a fresh install
@@ -326,12 +326,12 @@ Settings SHALL have a "Leeches" panel with a "Leech threshold" number field (lap
 
 #### Scenario: Threshold saved and applied
 - **GIVEN** a ready card with 6 lapses and the threshold 8
-- **WHEN** the learner sets the threshold to 5 and activates Save settings
+- **WHEN** the learner sets the threshold to 5 and presses Enter
 - **THEN** the saved settings hold threshold 5 and the card shows the Leech badge in the Library
 
 #### Scenario: Out of range
-- **WHEN** the learner types 1 in the threshold field and activates Save settings
-- **THEN** the field says to enter a whole number from 2 to 99, Save settings reports that error and nothing is saved
+- **WHEN** the learner types 1 in the threshold field and presses Enter
+- **THEN** the field says to enter a whole number from 2 to 99, the Leeches status says it was not saved, and nothing is saved
 
 #### Scenario: From the keyboard
 - **WHEN** the learner Tabs through Settings
@@ -354,7 +354,7 @@ A Library row SHALL show a "Leech" badge for a leech card (by the saved threshol
 - **THEN** "Leeches only" is off and the deck's cards are listed
 
 ### Requirement: Leech notice on the card page
-The card page of a leech card SHALL show a notice "This card has lapsed N times — it may be badly worded", adding "Suspended as a leech" when it is suspended for that reason. For a free-text card the notice SHALL offer "Fix with assistant", which opens the repair pane as the flagged-card action does. For a multiple-choice card it SHALL offer "Edit options", selecting the Options tab. No notice SHALL show while a fix is processed.
+The card page of a leech card SHALL show a notice "This card has lapsed N times — it may be badly worded", adding "Suspended as a leech" when it is suspended for that reason. For a free-text card the notice SHALL offer "Fix with assistant", which opens the repair pane as the flagged-card action does. For a multiple-choice card it SHALL offer "Edit card", selecting the Edit card tab. No notice SHALL show while a fix is processed.
 
 #### Scenario: Leech card page
 - **GIVEN** threshold 8 and a ready free-text card with 9 lapses

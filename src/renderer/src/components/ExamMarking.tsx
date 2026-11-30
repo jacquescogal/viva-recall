@@ -6,7 +6,7 @@ import { call, on } from '../api'
 import { snippet } from '../exam'
 import { isHeldEnter, Kbd, keyAction, nothingFocused, useKey } from './keyboard'
 import { SessionProgress } from './SessionProgress'
-import { ErrorNotice, useAction } from './ui'
+import { ErrorNotice, sentenceCase, useAction } from './ui'
 
 export type MarkState = 'marking' | 'correct' | 'wrong' | 'unsure' | 'not_answered' | 'failed'
 
@@ -18,6 +18,12 @@ export function markState(r: ExamResult): MarkState {
   if (r.learner_answer === null) return 'not_answered'
   if (r.verdict) return r.verdict
   return r.marking ? 'marking' : 'failed'
+}
+
+/** The marking progress line: "Marked 1 of 2 answers · 1 not answered", or "No answers to mark". */
+export function markingText(marked: number, answered: number, notAnswered: number): string {
+  if (!answered) return 'No answers to mark'
+  return `Marked ${marked} of ${answered} answer${answered === 1 ? '' : 's'}${notAnswered ? ` · ${notAnswered} not answered` : ''}`
 }
 
 const MARKS: Record<Exclude<MarkState, 'marking'>, { glyph: string; cls: string; label: string }> = {
@@ -114,8 +120,10 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
 
   return (
     <div>
-      <h1>Marking</h1>
-      <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={answered ? `${marked} of ${answered} answers marked` : 'No answers to mark'} />
+      {/* Still the Exam screen; this step of it is Marking. */}
+      <h1 className="screen-title">Exam</h1>
+      <h2 className="screen-subtitle">Marking</h2>
+      <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={markingText(marked, answered, count('not_answered'))} />
       <div className="panel" aria-busy={!done}>
         <p className="exam-tally" aria-live="polite">
           {tally.map((s) => {
@@ -137,13 +145,13 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
                 <span className="qnav-num">{r.position + 1}</span>
                 <span className="exam-marking-q">{snippet(toPlainText(r.question), 90)}</span>
                 {st === 'marking' ? (
-                  <span className="exam-mark pending">marking…</span>
+                  <span className="exam-mark pending">Marking…</span>
                 ) : (
                   <span
                     className={`exam-mark settled ${MARKS[st].cls}`}
                     role="img"
-                    aria-label={MARKS[st].label}
-                    title={st === 'failed' ? (r.mark_error ?? MARKS[st].label) : MARKS[st].label}
+                    aria-label={sentenceCase(MARKS[st].label)}
+                    title={st === 'failed' ? (r.mark_error ?? sentenceCase(MARKS[st].label)) : sentenceCase(MARKS[st].label)}
                   >
                     {MARKS[st].glyph}
                   </span>

@@ -3,14 +3,14 @@ import { MAX_CARD_VARIANTS, type Card, type CardVariant } from '@shared/types'
 import { call } from '../api'
 import { nothingFocused } from './keyboard'
 import { RichText } from './RichText'
-import { ErrorNotice, useAsync } from './ui'
+import { ErrorNotice, ModelCallNote, useAsync } from './ui'
 
 /** Shown while the card has two fresh reworded questions (the service's refusal says the same). */
 export const VARIANTS_LIMIT_MESSAGE = 'This card already has two reworded questions. Delete one to make another.'
 /** Shown while a model call for the card's reworded questions runs, waits, or the writing-time job will make them. */
 export const VARIANTS_BUSY_MESSAGE = 'Making reworded questions for this card… Generate, Recheck and Regenerate come back when it finishes.'
-export const VARIANTS_COST_NOTE = 'Generate, Recheck and Regenerate each make one model call.'
-export const VARIANT_STALE_LABEL = 'Stale: the question or answer changed'
+export const VARIANTS_COST_NOTE = 'Generate one more, Recheck and Regenerate each ask the check generator about one reworded question (one model call each).'
+export const VARIANT_STALE_LABEL = 'Out of date: question or answer changed'
 /** The stale reason main records when the card's question or answer is edited (repo's VARIANT_EDITED_REASON). */
 const EDITED_REASON = 'The question or answer was edited after this was written'
 
@@ -23,7 +23,7 @@ type FocusTarget = { to: 'generate' } | { to: 'delete'; id: string } | { to: 'ne
 type Outcome = { text: string; focus: FocusTarget }
 
 /**
- * The card page's Question variants section (question-variants spec): the card's reworded questions, Generate one
+ * The card page's Reworded questions section (question-variants spec): the card's reworded questions, Generate one
  * more, Delete, the "Use reworded questions" toggle, and Recheck / Regenerate for stale ones. It follows `cardsVersion`
  * (bumped by every card change event), so a call finishing anywhere updates it. Buttons that make a model call stay
  * focusable while unavailable (aria-disabled, described by the reason). Nothing here navigates.
@@ -65,6 +65,7 @@ export function VariantsList({
   const busyId = `${ids}-busy`
   const limitId = `${ids}-limit`
   const headingId = `${ids}-heading`
+  const costId = `${ids}-cost`
 
   // Another card on this screen (a new copy): start fresh.
   useEffect(() => {
@@ -161,10 +162,13 @@ export function VariantsList({
     })
   }
 
-  /** Props for a button that makes a model call: unavailable (but focusable) while busy, described by the reason. */
+  /**
+   * Props for a button that makes a model call: unavailable (but focusable) while busy, described by the reason while
+   * unavailable, and always by the cost note.
+   */
   const modelButton = (unavailable: boolean, describedBy: string[]) => ({
     'aria-disabled': unavailable || undefined,
-    'aria-describedby': unavailable && describedBy.length ? describedBy.join(' ') : undefined
+    'aria-describedby': [...(unavailable ? describedBy : []), costId].join(' ')
   })
   const busyReason = callBusy ? [busyId] : []
 
@@ -172,14 +176,15 @@ export function VariantsList({
     <section className="panel variants-section" ref={sectionRef} aria-labelledby={headingId}>
       <div className="spread" style={{ marginBottom: 4 }}>
         <h3 id={headingId} style={{ margin: 0 }}>
-          Question variants
+          Reworded questions
         </h3>
         <span className="small muted">
           {variants.length} of {MAX_CARD_VARIANTS}
         </span>
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Reworded versions of the question that ask for the same answer, marked with this card&apos;s checks. {VARIANTS_COST_NOTE}
+        Reworded versions of the question that ask for the same answer, marked with this card&apos;s checks.{' '}
+        <ModelCallNote id={costId}>{VARIANTS_COST_NOTE}</ModelCallNote>
       </p>
       {card.variant_error && <div className="notice warn">{card.variant_error}</div>}
       <ErrorNotice error={state.error} />

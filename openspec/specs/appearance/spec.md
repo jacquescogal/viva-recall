@@ -120,7 +120,7 @@ The project SHALL have renderer component tests, run under `npm test` with React
 - **THEN** the preload bridge receives exactly one `appearance:setTheme` for each pick, with `light` and then `system`, and none when the control mounts
 
 ### Requirement: Theme control on the Settings page
-The Settings page SHALL have an Appearance section with the theme control, showing which of Light, Dark and System is chosen. Picking a choice SHALL apply it immediately, save it for the next start, and send it to the main process exactly once per pick, without pressing Save settings. The control SHALL be usable with the keyboard alone: reachable with Tab, changed with the arrow keys, with visible focus.
+The Settings page SHALL have an Appearance section with the theme control, showing which of Light, Dark and System is chosen. Picking a choice SHALL apply it immediately, save it for the next start, and send it to the main process exactly once per pick. The control SHALL be usable with the keyboard alone: reachable with Tab, changed with the arrow keys, with visible focus.
 
 #### Scenario: Control shows the current choice
 - **GIVEN** the saved theme choice is Dark

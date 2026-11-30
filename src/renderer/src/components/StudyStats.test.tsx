@@ -8,7 +8,7 @@ import { stubApi } from '../testing/api'
 import { settle } from '../testing/settle'
 import { deck } from '../testing/fixtures'
 import { fmtDay, fmtMonth } from '../studyStats'
-import { ForecastCalendar, StudyHistoryPanel, historyMonths, monthCells } from './StudyStats'
+import { ForecastCalendar, SELECT_DAY_HINT, StudyHistoryPanel, historyMonths, monthCells } from './StudyStats'
 
 const TODAY = '2026-11-23'
 
@@ -98,7 +98,7 @@ describe('ForecastCalendar', () => {
     // Clicking one selects nothing and stays on November.
     await user.click(out[8])
     await settle()
-    expect(screen.getByTestId('cal-detail').textContent?.trim()).toBe('')
+    expect(screen.getByTestId('cal-detail').textContent?.trim()).toBe(SELECT_DAY_HINT)
     expect(screen.getByText(fmtMonth('2026-11'))).toBeTruthy()
     expect(within(await calendar('2026-11')).queryByRole('button', { pressed: true })).toBeNull()
   })
@@ -220,8 +220,8 @@ describe('ForecastCalendar', () => {
     const lines = () => [...screen.getByTestId('cal-detail').children].map((c) => c.className)
     const empty = lines()
     expect(empty).toHaveLength(3)
-    // Nothing selected: the space is kept, but it is blank.
-    expect(screen.getByTestId('cal-detail').textContent?.trim()).toBe('')
+    // Nothing selected: the space is kept, saying what to do.
+    expect(screen.getByTestId('cal-detail').textContent?.trim()).toBe(SELECT_DAY_HINT)
     await user.click(within(nov).getByRole('button', { name: /26 Nov|Nov 26/ }))
     expect(lines()).toEqual(empty)
     await user.click(within(nov).getByRole('button', { name: /today/ }))
@@ -420,7 +420,7 @@ describe('StudyHistoryPanel', () => {
     expect(screen.getByTestId('streak').textContent).toBe('Current streak 5 days · Longest 12 days')
     expect(screen.getByText('Recall by deck · all reviews, 30 days')).toBeTruthy()
     const rows = within(screen.getByRole('list', { name: 'Recall by deck' })).getAllByRole('listitem')
-    expect(rows.map((r) => r.textContent)).toEqual(['Biology80% (20 reviews)', 'Chemistrynot enough data (6 reviews)'])
+    expect(rows.map((r) => r.textContent)).toEqual(['Biology80% (20 reviews)', 'ChemistryNot enough data (6 reviews)'])
   })
 
   it('hovering a day shows its date and count', async () => {
