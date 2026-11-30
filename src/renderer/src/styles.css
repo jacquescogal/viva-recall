@@ -575,6 +575,9 @@ button.exam-review-row:hover { border-color: var(--accent); }
 .exam-review-q, .exam-review-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exam-review-a { font-size: 13px; color: var(--muted); }
 .exam-review-a.muted { font-style: italic; }
+/* A screen's title with the step it is on under it (the exam's Marking). */
+h1.screen-title { margin-bottom: 2px; }
+h2.screen-subtitle { margin: 0 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
 /* Exam marking screen: each question flips from "marking…" to its mark. */
 .exam-tally { display: flex; gap: 14px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
 .exam-tally-item { font-weight: 600; }

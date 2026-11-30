@@ -446,12 +446,16 @@ When marking an answer fails at submit, the exam SHALL stay submitted and the fa
 - **THEN** the marking screen shows only those answers being marked, and the score is updated
 
 ### Requirement: Live marking screen
-Submitting an exam, from the review step or when its time runs out, SHALL show a marking screen listing every question with its number, a snippet and its state: "Marking…" while its answer is being marked, then its mark (✓ correct, ✗ wrong, ? unsure), or a muted "Not answered" mark (–), not ✗, if it was not answered. The progress bar SHALL fill by the marked answers out of the answered ones ("N of A answers marked"), with a running tally that counts unanswered questions separately.
+Submitting an exam, from the review step or when its time runs out, SHALL show a marking screen listing every question with its number, a snippet and its state: "Marking…" while its answer is being marked, then its mark (✓ correct, ✗ wrong, ? unsure), or a muted "Not answered" mark (–), not ✗, if it was not answered. The progress bar SHALL fill by the marked answers out of the answered ones ("Marked N of A answers"), with a running tally that counts unanswered questions separately.
+
+#### Scenario: Marking keeps the Exam title
+- **WHEN** the marking screen shows
+- **THEN** its title is "Exam", with "Marking" under it
 
 #### Scenario: Marks arrive one by one
 - **GIVEN** an exam of 3 free-text questions, all answered
 - **WHEN** the exam is submitted and the first answer's mark arrives as correct
-- **THEN** the marking screen shows question 1 as ✓ and questions 2 and 3 as "Marking…", and the bar is 1/3 filled with "1 of 3 answers marked"
+- **THEN** the marking screen shows question 1 as ✓ and questions 2 and 3 as "Marking…", and the bar is 1/3 filled with "Marked 1 of 3 answers"
 
 #### Scenario: Multiple-choice and unanswered questions resolve at once
 - **GIVEN** an exam with an answered multiple-choice question, an unanswered question and an answered free-text question
@@ -466,7 +470,7 @@ Submitting an exam, from the review step or when its time runs out, SHALL show a
 #### Scenario: Not-answered tally and score
 - **GIVEN** a submitted exam of 3 questions with 2 answered correctly and 1 left unanswered
 - **WHEN** both answers are marked
-- **THEN** the tally shows 2 correct, 0 wrong and 1 not answered, the progress reads "2 of 2 answers marked", and the exam's score is 2 of 3
+- **THEN** the tally shows 2 correct, 0 wrong and 1 not answered, the progress reads "Marked 2 of 2 answers · 1 not answered", and the exam's score is 2 of 3
 
 #### Scenario: Nothing was answered
 - **GIVEN** a submitted exam with no question answered

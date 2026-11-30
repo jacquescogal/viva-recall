@@ -595,7 +595,7 @@ async function examChecks(app, page, theme) {
   const held = await seeResults.isDisabled()
   const progress = await page.locator('.session-progress-text').textContent()
   check(
-    free === 2 && pending === 2 && settled === 1 && held && progress === '1 of 3 answers marked',
+    free === 2 && pending === 2 && settled === 1 && held && progress === 'Marked 1 of 3 answers',
     `${theme}: marking screen shows the 2 free-text answers marking and the multiple-choice one marked (${free} free text; ${pending} marking, ${settled} marked, "${progress}", See results ${held ? 'disabled' : 'enabled'})`
   )
   await shot(page, theme, 'exam-marking')
@@ -613,7 +613,7 @@ async function examChecks(app, page, theme) {
       fill: getComputedStyle(document.querySelector('.session-progress-fill')).transitionDuration
     }))
   const finalText = await page.locator('.session-progress-text').textContent()
-  check(finalText === '3 of 3 answers marked', `${theme}: marking progress reads "3 of 3 answers marked" ("${finalText}")`)
+  check(finalText === 'Marked 3 of 3 answers', `${theme}: marking progress reads "Marked 3 of 3 answers" ("${finalText}")`)
   const moving = await motion()
   check(await marksSettled(page), `${theme}: the progress fill's transition and the marks' animations ended before "exam-marked"`)
   await shot(page, theme, 'exam-marked')
@@ -674,7 +674,7 @@ async function notAnsweredChecks(app, page, theme) {
     `${theme}: the 2 unanswered questions show "Not answered" and the answered one its mark (${labels.join(', ')})`
   )
   check(glyphs.length === 2 && glyphs.every((g) => g === '–'), `${theme}: not-answered marks are a muted – (${glyphs.join(' ')})`)
-  check(progress === '1 of 1 answers marked', `${theme}: marking progress counts only the answered question ("${progress}")`)
+  check(progress === 'Marked 1 of 1 answer · 2 not answered', `${theme}: marking progress counts only the answered question ("${progress}")`)
   check(notAnswered === 1, `${theme}: the tally shows "2 not answered" on its own (${await page.locator('.exam-tally').textContent()})`)
   check((await markerCalls(app)) === before, `${theme}: no marker call for an exam with no free-text answer`)
   check(await marksSettled(page), `${theme}: marks settled before "exam-not-answered"`)

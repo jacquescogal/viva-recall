@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { EVENTS } from '@shared/ipc'
 import type { ExamDetail, ExamResult, Verdict } from '@shared/types'
 import { stubApi } from '../testing/api'
-import { ExamMarkingView } from './ExamMarking'
+import { ExamMarkingView, markingText } from './ExamMarking'
 
 type Row = { verdict?: Verdict | null; marking?: boolean; error?: string | null; kind?: 'free' | 'mcq'; unanswered?: boolean }
 
@@ -73,13 +73,13 @@ describe('ExamMarkingView', () => {
     const { mark } = setup([{ kind: 'mcq', verdict: 'correct' }, { marking: true }, { marking: true }])
     expect(marks()).toEqual(['Correct', 'Marking…', 'Marking…'])
     expect(bar().getAttribute('aria-valuenow')).toBe('1')
-    expect(bar().getAttribute('aria-valuetext')).toBe('1 of 3 answers marked')
+    expect(bar().getAttribute('aria-valuetext')).toBe('Marked 1 of 3 answers')
     expect(seeResults().disabled).toBe(true)
 
     await mark([{ kind: 'mcq', verdict: 'correct' }, { verdict: 'wrong' }, { marking: true }], 1)
     expect(marks()).toEqual(['Correct', 'Wrong', 'Marking…'])
     expect(bar().getAttribute('aria-valuenow')).toBe('2')
-    expect(screen.getByText('2 of 3 answers marked')).toBeTruthy()
+    expect(screen.getByText('Marked 2 of 3 answers')).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 correct' })).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 wrong' })).toBeTruthy()
     expect(seeResults().disabled).toBe(true)
@@ -99,12 +99,12 @@ describe('ExamMarkingView', () => {
     expect(mark2.classList.contains('bad')).toBe(false)
     expect(bar().getAttribute('aria-valuenow')).toBe('0')
     expect(bar().getAttribute('aria-valuemax')).toBe('2')
-    expect(screen.getByText('0 of 2 answers marked')).toBeTruthy()
+    expect(screen.getByText('Marked 0 of 2 answers · 1 not answered')).toBeTruthy()
     expect(screen.getByRole('img', { name: '0 wrong' })).toBeTruthy()
     expect(screen.getByRole('img', { name: '1 not answered' })).toBeTruthy()
 
     await mark([{ verdict: 'correct' }, UNANSWERED, { marking: true }], 0)
-    expect(screen.getByText('1 of 2 answers marked')).toBeTruthy()
+    expect(screen.getByText('Marked 1 of 2 answers · 1 not answered')).toBeTruthy()
     expect(seeResults().disabled).toBe(true)
   })
 
@@ -114,7 +114,7 @@ describe('ExamMarkingView', () => {
     await mark([{ verdict: 'correct' }, UNANSWERED, { verdict: 'correct' }], 2)
     expect(marks()).toEqual(['Correct', 'Not answered', 'Correct'])
     expect(bar().getAttribute('aria-valuenow')).toBe('2')
-    expect(screen.getByText('2 of 2 answers marked')).toBeTruthy()
+    expect(screen.getByText('Marked 2 of 2 answers · 1 not answered')).toBeTruthy()
     const tally = screen.getAllByRole('img').filter((el) => el.classList.contains('exam-tally-item'))
     expect(tally.map((el) => el.getAttribute('aria-label'))).toEqual(['2 correct', '0 wrong', '1 not answered'])
     expect(tally[2].textContent).toBe('– 1 not answered')
@@ -126,7 +126,7 @@ describe('ExamMarkingView', () => {
     setup([UNANSWERED, UNANSWERED])
     expect(screen.getByText('No answers to mark')).toBeTruthy()
     expect(bar().getAttribute('aria-valuetext')).toBe('No answers to mark')
-    expect(screen.queryByText(/answers marked/)).toBeNull()
+    expect(screen.queryByText(/^Marked/)).toBeNull()
     expect(marks()).toEqual(['Not answered', 'Not answered'])
     expect(screen.getByRole('img', { name: '2 not answered' })).toBeTruthy()
     expect(seeResults().disabled).toBe(false)
@@ -162,7 +162,7 @@ describe('ExamMarkingView', () => {
     const opened = state
     state = examWith([{ verdict: 'correct' }, { marking: true }])
     render(<ExamMarkingView exam={opened} onResults={() => undefined} />)
-    await screen.findByText('1 of 2 answers marked')
+    await screen.findByText('Marked 1 of 2 answers')
     expect(marks()).toEqual(['Correct', 'Marking…'])
   })
 
@@ -243,5 +243,13 @@ describe('ExamMarkingView', () => {
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
     // It failed again and is still shown, so it keeps focus for another try.
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry all failed' }))
+  })
+})
+
+describe('markingText', () => {
+  it('counts answers in the singular and plural, and the unanswered ones after', () => {
+    expect(markingText(1, 1, 2)).toBe('Marked 1 of 1 answer · 2 not answered')
+    expect(markingText(0, 3, 0)).toBe('Marked 0 of 3 answers')
+    expect(markingText(0, 0, 3)).toBe('No answers to mark')
   })
 })

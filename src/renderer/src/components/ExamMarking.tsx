@@ -20,6 +20,12 @@ export function markState(r: ExamResult): MarkState {
   return r.marking ? 'marking' : 'failed'
 }
 
+/** The marking progress line: "Marked 1 of 2 answers · 1 not answered", or "No answers to mark". */
+export function markingText(marked: number, answered: number, notAnswered: number): string {
+  if (!answered) return 'No answers to mark'
+  return `Marked ${marked} of ${answered} answer${answered === 1 ? '' : 's'}${notAnswered ? ` · ${notAnswered} not answered` : ''}`
+}
+
 const MARKS: Record<Exclude<MarkState, 'marking'>, { glyph: string; cls: string; label: string }> = {
   correct: { glyph: '✓', cls: 'ok', label: 'correct' },
   wrong: { glyph: '✗', cls: 'bad', label: 'wrong' },
@@ -114,8 +120,10 @@ export function ExamMarkingView({ exam: initial, onResults }: { exam: ExamDetail
 
   return (
     <div>
-      <h1>Marking</h1>
-      <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={answered ? `${marked} of ${answered} answers marked` : 'No answers to mark'} />
+      {/* Still the Exam screen; this step of it is Marking. */}
+      <h1 className="screen-title">Exam</h1>
+      <h2 className="screen-subtitle">Marking</h2>
+      <SessionProgress done={marked} current={marked} total={answered} label="Marking progress" text={markingText(marked, answered, count('not_answered'))} />
       <div className="panel" aria-busy={!done}>
         <p className="exam-tally" aria-live="polite">
           {tally.map((s) => {
