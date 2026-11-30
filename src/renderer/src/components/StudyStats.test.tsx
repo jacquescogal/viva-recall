@@ -420,7 +420,7 @@ describe('StudyHistoryPanel', () => {
     expect(screen.getByTestId('streak').textContent).toBe('Current streak 5 days · Longest 12 days')
     expect(screen.getByText('Recall by deck · all reviews, 30 days')).toBeTruthy()
     const rows = within(screen.getByRole('list', { name: 'Recall by deck' })).getAllByRole('listitem')
-    expect(rows.map((r) => r.textContent)).toEqual(['Biology80% (20 reviews)', 'Chemistrynot enough data (6 reviews)'])
+    expect(rows.map((r) => r.textContent)).toEqual(['Biology80% (20 reviews)', 'ChemistryNot enough data (6 reviews)'])
   })
 
   it('hovering a day shows its date and count', async () => {

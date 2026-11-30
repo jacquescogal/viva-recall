@@ -571,13 +571,13 @@ export function StudyHistoryPanel({ deckIds, decks, version }: { deckIds: string
       >
         {h && !h.decks.length && <li className="muted">No reviews in the last 30 days</li>}
         {h?.decks.map((d) => (
-          <li key={d.deckId} className="spread">
+          <li key={d.deckId} className="heat-deck-row">
             <span className="heat-deck" title={deckName(d.deckId)}>
               {shortPath(deckName(d.deckId))}
             </span>
-            <span>
-              {d.share === null ? <span className="muted">not enough data</span> : <strong>{pct(d.share)}</strong>}{' '}
-              <span className="muted">({plural(d.reviews, 'review')})</span>
+            <span className="heat-deck-value">
+              {d.share === null ? <span className="muted">Not enough data</span> : <strong>{pct(d.share)}</strong>}{' '}
+              <span className="muted heat-deck-reviews">({plural(d.reviews, 'review')})</span>
             </span>
           </li>
         ))}

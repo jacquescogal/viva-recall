@@ -388,6 +388,10 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--
 .heat-decks { list-style: none; margin: 0; padding: 0; max-width: 640px; height: calc(6 * 1.6em); overflow-y: auto; }
 .heat-decks > li { height: 1.6em; line-height: 1.6; white-space: nowrap; }
 .heat-deck { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Two columns: the deck, then its recall right-aligned; the review counts share one width so the percentages line up. */
+.heat-decks > li.heat-deck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.heat-deck-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heat-deck-reviews { display: inline-block; min-width: 13ch; text-align: right; }
 .summary-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 8px 0; }
 .summary-bar span { display: block; height: 100%; }
 .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }
