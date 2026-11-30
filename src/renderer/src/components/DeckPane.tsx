@@ -148,7 +148,8 @@ export function DeckHeader({
               New deck
             </button>
           )}
-          {children}
+          {/* Import and Export wrap as one pair, so neither is left alone on a line. */}
+          {children && <span className="deck-actions-io">{children}</span>}
         </div>
       </div>
       <ErrorNotice error={setState.error} />
