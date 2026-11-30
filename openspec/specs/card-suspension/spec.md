@@ -156,7 +156,7 @@ The card page header SHALL show "Suspended" for a card suspended by the learner 
 - **THEN** no burial badge shows and the button reads "Bury"
 
 ### Requirement: Suspend and bury selected cards in the Library
-The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside "Move to…", disabled when no rows are selected. Each SHALL act on every selected shown card (burying in the learner's time zone), clear the selection, show a flash such as "Suspended 12 cards", "Unsuspended 1 card" or "Buried 3 cards until tomorrow", and move focus to the flash. If the request fails, the Library SHALL show the error and keep the selection.
+The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside "Move to…", shown only while rows are selected. Each SHALL act on every selected shown card (burying in the learner's time zone), clear the selection, show a flash such as "Suspended 12 cards", "Unsuspended 1 card" or "Buried 3 cards until tomorrow", and move focus to the flash. If the request fails, the Library SHALL show the error and keep the selection.
 
 #### Scenario: Bury three cards
 - **GIVEN** 3 rows are selected in the Library
@@ -169,7 +169,7 @@ The Library toolbar SHALL have "Suspend", "Unsuspend" and "Bury" buttons beside 
 
 #### Scenario: Nothing selected
 - **WHEN** no rows are selected
-- **THEN** "Suspend", "Unsuspend" and "Bury" are disabled
+- **THEN** "Suspend", "Unsuspend" and "Bury" are not shown
 
 #### Scenario: Request fails
 - **WHEN** 2 rows are selected and suspending them fails

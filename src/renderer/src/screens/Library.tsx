@@ -507,6 +507,8 @@ export function LibraryScreen({
     await call('cards:move', selectedIds, deckId)
     setSelection(NO_SELECTION)
     setPicking(false)
+    // The bulk actions go with the selection: focus goes to the flash rather than the page.
+    focusFlash.current = true
     nav({ name: 'library', flash: movedMessage(selectedIds.length, deckNames.get(deckId) ?? 'the deck') })
   })
 
@@ -641,11 +643,12 @@ export function LibraryScreen({
 
         <div className="toolbar">
           <input
-            className="grow"
+            className="library-filter"
             type="search"
             value={filters.q}
             onChange={(e) => set({ q: e.target.value })}
-            placeholder="Search questions and answers…"
+            placeholder="Filter this list…"
+            aria-label="Filter this list by question or answer"
           />
           <label className="inline">
             <input type="checkbox" checked={filters.attentionOnly} onChange={(e) => set({ attentionOnly: e.target.checked })} />
@@ -674,8 +677,11 @@ export function LibraryScreen({
               ))}
             </select>
           </label>
+          {/* The bulk actions show only with a selection, beside its count. They appear and go as rows are (un)ticked,
+              which keeps focus on the row's checkbox; an action that clears the selection puts focus on its flash. */}
+          {selectedIds.length > 0 && (
           <span className="row selection-actions">
-            {selectedIds.length > 0 && <span className="small">{selectedIds.length} selected</span>}
+            <span className="small">{selectedIds.length} selected</span>
             {picking ? (
               <span className="row" ref={picker}>
                 <DeckPicker
@@ -711,6 +717,7 @@ export function LibraryScreen({
               Remove tag
             </button>
           </span>
+          )}
         </div>
         {tagging && (
           <TagPanel

@@ -684,6 +684,8 @@ td .badge.leech { margin-left: 4px; }
 .tag-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .tag-chip { font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--bg); overflow-wrap: anywhere; }
 .toolbar .tag-filter { max-width: 14em; }
+/* The card list filter: room for its placeholder, growing into the space the other controls leave. */
+.toolbar .library-filter { flex: 1 1 18em; min-width: 14em; }
 .tag-panel { margin: -4px 0 10px; justify-content: flex-end; }
 .tag-panel input[type='text'] { width: 16em; max-width: 100%; }
 .tag-error { color: var(--bad); flex-basis: 100%; text-align: right; }

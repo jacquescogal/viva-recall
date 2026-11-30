@@ -142,7 +142,7 @@ Each row SHALL have a checkbox that selects the card without opening it. Each ca
 - **THEN** the toolbar says "3 selected" and the "In subdecks" header checkbox shows a mixed state
 
 ### Requirement: Move selected cards
-The Library toolbar SHALL have a "Move to…" control that is disabled when no rows are selected. It SHALL open the single-select deck picker; choosing a deck SHALL move every selected card to it, clear the selection, and show the flash message "Moved N cards to <deck>", naming the deck by its path when it is nested (shortened to "… / " and its last 3 levels when deeper than 3 levels) and saying "card" when N is 1. If the move fails, the Library SHALL show the error and keep the selection.
+The Library toolbar SHALL show a "Move to…" control, beside the "N selected" count, only while rows are selected. It SHALL open the single-select deck picker; choosing a deck SHALL move every selected card to it, clear the selection, move focus to the flash, and show the flash message "Moved N cards to <deck>", naming the deck by its path when nested (shortened to "… / " and its last 3 levels past 3) and saying "card" when N is 1.
 
 #### Scenario: Move four cards
 - **WHEN** 4 rows are selected and the user chooses "Move to…" and then "Biology"
@@ -158,7 +158,11 @@ The Library toolbar SHALL have a "Move to…" control that is disabled when no r
 
 #### Scenario: Nothing selected
 - **WHEN** no rows are selected
-- **THEN** the "Move to…" control is disabled
+- **THEN** no "Move to…" control is shown
+
+#### Scenario: Move fails
+- **WHEN** a move of the selected rows fails
+- **THEN** the Library shows the error and keeps the selection
 
 #### Scenario: Move cards selected in both sections
 - **GIVEN** "A" is current and 1 card in "In this deck" and 2 in "In subdecks" are selected
@@ -677,4 +681,4 @@ With cards selected, the Library SHALL offer "Add tag" and "Remove tag". Each SH
 
 #### Scenario: Nothing selected
 - **WHEN** no card is selected
-- **THEN** "Add tag" and "Remove tag" are disabled
+- **THEN** "Add tag" and "Remove tag" are not shown

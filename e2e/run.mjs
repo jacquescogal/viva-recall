@@ -1239,11 +1239,11 @@ async function run(theme) {
     await page.locator('.confirm').getByRole('button', { name: 'Cancel' }).click()
     await studyOptionsChecks(page, theme)
     await page.locator('.deck-nav-name', { hasText: 'All decks' }).click()
-    await page.getByPlaceholder('Search questions and answers…').fill('nucleus')
+    await page.getByPlaceholder('Filter this list…').fill('nucleus')
     // Two cards mention the nucleus: Cells' DNA card and the Exam practice atom card.
     await page.getByRole('heading', { name: /^Cards · 2 of \d+$/ }).waitFor()
     await shot(page, theme, 'library-search')
-    await page.getByPlaceholder('Search questions and answers…').fill('')
+    await page.getByPlaceholder('Filter this list…').fill('')
     await cardSearchChecks(page, theme)
     await tagChecks(page, theme)
     await importTagsChecks(page, theme)

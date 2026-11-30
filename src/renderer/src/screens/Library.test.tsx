@@ -506,10 +506,18 @@ describe('Library suspend and bury', () => {
     expect(within(row('What is a bond?')).queryByText(/buried|suspended/i)).toBeNull()
   })
 
-  it('the bulk buttons are disabled with nothing selected', async () => {
-    bulkSetup()
+  it('the bulk buttons show only with a selection, keeping focus on the ticked checkbox', async () => {
+    const { user } = bulkSetup()
     await screen.findByRole('button', { name: 'What is an ion?' })
-    for (const name of ['Suspend', 'Unsuspend', 'Bury']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+    for (const name of ['Suspend', 'Unsuspend', 'Bury']) expect(screen.queryByRole('button', { name })).toBeNull()
+    const box = screen.getByRole('checkbox', { name: 'Select “What is an ion?”' })
+    await user.click(box)
+    expect(screen.getByText('1 selected')).toBeTruthy()
+    for (const name of ['Suspend', 'Unsuspend', 'Bury']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(false)
+    expect(document.activeElement).toBe(box)
+    await user.click(box)
+    for (const name of ['Suspend', 'Unsuspend', 'Bury']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(document.activeElement).toBe(box)
   })
 
   it('Bury buries the 3 selected cards in the local time zone, clears the selection and focuses the flash', async () => {
@@ -570,7 +578,7 @@ describe('Library suspend and bury', () => {
     const { state, user } = bulkSetup()
     await screen.findByRole('button', { name: 'What is an ion?' })
     await user.click(screen.getByRole('checkbox', { name: 'Suspended only' }))
-    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.type(screen.getByPlaceholderText('Filter this list…'), 'zzz')
     await user.click(await screen.findByRole('button', { name: 'Clear search' }))
     expect(state.filters).toMatchObject({ q: '', suspendedOnly: false })
     expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
@@ -628,7 +636,7 @@ describe('LibraryScreen leeches', () => {
     expect(state.filters.leechOnly).toBe(true)
     expect(screen.getByRole('heading', { name: 'Cards · 1 of 3' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'What is a mole?' })).toBeNull()
-    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.type(screen.getByPlaceholderText('Filter this list…'), 'zzz')
     await user.click(await screen.findByRole('button', { name: 'Clear search' }))
     expect(state.filters).toMatchObject({ q: '', leechOnly: false })
     expect(await screen.findByRole('button', { name: 'What is a mole?' })).toBeTruthy()
@@ -744,7 +752,7 @@ describe('Library tags', () => {
     await screen.findByRole('button', { name: 'What is force?' })
     await waitFor(() => expect(tagSelect().value).toBe('old'))
     expect(listed()).toEqual(['What is force?', 'What is a mole?'])
-    await user.type(screen.getByPlaceholderText('Search questions and answers…'), 'zzz')
+    await user.type(screen.getByPlaceholderText('Filter this list…'), 'zzz')
     await user.click(await screen.findByRole('button', { name: 'Clear search' }))
     expect(state.filters.tag).toBeNull()
     expect(tagSelect().value).toBe('')
@@ -866,7 +874,7 @@ describe('Library tags', () => {
     await screen.findByText(/^Moved 1 card to/)
   }
 
-  it('after an Add tag that keeps the selection, Move to… from the keyboard leaves focus where Move always does, not on the flash', async () => {
+  it('after an Add tag that keeps the selection, Move to… from the keyboard puts focus on its own flash, as Move always does', async () => {
     const { user } = tagsSetup()
     await screen.findByRole('button', { name: 'What is force?' })
     await user.click(screen.getByRole('checkbox', { name: 'Select “What is force?”' }))
@@ -881,8 +889,9 @@ describe('Library tags', () => {
     await moveByKeyboard(user)
     await waitFor(() => expect(optionTexts()).toContain('exam-2 (1)'))
     await new Promise((r) => setTimeout(r, 50))
-    // Move clears the selection; focus is left for the screen to place (as without the tag edit), never on the flash.
-    expect(document.activeElement).toBe(document.body)
+    // Move clears the selection, and the bulk actions go with it: focus lands on Move's flash, as without the tag edit.
+    expect(document.activeElement).toBe(screen.getByRole('status'))
+    expect(document.activeElement?.textContent).toMatch(/^Moved 1 card to/)
   })
 
   it('the flash counts the cards that changed, and says so when none did', async () => {
@@ -923,10 +932,10 @@ describe('Library tags', () => {
     expect(screen.getByRole('button', { name: 'Move to…' })).toBeTruthy()
   })
 
-  it('Add tag and Remove tag are disabled with nothing selected', async () => {
+  it('Add tag and Remove tag are not shown with nothing selected', async () => {
     tagsSetup()
     await screen.findByRole('button', { name: 'What is force?' })
-    for (const name of ['Add tag', 'Remove tag']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+    for (const name of ['Add tag', 'Remove tag']) expect(screen.queryByRole('button', { name })).toBeNull()
   })
 })
 
