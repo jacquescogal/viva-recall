@@ -120,7 +120,7 @@ export function ImportPanel({
         {file && plan && <Preview plan={plan} includeArchived={defaults.includeArchived} fallbackDeckId={fallbackDeckId} setFallbackDeckId={setFallbackDeckId} setColumn={setColumn} setHasHeader={(hasHeader) => setOverrides({ ...overrides, hasHeader })} />}
         {file && plan && (
           <>
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row mt-3">
               <button className="btn" disabled={!plan.toImport || plan.needsFallback || run.busy || preview.loading} onClick={() => run.run('manual')}>
                 Import as manual
               </button>
@@ -201,7 +201,7 @@ function Preview({
   const showFallback = plan.mapping.deck === null || plan.needsFallback || fallbackDeckId !== null
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div className="mt-3">
       <div className="toolbar">
         <ColumnSelect label="Question" value={plan.mapping.question} columns={plan.columns} onChange={(v) => setColumn('question', v)} />
         <ColumnSelect label="Answer" value={plan.mapping.answer} columns={plan.columns} onChange={(v) => setColumn('answer', v)} />
@@ -274,15 +274,15 @@ function Preview({
             <tr>
               <th>Question</th>
               <th>Answer</th>
-              <th style={{ width: 160 }}>Deck</th>
-              {tagsMapped && <th style={{ width: 160 }}>Tags</th>}
+              <th className="import-col">Deck</th>
+              {tagsMapped && <th className="import-col">Tags</th>}
             </tr>
           </thead>
           <tbody>
             {plan.sample.map((c) => (
               <tr key={c.line}>
-                <td style={{ whiteSpace: 'pre-wrap' }}>{toPlainText(c.question)}</td>
-                <td style={{ whiteSpace: 'pre-wrap' }}>
+                <td className="pre-wrap">{toPlainText(c.question)}</td>
+                <td className="pre-wrap">
                   {c.options ? (
                     <>
                       <span className="small muted">Multiple choice: </span>
@@ -300,7 +300,7 @@ function Preview({
                 <td className="muted" title={c.deckName || undefined}>
                   {c.deckName ? shortPath(c.deckName) : '—'}
                 </td>
-                {tagsMapped && <td className="muted" style={{ overflowWrap: 'anywhere' }}>{c.tags.length ? c.tags.join(' ') : '—'}</td>}
+                {tagsMapped && <td className="muted wrap-anywhere">{c.tags.length ? c.tags.join(' ') : '—'}</td>}
               </tr>
             ))}
           </tbody>

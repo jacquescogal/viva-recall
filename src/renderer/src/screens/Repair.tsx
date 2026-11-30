@@ -154,7 +154,7 @@ export function RepairChat({
   return (
     <div className="repair" ref={root}>
       <div className="spread">
-        <h3 style={{ margin: 0 }}>Fix with assistant</h3>
+        <h3 className="m-0">Fix with assistant</h3>
         <button className="btn small" onClick={onClose}>
           Close
         </button>
@@ -216,8 +216,7 @@ export function RepairChat({
                   <div className="notice bad small">This would change the verdict on answers you&apos;ve already settled:</div>
                   <RegressionTable r={blocked.regression} />
                   <button
-                    className="btn danger small"
-                    style={{ marginTop: 8 }}
+                    className="btn danger small mt-2"
                     disabled={apply.busy}
                     onClick={() => {
                       applied.current = i
@@ -235,8 +234,7 @@ export function RepairChat({
 
       {session && !session.closed_at && (
         <form
-          className="row"
-          style={{ marginTop: 10 }}
+          className="row mt-3"
           onSubmit={(e) => {
             e.preventDefault()
             if (text.trim()) send.run()
@@ -315,7 +313,7 @@ export function QuestionReworkChat({
   return (
     <div className="repair" ref={root}>
       <div className="spread">
-        <h3 style={{ margin: 0 }}>Fix with assistant</h3>
+        <h3 className="m-0">Fix with assistant</h3>
         <button className="btn small" onClick={onClose}>
           Close
         </button>
@@ -359,8 +357,7 @@ export function QuestionReworkChat({
 
       {started && (
         <form
-          className="row"
-          style={{ marginTop: 10 }}
+          className="row mt-3"
           onSubmit={(e) => {
             e.preventDefault()
             send()

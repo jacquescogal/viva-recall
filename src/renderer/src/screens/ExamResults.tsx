@@ -80,7 +80,7 @@ export function ExamResultsView({
           </>
         }
         actions={
-          <span className="row" style={{ gap: 6 }}>
+          <span className="row gap-2">
             {onReview && results.length > 0 && (
               <button className="btn" onClick={() => onReview(0)}>
                 Review questions
@@ -111,7 +111,7 @@ export function ExamResultsView({
             <li key={r.position}>
               <div className="spread">
                 <RichText inline className="exam-q" text={r.question} />
-                <span className="row" style={{ gap: 6, flex: 'none' }}>
+                <span className="row gap-2 no-shrink">
                   {r.flagged && <span className="badge warn">⚑ Flagged</span>}
                   <AdjustedBadge r={r} />
                   <MarkBadge r={r} />
@@ -170,7 +170,7 @@ export function PastExamsList({ exams, onOpen }: { exams: ExamSummary[]; onOpen:
                 </span>
               )}
             </td>
-            <td style={{ textAlign: 'right' }}>
+            <td className="text-right">
               <button className="btn small" onClick={() => onOpen(e.id)}>
                 {e.finished_at ? 'Open' : 'Resume'}
               </button>
@@ -236,8 +236,8 @@ export function ExamReviewView({
   return (
     <div>
       <div className="spread">
-        <h1 style={{ margin: 0 }}>Exam review</h1>
-        <span className="row" style={{ gap: 6 }}>
+        <h1 className="m-0">Exam review</h1>
+        <span className="row gap-2">
           <span className="exam-review-score">Score {scoreText(exam)}</span>
           <button className="btn" onClick={onBack}>
             Back to results<Kbd>Esc</Kbd>
@@ -253,7 +253,7 @@ export function ExamReviewView({
           <div ref={headingRef} className="question" role="heading" aria-level={2}>
             <RichText inline text={r.question} />
           </div>
-          <span className="row" style={{ gap: 6, flex: 'none' }}>
+          <span className="row gap-2 no-shrink">
             {r.flagged && <span className="badge warn">⚑ Flagged</span>}
             <AdjustedBadge r={r} />
             <MarkBadge r={r} />
@@ -303,7 +303,7 @@ export function ExamReviewView({
           )}
         </dl>
         <ErrorNotice error={dispute.error} />
-        <div className="row" style={{ marginTop: 8 }}>
+        <div className="row mt-2">
           <button className="btn" disabled={position === 0} onClick={() => onPosition(position - 1)}>
             Previous<Kbd>←</Kbd>
           </button>
