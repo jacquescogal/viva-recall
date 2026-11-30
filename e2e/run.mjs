@@ -285,7 +285,7 @@ async function importTagsChecks(page, theme) {
   await shot(page, theme, 'library-import-tags')
 
   const tabStops = async () => {
-    await page.getByLabel('File to import').focus()
+    await page.getByRole('button', { name: 'Choose CSV or text file…' }).focus()
     const seen = []
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab')
@@ -306,7 +306,7 @@ async function importTagsChecks(page, theme) {
   await page.keyboard.press('ArrowDown')
   await page.locator('p', { hasText: first }).waitFor()
   check((await tabStops()) === before, `${theme}: the import panel's Tab order is unchanged after a keyboard tags change (${before})`)
-  await page.getByRole('button', { name: 'Close import' }).click()
+  await page.locator('.form-panel').getByRole('button', { name: 'Close', exact: true }).click()
 }
 
 /** The highlight and no-match checks for the card search results on screen (see cardSearchChecks). */
@@ -702,13 +702,21 @@ async function examReviewChecks(page, theme, free) {
   for (let k = 0; k < 3 && !(await dispute.count()); k++) await page.getByRole('button', { name: 'Next' }).click()
   const shown = await page.locator('.session-progress-text').textContent()
   const facts = await page.locator('.exam-reviewed-facts dt').allTextContents()
-  check(facts.includes('Correct answer') && facts.includes('Reason'), `${theme}: review mode shows the correct answer and reason (${facts.join(', ')})`)
+  const values = await page.locator('.exam-reviewed-facts dd').allTextContents()
+  // A Reason row shows only when the mark has a reason, so every row shown has a value.
+  check(
+    facts.includes('Correct answer') && values.every((v) => v.trim() !== ''),
+    `${theme}: review mode shows the correct answer, and no empty row (${facts.map((f, i) => `${f}: ${values[i]}`).join(' | ')})`
+  )
   check((await dispute.count()) === (free > 0 ? 1 : 0), `${theme}: review offers Dispute on a free-text answer only (${free} free text, on ${shown})`)
-  await shot(page, theme, 'exam-review-dispute')
+  if (free === 0) await shot(page, theme, 'exam-review-dispute')
   if (free > 0) {
     await dispute.click()
     await page.getByRole('heading', { name: 'Dispute a mark' }).waitFor()
     check((await page.getByText('Your exam answer').count()) === 1, `${theme}: the appeal chat opens on the exam answer`)
+    // The dispute form itself: the exam answer being disputed, and the reply box.
+    await page.getByRole('textbox').first().waitFor()
+    await shot(page, theme, 'exam-review-dispute')
     await page.getByRole('button', { name: /^Close/ }).click()
     await page.getByRole('heading', { name: 'Exam review' }).waitFor()
     const back = await page.locator('.session-progress-text').textContent()
@@ -2654,13 +2662,13 @@ async function packageImportByKeyboard(page, theme, k) {
   const where = `${theme}/keyboard/package import`
   await tabToButton(/^Import$/, { back: true })
   await press('Enter')
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'File to import')
-  await step('Enter opens the import panel on its file field')
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Choose CSV or text file…')
+  await step('Enter opens the import panel on its file button')
   await tabToButton(/^Choose deck package…$/)
   await press('Enter')
-  const heading = page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' })
+  const heading = page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' })
   await heading.waitFor()
-  await page.waitForFunction(() => document.activeElement?.matches('h4.package-heading'))
+  await page.waitForFunction(() => document.activeElement?.matches('.package-heading'))
   await step('Enter on Choose deck package… opens the preview with focus on its heading')
   const status = await page.locator('.package-progress [role="status"]').textContent()
   check(status === 'Preview ready: 2 cards to import from e2e-deck.apkg.', `${where}: the ready preview is announced ("${status}")`)
@@ -2846,7 +2854,7 @@ async function packageImportRun(theme) {
     await shot(page, theme, 'library-package-error')
 
     await choose.click()
-    await page.getByRole('heading', { name: 'Deck package (.apkg): e2e-deck.apkg' }).waitFor()
+    await page.getByRole('heading', { name: 'Deck package: e2e-deck.apkg' }).waitFor()
     await packagePreviewChecks(page, where)
     await page.getByLabel('Bring review history').uncheck()
     await page.getByRole('button', { name: 'Import as manual' }).click()

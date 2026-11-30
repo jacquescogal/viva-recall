@@ -228,7 +228,7 @@ async function refusal(promise: Promise<unknown>): Promise<PackageError> {
   )
   expect(e).toBeInstanceOf(PackageError)
   const err = e as PackageError
-  expect(err.message).toContain('deck package (.apkg)')
+  expect(err.message).toContain('deck package')
   expect(err.message).not.toMatch(/anki/i)
   return err
 }
@@ -372,6 +372,8 @@ describe('readPackage', () => {
     it('refuses a file over the compressed limit before reading it', async () => {
       const err = await refusal(readPackage(writePackage(standardPackage()), { maxCompressedBytes: 100 }, { tempDir: temp }))
       expect(err.code).toBe('too_large')
+      // Its size and the limit, once, without repeating the file type the learner just picked.
+      expect(err.message).toMatch(/^This deck package is [\d.]+ MB; the limit is 0 MB\.$/)
       tempIsEmpty()
     })
 

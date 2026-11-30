@@ -129,7 +129,7 @@ async function openPackage(stubs: ApiStubs = {}) {
   chooser().focus()
   await s.user.keyboard('{Enter}')
   await screen.findByRole('heading', {
-    name: 'Deck package (.apkg): e2e-deck.apkg'
+    name: 'Deck package: e2e-deck.apkg'
   })
   return s
 }
@@ -137,15 +137,16 @@ async function openPackage(stubs: ApiStubs = {}) {
 describe('PackageImport', () => {
   it('keeps the delimited file field first, with the package choice after it', () => {
     setup()
-    expect(document.activeElement).toBe(screen.getByLabelText('File to import'))
-    expect(screen.getByLabelText('File to import').compareDocumentPosition(chooser()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const file = screen.getByRole('button', { name: 'Choose CSV or text file…' })
+    expect(document.activeElement).toBe(file)
+    expect(file.compareDocumentPosition(chooser()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens a package from the keyboard and shows counts, mappings, skips and samples with maths and images', async () => {
     const { api } = await openPackage()
     expect(api.callsTo('packageImport:open')).toEqual([[]])
     const heading = screen.getByRole('heading', {
-      name: 'Deck package (.apkg): e2e-deck.apkg'
+      name: 'Deck package: e2e-deck.apkg'
     })
     expect(document.activeElement).toBe(heading)
     expect(screen.getByRole('status').textContent).toBe('Preview ready: 2 cards to import from e2e-deck.apkg.')
@@ -377,14 +378,14 @@ describe('PackageImport', () => {
     })
     chooser().focus()
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('status').textContent).toBe('Opening the deck package (.apkg)…')
+    expect(screen.getByRole('status').textContent).toBe('Opening the deck package…')
     expect(chooser().getAttribute('aria-disabled')).toBe('true')
     // A second activation while opening is ignored.
     await user.keyboard('{Enter}')
     expect(api.callsTo('packageImport:open')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(api.callsTo('packageImport:cancel')).toHaveLength(1)
-    expect(screen.getByRole('alert').textContent).toMatch(/Import cancelled: the deck package \(\.apkg\) was closed/)
+    expect(screen.getByRole('alert').textContent).toMatch(/Import cancelled: the deck package was closed/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
     await act(async () => finish({ fileName: 'late.apkg', plan: planFor() }))
     expect(screen.queryByRole('heading', { name: /late\.apkg/ })).toBeNull()
@@ -398,7 +399,7 @@ describe('PackageImport', () => {
     fireEvent.change(screen.getByLabelText('Question'), {
       target: { value: '1' }
     })
-    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long.*choose a deck package \(\.apkg\) again/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/takes too long.*choose another deck package/)
     await waitFor(() => expect(document.activeElement).toBe(chooser()))
   })
 

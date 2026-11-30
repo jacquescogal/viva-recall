@@ -623,13 +623,15 @@ export function LibraryScreen({
           onDeleted={(id, mode) => select(afterDelete(decks ?? [], expanded, id, mode))}
           onNavigate={go}
         >
+          {/* Opens the import panel, or closes it when open (the panel's own Close does the same). */}
           <button
             className="btn small"
             aria-disabled={importBusy || undefined}
+            aria-expanded={panel === 'import'}
             onClick={() => !importBusy && setPanel(panel === 'import' ? 'none' : 'import')}
             title={importTitle}
           >
-            {panel === 'import' ? 'Close import' : 'Import'}
+            Import
           </button>
           <button className="btn small" disabled={!shown.length || exportCards.busy} onClick={() => exportCards.run()}>
             Export {shown.length} card{shown.length === 1 ? '' : 's'}…

@@ -5,7 +5,7 @@ import { toPlainText } from '@shared/richText'
 import { call } from '../api'
 import { DeckPicker } from '../components/DeckPicker'
 import { useInlinePanel } from '../components/keyboard'
-import { ErrorNotice, ModelCallNote, Panel, useAction, useAsync } from '../components/ui'
+import { ErrorNotice, FormPanel, ModelCallNote, useAction, useAsync } from '../components/ui'
 import { syncFallback, type ImportDefaults } from '../deckPane'
 import { IMPORT_COST_NOTE, PackageImport } from './PackageImport'
 
@@ -92,23 +92,28 @@ export function ImportPanel({
   const setColumn = (role: keyof ImportMapping, value: number | null) =>
     plan && setOverrides({ ...overrides, mapping: { ...plan.mapping, [role]: value } })
 
-  // Opened from the Import button: focus moves to the file field, Esc closes, and focus goes back to the button.
+  // Opened from the Import button: focus moves to Choose CSV or text file…, Esc closes, and focus goes back to the button.
   const panel = useInlinePanel(true, close)
 
   return (
     <div ref={panel}>
-      <Panel
-        title="Import cards"
-        actions={
-          <button className="btn small" aria-disabled={busy || undefined} onClick={close}>
-            Close
-          </button>
-        }
-      >
+      <FormPanel title="Import cards" dismiss="Close" onDismiss={close} dismissBusy={busy}>
         <p className="small muted">
           A CSV with question and answer columns (and optionally deck, options and tags columns), or a plain-text note export (.txt) whose header lines name its columns.
         </p>
-        <input ref={fileInput} type="file" accept=".csv,.tsv,.txt" aria-label="File to import" aria-disabled={busy || undefined} onChange={(e) => pick(e.target.files?.[0])} />
+        {/* The native file field is hidden: a button in the app's style opens its picker. */}
+        <div className="row">
+          <button
+            type="button"
+            className="btn small"
+            aria-disabled={busy || undefined}
+            onClick={() => !busyRef.current && fileInput.current?.click()}
+          >
+            Choose CSV or text file…
+          </button>
+          {file && <span className="small">{file.name}</span>}
+        </div>
+        <input ref={fileInput} type="file" hidden accept=".csv,.tsv,.txt" aria-label="File to import" onChange={(e) => pick(e.target.files?.[0])} />
         <PackageImport includeArchived={defaults.includeArchived} reset={packageReset} onActive={onPackageActive} onBusy={onPackageBusy} onImported={(res, mode, details) => onImported(res, mode, details)} />
         {fileError && <div className="notice bad">{fileError}</div>}
         {file && <ErrorNotice error={preview.error} />}
@@ -138,7 +143,7 @@ export function ImportPanel({
             <ErrorNotice error={run.error} />
           </>
         )}
-      </Panel>
+      </FormPanel>
     </div>
   )
 }

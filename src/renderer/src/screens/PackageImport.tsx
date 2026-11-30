@@ -25,7 +25,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 /** How long a choice must stay before the preview is re-planned with it. */
 export const REPLAN_DELAY_MS = 200
 
-const CANCELLED = 'Import cancelled: the deck package (.apkg) was closed. Choose it again to go on.'
+const CANCELLED = 'Import cancelled: the deck package was closed. Choose it again to go on.'
 
 /** What the package import is doing. A request's reply is used only while it is the latest request (`seq`). */
 type Phase =
@@ -163,7 +163,7 @@ export function PackageImport({
     const my = ++seq.current
     setCommitError(null)
     setPhase({ name: 'opening' })
-    setStatus('Opening the deck package (.apkg)…')
+    setStatus('Opening the deck package…')
     openingRef.current = true
     lostWhileOpening.current = null
     try {
@@ -314,7 +314,7 @@ export function PackageImport({
       {phase.name === 'closed' && (
         <div className={`notice small ${phase.error ? 'bad' : 'info'}`} role="alert">
           {phase.message}
-          {phase.error && ' You can choose a deck package (.apkg) again.'}
+          {phase.error && ' You can choose another deck package.'}
         </div>
       )}
       {phase.name === 'ready' && (
@@ -391,9 +391,9 @@ function PackagePreview({
 
   return (
     <div className="package-preview" aria-busy={busy || undefined}>
-      <h4 ref={headingRef} className="package-heading">
-        Deck package (.apkg): {fileName}
-      </h4>
+      <h3 ref={headingRef} className="package-heading">
+        Deck package: {fileName}
+      </h3>
       <p className="package-counts">
         <strong>{plural(plan.toImport, 'card')}</strong> to import · {plural(plan.newDecks.length, 'new deck')} · {plural(plan.tags.distinct, 'tag')} ·{' '}
         {plural(m.images, 'image')} · {plural(plan.history.reviews, 'history entry', 'history entries')}

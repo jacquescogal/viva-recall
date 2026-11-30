@@ -409,12 +409,15 @@ describe('Library from the keyboard', () => {
     expect(item('All decks').tabIndex).toBe(-1)
   })
 
-  it('Import with Enter puts focus on the file field; Esc closes it with focus back on Import', async () => {
+  it('Import with Enter puts focus on the file button; Esc closes it with focus back on Import', async () => {
     const { user } = keyboardSetup()
     await loaded()
     screen.getByRole('button', { name: 'Import' }).focus()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('File to import')))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose CSV or text file…' })))
+    // One Close, in the panel: the header's Import keeps its name and says the panel is open.
+    expect(screen.getAllByRole('button', { name: /Close/ }).map((b) => b.textContent)).toEqual(['Close'])
+    expect(screen.getByRole('button', { name: 'Import' }).getAttribute('aria-expanded')).toBe('true')
     await user.keyboard('{Escape}')
     expect(screen.queryByLabelText('File to import')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Import' }))

@@ -595,7 +595,7 @@ a readable error past it.
 The import panel SHALL offer "Choose deck package…" next to the delimited file field. Activating it SHALL ask for
 the file in a dialog shown by the app's main side (the panel never sends a path or file bytes), then open the
 package with progress and a Cancel button. A cancelled dialog SHALL change nothing. All text SHALL call the format a
-"deck package (.apkg)" and name no other app.
+"deck package", naming its ".apkg" extension where the package is chosen, and name no other app.
 
 #### Scenario: Package picked
 - **GIVEN** the import panel is open
@@ -605,6 +605,13 @@ package with progress and a Cancel button. A cancelled dialog SHALL change nothi
 #### Scenario: Dialog cancelled
 - **WHEN** the user activates "Choose deck package…" and cancels the dialog
 - **THEN** the panel is as it was and nothing is opened
+
+### Requirement: Package size refusal wording
+A package over the size limit SHALL be refused with its size and the limit only, without naming the file type again.
+
+#### Scenario: Package over the size limit
+- **WHEN** a 501 MB package is picked and the limit is 500 MB
+- **THEN** the error reads "This deck package is 501 MB; the limit is 500 MB."
 
 ### Requirement: Package import preview in the panel
 The preview SHALL show the cards to import and new decks, tags, images and history entries; each note type with
