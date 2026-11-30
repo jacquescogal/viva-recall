@@ -1127,22 +1127,24 @@ describe('readPackage: newer format', () => {
     }
 
     it('refuses a sequence bomb in a media file within its time limit', async () => {
-      // Timed from when the media read's decode worker starts (or from the read, if the read's worker is reused).
+      // The package's own decodes (media list, collection) keep a generous limit, which only guards against a hang: a
+      // tight one would also time them out on a loaded machine, before the media read began. The media read alone
+      // gets the 500 ms limit, which the bomb always outlasts (it runs to the 5 s default or longer without one).
       let started = 0
       const contents = await readPackage(
         writeNewer({ ...newerPackage(), 0: sequenceBomb() }),
         {},
-        // The limit also covers this package's ordinary collection decode, so it can't be as tight as the bomb cases
-        // above: at 500 ms a heavily loaded full-suite run timed the collection out before the media read began.
-        { tempDir: temp, decodeTimeoutMs: 1500, onDecodeWorker: { start: () => (started = Date.now()) } }
+        { tempDir: temp, decodeTimeoutMs: 60_000, onDecodeWorker: { start: () => (started = Date.now()) } }
       )
+      // Timed from the read, or from its decode worker's start if the package's worker has gone idle meanwhile.
       started = Date.now()
-      const { result: err, maxGap } = await withTicks(() => refusal(contents.media[0].read()))
+      const { result: err, maxGap } = await withTicks(() => refusal(contents.media[0].read({ timeoutMs: 500 })))
       expect(err.code).toBe('unsupported')
-      // Within 4.5 s: the time limit is 1.5 s here; without it the decode would run to the 5 s default or longer.
-      expect(Date.now() - started).toBeLessThan(4500)
+      expect(err.message).toMatch(/takes too long to unpack/)
+      // Refused within 2 s, as the bomb cases above: the limit is 500 ms; the rest is room for a loaded full-suite run.
+      expect(Date.now() - started).toBeLessThan(2000)
       expect(maxGap).toBeLessThan(MAX_TICK_GAP_MS)
-    })
+    }, 90_000)
 
     it('gives every decode a time limit that grows with its output cap', () => {
       expect(decodeTimeoutMs(0)).toBe(5_000)

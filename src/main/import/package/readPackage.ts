@@ -11,6 +11,7 @@ import {
   PackageError,
   tempUnwritable,
   type CollectionFormat,
+  type MediaReadOptions,
   type PackageContents,
   type PackageLimits,
   type PackageMedia
@@ -292,7 +293,7 @@ async function readNewerMediaList(
         missingMedia.push(name)
         continue
       }
-      media.push({ index, name, size, read: (o) => readNewerMedia(dir, decoder, data, size, sha1?.slice(), o?.signal) })
+      media.push({ index, name, size, read: (o) => readNewerMedia(dir, decoder, data, size, sha1?.slice(), o) })
     }
   } catch (e) {
     if (e instanceof PackageError) throw e
@@ -308,13 +309,14 @@ async function readNewerMedia(
   entry: ZipEntry,
   size: number,
   sha1: Uint8Array | undefined,
-  signal?: AbortSignal
+  { signal, timeoutMs }: MediaReadOptions = {}
 ): Promise<Uint8Array> {
   const bytes = await decoder.decodeBytes(await readEntry(dir, entry, abortCheck(signal)), {
     maxOutput: size,
     tooLarge: () => damaged('a media file inside it unpacks to more than its listed size'),
     what: 'a media file inside it can’t be unpacked',
-    signal
+    signal,
+    timeoutMs
   })
   if (bytes.length !== size) throw damaged('a media file inside it is shorter than its listed size')
   if (sha1 && sha1.length > 0 && !createHash('sha1').update(bytes).digest().equals(sha1)) {

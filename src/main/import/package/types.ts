@@ -112,6 +112,11 @@ export interface PackageReview {
 export interface MediaReadOptions {
   /** Aborting stops the read (between zip chunks, or by stopping its decompression) with a `cancelled` error. */
   signal?: AbortSignal
+  /**
+   * Time limit for decompressing a newer-format media file; defaults to the read's `decodeTimeoutMs` (tests give one
+   * read a short limit without giving it to the package's other decodes).
+   */
+  timeoutMs?: number
 }
 
 /** One media file of the package, read only on demand. */
