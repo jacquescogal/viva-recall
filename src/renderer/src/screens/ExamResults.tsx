@@ -29,6 +29,27 @@ function MarkBadge({ r }: { r: ExamResult }) {
   return r.verdict ? <VerdictBadge verdict={r.verdict} /> : <span className="badge">not marked</span>
 }
 
+/**
+ * Why a question got its mark (or why marking failed), first letter capitalised, or null when there is nothing to say,
+ * so the Reason row is left out rather than shown empty.
+ */
+export function reasonText(r: Pick<ExamResult, 'verdict' | 'mark_error' | 'reason'>): string | null {
+  const text = (r.verdict === null && r.mark_error ? r.mark_error : r.reason).trim()
+  return text ? text[0].toUpperCase() + text.slice(1) : null
+}
+
+/** The Reason row of a question's facts, when it has one. */
+function ReasonRow({ r }: { r: ExamResult }) {
+  const text = reasonText(r)
+  if (!text) return null
+  return (
+    <>
+      <dt>Reason</dt>
+      <dd>{text}</dd>
+    </>
+  )
+}
+
 const fmtLimit = (ms: number | null) => (ms === null ? 'no time limit' : `${Math.round(ms / 60_000)} min limit`)
 
 /**
@@ -112,8 +133,7 @@ export function ExamResultsView({
                 <dd>
                   <RichText className="answer-text" text={r.answer_key} />
                 </dd>
-                <dt>Reason</dt>
-                <dd>{r.verdict === null && r.mark_error ? r.mark_error : r.reason}</dd>
+                <ReasonRow r={r} />
               </dl>
             </li>
           ))}
@@ -213,7 +233,6 @@ export function ExamReviewView({
   })
 
   if (!r) return null
-  const notMarked = r.verdict === null
   return (
     <div>
       <div className="spread">
@@ -272,8 +291,7 @@ export function ExamReviewView({
           <dd>
             <RichText className="answer-text" text={r.answer_key} />
           </dd>
-          <dt>Reason</dt>
-          <dd>{notMarked && r.mark_error ? r.mark_error : r.reason}</dd>
+          <ReasonRow r={r} />
           {r.adjusted_from && (
             <>
               <dt>Before dispute</dt>

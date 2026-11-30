@@ -5,6 +5,7 @@ import type { ExamDetail, ExamQuestion, ExamResult } from '@shared/types'
 import { ipcError, stubApi, type ApiStubs } from '../testing/api'
 import { deck } from '../testing/fixtures'
 import { ExamScreen } from './Exam'
+import { reasonText } from './ExamResults'
 
 /** A running multiple-choice exam of `size` questions with the first `answered` already answered ("1945"). */
 const exam = (size: number, answered: number, extra: (q: ExamQuestion) => Partial<ExamQuestion> = () => ({})): ExamDetail => ({
@@ -537,6 +538,15 @@ describe('Reviewing a finished exam and disputing answers', () => {
     expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull()
   })
 
+  it('leaves out an empty Reason in the results and the review', async () => {
+    const { user } = await openPast(mixed({}, { reason: '' }))
+    const first = document.querySelectorAll('.exam-results > li')[0] as HTMLElement
+    expect(within(first).queryByText('Reason')).toBeNull()
+    expect(within(document.querySelectorAll('.exam-results > li')[1] as HTMLElement).getByText('Reason')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Review questions' }))
+    expect(within(panel()).queryByText('Reason')).toBeNull()
+  })
+
   it('offers Dispute on a marked free-text answer only, never on multiple choice', async () => {
     const { user } = await openPast(mixed())
     await user.click(screen.getByRole('button', { name: 'Review questions' }))
@@ -758,5 +768,14 @@ describe('Keyboard use in exams', () => {
     // Give any second submit (the confirmation's, a second timer tick) the chance to happen.
     await act(() => new Promise((r) => setTimeout(r, 600)))
     expect(api.callsTo('exam:submit')).toEqual([['exam-1']])
+  })
+})
+
+describe('reasonText', () => {
+  it('capitalises the reason, prefers a failed mark’s error, and is null when there is nothing to say', () => {
+    expect(reasonText({ verdict: 'wrong', mark_error: null, reason: 'chose "1918"' })).toBe('Chose "1918"')
+    expect(reasonText({ verdict: null, mark_error: 'jev is down', reason: 'not marked yet' })).toBe('Jev is down')
+    expect(reasonText({ verdict: 'correct', mark_error: null, reason: '' })).toBeNull()
+    expect(reasonText({ verdict: 'correct', mark_error: null, reason: '  ' })).toBeNull()
   })
 })
