@@ -586,7 +586,7 @@ When the draft saved on the way out of a question fails to save, the learner SHA
 - **THEN** nothing is saved and the question is still unanswered on the review step
 
 ### Requirement: Reviewing exam questions after the results
-The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" for an unanswered question), the reason when there is one, and the correct answer. The progress tracker SHALL show the position among the questions being reviewed. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
+The results screen of a finished exam SHALL offer "Review questions", which SHALL step through every question again, one at a time, with the progress tracker and the question navigator. Each question SHALL show the learner's answer (for multiple choice, the options with the chosen and correct ones marked), the verdict (or "not answered" if unanswered), any reason, and the correct answer. Previous, Next and Back to results SHALL move around; nothing SHALL be editable.
 
 #### Scenario: Step through a finished exam
 - **GIVEN** a finished exam of 3 questions
@@ -602,6 +602,16 @@ The results screen of a finished exam SHALL offer "Review questions", which SHAL
 - **GIVEN** the review mode on a question the learner left unanswered
 - **WHEN** it is shown
 - **THEN** it shows "not answered" in place of a verdict, and as its answer
+
+#### Scenario: Review tracker follows the position
+- **GIVEN** the review mode of a finished exam of 4 questions, on question 2
+- **WHEN** it is shown
+- **THEN** the progress bar is filled 2 of 4, whatever number of questions were answered
+
+#### Scenario: No empty reason in review
+- **GIVEN** a marked question whose mark has no reason
+- **WHEN** it is shown in the results or the review
+- **THEN** no Reason row is shown for it
 
 ### Requirement: Disputing an exam answer
 In the review mode, a marked free-text answer SHALL offer Dispute, which opens the appeal chat with the exam answer as the disputed answer, with its verdict, reason and check results, judged against the check set that marked it. Closing the chat SHALL return to the same question of the review, showing its current mark.
